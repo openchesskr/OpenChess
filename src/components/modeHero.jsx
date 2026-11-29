@@ -6,8 +6,8 @@
 //  · 백랭크 러시아워: 막힌 줄 사이로 주인공 룩이 파일을 타고 올라가 백랭크로
 //  아이콘·장식은 모두 CLAUDE.md 파셋 규칙(채운 면, 왼쪽 위 광원, GOLD/IVORY/EBONY ramp, 하이라이트 하나) — scripts/check-facet-icons.mjs ZONES에 등록.
 //  애니메이션은 transform·opacity만 쓰고, 가벼운 모드(html[data-perf="lite"])에서는 멈춘다.
-import { GOLD, FacetDiamond, FacetRook, facetRamp } from "./facetIcons.jsx";
-import { ModeIcon, TargetGlyph, KnightGlyph, EndlessGlyph, Chevron } from "./modeIcons.jsx";
+import { GOLD, FacetDiamond, facetRamp } from "./facetIcons.jsx";
+import { ModeIcon, TargetGlyph, KnightGlyph, LoopRing, HashMark } from "./modeIcons.jsx";
 import { FacetPieceShape, FacetPieceAt, IVORY, EBONY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
 import { lang } from "../lib/i18n.js";
@@ -90,30 +90,32 @@ function KnightScene() {
     <g className="mh-goal" style={{ transformOrigin: goal[0] + "px " + goal[1] + "px" }}><FacetDiamond cx={goal[0]} cy={goal[1]} r={12} R={GOLD} gem={true} /></g>
   </g>;
 }
-// 무한 체크메이트 — 아이콘의 ∞ 고리. 고리 바깥 테를 따라 빛 보석이 끝없이 돌고, 가운데 보석이 맥박하며 "#"이 번쩍인다
+// 무한 체크메이트 — 아이콘의 화살표 고리가 계속 돌고(끝없이 이어지는 판), 가운데 "#"이 맥박한다. 아래 보석 다섯 개가 차례로 켜져
+//  "메이트를 하나씩 쌓아 가는" 3분을 나타낸다.
 function AttackScene() {
-  const k = 4.6, ox = 100 - 12 * k, oy = 60 - 12 * k;
-  const S = (x, y) => [ox + x * k, oy + y * k];
-  // 아이콘 좌표의 두 고리 바깥 마름모(가운데 (7,12)·(17,12), 반지름 6·6.6)를 따라 점을 찍는다 — ∞ 순서(왼쪽 고리 → 가운데 → 오른쪽 고리)
-  const rhomb = (cx, dir) => { const pts = []; const V = [[cx, 12 - 6.6], [cx + 6 * dir, 12], [cx, 18.6], [cx - 6 * dir, 12]]; for (let e = 0; e < 4; e++) { const p0 = V[e], p1 = V[(e + 1) % 4]; for (let i = 0; i < 3; i++) pts.push([p0[0] + (p1[0] - p0[0]) * i / 3, p0[1] + (p1[1] - p0[1]) * i / 3]); } return pts; };
-  const beads = [...rhomb(7, -1), ...rhomb(17, 1)].map(([x, y]) => S(x, y)), n = beads.length;
+  const k = 4, cx = 100, cy = 54;
   return <g>
-    <g transform={`translate(${ox} ${oy}) scale(${k})`}><EndlessGlyph R={GOLD} gemClass="mh-pulse" /></g>
-    {beads.map(([x, y], i) => <g key={i} className="mh-bead" style={{ animationDelay: (i / n) * 3.2 + "s", transformOrigin: x + "px " + y + "px" }}><FacetDiamond cx={x} cy={y} r={3} R={GOLD} gem={false} /></g>)}
-    <text x={100} y={30} textAnchor="middle" fontSize="18" fontWeight="900" fill="#F4B2A6" className="mh-mate">#</text>
+    <g transform={`translate(${cx} ${cy})`}>
+      <g className="mh-loop"><g transform={`scale(${k}) translate(-12 -12)`}><LoopRing R={GOLD} /></g></g>
+      <g className="mh-pulse"><g transform={`scale(${k}) translate(-12 -12)`}><HashMark R={facetRamp("#E26B5A")} /></g></g>
+    </g>
+    {[0, 1, 2, 3, 4].map((i) => <g key={i} className="mh-count" style={{ animationDelay: i * 0.6 + "s", transformOrigin: (76 + i * 12) + "px 110px" }}><FacetDiamond cx={76 + i * 12} cy={110} r={4} R={GOLD} gem={i === 4} /></g>)}
   </g>;
 }
-// 백랭크 러시아워 — 아이콘의 가로대(위에 흑 킹)와 갈매기표, 그리고 아래에서 솟는 룩. 갈매기표가 아래에서 위로 차례로 빛나고 룩이 가로대까지 솟았다 돌아온다
+// 백랭크 러시아워 — 아이콘의 백랭크 메이트 장면을 키웠다. 맨 윗줄(옅은 금빛 줄)에 상아 킹, 그 아래 폰 벽. 왼쪽의 금빛 룩이 속도선을 끌며 그 줄을 미끄러져
+//  킹 옆까지 오면 "#"이 뜨고, 처음으로 돌아가 반복한다.
 function RushScene() {
-  const bar = 14, rx = 100;
+  const rankY = 46, kx = 158, rx0 = 30, rx1 = 120;
+  const streak = (y, x0, len, w, f, i) => <path key={i} className="mh-slide-streak" d={P([[x0, y], [x0 + len, y - w], [x0 + len, y + w]])} fill={f} />;
   return <g>
-    <path d={P([[34, bar], [166, bar], [160, bar + 6], [40, bar + 6]])} fill={GOLD.l2} />
-    <path d={P([[40, bar + 6], [160, bar + 6], [160, bar + 10], [40, bar + 10]])} fill={GOLD.base} />
-    <g className="mh-mate-flash"><FacetPieceAt type="K" cx={rx} cy={bar - 12} h={24} R={EBONY} /></g>
-    <FacetPieceAt type="P" cx={60} cy={bar - 9} h={17} R={EBONY} /><FacetPieceAt type="P" cx={140} cy={bar - 9} h={17} R={EBONY} />
-    {[0, 1, 2].map((i) => <Chevron key={i} cx={rx + 38} y={74 - i * 18} k={3.2} R={GOLD} className="mh-chev" style={{ animationDelay: (0.5 - i * 0.25) + "s" }} />)}
-    {[0, 1, 2].map((i) => <Chevron key={"l" + i} cx={rx - 38} y={74 - i * 18} k={3.2} R={GOLD} className="mh-chev" style={{ animationDelay: (0.5 - i * 0.25) + "s" }} />)}
-    <g className="mh-rook" style={{ "--ry": (bar + 34 - 96) + "px" }}><FacetRook x={rx} y={96} s={34} R={GOLD} /></g>
+    <path d={P([[8, rankY + 20], [192, rankY + 20], [190, rankY + 23], [10, rankY + 23]])} fill={GOLD.l4} opacity={0.55} />
+    <FacetPieceAt type="K" cx={kx} cy={rankY} h={38} R={IVORY} />
+    {[kx - 30, kx, kx + 30].map((x) => <FacetPieceAt key={x} type="P" cx={x} cy={rankY + 46} h={24} R={IVORY} />)}
+    <g className="mh-slide" style={{ "--sx": (rx1 - rx0) + "px" }}>
+      {streak(rankY - 8, rx0 - 34, 18, 2.4, GOLD.l2, 0)}{streak(rankY + 4, rx0 - 30, 14, 2.2, GOLD.l4, 1)}
+      <FacetPieceAt type="R" cx={rx0} cy={rankY + 1} h={40} R={GOLD} />
+    </g>
+    <text x={kx} y={14} textAnchor="middle" fontSize="18" fontWeight="900" fill="#F4B2A6" className="mh-mate">#</text>
   </g>;
 }
 const SCENES = { standard: StandardScene, coord: CoordScene, knight: KnightScene, attack: AttackScene, rush: RushScene };
@@ -134,6 +136,9 @@ const HERO_CSS = `
 @keyframes mhTilt{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(180deg)}}
 @keyframes mhStreak{0%,100%{opacity:0}30%,60%{opacity:.85}}
 @keyframes mhAim{0%,100%{transform:scale(1.1);opacity:.75}45%,60%{transform:scale(.94);opacity:1}}
+@keyframes mhCount{0%,100%{opacity:.3;transform:scale(.8)}15%,55%{opacity:1;transform:scale(1.1)}}
+@keyframes mhSlide{0%,18%{transform:translateX(0)}42%,88%{transform:translateX(var(--sx))}100%{transform:translateX(0)}}
+@keyframes mhSlideStreak{0%,18%{opacity:0}24%,38%{opacity:.9}45%,100%{opacity:0}}
 @keyframes mhBob{from{transform:translateY(.5px) rotate(0)}to{transform:translateY(-.7px)}}
 @keyframes mhStreakX{0%,100%{opacity:.35;transform:translateX(1.2px)}50%{opacity:1;transform:translateX(-1.2px)}}
 @keyframes mhFlash{0%,50%{opacity:1}60%,85%{opacity:.35}100%{opacity:1}}
@@ -150,6 +155,10 @@ const HERO_CSS = `
 .mh-pulse{transform-box:fill-box;transform-origin:50% 50%;animation:mhGoal 1.6s ease-in-out infinite}
 .mh-streak-x{animation:mhStreakX 1.1s ease-in-out infinite}
 .mh-bob{animation:mhBob .55s ease-in-out infinite alternate}
+.mh-loop{animation:mhSpin 9s linear infinite}
+.mh-count{animation:mhCount 3s ease-in-out infinite}
+.mh-slide{animation:mhSlide 4.8s cubic-bezier(.6,0,.25,1) infinite}
+.mh-slide-streak{opacity:0;animation:mhSlideStreak 4.8s ease-in-out infinite}
 .mh-label{opacity:0;animation:mhLabel 4.8s ease-in-out infinite}
 .mh-tilt{transform-box:fill-box;transform-origin:50% 50%;animation:mhTilt 4.8s ease-in-out infinite}
 .mh-streak{opacity:0;animation:mhStreak 3.6s ease-in-out infinite}
