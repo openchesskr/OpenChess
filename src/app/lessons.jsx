@@ -20,8 +20,8 @@ import { FacetDiamond, GOLD as GOLD_FACET, facetRamp } from "../components/facet
 import { PieceIcon, BoardIcon } from "../components/pieceIcons.jsx";   // (v0.7.9) 새 파셋 기물·보드 아이콘
 import { noteLessonViewed } from "../lib/lessonPuzzles.js";
 import { ThemePuzzles } from "./themePuzzles.jsx";   // (v0.7.9) 레슨 완료 화면의 추가 학습
-import { STAGES, allLessons, stageOf, lessonsOfStage, LESSON_REWARD } from "../lib/lessons/curriculum.js";
-import { lessonStatus, nextLesson, isLessonDone } from "../lib/lessons/progress.js";
+import { STAGES, allLessons, allSubLessons, stageOf, lessonsOfStage, LESSON_REWARD } from "../lib/lessons/curriculum.js";
+import { lessonStatus, nextLesson, isLessonDone, wasLessonDoneBefore } from "../lib/lessons/progress.js";
 import { boardOf, turnOf, legalTargets, playMove, playUci, goalMet, tapAnswer, readMarks, sqToRc, rcToSq } from "../lib/lessons/engine.js";
 
 /* ── 색: 등급 색 하나에서 단계 팔레트를 만든다(사이트 흑단 바탕 #0B0704 쪽으로 섞어 어둡게) ── */
@@ -95,23 +95,23 @@ function LessonIcon({ lesson, icon, size, th }) {
 /** 수 등급 배지(원 + 흰 글리프) — 단계의 상징. */
 // (v0.8.1, 사용자 요청) 8단계 "계산과 조합" 아이콘 — 숫자로: 1·2·3을 계단처럼 점점 크게(한 수씩 더 깊이 읽는다).
 //  숫자는 7분할 숫자판 모양을 끝이 깎인 채운 면으로 그렸다(윤곽선 없음) — 왼쪽·위 마디는 밝게, 오른쪽·아래 마디는 어둡게, "3" 위 마디에 하이라이트 하나.
-const SEG = { a: [[1, 0], [5, 0]], b: [[6, 1], [6, 5]], c: [[6, 7], [6, 11]], d: [[1, 12], [5, 12]], e: [[0, 7], [0, 11]], f: [[0, 1], [0, 5]], g: [[1, 6], [5, 6]] };
-const DIGIT_SEGS = { 1: "bc", 2: "abged", 3: "abgcd" };
-const SEG_TONE = { a: "l1", f: "l1", g: "l2", b: "l3", e: "l2", c: "l4", d: "l4" };
-function SevenSegDigit({ d, x, y, k, R, hi = false }) {
-  const w = 0.95;
-  return <g>{[...DIGIT_SEGS[d]].map((sg) => {
-    const [[x0, y0], [x1, y1]] = SEG[sg], hor = y0 === y1;
-    const pts = hor ? [[x0, y0], [x0 + w, y0 - w], [x1 - w, y1 - w], [x1, y1], [x1 - w, y1 + w], [x0 + w, y0 + w]]
-      : [[x0, y0], [x0 + w, y0 + w], [x1 + w, y1 - w], [x1, y1], [x1 - w, y1 - w], [x0 - w, y0 + w]];
-    return <path key={sg} d={"M" + pts.map(([px, py]) => (x + px * k).toFixed(2) + " " + (y + py * k).toFixed(2)).join("L") + "Z"} fill={R[SEG_TONE[sg]]} />;
-  })}{hi && <path d={`M${(x + 1 * k).toFixed(2)} ${(y - 0.6 * k).toFixed(2)}L${(x + 2.4 * k).toFixed(2)} ${(y - 0.6 * k).toFixed(2)}L${(x + 1 * k).toFixed(2)} ${(y + 0.5 * k).toFixed(2)}Z`} fill={R.hi} />}</g>;
-}
+// (v0.8.1, 사용자 요청) 8단계 "계산과 조합" 배지 — 숫자 1·2·3이 계단처럼 커지며 오른다(수를 이어 읽는다).
+//  굵은 숫자를 채운 면으로만 쓰고, 왼쪽 위에서 오는 빛에 맞춰 대각선으로 밝은 면·어두운 면을 나눈다. 가장 큰 3의 머리에 하이라이트 하나.
+const CALC_DIGITS = [{ d: "1", x: 3.4, y: 18.4, fs: 10 }, { d: "2", x: 10.4, y: 17.2, fs: 12.5 }, { d: "3", x: 18.6, y: 15.8, fs: 15.5 }];
+let calcUid = 0;
 export function CalcDigitsGlyph({ size }) {
-  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ overflow: "visible", filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,.4))" }}>
-    <SevenSegDigit d={1} x={1.2} y={15} k={0.62} R={GOLD_FACET} />
-    <SevenSegDigit d={2} x={6.4} y={9.4} k={0.86} R={GOLD_FACET} />
-    <SevenSegDigit d={3} x={13.6} y={2.4} k={1.18} R={GOLD_FACET} hi />
+  const id = useMemo(() => "cdg" + (++calcUid), []);
+  const digits = (fill) => CALC_DIGITS.map((g) => <text key={g.d} x={g.x} y={g.y} textAnchor="middle" fontFamily="'Arial Black','Segoe UI Black',Impact,sans-serif" fontWeight="900" fontSize={g.fs} fill={fill}>{g.d}</text>);
+  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ overflow: "visible", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.6))" }}>
+    <defs>
+      <clipPath id={id + "l"}><path d="M-2 -2H20L-2 20Z" /></clipPath>
+      <clipPath id={id + "m"}><path d="M20 -2H26V4L4 26H-2V20Z" /></clipPath>
+      <clipPath id={id + "d"}><path d="M26 4V26H4Z" /></clipPath>
+    </defs>
+    <g clipPath={"url(#" + id + "l)"}>{digits(GOLD_FACET.l1)}</g>
+    <g clipPath={"url(#" + id + "m)"}>{digits(GOLD_FACET.l2)}</g>
+    <g clipPath={"url(#" + id + "d)"}>{digits(GOLD_FACET.l4)}</g>
+    <path d="M17.2 4.4L19.6 4.4L17.6 5.8Z" fill={GOLD_FACET.hi} />
   </svg>;
 }
 export function GradeBadge({ stage, size = 36, glow = false }) {
@@ -122,7 +122,7 @@ export function GradeBadge({ stage, size = 36, glow = false }) {
       {/* (v0.8.1, 사용자 요청) 8단계 계산과 조합 = 숫자 1·2·3 계단(CalcDigitsGlyph, 예전 우수한 수 아이콘 + 조준경) · 12단계 오프닝 레파토리 = 이론 수 아이콘만(예전 금빛 왕관 삭제)
           · 1단계 규칙과 기초 이론 = 오픈체스 흰 나이트(stage.icon, 바탕은 헤더 갈색) */}
       {stage.variant === "calc"
-        ? <CalcDigitsGlyph size={size * 0.62} />
+        ? <CalcDigitsGlyph size={size * 0.7} />
         : <img src={th.icon} alt="" draggable={false} style={{ width: size * 0.58, height: size * 0.58, objectFit: "contain" }} />}
     </span>
   );
@@ -298,6 +298,27 @@ function LessonTile({ lesson, status, stage, size, onOpen, flashLock }) {
   );
 }
 
+/** (v0.8.1, 사용자 요청) 오프닝 서브 트리의 갈래 칩 — 하위 오프닝 레슨. side: 부모에서 뻗는 방향(1 오른쪽, -1 왼쪽). */
+function SubChip({ lesson, status, stage, side, width, height, onOpen, flashLock }) {
+  const th = stageTheme(stage), locked = status === "locked", done = status === "done";
+  const name = lesson.title();
+  return (
+    <motion.button type="button" onClick={() => onOpen(lesson)} title={locked ? t("주요 레슨을 끝내면 열립니다") : name} aria-label={name + (locked ? ", " + t("잠김") : done ? ", " + t("완료") : "")}
+      className="press lesson-sub" animate={flashLock ? { x: [0, -5, 5, -3, 3, 0] } : { x: 0 }} transition={{ duration: 0.34 }}
+      style={{ position: "absolute", top: 0, [side > 0 ? "left" : "right"]: 0, maxWidth: width, height, display: "inline-flex", alignItems: "center", gap: 6, padding: "0 10px 0 8px", boxSizing: "border-box", borderRadius: 9, cursor: "pointer",
+        flexDirection: side > 0 ? "row" : "row-reverse", fontFamily: SITE_FONT, fontSize: height <= 26 ? 11 : 12, fontWeight: 800, letterSpacing: "-.01em", whiteSpace: "nowrap",
+        color: locked ? "rgba(255,246,226,.42)" : "#FFF6E2", background: locked ? alpha(th.bg, 0.94) : done ? "linear-gradient(160deg, " + alpha(th.c, 0.55) + ", " + alpha(th.lo, 0.7) + ")" : alpha(th.bg2, 0.88),
+        border: "1px solid " + (locked ? "rgba(255,255,255,.1)" : alpha(th.hi, done ? 0.6 : 0.38)), boxShadow: locked ? "none" : "0 4px 10px -4px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12)" }}>
+      <span aria-hidden="true" style={{ flexShrink: 0, display: "inline-flex" }}>
+        {locked ? <Lock size={11} color="rgba(255,255,255,.4)" />
+          : done ? <Check size={12} strokeWidth={3.4} color={th.hi} />
+            : <svg width="12" height="12" viewBox="0 0 12 12"><FacetDiamond cx={6} cy={6} r={5} /></svg>}
+      </span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+    </motion.button>
+  );
+}
+
 function ChapterMark({ stage, done, total }) {
   const th = stageTheme(stage);
   return (
@@ -344,12 +365,28 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
     const items = []; let y = TOP;
     for (const st of [...STAGES].reverse()) {
       const ls = lessons.filter((l) => l.stage === st.id).reverse();
-      for (const l of ls) { items.push({ kind: "lesson", lesson: l, stage: st, x: PAT[l.index % PAT.length] * DX, y: y + ROW / 2 }); y += ROW; }
+      for (const l of ls) {
+        const x = PAT[l.index % PAT.length] * DX;
+        // (v0.8.1, 사용자 요청) 오프닝 서브 트리: 갈래 칩은 경로 안쪽으로 뻗고, 문양 띠의 기물 실루엣은 그 반대쪽에 둔다
+        const subSide = l.motif ? (x > 0 ? -1 : x < 0 ? 1 : (l.index % 8 < 4 ? 1 : -1)) : 0;
+        items.push({ kind: "lesson", lesson: l, stage: st, x, y: y + ROW / 2, subSide }); y += ROW;
+      }
       items.push({ kind: "stage", stage: st, y: y + 14 }); y += CH;
     }
     return { items, height: y + BOTTOM };
   }, [lessons, DX, ROW, TOP, BOTTOM]);
   const scRef = useRef(null), tileRefs = useRef({});
+  const subsBy = useMemo(() => { const m = {}; for (const s of allSubLessons()) (m[s.branchOf] = m[s.branchOf] || []).push(s); return m; }, []);
+  const [pw, setPw] = useState(360);   // 경로 폭 — 갈래 칩이 판 밖으로 나가지 않게
+  useLayoutEffect(() => {
+    const el = scRef.current; if (!el) return undefined;
+    const up = () => setPw(el.clientWidth || 360); up();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(up); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  const CHIP_H = narrow ? 26 : 28, CHIP_GAP = narrow ? 4 : 6;
+  const chipX0 = (it) => it.x + it.subSide * (D * 0.5 + (narrow ? 8 : 14));   // 칩의 안쪽 끝(부모 타일 쪽)
+  const chipW = (it) => Math.max(72, Math.min(narrow ? 150 : 176, (it.subSide > 0 ? pw / 2 - chipX0(it) : pw / 2 + chipX0(it)) - 10));
   const nxt = nextLesson(lessonState);
   const [open, setOpen] = useState(null);
   const [lockFlash, setLockFlash] = useState(null);
@@ -424,7 +461,7 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
         <div style={{ position: "relative", height: layout.height }}>
           {/* (v0.7.5, 사용자 요청) 오프닝 레파토리 구간 배경: 레슨 줄마다 그 오프닝을 상징하는 문양 띠와 이름 */}
           {layout.items.filter((it) => it.kind === "lesson" && it.lesson.motif).map((it) => (
-            <OpeningBand key={"band" + it.lesson.id} lesson={it.lesson} top={it.y - ROW / 2} height={ROW} side={it.lesson.index % 2 ? "right" : "left"} reach={DX + D * 0.5 + (narrow ? 4 : 18)} narrow={narrow}
+            <OpeningBand key={"band" + it.lesson.id} lesson={it.lesson} top={it.y - ROW / 2} height={ROW} side={it.subSide > 0 ? "left" : "right"} reach={DX + D * 0.5 + (narrow ? 4 : 18)} narrow={narrow}
               dim={lessonStatus(lessonState, it.lesson.id) === "locked"} />
           ))}
           {ghosts.map((g) => <img key={g.key} src={g.src} alt="" aria-hidden="true" draggable={false} loading="lazy" style={{ position: "absolute", left: "50%", top: g.y - D * 0.9, marginLeft: g.side * (DX + D * (narrow ? 0.95 : 1.6)) - D * 0.6, width: D * 1.2, height: D * 1.8, objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.06, pointerEvents: "none" }} />)}
@@ -433,7 +470,19 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
               const th = stageTheme(s.b.stage);
               return <line key={i} x1={SW / 2 + s.a.x} y1={s.a.y} x2={SW / 2 + s.b.x} y2={s.b.y} stroke={s.lit ? th.hi : "rgba(255,255,255,.16)"} strokeWidth={s.lit ? 5 : 3} strokeLinecap="round" strokeDasharray={s.lit ? undefined : "1 10"} opacity={s.lit ? 0.8 : 1} />;
             })}
+            {/* (v0.8.1) 서브 트리 가지: 부모 타일 옆 꼭짓점에서 갈래 칩 두 개로 갈라지는 곡선 */}
+            {layout.items.filter((it) => it.kind === "lesson" && subsBy[it.lesson.id]).map((it) => {
+              const th = stageTheme(it.stage), lit = isLessonDone(lessonState, it.lesson.id), x1 = SW / 2 + it.x + it.subSide * D * 0.4, x2 = SW / 2 + chipX0(it);
+              return subsBy[it.lesson.id].map((sl, j, arr) => { const y2 = it.y + (j - (arr.length - 1) / 2) * (CHIP_H + CHIP_GAP), xm = (x1 + x2) / 2;
+                return <path key={sl.id} d={"M" + x1 + " " + it.y + " C" + xm + " " + it.y + " " + xm + " " + y2 + " " + x2 + " " + y2} fill="none" stroke={lit ? alpha(th.hi, 0.75) : "rgba(255,255,255,.16)"} strokeWidth={lit ? 2.4 : 1.6} strokeLinecap="round" strokeDasharray={lit ? undefined : "3 5"} />; });
+            })}
           </svg>
+          {/* (v0.8.1, 사용자 요청) 오프닝 서브 트리 — 하위 오프닝 레슨 칩. 부모 레슨을 끝내면 열리고, 하지 않아도 다음 레슨은 열린다. */}
+          {layout.items.filter((it) => it.kind === "lesson" && subsBy[it.lesson.id]).map((it) => subsBy[it.lesson.id].map((sl, j, arr) => (
+            <div key={sl.id} style={{ position: "absolute", left: "50%", marginLeft: chipX0(it), top: it.y + (j - (arr.length - 1) / 2) * (CHIP_H + CHIP_GAP) - CHIP_H / 2, width: 0, height: CHIP_H, zIndex: 1 }}>
+              <SubChip lesson={sl} status={lessonStatus(lessonState, sl.id)} stage={it.stage} side={it.subSide} width={chipW(it)} height={CHIP_H} onOpen={openLesson} flashLock={lockFlash === sl.id} />
+            </div>
+          )))}
           {layout.items.map((it) => {
             if (it.kind === "stage") {
               const sl = lessonsOfStage(it.stage.id);
@@ -442,7 +491,7 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
             return (
               <div key={it.lesson.id} ref={(el) => { tileRefs.current[it.lesson.id] = el; }} style={{ position: "absolute", left: "50%", top: it.y - D / 2, marginLeft: it.x - D / 2, width: D, height: D, zIndex: lessonStatus(lessonState, it.lesson.id) === "current" ? 2 : 1 }}>
                 <LessonTile lesson={it.lesson} status={lessonStatus(lessonState, it.lesson.id)} stage={it.stage} size={D} onOpen={openLesson} flashLock={lockFlash === it.lesson.id} />
-                {friendsAt[it.lesson.id] && (() => { const sd = it.x > 0 ? -1 : 1;   // 경로 바깥이 아니라 안쪽(가운데) 쪽 빈자리에
+                {friendsAt[it.lesson.id] && (() => { const sd = it.subSide ? -it.subSide : it.x > 0 ? -1 : 1;   // 경로 바깥이 아니라 안쪽(가운데) 쪽 빈자리에
                   return <div style={{ position: "absolute", top: D / 2 - (narrow ? 13 : 15), [sd > 0 ? "left" : "right"]: D * 0.86 }}><FriendStack list={friendsAt[it.lesson.id]} side={sd} size={narrow ? 26 : 30} /></div>; })()}
               </div>
             );
@@ -659,7 +708,7 @@ export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext,
 
   const [boardSize, setBoardRef] = useBoardSize(narrow ? 460 : 600, 24);
   const emotion = finished || (solved && step && step.kind !== "read") ? "great" : badFlash ? "surprise" : "think";
-  const nextL = useMemo(() => { const all = allLessons(); const i = all.findIndex((l) => l.id === lesson.id); return all[i + 1] || null; }, [lesson]);
+  const nextL = useMemo(() => { const all = allLessons(); const i = lesson.branchOf ? lesson.index : all.findIndex((l) => l.id === lesson.id); return all[i + 1] || null; }, [lesson]);   // (v0.8.1) 서브 레슨 다음은 부모 다음 주요 레슨
   const progress = finished ? 1 : (si + (solved && step && step.kind !== "read" ? 1 : 0)) / steps.length;
   const sheet = finished ? null : solved && step && step.kind !== "read" ? "ok" : badFlash ? "bad" : "idle";
 
@@ -723,7 +772,7 @@ export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext,
         <div style={{ fontSize: 12.5, fontWeight: 800, color: th.hi }}>{t("{0}단계", stageNo(stage.id))} · {stage.title()}</div>
         <div style={{ marginTop: 4, fontSize: 28, fontWeight: 900, letterSpacing: "-.03em", color: "#FFF6E2" }}>{lesson.title()}</div>
         <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 7, padding: "7px 14px", borderRadius: 999, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.1)", fontSize: 14, fontWeight: 800, color: "#FFF6E2" }}>
-          {wasDone ? t("복습 완료") : coins ? <><CoinIcon size={17} />{t("레슨 완료, 코인 {0}개", LESSON_REWARD)}</> : t("레슨 완료")}
+          {wasDone ? t("복습 완료") : coins && !lesson.branchOf && !wasLessonDoneBefore(lessonState, lesson.id) ? <><CoinIcon size={17} />{t("레슨 완료, 코인 {0}개", LESSON_REWARD)}</> : t("레슨 완료")}
         </div>
         <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 26, flexWrap: "wrap" }}>
           <button type="button" onClick={onClose} className="press" style={{ height: 46, padding: "0 20px", borderRadius: 13, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.06)", color: "#FFF6E2", fontFamily: SITE_FONT, fontSize: 14.5, fontWeight: 800, cursor: "pointer" }}>{t("레슨 목록")}</button>

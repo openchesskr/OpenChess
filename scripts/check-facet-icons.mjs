@@ -20,7 +20,7 @@ const ZONES = [
   ["src/components/botTierButton.jsx", null, null],
   ["src/components/dexCardKit.jsx", "export function CardEmblem(", "\n}\n"],   // (v0.7.9) 마스터 상세 카드 엠블럼
   ["src/app/lessons.jsx", "function GlyphChip(", "\n}\n"],
-  ["src/app/lessons.jsx", "const SEG = {", "export function GradeBadge("],   // (v0.8.1) 8단계 숫자 아이콘(7분할 숫자 면)   // (v0.7.9) 레슨 아이콘 배지 바탕   // (v0.7.5) 사이트 전체 UI 아이콘 세트(예전 lucide 대체)
+  ["src/app/lessons.jsx", "const CALC_DIGITS = [", "export function GradeBadge("],   // (v0.8.1) 8단계 숫자 아이콘(7분할 숫자 면)   // (v0.7.9) 레슨 아이콘 배지 바탕   // (v0.7.5) 사이트 전체 UI 아이콘 세트(예전 lucide 대체)
   ["src/components/titleEmblems.jsx", "const FacetSquare", "// 그림자(검정 단색"],
   ["src/app/analysis.jsx", "function CrownIcon(", "\n}\n"],
   ["src/app/play.jsx", "function MgCrosshair(", "\n}\n"],
@@ -46,7 +46,7 @@ for (const [file, from, to] of ZONES) {
   // 이음매 메움(맞닿은 면 사이 실틈을 바탕색으로 덮는 것)은 윤곽선이 아니므로 뺀다: stroke={base} strokeWidth={SEAM}
   const code = body.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "").replace(/stroke=\{base\} strokeWidth=\{SEAM\}/g, "");
   if (/\bstroke(Width)?=|\bstroke:/.test(code)) fails.push(file + " (" + (from || "전체") + "): 윤곽선(stroke)으로 그린 부분이 있음 — 채운 면(fill)으로 바꿀 것");
-  const usesKit = /Facet[A-Z]\w*|facetRamp|leafHalves|taperedStem|FACET_GOLD|GOLD\.\w+|\bgem\(|\bplate\(/.test(code);
+  const usesKit = /Facet[A-Z]\w*|facetRamp|leafHalves|taperedStem|FACET_GOLD|GOLD(_FACET)?\.\w+|\bgem\(|\bplate\(/.test(code);
   const tones = new Set((code.match(/fill=\{?"(#[0-9A-Fa-f]{6})"/g) || []).map((x) => x.slice(-8, -1)));
   if (!usesKit && tones.size < 3 && file !== "src/components/facetIcons.jsx") fails.push(file + " (" + from + "): 면 분할 부품도, 3톤 이상의 면도 없음");
 }

@@ -14,7 +14,7 @@ import { LICHESS_API } from "../lib/lichessApi.js";
 import { SB_ON, sbSelect } from "../lib/supabaseClient.js";
 import { lessonById } from "../lib/lessons/curriculum.js";
 import { boardOf, turnOf, legalTargets, playMove, sqToRc, rcToSq } from "../lib/lessons/engine.js";
-import { loadRecentLessons, onRecentLessonsChange, recentThemeGroups, matchOcPuzzles, angleLabel, puzzleMoveOk, bankPuzzles, themeOf } from "../lib/lessonPuzzles.js";
+import { loadRecentLessons, onRecentLessonsChange, recentThemeGroups, matchOcPuzzles, angleLabel, puzzleMoveOk, bankPuzzles, themeOf, lessonPositionKeys, puzzleHitsLesson } from "../lib/lessonPuzzles.js";
 import { playSfx } from "../lib/prefs.js";
 import { t } from "../lib/i18n.js";
 
@@ -49,6 +49,12 @@ function useRecent() {
   return ids;
 }
 
+const keyCache = new Map();
+function keysOf(g) {
+  const ids = [g.lessonId, ...(g.viaSub ? [g.viaSub] : [])], k = ids.join("|");
+  if (!keyCache.has(k)) { const all = new Set(); for (const id of ids) for (const x of lessonPositionKeys(lessonById(id))) all.add(x); keyCache.set(k, all); }
+  return keyCache.get(k);
+}
 function useThemePuzzles(groups) {
   const [state, setState] = useState({ loading: false, byLesson: {}, error: false });
   const key = groups.map((g) => g.lessonId + ":" + g.angle + ":" + g.oc.join("+")).join("|");
@@ -63,7 +69,9 @@ function useThemePuzzles(groups) {
         const own = bankPuzzles(bank, g.lessonId);
         const oc = rows ? matchOcPuzzles(rows, { oc: g.oc }, 3) : [];
         const lis = ((li && li[g.angle]) || []).map((p) => ({ id: "li" + p.id, lid: p.id, fen: p.fen, sol: p.sol, rating: p.rating, source: "lichess" }));
-        const seen = new Set(); byLesson[g.lessonId] = [...own, ...oc, ...lis].filter((p) => (seen.has(p.fen) ? false : (seen.add(p.fen), true)));
+        // (v0.8.1, 사용자 요청) 그 레슨(서브 레슨이면 서브 레슨과 부모)에 나온 포지션을 지나는 퍼즐은 뺀다
+        const keys = keysOf(g);
+        const seen = new Set(); byLesson[g.lessonId] = [...own, ...oc, ...lis].filter((p) => (seen.has(p.fen) ? false : (seen.add(p.fen), true)) && !puzzleHitsLesson(p, keys));
       }
       return byLesson;
     };
@@ -81,7 +89,7 @@ function useThemePuzzles(groups) {
 }
 // 묶음 이름: 정확히 맞는 Lichess 테마가 있으면 그 이름, 없으면 레슨 이름(OpenChess 고유 테마).
 const groupLabel = (g) => { const l = lessonById(g.lessonId); return g.own ? (l ? l.title() : g.lessonId) : angleLabel(g.angle); };
-const sourceLabel = (p) => (p.source === "lichess" ? "Lichess #" + p.lid
+const sourceLabel = (p) => (p.source === "lichess" ? "Lichess"   // (v0.8.1, 사용자 요청) Lichess 퍼즐 고유번호는 보이지 않는다
   : p.source === "theme" ? (p.from && p.from.startsWith("g:") ? t("마스터 대국") + " · " + p.from.slice(2) : t("OpenChess 테마 퍼즐"))
     : "OpenChess #" + p.no);
 
@@ -163,8 +171,10 @@ const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 6, he
 export function ThemePuzzles({ lessonId } = {}) {
   const recent = useRecent();
   const groups = useMemo(() => {
-    if (lessonId) { const l = lessonById(lessonId); const g = l ? themeOf(l) : null; return g ? [g] : []; }
-    return recentThemeGroups(recent, lessonById, 3);
+    // (v0.8.1) 오프닝 서브 레슨은 부모 오프닝의 퍼즐 묶음을 쓴다(제외할 포지션은 서브 레슨 것까지)
+    const main = (id) => { const l = lessonById(id); return l && l.branchOf ? lessonById(l.branchOf) : l; };
+    if (lessonId) { const l = lessonById(lessonId), P = main(lessonId); const g = P ? themeOf(P) : null; return g ? [l && l.branchOf ? { ...g, viaSub: l.id } : g] : []; }
+    return recentThemeGroups(recent, main, 3);
   }, [recent, lessonId]);
   const { loading, byLesson } = useThemePuzzles(groups);
   const [gi, setGi] = useState(0), [pi, setPi] = useState(0), [solved, setSolved] = useState(() => new Set());

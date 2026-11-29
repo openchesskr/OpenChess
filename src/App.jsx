@@ -1121,7 +1121,7 @@ export default function App() {
   const lessonClaimInflight = useRef(new Set());
   const onLessonComplete = useCallback((lessonId) => {
     setLessonState((st) => markLessonDone(st, lessonId));
-    if (!uid || lessonClaimInflight.current.has(lessonId)) return;
+    if (!uid || lessonClaimInflight.current.has(lessonId) || lessonId.includes("__")) return;   // (v0.8.1) 오프닝 서브 레슨("부모__갈래")은 코인 보상이 없다
     lessonClaimInflight.current.add(lessonId);
     economyClaimChapter(lessonId).then((e) => {
       if (!e || e.error) return;
