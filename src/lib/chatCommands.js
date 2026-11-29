@@ -18,7 +18,7 @@ export const CHAT_PLAY_GAMES = [
 ];
 // (v0.5.7 BUG-028) 사용자가 화면에 보이는 이름 그대로("무한 체크메이트 게임", "Knight Race" 등) 적어도 알아듣도록 — 소문자·공백·기호를
 // 없앤 뒤 키·gameType·화면 이름·별칭과 비교하고, 끝에 붙은 "게임"·"대결"·"한판"도 떼어 본다.
-const normGame = (s) => (s || "").toLowerCase().replace(/[\s\-_.·!?~]+/g, "");
+const normGame = (s) => (s || "").toLowerCase().replace(/[\s\-_.\u00B7!?~]+/g, "");
 const GAME_NAMES = CHAT_PLAY_GAMES.map((g) => ({ g, names: new Set([g.key, g.gameType, normGame(g.label), ...g.aliases.map(normGame)]) }));
 export function chatPlayGameOf(arg) {
   const k = normGame(arg);
@@ -38,8 +38,8 @@ export function chatPlayTimeArg(arg) {
 export const CHAT_COMMANDS = [
   { name: "puzzle", usage: t("/puzzle <번호>"), desc: t("그 번호의 퍼즐 공유"), group: t("공유"), example: "/puzzle 123456" },
   { name: "legacy", usage: "/legacy <1~6>", desc: t("내 유산 공유 (1~3 기본 칸, 4~6 그랜드마스터 보너스 칸)"), group: t("공유"), example: "/legacy 1" },
-  { name: "review", usage: t("/review recent | pgn <코드> | fen <코드>"), desc: t("최근 chess.com 대국이나 PGN·FEN 리뷰 공유"), group: t("공유"), example: "/review recent" },
-  { name: "quiz", usage: "/quiz", desc: t("퀴즈 만들기: 입력한 PGN·FEN 포지션에서 최선의 수를 오지선다로 맞히기"), group: t("공유"), example: "/quiz" },
+  { name: "review", usage: t("/review recent | pgn <코드> | fen <코드>"), desc: t("최근 chess.com 대국이나 PGN, FEN 리뷰 공유"), group: t("공유"), example: "/review recent" },
+  { name: "quiz", usage: "/quiz", desc: t("퀴즈 만들기: 입력한 PGN, FEN 포지션에서 최선의 수를 오지선다로 맞히기"), group: t("공유"), example: "/quiz" },
   { name: "roulette", usage: t("/roulette [수]"), desc: t("정한 수까지의 오프닝을 도감에서 뽑는 룰렛 전송 (수를 비우면 고르는 창)"), group: t("공유"), example: "/roulette 6" },
   { name: "play", usage: t("/play <분>[+<초>] | <미니게임 이름>"), desc: t("상대에게 실시간 체스 대국이나 미니게임 대결 신청. 예: /play 10, /play 15+10, /play knight"), group: t("대국"), example: "/play 10",
     choices: [

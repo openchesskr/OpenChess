@@ -130,7 +130,7 @@ function BoardPage({ page, scope, friendIds, me, onOpenProfile, tcReq }) {
   }, [more, loading, rows && rows.length]);
   const loginNeeded = scope === "friends" && !(me && me.uid);
   const right = (r) => {
-    if (page.key === "xp") { const info = tierFromXp(r.value); return <span title={tierDisplayLabelArabic(info) + " · " + fmt(r.value) + " XP"}><TierLogoDisc tierKey={info.tier.key} division={info.division} size={28} discSize={30} /></span>; }
+    if (page.key === "xp") { const info = tierFromXp(r.value); return <span title={tierDisplayLabelArabic(info) + ", " + fmt(r.value) + " XP"}><TierLogoDisc tierKey={info.tier.key} division={info.division} size={28} discSize={30} /></span>; }
     if (page.kind === "mg") return <ValueCell value={fmt(r.rating)} label={t("{0}판", fmt(r.games))} />;   // (v0.8.1) 예전엔 tx()(React 요소)를 문자열에 이어 붙여 "[object Object]"로 보였다
     return <ValueCell value={fmt(r.value)} label={page.key === "titles" ? t("칭호") : t("레이팅")} />;
   };

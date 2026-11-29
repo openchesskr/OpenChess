@@ -47,7 +47,7 @@ export const openingSide = (key) => (BLACK_SIDE.has(key) ? "b" : "w");
 export const TITLE_CATEGORIES = [
   { key: "opening", label: "오프닝 숙련" },
   { key: "activity", label: "활동" },
-  { key: "game", label: "대국·레이팅" },
+  { key: "game", label: "대국, 레이팅" },
   { key: "rare", label: "히든 칭호" },
 ];
 

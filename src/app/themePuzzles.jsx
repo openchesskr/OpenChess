@@ -90,7 +90,7 @@ function useThemePuzzles(groups) {
 // 묶음 이름: 정확히 맞는 Lichess 테마가 있으면 그 이름, 없으면 레슨 이름(OpenChess 고유 테마).
 const groupLabel = (g) => { const l = lessonById(g.lessonId); return g.own ? (l ? l.title() : g.lessonId) : angleLabel(g.angle); };
 const sourceLabel = (p) => (p.source === "lichess" ? "Lichess"   // (v0.8.1, 사용자 요청) Lichess 퍼즐 고유번호는 보이지 않는다
-  : p.source === "theme" ? (p.from && p.from.startsWith("g:") ? t("마스터 대국") + " · " + p.from.slice(2) : t("OpenChess 테마 퍼즐"))
+  : p.source === "theme" ? (p.from && p.from.startsWith("g:") ? t("마스터 대국") + ", " + p.from.slice(2) : t("OpenChess 테마 퍼즐"))
     : "OpenChess #" + p.no);
 
 /* ── 퍼즐 하나 풀기 ── */
@@ -158,7 +158,7 @@ function PuzzleSolver({ p, onSolved, onNext }) {
         {(state === "ok" || state === "shown" || state === "bad") && <button type="button" onClick={() => { clearTimeout(timer.current); setFen(p.fen); setI(0); setState("idle"); setLastTo(null); }} className="press" style={pill(false)}><RotateCcw size={14} />{t("다시 풀기")}</button>}
         <button type="button" onClick={onNext} className="press" style={pill(true)}>{t("다음 퍼즐")}<ChevronRight size={14} /></button>
         <span style={{ marginLeft: "auto", fontSize: 11, color: SOFT, fontWeight: 700 }}>
-          {sourceLabel(p)}{p.rating ? " · " + p.rating : ""}
+          {sourceLabel(p)}{p.rating ? ", " + p.rating : ""}
         </span>
       </div>
     </div>

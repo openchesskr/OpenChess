@@ -138,9 +138,9 @@ async function fetchAnyMasterGamePgn(id) {
 }
 /* ============================================================ 내부 해설 데이터 (한글) ============================================================ */
 const EXPLAIN = {
-  "": t("백의 첫 수. e4·d4가 압도적. b4(폴란드)·f4(버드)처럼 평가가 떨어지는 수는 부정확으로 분류"),
-  "e4": t("킹 폰 오프닝. 중앙 점유, 비숍·퀸 길을 열어 빠른 전개와 공격"),
-  "d4": t("퀸 폰 오프닝. e4보다 폐쇄적·전략적, 안정적인 중앙 장악"),
+  "": t("백의 첫 수. e4, d4가 압도적. b4(폴란드), f4(버드)처럼 평가가 떨어지는 수는 부정확으로 분류"),
+  "e4": t("킹 폰 오프닝. 중앙 점유, 비숍, 퀸 길을 열어 빠른 전개와 공격"),
+  "d4": t("퀸 폰 오프닝. e4보다 폐쇄적, 전략적, 안정적인 중앙 장악"),
   "e4 e5 Nf3 Nc6 Bc4": t("이탈리안 게임. 비숍을 c4로 보내 f7 약점 공략. 흑 …Bc5(지우코 피아노) 또는 …Nf6(투 나이츠)"),
   "e4 e5 Nf3 Nc6 Bb5": t("루이 로페즈(스패니시). 흑 c6 나이트를 압박해 e5 폰 수비를 흔듦. 가장 깊이 연구된 오프닝 중 하나"),
   "e4 c5": t("시칠리안 디펜스. 비대칭 구조로 반격. 최상위에서 가장 인기 있는 e4 대응"),
@@ -508,8 +508,8 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
       if (data.type === "text" && data.recognized_text && data.sheet) {
         const sh = data.sheet;
         setImportText(data.recognized_text.trim()); setImportErr("");
-        setScanNote(t("기보 용지에서 {0}수 인식", Math.ceil(sh.moves / 2)) + (sh.fixed ? " · " + t("판독이 애매한 {0}개 칸을 규칙에 맞게 보정", sh.fixed) : "")
-          + (sh.stoppedAt != null ? " · " + t("{0}수째 칸을 읽지 못해 그 앞까지만 채움", Math.floor(sh.stoppedAt / 2) + 1) : "") + ". " + t("확인 후 불러오기를 누르세요."));
+        setScanNote(t("기보 용지에서 {0}수 인식", Math.ceil(sh.moves / 2)) + (sh.fixed ? ", " + t("판독이 애매한 {0}개 칸을 규칙에 맞게 보정", sh.fixed) : "")
+          + (sh.stoppedAt != null ? ", " + t("{0}수째 칸을 읽지 못해 그 앞까지만 채움", Math.floor(sh.stoppedAt / 2) + 1) : "") + ". " + t("확인 후 불러오기를 누르세요."));
         return;
       }
       if (data.type === "text" && data.recognized_text) {
@@ -652,7 +652,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
         <ImageSourceMenu onFile={onScanFile} disabled={scanning} busy={scanning} label={t("이미지 스캔")} busyLabel={t("인식하는 중... {0}%", scanProgress)}
           buttonStyle={{ ...edBtn(scanning), width: "100%" }} />
       </div>
-      <p style={{ fontSize: 11.5, color: "rgba(244,238,226,.5)", margin: "8px 0 0", lineHeight: 1.5 }}>{t("PGN은 검증 후 그 수순 그대로 분석 탭에서 이어 둘 수 있음. FEN은 그 포지션(차례·캐슬링 권리·앙파상 포함)부터 이어 두는 FEN 모드로 전환됨.")}</p>
+      <p style={{ fontSize: 11.5, color: "rgba(244,238,226,.5)", margin: "8px 0 0", lineHeight: 1.5 }}>{t("PGN은 검증 후 그 수순 그대로 분석 탭에서 이어 둘 수 있음. FEN은 그 포지션(차례, 캐슬링 권리, 앙파상 포함)부터 이어 두는 FEN 모드로 전환됨.")}</p>
     </div>
   );
   const fenCard = (
@@ -855,7 +855,7 @@ function CoachThinkingBox({ coach = "milku", compact = false }) {
           <span aria-hidden="true" style={{ marginLeft: 2, letterSpacing: 1, color: side === "w" ? "#A8842F" : "#5A3E22" }}>{[0, 1, 2].map((i) => <span key={i} className="oc-think-dot" style={{ animationDelay: i * 0.18 + "s" }}>•</span>)}</span>
         </div>
         {!compact && <div style={{ marginTop: 5, display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 700, color: T.inkSoft }}>
-          <PieceIcon type="K" color={side} size={14} /><span>{side === "w" ? t("백") : t("흑")}</span><span style={{ opacity: .5 }}>·</span><PieceIcon type="P" color={other} size={13} /><span>{t("후보 수와 평가치를 차례로 채웁니다")}</span>
+          <PieceIcon type="K" color={side} size={14} /><span>{side === "w" ? t("백") : t("흑")}</span><span style={{ opacity: .5 }}>, </span><PieceIcon type="P" color={other} size={13} /><span>{t("후보 수와 평가치를 차례로 채웁니다")}</span>
         </div>}
         <div aria-hidden="true" style={{ position: "relative", marginTop: compact ? 6 : 10, height: compact ? 4 : 5, borderRadius: 3, background: "rgba(90,58,34,.12)", overflow: "hidden" }}>
           <span className="oc-think-bar" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "38%", borderRadius: 3, background: side === "w" ? "linear-gradient(90deg,rgba(232,185,60,0),#E8B93C,rgba(232,185,60,0))" : "linear-gradient(90deg,rgba(90,62,34,0),#6E4E2C,rgba(90,62,34,0))", willChange: "transform" }} />
@@ -1894,7 +1894,7 @@ function AddMasterGameModal({ onClose, onSaved }) {
         {bulkGames.length > 0 && (
           <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 10 }}>
             {tx("{0}개 대국 인식, {1}", bulkGames.length, <b style={{ color: T.best }}>{tx("{0}개 가져오기 가능", bulkOk.length)}</b>)}
-            {bulkSkipped > 0 && <span style={{ color: T.blunder }}>, {tx("{0}개는 대국자·수순·결과 확인 불가로 제외", bulkSkipped)}</span>}
+            {bulkSkipped > 0 && <span style={{ color: T.blunder }}>, {tx("{0}개는 대국자, 수순, 결과 확인 불가로 제외", bulkSkipped)}</span>}
           </div>
         )}
         {bulkErr && <p style={{ fontSize: 11.5, color: T.blunder, marginBottom: 8 }}>{bulkErr}</p>}
@@ -2317,7 +2317,7 @@ function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump
           {!uid ? (
             <div style={{ fontSize: 13, color: T.inkSoft, padding: "4px 0 5px", borderBottom: "1px solid #C9B58C" }}>{t("로그인 후 댓글 작성 가능")}</div>
           ) : !canAddMore ? (
-            <div style={{ fontSize: 12.5, color: T.inkSoft, padding: "4px 0 5px", borderBottom: "1px solid #C9B58C", lineHeight: 1.5 }}>{cap > 1 ? t("이 수에 댓글 {0}개 작성함(최대 {1}개). 댓글의 ⋮ 메뉴에서 수정·삭제 가능", myNotes.length, cap) : t("이미 작성함. 댓글의 ⋮ 메뉴에서 수정·삭제 가능")}</div>
+            <div style={{ fontSize: 12.5, color: T.inkSoft, padding: "4px 0 5px", borderBottom: "1px solid #C9B58C", lineHeight: 1.5 }}>{cap > 1 ? t("이 수에 댓글 {0}개 작성함(최대 {1}개). 댓글의 ⋮ 메뉴에서 수정, 삭제 가능", myNotes.length, cap) : t("이미 작성함. 댓글의 ⋮ 메뉴에서 수정, 삭제 가능")}</div>
           ) : (
             <>
               <NoteInput value={draft} placeholder={t("댓글 추가…")} onFocus={() => setComposing(true)} onChange={(e) => { const v = e.target.value; if (moveNoteEffectiveLen(v) <= MOVE_NOTE_MAX_LEN) setDraft(v); setErr(""); }} />
@@ -3048,7 +3048,7 @@ function FocusPanelBody({ boardSize, onOpenTournament, fa, onBack, onOpenPuzzleW
           <div style={{ position: "relative", marginTop: 10, marginBottom: 10 }}>
             <input value={masterSearch} onChange={(e) => setMasterSearch(e.target.value)}
               onFocus={() => setMasterSearchFocused(true)} onBlur={() => setMasterSearchFocused(false)}
-              placeholder={t("선수·대회 이름으로 검색…")} style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontSize: 12 }} />
+              placeholder={t("선수, 대회 이름으로 검색…")} style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontSize: 12 }} />
             {masterSearchFocused && masterSuggestions.length > 0 && (
               <div style={searchDropStyle}>
                 {masterSuggestions.map((x) => <SearchResultRow key={x.full} tag="master" tagLabel={t("마스터")} flag={masterFlag(x.raw)} title={x.full} sub={masterInfoLine(x.raw)} onClick={() => setMasterSearch(x.full)} />)}

@@ -628,7 +628,7 @@ function LineEditAssist({ engine, fenRoot, sans, cands, onPick, busy, pickLabel 
             <span style={{ marginLeft: "auto", fontFamily: SITE_FONT, fontSize: 13, fontWeight: 900, color: T.ivoryHi }}>{liveTxt || "…"}</span>
           </div>
           <div style={{ fontSize: 10, color: "rgba(244,238,226,.6)", fontFamily: SITE_FONT, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {live ? tx("깊이 {0}", live.depth || "–") + (live.line && live.line.length ? " · " + live.line.map((m, i) => moveNumber(sans.length + i, fenRoot ? fenRoot.turn : "w") + m).join(" ") : "") : (engine && engine.status === "ready" ? t("분석 중…") : t("엔진 준비 중"))}
+            {live ? tx("깊이 {0}", live.depth || "–") + (live.line && live.line.length ? ", " + live.line.map((m, i) => moveNumber(sans.length + i, fenRoot ? fenRoot.turn : "w") + m).join(" ") : "") : (engine && engine.status === "ready" ? t("분석 중…") : t("엔진 준비 중"))}
           </div>
         </div>
         {/* 후보 수 */}
@@ -2291,7 +2291,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
             )}
             {canEditPuzzle && (
               <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px dashed #C9B58C" }}>
-                {isMyPuzzle && !canEdit && <div style={{ fontSize: 11, color: T.brass, fontWeight: 700, marginBottom: 8 }}>{t("내 퍼즐. 라인 조정·재생성은 1시간에 한 번 가능")}</div>}
+                {isMyPuzzle && !canEdit && <div style={{ fontSize: 11, color: T.brass, fontWeight: 700, marginBottom: 8 }}>{t("내 퍼즐. 라인 조정, 재생성은 1시간에 한 번 가능")}</div>}
                 {/* (신규) 퍼즐 종류 — 포지션 우위(cp 이득 기준)/기물 우위(기물 이득 즉시 종료, 수비자
                     제거 같은 전술용). 목표 cp는 포지션 우위일 때만 의미가 있으므로 그때만 보여준다. */}
                 <div style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft, marginBottom: 5 }}>{tx("{0}, 퍼즐 종류", canEdit ? t("개발자") : t("제작자"))}</div>
@@ -2313,10 +2313,10 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
                 <div className="flex items-center gap-2" style={{ flexWrap: "wrap", marginTop: 8 }}>
                   <button onClick={regenerateWithTarget} disabled={!engine || engine.status !== "ready" || regenBusy} className="press" style={{ marginLeft: "auto", padding: "6px 12px", borderRadius: 8, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer", fontSize: 11.5, opacity: (!engine || engine.status !== "ready") ? 0.5 : 1 }}>{regenBusy ? t("재생성 중…") : t("이 기준으로 기본 트리 재생성")}</button>
                 </div>
-                <div style={{ fontSize: 9.5, color: T.blunder, marginTop: 5 }}>{t("재생성하면 트리가 새로 만들어져 수동으로 추가·삭제한 내용이 모두 사라짐")}</div>
-                {!canEdit && <div style={{ fontSize: 9.5, color: T.inkSoft, marginTop: 3 }}>{t("라인 조정·재생성은 1시간에 한 번")}</div>}
+                <div style={{ fontSize: 9.5, color: T.blunder, marginTop: 5 }}>{t("재생성하면 트리가 새로 만들어져 수동으로 추가, 삭제한 내용이 모두 사라짐")}</div>
+                {!canEdit && <div style={{ fontSize: 9.5, color: T.inkSoft, marginTop: 3 }}>{t("라인 조정, 재생성은 1시간에 한 번")}</div>}
                 {regenErr && <div style={{ fontSize: 11, color: T.blunder, marginTop: 3 }}>{regenErr}</div>}
-                {(!engine || engine.status !== "ready") && <div style={{ fontSize: 11, color: T.blunder, marginTop: 3 }}>{t("엔진 준비 후 라인 수 추가·삭제·재생성 가능")}</div>}
+                {(!engine || engine.status !== "ready") && <div style={{ fontSize: 11, color: T.blunder, marginTop: 3 }}>{t("엔진 준비 후 라인 수 추가, 삭제, 재생성 가능")}</div>}
               </div>
             )}
             {/* (v0.3.4 기능) 사용자 요청 — 개발자/공동개발자 전용, 이 퍼즐의 생성자를 재지정(박탈)한다.
@@ -2798,7 +2798,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
         // 실수 응징하기/우위 점하기는 "그 수(실수)가 이미 두어진 뒤" 포지션부터 트리를 만든다.
         gen = await genPuzzleTree(engine, [...setupSans, mistakeSan], puzzleThemeOpts(theme), onProgress);
       }
-      if (!gen || !gen.lines || !gen.lines.length) { setPcGenErr(theme === "checkmate" ? t("체크메이트까지 이어지는 수순을 만들지 못함. 다른 수로 시도") : t("뚜렷한 전술 라인 없음. 다른 PGN·FEN이나 유형으로 시도")); return; }
+      if (!gen || !gen.lines || !gen.lines.length) { setPcGenErr(theme === "checkmate" ? t("체크메이트까지 이어지는 수순을 만들지 못함. 다른 수로 시도") : t("뚜렷한 전술 라인 없음. 다른 PGN, FEN이나 유형으로 시도")); return; }
       if (theme === "checkmate") {
         // (v0.7.7) 중복 방지 ②③ — 같은 체크메이트 장면으로 끝나는 퍼즐이 이미 있고 그쪽이 같거나 더 길면(또는 상한) 새로 만들지 않고 기존 퍼즐로 안내
         const info = mateInfoOfGen(gen, fenRoot ? [] : setupSans, fenRoot);
@@ -3322,7 +3322,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
                           <span style={{ fontSize: 11.5, color: T.inkSoft }}>{tx("{0}개", qualifying.length)}</span>
                         </div>
                         {qualifying.length === 0 ? (
-                          <div style={{ fontSize: 11, color: T.inkSoft }}>{k === "checkmate" ? t("이 기보에는 메이트 인 2 이상의 체크메이트 수순 없음") : tx("이 기보에는 \"{0}\" 등급의 수 없음", kinds.map((kk) => QLABEL[kk]).join("·"))}</div>
+                          <div style={{ fontSize: 11, color: T.inkSoft }}>{k === "checkmate" ? t("이 기보에는 메이트 인 2 이상의 체크메이트 수순 없음") : tx("이 기보에는 \"{0}\" 등급의 수 없음", kinds.map((kk) => QLABEL[kk]).join(", "))}</div>
                         ) : (
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
                             {qualifying.map((m) => (
@@ -3359,7 +3359,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
           {!pcExisting && pcTheme && pcGen && (
             <div style={{ background: T.paper, border: "1px solid #DCCBA8", borderRadius: 12, padding: 13, marginBottom: 10 }}>
               <div style={{ fontSize: 12.5, fontWeight: 800, color: T.ink, marginBottom: 8 }}>{t("3. 퍼즐 라인 편집 (생성자 권한)")}</div>
-              <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 10 }}>{tx("{0}개 라인 발견. 아래에서 미리 확인 가능, 생성 후에도 라인 추가·삭제 가능 (1시간에 한 번)", pcGen.lines.length)}</div>
+              <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 10 }}>{tx("{0}개 라인 발견. 아래에서 미리 확인 가능, 생성 후에도 라인 추가, 삭제 가능 (1시간에 한 번)", pcGen.lines.length)}</div>
               {/* (버그 수정, 사용자 제보) 기물 희생하기 테마는 선택한 수 자체가 풀이자가 찾아야 할
                   첫 수(firstSan)라 시작 포지션을 그 수 이전(직전 수까지)으로 둬야 하는데, 이 미리보기가
                   다른 테마와 똑같이 선택한 수까지 이미 둔 위치를 시작 포지션으로 보여주고 있었다. */}
@@ -3412,7 +3412,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
           <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
             <input value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setNumMsg(""); }} onFocus={() => setSearchFocus(true)} onBlur={() => setTimeout(() => setSearchFocus(false), 150)}
               onKeyDown={(e) => { if (e.key === "Enter" && numInput) solveByInput(); }} aria-label={t("오프닝/생성자 검색 또는 퍼즐 번호/일일 퍼즐 날짜 입력")} title={t("오프닝/생성자 검색 또는 퍼즐 번호/일일 퍼즐 날짜 입력")}
-              placeholder={t("오프닝·생성자 검색, 퍼즐 번호·날짜")} style={{ width: "100%", height: 36, boxSizing: "border-box", padding: "0 9px", borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.ivoryHi, fontSize: 12 }} />
+              placeholder={t("오프닝, 생성자 검색, 퍼즐 번호, 날짜")} style={{ width: "100%", height: 36, boxSizing: "border-box", padding: "0 9px", borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.ivoryHi, fontSize: 12 }} />
             {/* 번호 모드 — 입력 중인 번호로 시작하는 퍼즐 추천(Enter: 번호·날짜로 바로 열기) */}
             {searchFocus && numInput && (
               <div style={{ position: "absolute", left: 0, minWidth: "100%", width: "max-content", maxWidth: "min(360px, 86vw)", top: "100%", marginTop: 4, background: T.paper, border: "1px solid #DCCBA8", borderRadius: 9, overflow: "hidden", zIndex: 20, boxShadow: "0 8px 20px -6px rgba(0,0,0,.4)" }}>
@@ -3447,7 +3447,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
               하나의 드롭다운 안에 정렬·빠른 필터·테마 세 구획으로 함께 담는다 — 산만하던 필터 줄
               여러 개를 한 곳으로 모은다. */}
           <div style={{ position: "relative", flexShrink: 0 }}>
-            <button ref={sortBtnRef} onClick={toggleSortMenu} className="press" title={t("정렬·필터")} aria-label={t("정렬·필터 선택")} style={{ width: 36, height: 36, boxSizing: "border-box", borderRadius: 9, background: sortMenuOpen ? T.ebony2 : "rgba(0,0,0,.25)", border: "1px solid " + T.brass, color: T.brassHi, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            <button ref={sortBtnRef} onClick={toggleSortMenu} className="press" title={t("정렬, 필터")} aria-label={t("정렬, 필터 선택")} style={{ width: 36, height: 36, boxSizing: "border-box", borderRadius: 9, background: sortMenuOpen ? T.ebony2 : "rgba(0,0,0,.25)", border: "1px solid " + T.brass, color: T.brassHi, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
               <Filter size={15} />
             </button>
             {sortMenuOpen && sortMenuPos && typeof document !== "undefined" && createPortal(

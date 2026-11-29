@@ -342,7 +342,7 @@ export default async function handler(req, res) {
         res.status(502).json({ error: String(firstError.message || firstError) });
         return;
       }
-      res.status(502).json({ error: "이미지에서 체스판이나 PGN·FEN 텍스트, 기보 용지를 인식하지 못했어요." });
+      res.status(502).json({ error: "이미지에서 체스판이나 PGN, FEN 텍스트, 기보 용지를 인식하지 못했어요." });
       return;
     }
     res.status(200).json({ type: "board", fen_board: finalBoard.fenBoard, confidence: finalBoard.confidence });

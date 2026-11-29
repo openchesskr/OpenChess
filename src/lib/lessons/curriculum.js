@@ -64,7 +64,7 @@ const LESSONS = [
     { kind: "tap", fen: KK, tap: ["d5"], say: t("d5 칸을 눌러 보세요.") },
     { kind: "tap", fen: KK, tap: ["g2"], say: t("이번에는 g2 칸을 눌러 보세요.") },
   ]),
-  L("b_rook", "s1", "piece:R", () => t("룩"), () => t("가로·세로로 곧게"), () => [
+  L("b_rook", "s1", "piece:R", () => t("룩"), () => t("가로, 세로로 곧게"), () => [
     { kind: "read", fen: "4k3/8/8/8/3R4/8/8/4K3 w - - 0 1", marksFrom: "d4", say: t("룩은 가로와 세로로 원하는 만큼 곧게 움직입니다. 다른 기물을 뛰어넘을 수는 없습니다.") },
     { kind: "move", fen: "4k3/8/8/8/3R4/8/8/4K3 w - - 0 1", say: t("룩을 a4로 옮기세요."), line: [{ goal: { uci: ["d4a4"] } }], hint: "d4a4" },
     { kind: "move", fen: "4k3/8/1p6/8/8/8/1R6/4K3 w - - 0 1", say: t("룩으로 흑 폰을 잡으세요. 상대 기물이 있는 칸으로 가면 그 기물을 잡습니다."), line: [{ goal: { uci: ["b2b6"] } }], hint: "b2b6" },
@@ -76,7 +76,7 @@ const LESSONS = [
     { kind: "choice", say: t("밝은 칸의 비숍이 어두운 칸으로 갈 수 있을까요?"), options: [t("갈 수 있다"), t("갈 수 없다")], answer: 1 },
   ]),
   L("b_queen", "s1", "piece:Q", () => t("퀸"), () => t("가장 강한 기물"), () => [
-    { kind: "read", fen: "4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1", marksFrom: "d4", say: t("퀸은 룩과 비숍을 합친 기물입니다. 가로·세로·대각선 어느 쪽으로든 원하는 만큼 움직입니다.") },
+    { kind: "read", fen: "4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1", marksFrom: "d4", say: t("퀸은 룩과 비숍을 합친 기물입니다. 가로, 세로, 대각선 어느 쪽으로든 원하는 만큼 움직입니다.") },
     { kind: "move", fen: "4k3/r7/8/8/8/8/8/Q3K3 w - - 0 1", say: t("퀸으로 흑 룩을 잡으세요."), line: [{ goal: { uci: ["a1a7"] } }], hint: "a1a7" },
     { kind: "move", fen: "4k3/8/8/5b2/8/8/8/1Q2K3 w - - 0 1", say: t("이번에는 대각선으로 흑 비숍을 잡으세요."), line: [{ goal: { uci: ["b1f5"] } }], hint: "b1f5" },
   ]),
@@ -406,7 +406,7 @@ const EXTRA = {
     { kind: "read", fen: "4k3/8/8/8/2BB4/8/8/4K3 w - - 0 1", say: t("두 비숍은 서로 다른 색의 칸을 맡습니다. 함께 있으면 체스판 전체를 덮을 수 있어 강력합니다.") },
   ],
   b_queen: () => [
-    { kind: "move", fen: "4k3/8/8/8/8/8/8/3QK3 w - - 0 1", say: t("퀸으로 흑 킹에게 체크를 거세요. 가로·세로·대각선 중 어느 길이든 좋습니다."), line: [{ goal: { check: true } }], hint: "d1a4" },
+    { kind: "move", fen: "4k3/8/8/8/8/8/8/3QK3 w - - 0 1", say: t("퀸으로 흑 킹에게 체크를 거세요. 가로, 세로, 대각선 중 어느 길이든 좋습니다."), line: [{ goal: { check: true } }], hint: "d1a4" },
     { kind: "choice", say: t("퀸을 잃지 않으려면 어떻게 해야 할까요?"), options: [t("상대 폰이나 기물이 공격하는 칸에 함부로 두지 않는다"), t("항상 상대 진영 깊숙이 둔다"), t("움직이지 않는다")], answer: 0 },
   ],
   b_knight: () => [
@@ -423,7 +423,7 @@ const EXTRA = {
   ],
   r_check: () => [
     { kind: "move", fen: "4k3/4r3/8/8/8/2B5/8/4K3 w - - 0 1", say: t("흑 룩의 체크를 비숍으로 사이를 막아 벗어나세요."), line: [{ goal: { uci: ["c3e5"] } }], hint: "c3e5" },
-    { kind: "read", fen: "4k3/4r3/8/4B3/8/8/8/4K3 b - - 0 1", say: t("사이를 막은 비숍은 이제 킹을 지키는 방패입니다. 체크를 벗어나는 세 가지 방법인 피하기·막기·잡기를 늘 함께 떠올리세요.") },
+    { kind: "read", fen: "4k3/4r3/8/4B3/8/8/8/4K3 b - - 0 1", say: t("사이를 막은 비숍은 이제 킹을 지키는 방패입니다. 체크를 벗어나는 세 가지 방법인 피하기, 막기, 잡기를 늘 함께 떠올리세요.") },
   ],
   r_mate: () => [
     { kind: "move", fen: "k7/7R/8/8/8/8/8/6RK w - - 0 1", say: t("두 룩이 함께하면 쉽게 끝납니다. 한 룩이 7랭크를 막고 있으니 다른 룩으로 체크메이트하세요."), line: [{ goal: { mate: true } }], hint: "g1g8" },
@@ -508,7 +508,7 @@ const EXTRA = {
 Object.assign(EXTRA, {
   t_skewer: ((prev) => () => [...prev(), { kind: "choice", say: t("스큐어와 핀의 차이는?"), options: [t("스큐어는 앞에 더 가치 있는 기물이 있고, 핀은 뒤에 더 가치 있는 기물이 있다"), t("둘은 같은 전술이다"), t("스큐어는 나이트만 할 수 있다")], answer: 0 }])(EXTRA.t_skewer),
   t_discovered: ((prev) => () => [...prev(), { kind: "move", fen: "4k3/8/8/8/4N3/8/8/4RK2 w - - 0 1", say: t("나이트를 움직여 룩의 체크를 여세요. 이것을 디스커버드 체크라고 합니다."), line: [{ goal: { check: true } }], hint: "e4c5" }])(EXTRA.t_discovered),
-  m_smothered: ((prev) => () => [...prev(), { kind: "read", fen: "6rk/5Npp/8/8/8/8/8/6K1 b - - 0 1", say: t("흑 킹은 g8의 룩과 g7·h7의 폰에 막혀 움직일 수 없고, f7의 나이트를 잡을 기물도 없습니다. 나이트의 체크는 사이를 막을 수도 없습니다.") }])(EXTRA.m_smothered),
+  m_smothered: ((prev) => () => [...prev(), { kind: "read", fen: "6rk/5Npp/8/8/8/8/8/6K1 b - - 0 1", say: t("흑 킹은 g8의 룩과 g7, h7의 폰에 막혀 움직일 수 없고, f7의 나이트를 잡을 기물도 없습니다. 나이트의 체크는 사이를 막을 수도 없습니다.") }])(EXTRA.m_smothered),
   e_opposition: ((prev) => () => [...prev(), { kind: "read", fen: "8/8/4k3/8/4K3/8/4P3/8 b - - 0 1", say: t("흑 차례인데 킹끼리 마주 보고 있습니다. 흑 킹이 옆으로 비키면 백 킹이 앞으로 나아가 폰의 길을 엽니다.") }])(EXTRA.e_opposition),
   e_rookmate: ((prev) => () => [...prev(), { kind: "choice", say: t("킹과 룩으로 체크메이트할 때 상대 킹은 어디로 몰아야 할까요?"), options: [t("체스판의 끝 랭크나 끝 파일"), t("체스판 한가운데"), t("내 킹 뒤")], answer: 0 }])(EXTRA.e_rookmate),
   t_double: () => [{ kind: "read", fen: "4k3/8/8/r7/Q7/8/8/4K3 b - - 0 1", say: t("Qa4는 체크이면서 a5의 룩을 동시에 공격합니다. 흑은 체크부터 벗어나야 하므로 룩을 지킬 여유가 없습니다.") }],
@@ -522,7 +522,7 @@ Object.assign(EXTRA, {
   st_outpost: () => [{ kind: "read", fen: "r1bq1rk1/pp3ppp/3p4/2pNp3/4P3/8/PPP2PPP/R2Q1RK1 b - - 0 1", say: t("d5의 나이트는 흑 폰에게 쫓겨나지 않아 오래 자리를 지킵니다. 여러 칸을 공격하며 흑 진영을 압박합니다.") }],
   st_passed: () => [{ kind: "read", fen: "6k1/5ppp/3P4/8/8/8/5PPP/6K1 b - - 0 1", say: t("폰이 앞으로 갈수록 프로모션이 가까워져 상대는 더 많은 힘을 써서 막아야 합니다.") }],
   st_badbishop: () => [
-    { kind: "read", fen: "4k3/8/8/2p1p3/2P1P3/4B3/8/4K3 w - - 0 1", say: t("백 폰은 c4·e4의 밝은 칸에, 비숍은 어두운 칸에 있습니다. 폰이 비숍의 길을 막지 않아 좋은 비숍입니다.") },
+    { kind: "read", fen: "4k3/8/8/2p1p3/2P1P3/4B3/8/4K3 w - - 0 1", say: t("백 폰은 c4, e4의 밝은 칸에, 비숍은 어두운 칸에 있습니다. 폰이 비숍의 길을 막지 않아 좋은 비숍입니다.") },
     { kind: "move", fen: "4k3/8/8/2p1p3/2P1P3/4B3/8/4K3 w - - 0 1", say: t("좋은 비숍으로 흑 폰을 잡으세요."), line: [{ goal: { uci: ["e3c5"] } }], hint: "e3c5" },
   ],
   e_activeking: () => [{ kind: "read", fen: "8/5k2/8/8/8/4K3/8/8 b - - 0 1", say: t("한가운데의 킹은 어느 쪽으로든 빨리 갈 수 있습니다. 엔드게임에서는 킹이 한 칸 먼저 도착하는 것이 승부를 가릅니다.") }],
@@ -575,7 +575,7 @@ LESSONS.push(
     { kind: "choice", say: t("상대의 통과 폰은 어떻게 막는 것이 좋을까요?"), options: [t("폰 바로 앞 칸에 기물을 세워 막는다"), t("그냥 둔다"), t("폰 옆에서 기다린다")], answer: 0 },
   ]),
   L("st_badbishop", "s8", "Scale", () => t("좋은 비숍과 나쁜 비숍"), () => t("폰의 색과 비숍의 색"), () => [
-    { kind: "read", fen: "4k3/8/8/2p1p3/2P1P3/8/4B3/4K3 w - - 0 1", say: t("내 폰이 비숍과 같은 색 칸에 서 있으면 비숍의 길을 막습니다. 이런 비숍을 나쁜 비숍이라고 합니다. 백의 e2 비숍은 c4·e4 폰과 같은 밝은 칸에 있어 앞길이 막혀 있습니다.") },
+    { kind: "read", fen: "4k3/8/8/2p1p3/2P1P3/8/4B3/4K3 w - - 0 1", say: t("내 폰이 비숍과 같은 색 칸에 서 있으면 비숍의 길을 막습니다. 이런 비숍을 나쁜 비숍이라고 합니다. 백의 e2 비숍은 c4, e4 폰과 같은 밝은 칸에 있어 앞길이 막혀 있습니다.") },
     { kind: "choice", say: t("비숍을 좋게 만들려면 폰을 어떤 색 칸에 두는 것이 좋을까요?"), options: [t("비숍과 다른 색 칸"), t("비숍과 같은 색 칸"), t("상관없다")], answer: 0 },
   ]),
 );
@@ -601,13 +601,13 @@ LESSONS.push(
 const EXTRA3 = {
   b_king: [{ kind: "choice", fen: "8/8/8/3K4/8/8/8/4k3 w - - 0 1", say: t("가운데에 있는 킹은 한 번에 몇 칸으로 갈 수 있을까요?"), options: [t("8칸"), t("4칸"), t("2칸")], answer: 0 }],
   r_enpassant: [{ kind: "choice", say: t("앙파상으로 잡은 폰은 어느 칸으로 갈까요?"), options: [t("상대 폰이 지나친 칸"), t("상대 폰이 서 있던 칸"), t("제자리")], answer: 0 }],
-  o_center: [{ kind: "choice", say: t("중앙의 네 칸은?"), options: ["d4 · e4 · d5 · e5", "a1 · h1 · a8 · h8", "c3 · f3 · c6 · f6"], answer: 0 }],
+  o_center: [{ kind: "choice", say: t("중앙의 네 칸은?"), options: ["d4, e4, d5, e5", "a1, h1, a8, h8", "c3, f3, c6, f6"], answer: 0 }],
   o_develop: [{ kind: "choice", say: t("오프닝에서 보통 먼저 전개하는 기물은?"), options: [t("나이트와 비숍"), t("퀸"), t("룩")], answer: 0 }],
   o_trap: [{ kind: "choice", say: t("오프닝에서 f7 칸이 약한 이유는?"), options: [t("처음에는 킹만 지키는 칸이라서"), t("폰이 없는 칸이라서"), t("항상 비어 있어서")], answer: 0 }],
   t_hanging: [{ kind: "choice", say: t("공짜 기물이란?"), options: [t("아무도 지키지 않아 그냥 잡을 수 있는 기물"), t("가치가 가장 높은 기물"), t("상대 킹 옆에 있는 기물")], answer: 0 }],
   t_fork: [{ kind: "move", fen: "4k3/1r6/8/8/4N3/8/8/4K3 w - - 0 1", say: t("나이트로 체크를 걸면서 b7의 룩도 노리세요."),
     line: [{ goal: { uci: ["e4d6"] }, reply: "e8f8" }, { goal: { uci: ["d6b7"] }, say: t("킹이 피했습니다. 이제 룩을 잡으세요.") }], hint: "e4d6" }],
-  t_skewer: [{ kind: "choice", say: t("스큐어에 가장 잘 쓰이는 기물은?"), options: [t("룩·비숍·퀸처럼 멀리 가는 기물"), t("나이트"), t("폰")], answer: 0 }],
+  t_skewer: [{ kind: "choice", say: t("스큐어에 가장 잘 쓰이는 기물은?"), options: [t("룩, 비숍, 퀸처럼 멀리 가는 기물"), t("나이트"), t("폰")], answer: 0 }],
   t_discovered: [{ kind: "choice", say: t("디스커버드 어택에서 움직이는 기물은?"), options: [t("앞을 가리던 기물"), t("뒤에서 공격하는 기물"), t("상대 킹")], answer: 0 }],
   m_backrank: [{ kind: "choice", say: t("백랭크 메이트가 일어나기 쉬운 이유는?"), options: [t("킹 앞의 폰들이 도망칠 칸을 막아서"), t("킹이 중앙에 있어서"), t("퀸이 없어서")], answer: 0 }],
   m_queen: [{ kind: "choice", say: t("퀸으로 체크메이트할 때 내 킹이 하는 일은?"), options: [t("퀸을 지키며 상대 킹의 칸을 빼앗는다"), t("아무것도 하지 않는다"), t("구석에 숨는다")], answer: 0 }],
@@ -700,7 +700,7 @@ LESSONS.push(
   L("m_epaulette", "s10", "Shield", () => t("에폴렛 메이트"), () => t("어깨에 붙은 룩들"), () => [
     { kind: "read", fen: "3rkr2/8/8/8/8/8/8/4Q1K1 w - - 0 1", marks: ["d8", "f8"], say: t("흑 킹 양옆을 자기 룩이 막고 있습니다. 군복의 어깨 장식처럼 보여 에폴렛 메이트라고 부릅니다.") },
     { kind: "move", fen: "3rkr2/8/8/8/8/8/8/4Q1K1 w - - 0 1", say: t("퀸으로 체크메이트하세요."), line: [{ goal: { mate: true } }], hint: "e1e6" },
-    { kind: "read", fen: "3rkr2/8/4Q3/8/8/8/8/6K1 b - - 1 1", say: t("e6의 퀸이 d7·e7·f7을 모두 막고, 양옆 칸은 흑의 룩이 차지하고 있어 킹이 움직일 수 없습니다.") },
+    { kind: "read", fen: "3rkr2/8/4Q3/8/8/8/8/6K1 b - - 1 1", say: t("e6의 퀸이 d7, e7, f7을 모두 막고, 양옆 칸은 흑의 룩이 차지하고 있어 킹이 움직일 수 없습니다.") },
     { kind: "choice", say: t("에폴렛 메이트에서 킹을 막는 것은?"), options: [t("킹 양옆에 있는 자기 기물"), t("상대의 두 룩"), t("체스판 가장자리")], answer: 0 },
   ]),
   L("m_anastasia", "s10", "Flag", () => t("아나스타샤 메이트"), () => t("나이트와 룩의 가장자리 공격"), () => [
@@ -712,7 +712,7 @@ LESSONS.push(
   L("m_h7", "s10", "Target", () => t("h7 메이트"), () => t("퀸과 비숍의 협력"), () => [
     { kind: "read", fen: "5rk1/5pp1/8/7Q/8/3B4/8/6K1 w - - 0 1", marks: ["h7"], say: t("d3 비숍이 대각선으로 h7을 지키고 있습니다. 흑의 h폰이 사라져 h7이 비어 있습니다.") },
     { kind: "move", fen: "5rk1/5pp1/8/7Q/8/3B4/8/6K1 w - - 0 1", say: t("퀸으로 h7에서 체크메이트하세요."), line: [{ goal: { mate: true } }], hint: "h5h7" },
-    { kind: "read", fen: "5rk1/5ppQ/8/8/8/3B4/8/6K1 b - - 1 1", say: t("퀸은 비숍이 지켜 잡을 수 없고, f8은 흑의 룩이, f7·g7은 흑의 폰이 막습니다.") },
+    { kind: "read", fen: "5rk1/5ppQ/8/8/8/3B4/8/6K1 b - - 1 1", say: t("퀸은 비숍이 지켜 잡을 수 없고, f8은 흑의 룩이, f7, g7은 흑의 폰이 막습니다.") },
     { kind: "choice", say: t("이 패턴을 막으려면 흑은 무엇을 지켜야 할까요?"), options: [t("h7 칸"), t("a7 칸"), t("e5 칸")], answer: 0 },
   ]),
   L("m_corridor", "s10", "ArrowRightLeft", () => t("복도 메이트"), () => t("한 줄에 갇힌 킹"), () => [

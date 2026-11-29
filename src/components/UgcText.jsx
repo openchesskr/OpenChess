@@ -39,7 +39,7 @@ export default function UgcText({ text, kind, render, inline = false }) {
   const toggle = inline
     ? <span role="button" tabIndex={0} className="press" title={label} aria-label={label} onClick={flip} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") flip(e); }} style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle", marginRight: 4, cursor: "pointer", color: orig ? T.inkSoft : T.brass }}><Languages size={12} /></span>
     : <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 4, fontSize: 10.5, color: T.inkSoft }}>
-      <Languages size={11} style={{ color: T.brass, flexShrink: 0 }} /><span>{orig ? t("원문") : t("번역됨")}</span><span aria-hidden="true">·</span>
+      <Languages size={11} style={{ color: T.brass, flexShrink: 0 }} /><span>{orig ? t("원문") : t("번역됨")}</span><span aria-hidden="true">, </span>
       <button type="button" className="press" onClick={() => setOrig((v) => !v)} style={{ padding: 0, border: "none", background: "none", cursor: "pointer", color: T.brass, fontWeight: 800, fontSize: 10.5, fontFamily: "inherit" }}>{label}</button>
     </div>;
   return <>{render(shown, inline ? toggle : null)}{inline ? null : toggle}</>;

@@ -244,7 +244,7 @@ function LegacyPane({ engine, onPublish, onDone, chesscom, chesscomUsername, myU
           {!ready && !res && <div style={{ fontSize: 11.5, color: T.inkSoft }}>{t("엔진 준비 중...")}</div>}
           {busy && !res && <div style={{ fontSize: 11.5, color: T.inkSoft }}>{t("기보를 채점하는 중...")}</div>}
           {aErr && <div style={{ fontSize: 11.5, color: T.blunder }}>{aErr}</div>}
-          {res && !cands.length && <div style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6 }}>{t("이 기보에는 최선·유일·탁월한 수가 없음")}</div>}
+          {res && !cands.length && <div style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6 }}>{t("이 기보에는 최선, 유일, 탁월한 수가 없음")}</div>}
           {res && cands.length > 0 && (
             <div className="flex flex-wrap" style={{ gap: 6 }}>
               {cands.map((m) => { const on = pick && pick.ply === m.ply; const c = QCOLOR[m.kind]; return (
@@ -348,7 +348,7 @@ function GamePane({ onPublish, onDone, chesscom, chesscomUsername, myUid, myUser
             <Row label={t("보드 방향")}>{[["w", t("백 쪽에서")], ["b", t("흑 쪽에서")]].map(([k, lb]) => <button key={k} type="button" onClick={() => setSide(k)} className="press" style={pill(side === k)}>{lb}</button>)}</Row>
           </div>
           {banned && <div role="alert" style={{ fontSize: 11.5, color: T.blunder, marginBottom: 8 }}>{t("사용할 수 없는 단어가 포함됨")}</div>}
-          <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 8, textAlign: "center" }}>{tx("{0}수 · 마지막 수 미리보기", Math.ceil(sans.length / 2))}</div>
+          <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 8, textAlign: "center" }}>{tx("{0}수, 마지막 수 미리보기", Math.ceil(sans.length / 2))}</div>
           <PostPreview entry={entry} kind="game" />
           <PublishBar msg={msg} onPublish={publish} label={t("대국 게시")} disabled={banned} />
         </div>

@@ -141,7 +141,7 @@ function BoardStage({ game, live }) {
       {!w && <div style={{ width: "100%", aspectRatio: "1 / 1" }} />}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 7, fontFamily: MONO, fontSize: 10.5, fontWeight: 800, letterSpacing: ".12em", color: K.soft }}>
         <span>{demo ? "DEMO" : "PLY"} {String(ply).padStart(2, "0")}/{String(sans.length).padStart(2, "0")}</span>
-        <span style={{ color: K.brassHi }}>{ply > 0 ? sans[ply - 1] : "—"}</span>
+        <span style={{ color: K.brassHi }}>{ply > 0 ? sans[ply - 1] : "-"}</span>
       </div>
     </div>
   );
@@ -251,7 +251,7 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
                       <StateNode state={st} />
                       <div style={{ position: "relative", minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 12.5, fontWeight: 800, color: g ? K.ivoryHi : K.soft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g ? "vs " + oppOf(g) : t("다음 대국을 기다리는 중")}</div>
-                        <div style={{ fontFamily: MONO, fontSize: 10, fontWeight: 700, color: K.soft, letterSpacing: ".06em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g ? "#" + String(i + 1).padStart(2, "0") + " · " + t("{0}수", Math.ceil(g.sans.length / 2)) + (g.opening ? " · " + g.opening : "") : "#" + String(i + 1).padStart(2, "0") + " · ---"}</div>
+                        <div style={{ fontFamily: MONO, fontSize: 10, fontWeight: 700, color: K.soft, letterSpacing: ".06em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g ? "#" + String(i + 1).padStart(2, "0") + ", " + t("{0}수", Math.ceil(g.sans.length / 2)) + (g.opening ? ", " + g.opening : "") : "#" + String(i + 1).padStart(2, "0") + ", ---"}</div>
                       </div>
                       <span style={{ position: "relative", fontFamily: MONO, fontSize: 10.5, fontWeight: 900, letterSpacing: ".06em", color: st === "active" ? "#5FE0D2" : st === "done" ? K.brassHi : st === "fail" ? "#FF8A7A" : K.soft, whiteSpace: "nowrap" }}>{st === "active" ? Math.round(activePct * 100) + "%" : label}</span>
                     </motion.div>

@@ -224,7 +224,7 @@ export function RatingHistoryChart({ games, timeFilter, stillFetching }) {
     body = (
       <>
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-          <span style={{ fontSize: 10.5, fontFamily: SITE_FONT, color: T.inkSoft }}>{tx("{0}판{1}", realCount, flatFallback && <span style={{ color: T.inkSoft, fontWeight: 700 }}>{" "}{t("· 최근 레이팅 유지")}</span>)}</span>
+          <span style={{ fontSize: 10.5, fontFamily: SITE_FONT, color: T.inkSoft }}>{tx("{0}판{1}", realCount, flatFallback && <span style={{ color: T.inkSoft, fontWeight: 700 }}>{" "}{t(", 최근 레이팅 유지")}</span>)}</span>
           <span style={{ fontSize: 11, fontFamily: SITE_FONT, color: T.ink, fontWeight: 800 }}>{first} → {last} {!flatFallback && <span style={{ color: rising ? T.best : last < first ? T.blunder : T.inkSoft }}>{rising ? "▲" : last < first ? "▼" : ""}</span>}</span>
         </div>
         <div ref={wrapRef} className="no-pan" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}

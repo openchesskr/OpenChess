@@ -46,7 +46,7 @@ function WebResultCard({ r }) {
           <span className="oc-serp-title" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: "#2E6FB0" }}>{r.title}</span>
           {(r.date || r.snippet) && (
             <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", marginTop: 4, fontSize: 12, lineHeight: 1.5, color: T.inkSoft }}>
-              {r.date && <span style={{ color: "#8A7860" }}>{fmtDateOnly(r.date, { year: "numeric", month: "short", day: "numeric" })}{r.snippet ? " · " : ""}</span>}{r.snippet}
+              {r.date && <span style={{ color: "#8A7860" }}>{fmtDateOnly(r.date, { year: "numeric", month: "short", day: "numeric" })}{r.snippet ? ", " : ""}</span>}{r.snippet}
             </span>
           )}
         </span>

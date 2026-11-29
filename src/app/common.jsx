@@ -175,7 +175,7 @@ export function useRealtimeTable(table, filter, onEvent, enabled, fallbackMs) {
 export { SNAP };
 /* 편집 오버레이 — 주요분기·마스코트·집중분석 상세 */
 const OVERLAY = {
-  "": { mascot: t("백의 첫 수. e4는 개방적·공격적, d4는 전략적·폐쇄적") },
+  "": { mascot: t("백의 첫 수. e4는 개방적, 공격적, d4는 전략적, 폐쇄적") },
   "e4 e5 Nf3 Nc6 Bc4": {
     majorBranch: true,
     branchNote: t("이탈리안 게임의 갈림길. 흑 …Bc5(지우코 피아노, 조용한 전략전) 또는 …Nf6(투 나이츠, 날카로운 전술전). 채택률 비슷"),
@@ -741,7 +741,7 @@ const BRANCH = {
   "e4 e5 Nf3 Nc6 Bc4": t("이탈리안의 성격: 3...Bc5(지우코 피아노, 전략전) vs 3...Nf6(투 나이츠, 전술전)"),
   "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5": t("프라이드 리버: f7 위협에 4...d5만 사실상 유일한 정수"),
   "e4 e5 Nf3 Nc6 Bb5": t("루이 로페즈 핵심: 3...a6(모펀 메인) vs 3...Nf6(베를린 디펜스)"),
-  "e4 c5": t("안티-시칠리안: 2.Nf3(오픈 시칠리안) vs 2.Nc3 / c3 / Bc4(폐쇄·알라핀 등)"),
+  "e4 c5": t("안티-시칠리안: 2.Nf3(오픈 시칠리안) vs 2.Nc3 / c3 / Bc4(폐쇄, 알라핀 등)"),
   "e4 c5 Nf3": t("오픈 시칠리안: 2...d6(나이도르프/드래곤), Nc6(스벤니/클래식), e6(타이마노프/카안)"),
   "e4 e6 d4 d5": t("프렌치 구조: 3.Nc3, Nd2(타라쉬), e5(어드밴스), exd5(익스체인지)로 폰 구조가 갈림"),
   "e4 c6 d4 d5": t("카로칸 구조: 3.Nc3/Nd2(클래시컬), e5(어드밴스), exd5(익스체인지), f3(핀란드)"),
@@ -5756,7 +5756,7 @@ function titleCondText(def) {
     case "solved": return pre + t("퍼즐 {0}개 해결", n);
     case "dailyBest": return pre + t("일일 퍼즐 {0}일 연속 해결", n);
     case "unlocked": return pre + t("오프닝 도감 {0}개 해금", n);
-    case "community": return pre + t("퍼즐 좋아요·리포스트 {0}회", n);
+    case "community": return pre + t("퍼즐 좋아요, 리포스트 {0}회", n);
     case "friends": return pre + t("친구 {0}명", n);
     case "coins": return pre + t("OC 코인 {0}개 보유", n);
     case "tierIndex": return t("{0} 티어 달성", TIERS[def.min] ? TIERS[def.min].label : "");
@@ -5975,11 +5975,11 @@ export function titleNameText(def) {
   return [t("초급"), t("중급"), t("상급"), t("마스터"), t("그랜드마스터")][def.tier - 1];
 }
 // 업적 4분류 이름 — key: opening | activity | game | rare
-const TITLE_CATEGORY_SRC = { opening: "오프닝 숙련", activity: "활동", game: "대국·레이팅", rare: "히든 칭호" };
+const TITLE_CATEGORY_SRC = { opening: "오프닝 숙련", activity: "활동", game: "대국, 레이팅", rare: "히든 칭호" };
 export const titleCategoryText = (key) => {
   const src = TITLE_CATEGORY_SRC[key] || key;
   if (lang === "ko") return KO_TITLE_CATEGORY[src] || src;
-  return { opening: t("오프닝 숙련"), activity: t("활동"), game: t("대국·레이팅"), rare: t("히든 칭호") }[key] || src;
+  return { opening: t("오프닝 숙련"), activity: t("활동"), game: t("대국, 레이팅"), rare: t("히든 칭호") }[key] || src;
 };
 // 단계별 윤곽 모양: 1단계는 네 모서리를 살짝 깎은 판, 2단계는 두 모서리, 3~5단계는 네 모서리를 크게 깎은 모양. 4·5단계는 같은 모양에 바깥 장식(모서리 쇠장식·옆 끝 마름모·왕관)을 더한다.
 const TITLE_BORDER_W = [1, 1.5, 2, 2.5, 3];
@@ -6260,7 +6260,7 @@ export function ShareLinkBlock({ url, title, text }) {
       {canNativeShare ? (
         <>
           <button onClick={doShare} className="press" style={{ ...SHARE_BTN_PRIMARY, width: "100%" }}><Share2 size={14} />{status === "shared" ? t("공유됨") : t("공유하기")}</button>
-          <div style={{ fontSize: 10.5, color: T.inkSoft, textAlign: "center", marginTop: 6 }}>{t("카카오톡·인스타그램 등 설치된 앱으로 전송")}</div>
+          <div style={{ fontSize: 10.5, color: T.inkSoft, textAlign: "center", marginTop: 6 }}>{t("카카오톡, 인스타그램 등 설치된 앱으로 전송")}</div>
         </>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
@@ -6797,7 +6797,7 @@ export function postTypeInfo(kind) { return kind === "game" ? GAME_POST_TYPE : L
 // 대국 게시물 제목 — "백 이름 vs 흑 이름 · 결과"(이름이 비면 백·흑).
 export function gamePostTitle(entry) {
   const m = (entry && entry.meta) || {};
-  return (m.white || t("백")) + " vs " + (m.black || t("흑")) + (m.result && m.result !== "*" ? " · " + m.result : "");
+  return (m.white || t("백")) + " vs " + (m.black || t("흑")) + (m.result && m.result !== "*" ? ", " + m.result : "");
 }
 // 유산 블록 공통 스타일 — 채워진 칸(LegacyStoneTile)과 빈 칸(LegacyEmptySlot)이 완전히 같은 크기·
 // 재질(어보니+브래스)을 쓰도록 버튼 자체의 스타일을 하나로 공유한다(사용자 요청: 추가 전후로 블록

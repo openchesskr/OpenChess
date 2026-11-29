@@ -117,7 +117,7 @@ for (const t of search.t) if (!ids.has(t)) fails.push("검색 색인의 대회�
 // ⑥ 연결·용량
 {
   const dm = readFileSync(url("src/app/dexMasters.jsx"), "utf8");
-  for (const [re, m] of [[/import EditionView from "..\/components\/tournamentView.jsx"/, "회차 화면 연결"], [/import MasterProfile from "..\/components\/masterProfile.jsx"/, "마스터 프로필 연결"], [/hasTournamentData\(n\.tourId\)/, "연도 블록 → 회차 화면"], [/tournamentsOfPlayerQuery/, "선수 이름 검색"], [/aria-label=\{t\("대회·개최지·마스터 이름 검색"\)\}/, "대회 검색 입력"]]) if (!re.test(dm)) fails.push("dexMasters.jsx: " + m + "이(가) 없음");
+  for (const [re, m] of [[/import EditionView from "..\/components\/tournamentView.jsx"/, "회차 화면 연결"], [/import MasterProfile from "..\/components\/masterProfile.jsx"/, "마스터 프로필 연결"], [/hasTournamentData\(n\.tourId\)/, "연도 블록 → 회차 화면"], [/tournamentsOfPlayerQuery/, "선수 이름 검색"], [/aria-label=\{t\("대회, 개최지, 마스터 이름 검색"\)\}/, "대회 검색 입력"]]) if (!re.test(dm)) fails.push("dexMasters.jsx: " + m + "이(가) 없음");
   const sizeOf = (p) => statSync(url(p)).size, dirSize = files.reduce((a, f) => a + statSync(new URL(f, dir)).size, 0);
   const LIM = { dir: 20 * 1048576, prof: 1048576, idx: 2 * 1048576, search: 600 * 1024 };
   if (dirSize > LIM.dir) fails.push("대회 데이터 용량 " + (dirSize / 1048576).toFixed(1) + "MB > 상한 20MB — 배포 저장 용량 규칙(README)");
@@ -154,7 +154,7 @@ for (const t of search.t) if (!ids.has(t)) fails.push("검색 색인의 대회�
   if (!(near >= 0 && far > near && far <= INTRO_DRAW_S) || introDelay(R * 1.2, R) !== null) fails.push("시작 연출 지연: 가까울수록 먼저, 화면 밖은 건너뜀");
   if (introEase(0) !== 0 || introEase(1) !== 1 || !(introEase(0.25) < 0.25)) fails.push("시작 연출 확대 곡선");
   const dm = readFileSync(url("src/app/dexMasters.jsx"), "utf8"), dx = readFileSync(url("src/app/dex.jsx"), "utf8");
-  for (const [re, m] of [[/from "\.\.\/lib\/treeIntro\.js"/, "마스터 트리 시작 연출"], [/matchSig/, "검색 결과 목록이 바뀔 때만 화면 이동(연도 블록을 펼칠 때 되돌아가지 않게)"], [/setDropOpen/, "검색 결과 드롭다운"], [/t\("일치하는 마스터·대회 없음"\)/, "검색 결과 없음 안내"]]) if (!re.test(dm)) fails.push("dexMasters.jsx에 " + m + " 연결이 없음");
+  for (const [re, m] of [[/from "\.\.\/lib\/treeIntro\.js"/, "마스터 트리 시작 연출"], [/matchSig/, "검색 결과 목록이 바뀔 때만 화면 이동(연도 블록을 펼칠 때 되돌아가지 않게)"], [/setDropOpen/, "검색 결과 드롭다운"], [/t\("일치하는 마스터, 대회 없음"\)/, "검색 결과 없음 안내"]]) if (!re.test(dm)) fails.push("dexMasters.jsx에 " + m + " 연결이 없음");
   if (!/from "\.\.\/lib\/treeIntro\.js"/.test(dx) || !/introProp/.test(dx)) fails.push("dex.jsx(오프닝 트리)에 시작 연출 연결이 없음");
 }
 

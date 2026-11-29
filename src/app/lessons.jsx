@@ -769,7 +769,7 @@ export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext,
           <span aria-hidden="true" style={{ position: "absolute", left: "50%", top: "50%", width: 200, height: 200, marginLeft: -100, marginTop: -100, borderRadius: "50%", background: "repeating-conic-gradient(" + alpha(th.hi, 0.22) + " 0 6deg, transparent 6deg 30deg)", WebkitMaskImage: "radial-gradient(circle, transparent 36%, #000 37%, transparent 70%)", maskImage: "radial-gradient(circle, transparent 36%, #000 37%, transparent 70%)" }} />
           <GradeBadge stage={stage} size={112} glow />
         </motion.div>
-        <div style={{ fontSize: 12.5, fontWeight: 800, color: th.hi }}>{t("{0}단계", stageNo(stage.id))} · {stage.title()}</div>
+        <div style={{ fontSize: 12.5, fontWeight: 800, color: th.hi }}>{t("{0}단계", stageNo(stage.id))}, {stage.title()}</div>
         <div style={{ marginTop: 4, fontSize: 28, fontWeight: 900, letterSpacing: "-.03em", color: "#FFF6E2" }}>{lesson.title()}</div>
         <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 7, padding: "7px 14px", borderRadius: 999, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.1)", fontSize: 14, fontWeight: 800, color: "#FFF6E2" }}>
           {wasDone ? t("복습 완료") : coins && !lesson.branchOf && !wasLessonDoneBefore(lessonState, lesson.id) ? <><CoinIcon size={17} />{t("레슨 완료, 코인 {0}개", LESSON_REWARD)}</> : t("레슨 완료")}
@@ -837,7 +837,7 @@ export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext,
           <button type="button" onClick={onClose} aria-label={t("닫기")} className="press" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.06)", color: "#FFF6E2", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><X size={20} /></button>
           <GradeBadge stage={stage} size={32} />
           <div style={{ minWidth: 0, flexShrink: 1 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: th.hi, whiteSpace: "nowrap" }}>{t("{0}단계", stageNo(stage.id))} · {stage.title()}</div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: th.hi, whiteSpace: "nowrap" }}>{t("{0}단계", stageNo(stage.id))}, {stage.title()}</div>
             <div style={{ fontSize: 16, fontWeight: 900, letterSpacing: "-.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{lesson.title()}</div>
           </div>
           <div aria-hidden="true" style={{ flex: 1, minWidth: 60, height: 10, marginLeft: 8, borderRadius: 6, background: "rgba(255,255,255,.1)", overflow: "hidden", boxShadow: "inset 0 1px 2px rgba(0,0,0,.4)" }}>

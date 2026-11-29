@@ -351,7 +351,7 @@ export function LegacyPost({ post, actions: A, onOpenProfile, isOwn }) {
         <button type="button" onClick={open} aria-label={t("공유하기")} className="press" style={actBtn}><Send size={22} color={INK} /></button>
         <span style={{ flex: 1 }} />
       </>}>
-      <Caption name={name}><span style={{ fontFamily: LEGACY_FONT, fontWeight: 900 }}>{isGame ? gamePostTitle(entry) : legacyMoveLabel(entry)}</span>{entry.opening ? " · " + entry.opening : ""}</Caption>
+      <Caption name={name}><span style={{ fontFamily: LEGACY_FONT, fontWeight: 900 }}>{isGame ? gamePostTitle(entry) : legacyMoveLabel(entry)}</span>{entry.opening ? ", " + entry.opening : ""}</Caption>
     </PostShell>
   );
 }

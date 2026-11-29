@@ -37,7 +37,7 @@ function GameRow({ ed, gi, onOpenGame, onOpenGameAnalyze, showRound = true }) {
         {showRound && g[0] ? <span style={{ color: T.brass, fontWeight: 800, marginRight: 6 }}>R{g[0]}{g[1] ? "." + g[1] : ""}</span> : null}
         {label(g[2])} <b style={{ margin: "0 3px" }}>{RES_TXT[g[4]]}</b> {label(g[3])}
         {g[6] ? <span style={{ color: T.inkSoft, marginLeft: 6, fontSize: 10.5 }}>{g[6]}</span> : null}
-        {st ? <span style={{ color: T.inkSoft, marginLeft: 6, fontSize: 10.5 }}>· {st}</span> : null}
+        {st ? <span style={{ color: T.inkSoft, marginLeft: 6, fontSize: 10.5 }}>, {st}</span> : null}
       </div>
       <GameViewButton onClick={() => onOpenGame && onOpenGame(sans())} disabled={!has} />
       <BestMoveJumpButton onClick={() => onOpenGameAnalyze && onOpenGameAnalyze({ sans: sans(), white: { username: nm(ed, g[2]), rating: ed.pl[g[2]][1] || null }, black: { username: nm(ed, g[3]), rating: ed.pl[g[3]][1] || null } })} disabled={!has} />
@@ -68,7 +68,7 @@ function Crosstable({ ed, ct, onPick, onPlayer, sel }) {
               return <td key={b} style={{ ...td, padding: 0, background: on ? "rgba(34,211,240,.25)" : undefined }}>
                 {c.length ? (() => { const pt = pairTotal(c); return <button onClick={() => onPick(a, b)} className="press" title={c.map((x) => x.t).join(", ")} style={{ width: "100%", minWidth: 34, padding: pt.n > 1 ? "3px 3px" : "7px 3px", border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 800, lineHeight: 1.1, fontFamily: SITE_FONT, background: CELL[pt.kind].bg, color: CELL[pt.kind].fg }}>
                   {fmtScore(pt.tot * 2)}{pt.n > 1 && <div style={{ fontSize: 9, fontWeight: 700, opacity: 0.75, marginTop: 1, whiteSpace: "nowrap" }}>{c.map((x) => x.t).join(", ")}</div>}
-                </button>; })() : <span style={{ color: "#C9B58C" }}>·</span>}
+                </button>; })() : <span style={{ color: "#C9B58C" }}>, </span>}
               </td>;
             })}
             <td style={{ ...td, fontWeight: 900 }}>{fmtScore(r.score2)}</td>
@@ -110,7 +110,7 @@ function Bracket({ ed, onMatch, sel }) {
       <div style={{ display: "flex", gap: 14, minWidth: "max-content", alignItems: "flex-start" }}>
         {br.map((rd, k) => {
           const real = rd.matches.filter((m) => !m.bronze).length, key = roundKey(real);
-          const title = k === total - 1 && rd.matches.some((m) => m.bronze) ? t("결승·3위전") : key === "round" ? t("{0}라운드", rd.r) : ROUND_LABEL()[key];
+          const title = k === total - 1 && rd.matches.some((m) => m.bronze) ? t("결승, 3위전") : key === "round" ? t("{0}라운드", rd.r) : ROUND_LABEL()[key];
           return (
             <div key={rd.r} style={{ width: 190, flexShrink: 0 }}>
               <div style={{ fontSize: 11, fontWeight: 900, color: T.brass, marginBottom: 6 }}>{title} <span style={{ color: T.inkSoft, fontWeight: 700 }}>({rd.matches.length})</span></div>

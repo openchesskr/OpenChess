@@ -458,7 +458,7 @@ function MatchmakingScreen({ active, variant, opponent, timeControlLabel, onCanc
           </span>
           <span style={{ minWidth: 0, flex: 1 }}>
             {/* (v0.8.1) 영어는 같은 말 되풀이를 피해 금색 "MATCHMAKING" + 흰 영문 모드 이름(modeHeading) */}
-            <span style={{ display: "block", fontSize: 9.5, fontWeight: 900, letterSpacing: ".22em", color: accent, textTransform: "uppercase" }}>{lang === "en" ? t("매칭") : (MODE_TAGS[mode] || "") + " · " + t("매칭")}</span>
+            <span style={{ display: "block", fontSize: 9.5, fontWeight: 900, letterSpacing: ".22em", color: accent, textTransform: "uppercase" }}>{lang === "en" ? t("매칭") : (MODE_TAGS[mode] || "") + ", " + t("매칭")}</span>
             <span style={{ display: "block", fontSize: 19, fontWeight: 900, letterSpacing: "-.02em", color: T.ivoryHi, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{modeHeading(mode, modeName || t("일반 대국")).title}</span>
           </span>
           {timeControlLabel && <span style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 999, background: "rgba(236,203,134,.14)", border: "1px solid rgba(236,203,134,.35)", color: T.brassHi, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}><Clock size={12} />{timeControlLabel}</span>}
@@ -2381,7 +2381,7 @@ function MinigameStatsBar({ myUid, game, row, onOpenRanking }) {
           {isChessRatingGame(game) ? cell(t("최고 레이팅"), row ? row.peak_rating : 1200) : cell(t("혼자 최고"), best == null ? "-" : minigameBestLabel(game, best))}
         </div>
       ) : (
-        <div style={{ fontSize: 11.5, color: "rgba(90,58,34,.72)", lineHeight: 1.55 }}>{t("로그인하면 전적·레이팅·기록이 랭킹에 반영")}</div>
+        <div style={{ fontSize: 11.5, color: "rgba(90,58,34,.72)", lineHeight: 1.55 }}>{t("로그인하면 전적, 레이팅, 기록이 랭킹에 반영")}</div>
       )}
     </div>
   );
@@ -2908,7 +2908,7 @@ function CoordSoloBoard({ onExit, onStatusChange, onRematch, level = COORD_SOLO_
       <CoordTargetLabel targetSq={started ? target : null} roundIdx={n} />
       <div className="flex items-center justify-center" style={{ gap: 6, fontSize: 11.5, color: "rgba(90,58,34,.65)", flexShrink: 0 }}>
         <span style={{ fontWeight: 800, color: level.ink }}>{tx("난이도 {0}", level.label)}</span><CoordMultChip level={level} size={10.5} />
-        <span>· {loadMinigameBest("coord") == null ? t("첫 기록 도전") : t("최고 기록 {0}점", loadMinigameBest("coord"))}</span>
+        <span>, {loadMinigameBest("coord") == null ? t("첫 기록 도전") : t("최고 기록 {0}점", loadMinigameBest("coord"))}</span>
       </div>
     </div>
   );
@@ -2982,7 +2982,7 @@ function KnightRaceGame({ myUid, onExit, onOpenProfile, initialGame }) {
     <MinigameHub title={t("나이트 레이스")} gameType={KNIGHT_GAME_TYPE} myUid={myUid} onExit={onExit} onOpenProfile={onOpenProfile} initialGame={initialGame} forfeitRpc="knight_forfeit"
       rules={<>
         <div>{tx("나이트로 목표 칸(★)에 도달합니다. {0}로 도착한 쪽이 라운드를 이기고, 같으면 {1} 도착한 쪽이 이깁니다. 둘 다 못 가면 {2}, 거리도 같으면 {3}이 이깁니다. 제한시간은 10초에서 라운드마다 2.5초씩 늘어나며 7전 4선승입니다", <b style={{ color: T.ink }}>{t("더 적은 수")}</b>, <b style={{ color: T.ink }}>{t("더 빨리")}</b>, <b style={{ color: T.ink }}>{t("목표에 더 가까운 쪽")}</b>, <b style={{ color: T.ink }}>{t("시간을 덜 쓴 쪽")}</b>)}</div>
-        <div>{tx("1·2라운드에는 방해 기물이 없습니다. {0}, 라운드마다 늘어납니다. 상대 기물 칸에 도달하면 그 기물을 잡습니다. 상대가 지배하는 칸에 들어가면 내 나이트가 잡혀 라운드가 끝납니다. 공격선은 실제 체스처럼 다른 기물에 막힙니다", <b style={{ color: T.ink }}>{t("3라운드부터 상대 기물이 등장하고")}</b>)}</div>
+        <div>{tx("1, 2라운드에는 방해 기물이 없습니다. {0}, 라운드마다 늘어납니다. 상대 기물 칸에 도달하면 그 기물을 잡습니다. 상대가 지배하는 칸에 들어가면 내 나이트가 잡혀 라운드가 끝납니다. 공격선은 실제 체스처럼 다른 기물에 막힙니다", <b style={{ color: T.ink }}>{t("3라운드부터 상대 기물이 등장하고")}</b>)}</div>
         <div>{tx("{0}. 가장 어려운 라운드입니다", <b style={{ color: T.ink }}>{t("7라운드에는 상대 퀸이 등장합니다")}</b>)}</div>
         <div>{tx("{0}. 잡힌 쪽은 라운드가 끝납니다", <b style={{ color: T.ink }}>{t("상대 나이트 칸으로 이동하면 상대 나이트를 잡습니다")}</b>)}</div>
         <div>{tx("혼자 플레이는 7라운드를 모두 풀어 {0}으로 기록에 도전합니다", <b style={{ color: T.ink }}>{t("도달 횟수와 시간")}</b>)}</div>
@@ -4026,7 +4026,7 @@ function RushRound({ level, startAt, timeLimitMs, opp, result, roundKey, onDone,
   return (
     <div className="mg-play" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       <MgInfoStrip sec={Math.ceil(left / 1000)} low={left < timeLimitMs * 0.25}>
-        <span>{tx("{0}, 내 수 {1}", <b style={{ color: diff.color }}>{diff.label}</b>, <b style={{ color: T.brassHi }}>{p.moves}</b>)} ·</span>
+        <span>{tx("{0}, 내 수 {1}", <b style={{ color: diff.color }}>{diff.label}</b>, <b style={{ color: T.brassHi }}>{p.moves}</b>)}</span>
         {/* (v0.5.7) 상대 진행 — 상대 프로필 사진을 우상단에 단 파란 알약, 상대가 수를 둘 때마다 한 번 톡 튄다. */}
         <motion.span key={"om" + (opp.moves || 0) + (opp.done ? "d" : "")} initial={{ scale: 1.14 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}
           style={{ position: "relative", display: "inline-flex", alignItems: "center", padding: oppInfo ? "2px 20px 2px 8px" : "2px 8px", borderRadius: 999, background: "rgba(111,168,220,.2)", border: "1px solid rgba(111,168,220,.7)", color: "#CFE6FA" }}>
@@ -4688,7 +4688,7 @@ function attackResultProps(myList, oppList, myRating, oppRating) {
     rounds: myList.filter((e) => e.ok != null).slice(0, 40).map((e) => ({ result: e.ok ? "me" : "opp", label: t("{0}수", (attackGradeInfo(e.g).mate + (e.g === "C" ? "+" : ""))) })),
     stats: [
       { label: t("성공 / 시도"), value: me.total + " / " + me.tries },
-      { label: t("1·2수 메이트 성공"), value: me.S + me.A },
+      { label: t("1, 2수 메이트 성공"), value: me.S + me.A },
       { label: t("3수+ 메이트 성공"), value: me.B + me.C },
     ],
     note: d.reason,
@@ -4913,7 +4913,7 @@ function AttackDevPanel({ pool, onChanged }) {
           <div style={{ display: "flex", gap: 6 }}>
             {[1, 2, 3, 4].map((n) => <button key={n} disabled={busy} onClick={() => addLichess(n)} className="press" style={{ flex: 1, padding: "7px 0", borderRadius: 8, border: "1px solid " + attackGradeInfo(attackGradeOfMate(n)).color, background: "rgba(255,255,255,.55)", color: T.ink, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>{tx("{0}수 메이트", n)}</button>)}
           </div>
-          <div style={{ fontSize: 11, color: "rgba(90,58,34,.80)", marginTop: 4 }}>{t("FEN 직접 추가 (정답 수순: UCI 또는 SAN, 공백 구분, 공격·수비 번갈아, 메이트 수로 끝)")}</div>
+          <div style={{ fontSize: 11, color: "rgba(90,58,34,.80)", marginTop: 4 }}>{t("FEN 직접 추가 (정답 수순: UCI 또는 SAN, 공백 구분, 공격, 수비 번갈아, 메이트 수로 끝)")}</div>
           <input value={fen} onChange={(e) => setFen(e.target.value)} placeholder="FEN" style={inp} />
           <input value={line} onChange={(e) => setLine(e.target.value)} placeholder={t("예: Qh7+ Kf8 Qh8#")} style={inp} />
           <button disabled={busy || !fen.trim() || !line.trim()} onClick={addManual} className="press" style={{ padding: "8px 0", borderRadius: 8, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>{t("검증 후 추가")}</button>

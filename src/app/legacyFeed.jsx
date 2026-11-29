@@ -178,7 +178,7 @@ export default function LegacyFeed({ legacies, ownerUid, ownerName, viewerUid, i
         </div>
       )}
       {!list.length ? (
-        <p style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6, margin: 0 }}>{tab === "reposts" ? t("다른 사람의 유산 게시물을 리포스트하면 여기에 모임") : t("소셜 탭의 + 새 게시물이나 대국 리뷰의 유산으로 남기기로 올린 유산·대국이 게시물로 쌓임")}</p>
+        <p style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6, margin: 0 }}>{tab === "reposts" ? t("다른 사람의 유산 게시물을 리포스트하면 여기에 모임") : t("소셜 탭의 + 새 게시물이나 대국 리뷰의 유산으로 남기기로 올린 유산, 대국이 게시물로 쌓임")}</p>
       ) : (
         <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, WebkitOverflowScrolling: "touch" }}>
           {list.slice(0, shown).map((p, i) => tab === "reposts" ? (
@@ -251,7 +251,7 @@ export function LegacyPostPage({ mid, id, viewerUid, onClose, onOpenProfile }) {
                 <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,.4)", border: "1px solid " + GOLD }}>{postBadge(st.kind, 22)}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 800, color: "#F3E7C9" }}>{info ? info.label : ""}</div>
-                  <button onClick={() => onOpenProfile && onOpenProfile(mid)} className="press" style={{ border: "none", background: "none", padding: 0, cursor: onOpenProfile ? "pointer" : "default", color: "#B9AC8C", fontSize: 11.5, textAlign: "left" }}>{st.name}{st.entry.savedAt ? " · " + fmtDateOnly(st.entry.savedAt, { year: "numeric", month: "2-digit", day: "2-digit" }) : ""}</button>
+                  <button onClick={() => onOpenProfile && onOpenProfile(mid)} className="press" style={{ border: "none", background: "none", padding: 0, cursor: onOpenProfile ? "pointer" : "default", color: "#B9AC8C", fontSize: 11.5, textAlign: "left" }}>{st.name}{st.entry.savedAt ? ", " + fmtDateOnly(st.entry.savedAt, { year: "numeric", month: "2-digit", day: "2-digit" }) : ""}</button>
                 </div>
               </div>
               <LegacyPlayer kind={st.kind} entry={st.entry} />
@@ -263,7 +263,7 @@ export function LegacyPostPage({ mid, id, viewerUid, onClose, onOpenProfile }) {
                 {canSave ? <button onClick={() => doRepost(ctx, { owner: st.owner, ownerName: st.name, id, entry: st.entry }, isSaved(ctx.saved, st.owner, id), setRpCounts)} aria-pressed={isSaved(ctx.saved, st.owner, id)} aria-label={t("리포스트")} className="press" style={actBtn(isSaved(ctx.saved, st.owner, id))}><Repeat2 size={14} />{rpCounts[st.owner + "|" + id] || 0}</button>
                   : st.owner && <span style={{ ...actBtn(false), cursor: "default" }}><Repeat2 size={14} />{rpCounts[st.owner + "|" + id] || 0}</span>}
               </div>
-              {!viewerUid && <p style={{ textAlign: "center", color: "#B9AC8C", fontSize: 12, marginTop: 14 }}>{t("로그인하면 좋아요·리포스트·친구에게 보내기를 할 수 있음")}</p>}
+              {!viewerUid && <p style={{ textAlign: "center", color: "#B9AC8C", fontSize: 12, marginTop: 14 }}>{t("로그인하면 좋아요, 리포스트, 친구에게 보내기를 할 수 있음")}</p>}
             </>
           )}
       </div>

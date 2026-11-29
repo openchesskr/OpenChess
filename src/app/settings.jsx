@@ -155,7 +155,7 @@ function DevResourcePanel({ totalXp, setTotalXp, ocCoins, setOcCoins, card }) {
   const btnStyle = { padding: "7px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontWeight: 700, fontSize: 12, cursor: "pointer" };
   return (
     <div style={card}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: T.ink, marginBottom: 4 }}>{t("개발자: 재화·티어·경험치 설정")}</div>
+      <div style={{ fontSize: 13, fontWeight: 700, color: T.ink, marginBottom: 4 }}>{t("개발자: 재화, 티어, 경험치 설정")}</div>
       <div className="flex items-center gap-1 flex-wrap" style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 12 }}>{tx("지금 {0}, 누적 {1}", <b style={{ color: T.ink }}>{tierDisplayLabel(info)}</b>, fmtFull(totalXp))} XP, <CoinIcon size={16} /> {fmtFull(ocCoins)}
       </div>
       <div className="flex items-center gap-2" style={rowStyle}>
@@ -525,9 +525,9 @@ function PuzzleControlCenterPanel({ engine, bumpContent, card }) {
   return (
     <div style={card}>
       <div style={{ fontSize: 13, fontWeight: 700, color: T.ink, marginBottom: 4 }}>{t("개발자: 퍼즐 컨트롤 센터")}</div>
-      <p style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 10 }}>{t("손상된 퍼즐(라인 없음)을 찾아 한 번에 삭제, 특정 번호는 직접 재생성·삭제")}</p>
+      <p style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 10 }}>{t("손상된 퍼즐(라인 없음)을 찾아 한 번에 삭제, 특정 번호는 직접 재생성, 삭제")}</p>
 
-      <div style={{ fontSize: 12, fontWeight: 700, color: T.ink, marginBottom: 6 }}>{t("손상된 퍼즐 검사·말소")}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: T.ink, marginBottom: 6 }}>{t("손상된 퍼즐 검사, 말소")}</div>
       <div className="flex items-center gap-2" style={{ marginBottom: 10, flexWrap: "wrap" }}>
         {scanning || deleting
           ? <button onClick={stopScan} className="press" style={{ ...btnStyle, borderColor: T.blunder, color: T.blunder }}>{t("중단")}</button>
@@ -565,7 +565,7 @@ function PuzzleControlCenterPanel({ engine, bumpContent, card }) {
 
       <div style={{ height: 1, background: "#E4D5B6", margin: "14px 0" }} />
 
-      <div style={{ fontSize: 12, fontWeight: 700, color: T.ink, marginBottom: 6 }}>{t("중복 퍼즐 검사·정리")}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: T.ink, marginBottom: 6 }}>{t("중복 퍼즐 검사, 정리")}</div>
       <p style={{ fontSize: 11, color: T.inkSoft, marginBottom: 8 }}>{t("같은 포지션의 중복 퍼즐은 풀이 수가 가장 많은 하나만 남기고 삭제")}</p>
       <div className="flex items-center gap-2" style={{ marginBottom: 10, flexWrap: "wrap" }}>
         {dedupScanning || dedupDeleting
@@ -604,7 +604,7 @@ function PuzzleControlCenterPanel({ engine, bumpContent, card }) {
 
       <div style={{ height: 1, background: "#E4D5B6", margin: "14px 0" }} />
 
-      <div style={{ fontSize: 12, fontWeight: 700, color: T.ink, marginBottom: 6 }}>{t("번호로 재생성·삭제")}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: T.ink, marginBottom: 6 }}>{t("번호로 재생성, 삭제")}</div>
       <div className="flex gap-2" style={{ marginBottom: 6, flexWrap: "wrap" }}>
         <input value={ctlNo} onChange={(e) => { setCtlNo(e.target.value.replace(/[^0-9]/g, "")); setCtlMsg(null); }} placeholder={t("퍼즐 번호(no)")} inputMode="numeric" style={{ padding: "7px 9px", borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontSize: 12.5, boxSizing: "border-box", flex: "1 1 120px" }} />
         <button onClick={doRegenOne} disabled={!validNo || ctlBusy || !engine || engine.status !== "ready"} className="press" style={{ ...btnStyle, opacity: (!validNo || ctlBusy || !engine || engine.status !== "ready") ? .5 : 1 }}>{ctlBusy ? t("처리 중…") : t("재생성")}</button>
@@ -969,7 +969,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
         <div className="flex items-center justify-between">
           <div>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("통제 칸 표시")}</div>
-            <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("나이트 레이스·백랭크 러시아워에서 상대 기물이 통제하는 칸 표시")}</div>
+            <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("나이트 레이스, 백랭크 러시아워에서 상대 기물이 통제하는 칸 표시")}</div>
           </div>
           <ToggleSwitch on={mgDangerOn} onChange={(v) => setMgDangerOn(v)} label={t("통제 칸 표시")} />
         </div>
@@ -1052,14 +1052,14 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             <>
               {/* (v0.6.7, 사용자 요청) 흩어져 있던 도구를 기능별 네 묶음으로: 계정·권한 → 재화·티어 테스트 → 퍼즐 콘텐츠 → (개발자만) 신고. 스크롤이 길어지지 않게 접고 펼친다. */}
               {canManageCodev && (
-                <DevGroup icon={Users} title={t("계정·권한")} desc={t("공동 개발자 지정")}>
+                <DevGroup icon={Users} title={t("계정, 권한")} desc={t("공동 개발자 지정")}>
                   <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink, margin: "8px 0" }}>{t("공동 개발자 지정")}</div>
                   <div className="flex gap-2"><input value={codevId} onChange={(e) => { setCodevId(e.target.value); setCodevErr(""); }} placeholder={t("아이디 (영문+숫자)")} style={{ flex: 1, minWidth: 0, padding: "9px 11px", borderRadius: 9, border: "1px solid #C9B58C", background: "#fff", color: T.ink }} /><button onClick={addCodev} disabled={codevBusy} className="press" style={{ padding: "9px 16px", borderRadius: 9, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 700, border: "none", cursor: "pointer", flexShrink: 0, whiteSpace: "nowrap" }}>{codevBusy ? t("확인 중…") : t("추가")}</button></div>
                   {codevErr && <p style={{ fontSize: 11, color: T.blunder, marginTop: 6 }}>{codevErr}</p>}
-                  <p style={{ fontSize: 11, color: T.inkSoft, marginTop: 6 }}>{tx("공동 개발자는 트리·분기점·해설 {0}만 가능. 수정·삭제 불가", <b>{t("추가")}</b>)}</p>
+                  <p style={{ fontSize: 11, color: T.inkSoft, marginTop: 6 }}>{tx("공동 개발자는 트리, 분기점, 해설 {0}만 가능. 수정, 삭제 불가", <b>{t("추가")}</b>)}</p>
                 </DevGroup>
               )}
-              <DevGroup icon={SlidersHorizontal} title={t("재화·티어 테스트")} desc={t("OC 코인, 경험치, 티어를 바꿔서 연출 확인")}>
+              <DevGroup icon={SlidersHorizontal} title={t("재화, 티어 테스트")} desc={t("OC 코인, 경험치, 티어를 바꿔서 연출 확인")}>
                 <DevResourcePanel totalXp={totalXp} setTotalXp={setTotalXp} ocCoins={ocCoins} setOcCoins={setOcCoins} card={{}} />
               </DevGroup>
               <DevGroup icon={Puzzle} title={t("퍼즐 콘텐츠")} desc={t("일일 퍼즐, 일괄 재생성, 검사")}>
@@ -1234,7 +1234,7 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
           <div style={{ borderTop: "1px solid rgba(0,0,0,.08)" }}>
             {hasEmail && (
               <div style={{ ...row, borderBottom: "1px solid rgba(0,0,0,.08)" }}>
-                <div className="flex items-center gap-2"><span style={{ width: 26, height: 26, borderRadius: "50%", background: T.ebony2, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Lock size={13} color={T.ivory} /></span><span style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>{t("이메일·비밀번호")}</span></div>
+                <div className="flex items-center gap-2"><span style={{ width: 26, height: 26, borderRadius: "50%", background: T.ebony2, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Lock size={13} color={T.ivory} /></span><span style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>{t("이메일, 비밀번호")}</span></div>
                 <span style={{ fontSize: 11, fontWeight: 700, color: T.best }}>{t("연결됨")}</span>
               </div>
             )}
@@ -1252,7 +1252,7 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
           </div>
         )}
         {err && <div style={{ fontSize: 11.5, color: T.blunder, marginTop: 8, lineHeight: 1.5 }}>{err}</div>}
-        <p style={{ fontSize: 11.5, color: T.inkSoft, marginTop: 8, lineHeight: 1.4 }}>{t("어떤 수단으로 로그인해도 같은 계정으로 연결. 다른 기기·로그인 방식을 함께 쓰려면 미리 연결")}</p>
+        <p style={{ fontSize: 11.5, color: T.inkSoft, marginTop: 8, lineHeight: 1.4 }}>{t("어떤 수단으로 로그인해도 같은 계정으로 연결. 다른 기기, 로그인 방식을 함께 쓰려면 미리 연결")}</p>
 
         {/* (v0.7.1, 사용자 요청) 로그인 수단과 별개로, 이 계정에 연동된 chess.com 아이디를 한눈에 — 변경·해제는 프로필 편집에서 한다. */}
         <div style={{ fontSize: 12.5, fontWeight: 800, color: T.brass, margin: "18px 0 2px" }}>{t("연동된 서비스")}</div>
@@ -1283,7 +1283,7 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
           <button onClick={() => { setConfirmDelete(true); setDeleteTyped(""); setDeleteErr(""); }} className="press" style={{ width: "100%", padding: "10px 0", borderRadius: 10, border: "none", background: "transparent", color: T.inkSoft, fontWeight: 700, fontSize: 11.5, cursor: "pointer", textDecoration: "underline" }}>{t("계정 탈퇴")}</button>
         ) : (
           <div style={{ padding: "12px 13px", borderRadius: 10, background: "rgba(200,69,59,.1)", border: "1px solid " + T.blunder }}>
-            <p style={{ fontSize: 12, fontWeight: 700, color: T.ink, lineHeight: 1.6, marginBottom: 8 }}>{t("탈퇴를 요청하면 진행 중인 대국은 기권 처리되며, 7일의 유예 기간 후 프로필·퍼즐·친구·채팅 등 모든 데이터가 영구 삭제됨. 유예 기간에 다시 로그인하면 취소 가능")}</p>
+            <p style={{ fontSize: 12, fontWeight: 700, color: T.ink, lineHeight: 1.6, marginBottom: 8 }}>{t("탈퇴를 요청하면 진행 중인 대국은 기권 처리되며, 7일의 유예 기간 후 프로필, 퍼즐, 친구, 채팅 등 모든 데이터가 영구 삭제됨. 유예 기간에 다시 로그인하면 취소 가능")}</p>
             <input value={deleteTyped} onChange={(e) => setDeleteTyped(e.target.value)} placeholder={t("확인을 위해 \"{0}\" 입력", username)} style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.ink, boxSizing: "border-box", marginBottom: 8, fontSize: 12.5 }} />
             {deleteErr && <div style={{ fontSize: 11.5, color: T.blunder, marginBottom: 8 }}>{deleteErr}</div>}
             <div className="flex gap-2">

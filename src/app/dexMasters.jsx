@@ -45,7 +45,7 @@ const BASE_LAYOUT = layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null);   // 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
 const TOUR_COLOR = { elite: "#B8862F", cycle: "#7B5EA7", team: "#3F7A3A", speed: "#D9822B", women: "#C0507A", historic: "#8A7A66", general: "#5F8A8B" };
 const LABEL_TEXT = () => ({ champs: t("역대 세계 챔피언"), tours: t("주요 대회"), db: t("주요 그랜드마스터"), rank: t("랭킹"), "fide-standard": t("FIDE 스탠다드 랭킹"), "fide-rapid": t("FIDE 래피드 랭킹"), "fide-blitz": t("FIDE 블리츠 랭킹") });
-const TOUR_LABEL = () => ({ elite: t("슈퍼 토너먼트"), cycle: t("세계선수권 사이클"), team: t("팀 대회"), speed: t("속기·프리스타일·온라인"), women: t("여자 대회"), historic: t("역사적 대회"), general: t("일반 대회") });
+const TOUR_LABEL = () => ({ elite: t("슈퍼 토너먼트"), cycle: t("세계선수권 사이클"), team: t("팀 대회"), speed: t("속기, 프리스타일, 온라인"), women: t("여자 대회"), historic: t("역사적 대회"), general: t("일반 대회") });
 const FREQ_LABEL = () => ({ annual: t("매년"), biennial: t("격년"), oneoff: t("일회성") });
 const tourPeriod = (r) => (r.to === r.from ? String(r.from) : r.from + "–" + (r.to == null ? "" : r.to));
 const tourPlace = (r) => (r.place === "various" ? t("개최지 매번 변경") : r.place === "online" ? t("온라인") : (lang === "ko" && r.placeKo ? r.placeKo : r.place) + (r.cc ? " " + flagEmoji(r.cc) : ""));
@@ -296,7 +296,7 @@ function TourExtra({ r, onOpenGame, onOpenGameAnalyze }) {
         </Section>
       )}
       <Section title={info && info.pgn ? t("대회 자료") : t("마스터 대국 DB")}>
-        {info && info.pgn && <div style={{ fontSize: 10.5, color: T.inkSoft, marginBottom: 6, fontFamily: SITE_FONT }}>{t("연도 블록을 누르면 순위·대진표와 모든 대국을 볼 수 있음")}</div>}
+        {info && info.pgn && <div style={{ fontSize: 10.5, color: T.inkSoft, marginBottom: 6, fontFamily: SITE_FONT }}>{t("연도 블록을 누르면 순위, 대진표와 모든 대국을 볼 수 있음")}</div>}
         {!idx ? <LoadingRows lines={2} label={t("불러오는 중…")} /> : !info || !info.games ? <div style={rowSty}>{t("수록된 대국 없음")}</div> : <>
           <StatGrid items={[{ label: t("수록 대국"), value: t("대국 {0}판", info.games) }, { label: t("수록 기간"), value: info.y0 + (info.y1 !== info.y0 ? "–" + info.y1 : "") }]} />
           {!info.pgn && note(t("DB에는 일부 대국만 수록되어 실제 대회보다 적음"))}
@@ -729,7 +729,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
           <div style={{ display: "flex", gap: 4 }}>
             <input value={q} onChange={(e) => { setQ(e.target.value); setDropOpen(true); }} onFocus={() => setDropOpen(true)} onBlur={() => setTimeout(() => setDropOpen(false), 150)}
               onKeyDown={(e) => { if (e.key === "Enter") { if (matches && matches.length) pickMatch(dropOpen ? matchIdx : (matchIdx + 1) % matches.length); } else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); stepMatch(e.key === "ArrowDown" ? 1 : -1); setDropOpen(true); } else if (e.key === "Escape") setDropOpen(false); }}
-              placeholder={t("대회·개최지·마스터 이름 검색")} aria-label={t("대회·개최지·마스터 이름 검색")}
+              placeholder={t("대회, 개최지, 마스터 이름 검색")} aria-label={t("대회, 개최지, 마스터 이름 검색")}
               style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "6px 9px", borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.ivoryHi, fontSize: 12 }} />
             {/* 오프닝 트리와 같은 자리·같은 모양의 되돌리기 버튼 — 확대·이동으로 흐트러진 화면을 중심 칩이 가운데 오는 처음 화면(기본 배율)으로 되돌린다. */}
             <button onClick={replayIntro} title={t("화면 가운데로 되돌리기")} aria-label={t("화면 가운데로 되돌리기")} className="press" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.brassHi, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><RotateCcw size={14} /></button>
@@ -737,7 +737,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
           {q.trim() && dropOpen && (
             <div style={searchDropStyle}>
               {!matches || matches.length === 0
-                ? <div style={{ padding: "8px 10px", fontSize: 11, color: T.inkSoft }}>{t("일치하는 마스터·대회 없음")}</div>
+                ? <div style={{ padding: "8px 10px", fontSize: 11, color: T.inkSoft }}>{t("일치하는 마스터, 대회 없음")}</div>
                 : matches.map((it, i) => <SearchResultRow key={it.id} tag={it.tag} tagLabel={it.tag === "tour" ? t("대회") : t("마스터")} flag={it.flag} title={it.title} sub={it.sub} active={i === matchIdx} onClick={() => pickMatch(i)} />)}
             </div>
           )}

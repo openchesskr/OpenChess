@@ -171,7 +171,7 @@ function TierMark({ tier, idx, done, total, status }) {
         <span style={{ fontFamily: SITE_FONT, fontSize: 11, fontWeight: 800, color: alpha(th.hi, 0.9), letterSpacing: ".04em" }}>{t("{0}번째 티어", idx + 1)}</span>
         <span style={{ fontFamily: SITE_FONT, fontSize: 21, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.1, textAlign: "center", background: th.grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 2px 0 rgba(0,0,0,.55))" }}>{tier.label}</span>
         <span style={{ fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 600, color: "rgba(255,246,226,.62)", textAlign: "center" }}>
-          {isGM ? tx("{0} XP마다 ★", fmt(GM_STAR_XP)) : tx("총 {0} XP", fmt(req))}{!isGM && <> · <b style={{ color: th.hi, fontVariantNumeric: "tabular-nums" }}>{done}/{total}</b></>}
+          {isGM ? tx("{0} XP마다 ★", fmt(GM_STAR_XP)) : tx("총 {0} XP", fmt(req))}{!isGM && <>, <b style={{ color: th.hi, fontVariantNumeric: "tabular-nums" }}>{done}/{total}</b></>}
         </span>
       </div>
       <span aria-hidden="true" style={{ flex: 1, height: 2, background: "linear-gradient(90deg, " + alpha(th.hi, 0.5) + ", transparent)" }} />
@@ -323,7 +323,7 @@ export default function TierJourney({ totalXp, onClose }) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={viewTier} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: vth.hi }}>{t("{0}번째 티어", vIdx + 1)} · {vTier.key === "grandmaster" ? tx("{0} XP마다 ★", fmt(GM_STAR_XP)) : tx("총 {0} XP", fmt(TIER_XP_REQ[vIdx]))}</div>
+                <div style={{ fontSize: 11, fontWeight: 800, color: vth.hi }}>{t("{0}번째 티어", vIdx + 1)}, {vTier.key === "grandmaster" ? tx("{0} XP마다 ★", fmt(GM_STAR_XP)) : tx("총 {0} XP", fmt(TIER_XP_REQ[vIdx]))}</div>
                 <div style={{ fontSize: narrow ? 16 : 17, fontWeight: 900, color: "#FFF6E2", letterSpacing: "-.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{vTier.label}</div>
               </motion.div>
             </AnimatePresence>
@@ -353,7 +353,7 @@ export default function TierJourney({ totalXp, onClose }) {
                     style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 14, border: "1px solid " + alpha(th.hi, st === "current" ? 0.55 : 0.18), cursor: "pointer", textAlign: "left", background: "linear-gradient(100deg, " + th.bg2 + ", " + th.bg + ")", opacity: st === "locked" ? 0.7 : 1 }}>
                     <TierBadge tierKey={tier.key} size={38} />
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "block", fontFamily: SITE_FONT, fontSize: 11, fontWeight: 800, color: th.hi }}>{t("{0}번째 티어", idx + 1)} · {st === "done" ? t("달성") : st === "current" ? t("진행 중") : t("잠김")}</span>
+                      <span style={{ display: "block", fontFamily: SITE_FONT, fontSize: 11, fontWeight: 800, color: th.hi }}>{t("{0}번째 티어", idx + 1)}, {st === "done" ? t("달성") : st === "current" ? t("진행 중") : t("잠김")}</span>
                       <span style={{ display: "block", fontFamily: SITE_FONT, fontSize: 15, fontWeight: 900, color: "#FFF6E2" }}>{tier.label}</span>
                       <span style={{ display: "block", fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 600, color: "rgba(255,246,226,.6)" }}>{tier.key === "grandmaster" ? tx("{0} XP마다 ★", fmt(GM_STAR_XP)) : tx("총 {0} XP", fmt(TIER_XP_REQ[idx]))}</span>
                     </span>
