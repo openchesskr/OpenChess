@@ -5493,6 +5493,28 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     qualityRunRef.current++;
     setSans(seedSans); setResigned(false); setFlagged(null); setClock(null); setSel(null); setDrag(null); setViewPly(null); botMoveMemoryRef.current = new Map(); setSetupPhase("choose"); setStep("setup");
   };
+  // (v0.8.1 BUG-228) 분석 탭 퀘스트 배지 → 플레이 탭 퀘스트. 퀘스트 카드는 대국 설정 화면(step "setup")에서만 그려져, 대국 화면(끝난 대국 포함)·일반 대국 창·
+  //  미니게임 화면이 열려 있으면 탭만 바뀌고 퀘스트도 하이라이트 애니메이션도 보이지 않았다("배지만 사라지고 아무 일도 없음").
+  //  · 끝난 대국 화면이면 설정 화면으로 돌아가고(새 대국과 같은 정리), 일반 대국 창은 매칭 대기·친구 도전이 없을 때 닫는다 → 퀘스트 카드가 하이라이트와 함께 그려진다.
+  //  · 진행 중인 대국·미니게임, 매칭 대기 중에는 그 화면을 끊지 않고 위에 퀘스트 창(questPeek)을 띄워 같은 하이라이트를 보여 준다.
+  const [questPeek, setQuestPeek] = useState(null);
+  const lastHlRef = useRef(questHighlight ? questHighlight.nonce : null);
+  useEffect(() => {
+    if (!questHighlight || questHighlight.nonce === lastHlRef.current) return;
+    lastHlRef.current = questHighlight.nonce;
+    const busyQueue = !!(pvpWaiting || myInvite);
+    if (step === "playing" && !result) { setQuestPeek(questHighlight.nonce); return; }
+    if (mgActiveRef.current || busyQueue) { setQuestPeek(questHighlight.nonce); return; }
+    if (step === "playing" && result) rematch();
+    if (setupOpenRef.current) setSetupOpen(false);
+    setQuestPeek(null);
+  }, [questHighlight && questHighlight.nonce]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!questPeek) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setQuestPeek(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [questPeek]);
   const resign = () => {
     setResigned(true); setOptionsOpen(false);
     if (mode === "pvp" && pvpGame && myUid) {
@@ -5991,6 +6013,15 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     // (v0.7.4, 사용자 요청) 일일 퀘스트는 학습 탭에서 이 탭으로 옮겼다. 데스크톱은 왼쪽 플레이 허브·오른쪽 일일 퀘스트로 나누고, 모바일은 허브 아래에 이어 붙인 세로 스크롤 페이지.
     // 대국 중(step === "playing")에는 퀘스트를 그리지 않는다. 숨겨진 탭에서 완료 공개 연출이 미리 끝나지 않도록 questActive(이 탭이 보일 때)만 마운트한다.
     <div style={gridMode ? { maxWidth: 1040, margin: "0 auto", display: "grid", gridTemplateColumns: "minmax(0, " + hubMaxW + "px) minmax(0, 1fr)", gridTemplateAreas: '"hub dq" "mg pq"', columnGap: 28, rowGap: 14, alignItems: "stretch" } : { maxWidth: step === "playing" && !narrow ? 1180 : 880, margin: "0 auto" }}>
+      {/* (v0.8.1 BUG-228) 진행 중인 대국·미니게임·매칭 대기 위에 띄우는 일일 퀘스트 창 — 분석 탭 퀘스트 배지로 들어왔을 때 그 화면을 끊지 않고 하이라이트를 보여 준다 */}
+      {questPeek && dailyQuest && (
+        <div className="oc-modal-bg" role="presentation" onClick={() => setQuestPeek(null)} style={{ position: "fixed", inset: 0, background: "rgba(10,6,3,.7)", zIndex: 260, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div role="dialog" aria-modal="true" aria-label={t("일일 퀘스트")} onClick={(e) => e.stopPropagation()} style={{ position: "relative", width: "100%", maxWidth: 460, maxHeight: "calc(100dvh - 32px)", display: "flex", flexDirection: "column" }}>
+            <button onClick={() => setQuestPeek(null)} aria-label={t("닫기")} title={t("닫기")} className="press" style={{ position: "absolute", top: -12, right: -6, zIndex: 3, width: 32, height: 32, borderRadius: "50%", border: "1px solid " + T.brass, background: T.ebony2, color: T.brassHi, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><X size={15} /></button>
+            <DailyQuestCard key={questPeek} dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={hasChesscom} highlight={questHighlight} fill />
+          </div>
+        </div>
+      )}
       {pagedPlay ? <SwipePager stretch pages={[{ key: "play", node: hubNode }, { key: "quest", node: questNode }]} />
         : gridMode ? (
           <>

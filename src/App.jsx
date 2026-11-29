@@ -202,7 +202,9 @@ export default function App() {
   //  하단 탭과 똑같은 switchTab으로 옮긴다(switchTab은 아래에서 정의되므로 렌더마다 최신 함수를 ref로 넘겨받는다).
   const switchTabRef = useRef(null);
   const onQuestBadgeClick = useCallback((openingName) => {
-    if (switchTabRef.current) switchTabRef.current("store"); else setTab("store");   // (v0.7.4) 일일 퀘스트는 플레이 탭으로 옮겼다.
+    // (v0.8.1 BUG-228) 플레이 탭의 마지막 주소(/play/deckmate·/play/standard 등)가 아니라 항상 퀘스트가 있는 /play로 — 예전엔 하위 화면을 한 번 열어 두면
+    //  배지가 그 화면으로 돌아가 퀘스트가 보이지 않았다. 대국·미니게임 화면이 열려 있으면 PlayPage가 questHighlight를 받아 퀘스트를 보여 준다.
+    if (switchTabRef.current) switchTabRef.current("store", "/play"); else setTab("store");   // (v0.7.4) 일일 퀘스트는 플레이 탭으로 옮겼다.
     if (openingName) setQuestHighlight({ opening: openingName, nonce: Date.now() });
   }, []);
   // (20차 UI4) 하단 "퀘스트" 탭 아이콘 상태 — 전부 클리어하면 assignment_turned_in, 클리어했지만
