@@ -1,3 +1,4 @@
+import { LEADERBOARD_EVENT } from "./lib/leaderboardNav.js";
 import { setMasterNav } from "./lib/masterNav.js";
 import { normalizeReviewGame } from "./lib/reviewGame.js";
 import { AnalysisWithGrowth } from "./app/growthHome.jsx";
@@ -1270,6 +1271,12 @@ export default function App() {
     setFocusReturnTab(null);
   };
   switchTabRef.current = switchTab;
+  // (v0.8.1, 사용자 요청) 플레이 탭 모드의 "랭킹" → 소셜 탭 리더보드(lib/leaderboardNav.js). 리더보드가 요청을 받아 그 모드로 넘긴다.
+  useEffect(() => {
+    const on = () => { if (switchTabRef.current) switchTabRef.current("puzzle", "/social"); };
+    window.addEventListener(LEADERBOARD_EVENT, on);
+    return () => window.removeEventListener(LEADERBOARD_EVENT, on);
+  }, []);
   // (v0.5.0 개편, 사용자 요청) 분석 탭 PLAY 버튼 — 예전엔 openPlay를 곧장 호출해 "분석 탭 위에 겹쳐
   // 뜨는 별도 화면"처럼 동작했다(뒤로가기·닫기를 누르면 분석 탭으로 돌아옴). 이제 플레이 탭과 완전히
   // 같은 경로(switchTab("store"))로 실제 탭 전환을 일으켜, 다른 탭에서 플레이 탭을 누르는 것과

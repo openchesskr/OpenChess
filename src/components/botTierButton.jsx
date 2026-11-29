@@ -3,10 +3,10 @@
 //   1단계(400·800)  크림 단색 + 얇은 갈색 테두리, 상아색 기물
 //   2단계(1200·1600) 금빛 테두리, 연금색 기물, 작은 보석 하나
 //   3단계(2000·2400) 연한 금빛 바탕, 금색 기물, 양쪽 모서리 보석
-//   4단계(2700 그랜드마스터) 짙은 갈색 바탕, 금 왕관, 네 모서리 보석, 지나가는 빛줄기
+//   4단계(2700 그랜드마스터) 짙은 갈색 바탕, 금빛 "GM" 글자(v0.8.1, 예전 왕관), 네 모서리 보석, 지나가는 빛줄기
 //   5단계(KOKOA·MILKU 코치 봇) 짙은 갈색 + 이중 금테, 코치 사진에 금 고리, 빛 번짐, 빛줄기
 //  아이콘·장식은 CLAUDE.md 파셋 규칙(채운 면) — scripts/check-facet-icons.mjs ZONES에 등록.
-import { GOLD, FacetDiamond, FacetCrown, facetRamp } from "./facetIcons.jsx";
+import { GOLD, FacetDiamond, facetRamp } from "./facetIcons.jsx";
 import { FacetPieceAt, IVORY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
 
@@ -20,6 +20,36 @@ const BTN_CSS = `
 html[data-perf="lite"] .bt-sweep{animation:none;display:none}
 `;
 
+// (v0.8.1, 사용자 요청) 그랜드마스터(2700) 봇 아이콘 — 왕관 대신 "GM" 글자를 면으로 직접 그렸다(윗·왼쪽 면 밝고 아래·오른쪽 면 어둡게, 밑단 가장 어둡게, 하이라이트 하나).
+export function GmGlyph({ R = GOLD }) {
+  const P = (pts) => "M" + pts.map((p) => p.join(" ")).join("L") + "Z";
+  return <g>
+    {/* G */}
+    <path d={P([[1.5, 5], [11, 5], [11, 8], [4.6, 8]])} fill={R.l1} />
+    <path d={P([[1.5, 5], [4.6, 8], [4.6, 16], [1.5, 19]])} fill={R.l2} />
+    <path d={P([[1.5, 19], [4.6, 16], [11, 16], [11, 19]])} fill={R.l4} />
+    <path d={P([[8, 11.2], [11, 11.2], [11, 16], [8, 16]])} fill={R.l3} />
+    <path d={P([[6.4, 11.2], [8, 11.2], [8, 13.4], [6.4, 13.4]])} fill={R.l3} />
+    {/* M */}
+    <path d={P([[13, 5], [16, 5], [16, 19], [13, 19]])} fill={R.l2} />
+    <path d={P([[16, 5], [18, 10], [18, 14], [16, 9.4]])} fill={R.l1} />
+    <path d={P([[20, 5], [20, 9.4], [18, 14], [18, 10]])} fill={R.l3} />
+    <path d={P([[20, 5], [23, 5], [23, 19], [20, 19]])} fill={R.l4} />
+    {/* 밑단 */}
+    <path d={P([[1.5, 19], [11, 19], [11, 20.6], [1.5, 20.6]])} fill={R.base} /><path d={P([[13, 19], [23, 19], [23, 20.6], [13, 20.6]])} fill={R.base} />
+    <path d={P([[1.5, 5], [4, 5], [1.5, 7.5]])} fill={R.hi} />
+  </g>;
+}
+// (v0.8.1, 사용자 요청) 진영 선택 표시 — 원형 대신 둥근 사각형(면 두 개: 왼쪽 위 밝음 · 오른쪽 아래 어두움). random은 백·흑 반반.
+const SIDE_IVORY = { l: "#FFFDF7", d: "#D9C9A6" }, SIDE_EBONY = { l: "#5A4430", d: "#1E140B" };
+export function SideSwatch({ side, size = 14 }) {
+  const A = side === "b" ? SIDE_EBONY : SIDE_IVORY, B = side === "w" ? SIDE_IVORY : SIDE_EBONY;
+  return <svg viewBox="0 0 14 14" width={size} height={size} aria-hidden="true" style={{ display: "block", flexShrink: 0 }}>
+    <path d="M3.5 0.5H10.5Q13.5 0.5 13.5 3.5V10.5Q13.5 13.5 10.5 13.5H3.5Q0.5 13.5 0.5 10.5V3.5Q0.5 0.5 3.5 0.5Z" fill={A.l} />
+    <path d="M13.5 3.5V10.5Q13.5 13.5 10.5 13.5H3.5Z" fill={side === "random" ? B.d : A.d} />
+    {side === "random" && <path d="M13.5 5.5V10.5Q13.5 13.5 10.5 13.5H5.5Z" fill={B.l} />}
+  </svg>;
+}
 function TierEmblem({ b, lv, Mascot }) {
   if (lv === 5) {
     return <span style={{ position: "relative", width: 44, height: 44, flexShrink: 0, borderRadius: "50%", padding: 2, background: "conic-gradient(from 210deg," + GOLD.l1 + "," + GOLD.l3 + "," + GOLD.base + "," + GOLD.l2 + "," + GOLD.l1 + ")", boxShadow: "0 0 14px -2px rgba(232,196,106,.7)" }}>
@@ -30,7 +60,7 @@ function TierEmblem({ b, lv, Mascot }) {
   const R = lv >= 3 ? GOLD : lv === 2 ? PALE_GOLD : IVORY;
   return <span style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 11, background: bg, border: "1px solid " + (lv >= 3 ? "rgba(232,196,106,.55)" : "rgba(150,112,58,.35)"), display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
     <svg viewBox="0 0 24 24" width={30} height={30} aria-hidden="true" style={{ overflow: "visible" }}>
-      {lv === 4 ? <FacetCrown x={12} y={13} s={18} R={GOLD} /> : <FacetPieceAt type={PIECE_OF[b.elo] || "K"} cx={12} cy={12} h={19} R={R} />}
+      {lv === 4 ? <GmGlyph R={GOLD} /> : <FacetPieceAt type={PIECE_OF[b.elo] || "K"} cx={12} cy={12} h={19} R={R} />}
     </svg>
   </span>;
 }

@@ -1,6 +1,7 @@
 // (v0.6.0, App.jsx 분할) 'play' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
-import { FacetCrosshair, FacetDiamond, facetRamp } from "../components/facetIcons.jsx";
+import { FacetCrosshair, FacetDiamond, facetRamp, GOLD } from "../components/facetIcons.jsx";
+import { FacetPieceAt, IVORY } from "../components/pieceIcons.jsx";
 import { REP_AWARE_MIN_ELO, repetitionAwareScores } from "../lib/botRepetition.js";
 import { sanSrc, legalDests, plyIsWhite, fenOfRoot, MAX_SEARCH_DEPTH, uciToSan, boardOfRoot, stripSuffix, parseFenFull, replayFromFen, epTarget, colorOfRoot, gameEndState, pvpStatusFromEnd, safeGameEndState, fenLegalDests, liveLegalDests, buildSan, plyMoveNum } from "../lib/chessRules.js";
 import { DailyQuestCard, PlayQuestCard } from "./dailyQuest.jsx";
@@ -34,8 +35,9 @@ import { Mascot, Board, COORD_GRID_CSS, COORD_NG_BG, COORD_OK_BG, DEFAULT_TIME_C
 
 import { t, tx } from "../lib/i18n.js";
 import { PLAY_SPECIAL_GAMES } from "./playSpecialGames.jsx";
-import { ModeHero } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
-import { BotTierButton } from "../components/botTierButton.jsx";   // (v0.8.0) 봇 수준 버튼
+import { ModeHero, ModeIcon, MODE_TAGS } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
+import { BotTierButton, SideSwatch } from "../components/botTierButton.jsx";
+import { openLeaderboard, leaderboardTarget } from "../lib/leaderboardNav.js";   // (v0.8.1) 랭킹 → 소셜 탭 리더보드   // (v0.8.0) 봇 수준 버튼
 import { DeckmateAnim } from "../components/deckmateAnim.jsx";   // (v0.8.0) 데크메이트 블록 애니메이션
 import { OffscreenPause } from "../components/offscreenPause.jsx";
 // (v0.5.5, 사용자 요청) 무한 체크메이트 게임의 수 등급 이펙트용 — 분석 탭 자유 탐색 채점(아래 AnalysisTab/리뷰의 grade)과 같은
@@ -115,8 +117,8 @@ const PLAY_BOT_TIERS = [
   { elo: 2000, label: "2000", desc: t("상급자") },
   { elo: 2400, label: "2400", desc: t("마스터") },
   { elo: 2700, label: "2700", desc: t("그랜드마스터") },
-  { elo: 2705, label: "KOKOA", desc: t("미하일 탈의 기풍. 희생과 복잡하고 어려운 포지션을 즐깁니다"), style: "tal", coach: "kokoa" },
-  { elo: 2785, label: "MILKU", desc: t("바비 피셔의 기풍. 정확한 수로 간결하고 확실한 우세를 만듭니다"), style: "fischer", coach: "milku" },
+  { elo: 2705, label: "KOKOA", desc: t("희생과 복잡한 포지션의 대가"), style: "tal", coach: "kokoa" },
+  { elo: 2785, label: "MILKU", desc: t("계산과 정형화된 포지션의 대가"), style: "fischer", coach: "milku" },
 ];
 // (v0.8.0) 코치 봇 오프닝 레퍼토리 — 실제 두 기사가 즐겨 둔 수순. [수순(SAN, 공백 구분), [[다음 수, 가중치], …]]. 레퍼토리 밖이면 엔진 + 성향.
 //  탈: 백 1.e4(오픈 시칠리안·루이 로페즈·프렌치 정면 공격), 흑 1.e4 c5·e5, 1.d4엔 모던 베노니·킹스 인디언.
@@ -411,7 +413,22 @@ function OrbitingQualityIcons({ size = 288 }) {
 // framer-motion으로 계속 숨 쉬듯 움직이게 해(원의 팽창·기물의 상하 유영·가장자리를 도는 입자)
 // "가만히 멈춰 있는 로딩 화면"이 아니라 "지금도 상대를 찾고 있다"는 감각을 준다. active가 꺼지면
 // (매칭 성사·취소) elapsed는 자동으로 0으로 리셋된다.
-function MatchmakingScreen({ active, variant, opponent, timeControlLabel, onCancel }) {
+// (v0.8.1, 사용자 요청) 모든 모드가 함께 쓰는 매칭 화면 다시 디자인 — 짙은 "대국장" 카드.
+//  · 맨 위: 어떤 모드인지 — 모드 아이콘(둥근 사각) + 영문 표지 + 모드 이름, 오른쪽에 타임 컨트롤 칩
+//  · 가운데: 나(상아 킹) ↔ VS 보석 ↔ 상대 자리. 랜덤 매칭은 상대 자리에서 기물이 차례로 바뀌며 "찾는 중"을, 친구 초대는 그 친구의 사진(없으면 첫 글자)
+//    상대 자리 뒤로 금빛 파동이 퍼진다(채운 원, transform·opacity만). 직전 대국 수 등급 아이콘이 무대 둘레를 돈다(OrbitingQualityIcons).
+//  · 아래: 상태 문구, 경과 시간, 취소. mode: standard | coord | knight | attack | rush(modeHero.jsx MODE_TAGS)
+const MM_CSS = `
+@keyframes mmPulse{0%{transform:scale(.55);opacity:.55}100%{transform:scale(1.6);opacity:0}}
+@keyframes mmCycle{0%,14%{opacity:1;transform:translateY(0)}18%,100%{opacity:0;transform:translateY(-4px)}}
+@keyframes mmVs{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.mm-pulse{transform-box:fill-box;transform-origin:50% 50%;animation:mmPulse 2.4s cubic-bezier(.2,.6,.3,1) infinite}
+.mm-cycle{opacity:0;animation:mmCycle 4.2s ease-in-out infinite}
+.mm-vs{transform-box:fill-box;transform-origin:50% 50%;animation:mmVs 1.8s ease-in-out infinite}
+html[data-perf="lite"] .mm-pulse,html[data-perf="lite"] .mm-cycle,html[data-perf="lite"] .mm-vs{animation-iteration-count:3}
+`;
+const MM_CYCLE = ["P", "N", "B", "R", "Q", "K", "N"];
+function MatchmakingScreen({ active, variant, opponent, timeControlLabel, onCancel, mode = "standard", modeName, accent = T.brass }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     if (!active) { setElapsed(0); return; }
@@ -422,44 +439,75 @@ function MatchmakingScreen({ active, variant, opponent, timeControlLabel, onCanc
   }, [active]);
   const isInvite = variant === "invite";
   const oppName = (opponent && opponent.name) || t("상대");
+  const seat = { position: "relative", width: 84, height: 84, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(160deg,#4A3220,#2A1A0E)", border: "1px solid rgba(236,203,134,.45)", boxShadow: "inset 0 1px 0 rgba(255,246,222,.12), 0 10px 20px -10px rgba(0,0,0,.8)" };
+  const seatLabel = { marginTop: 8, fontSize: 11.5, fontWeight: 800, color: "rgba(255,246,222,.72)", maxWidth: 96, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center" };
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.32, ease: MOTION_EASE }}
-      style={{ minHeight: "min(72vh, 560px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "24px 16px" }}
+      style={{ minHeight: "min(72vh, 560px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "20px 12px" }}
     >
-      {/* (v0.7.9 디자인) 장면 전체를 은은한 빛 무리 카드 위에 — 밝은 배경에서 떠 보이게 */}
-      <div style={{ width: "100%", maxWidth: 420, display: "flex", flexDirection: "column", alignItems: "center", padding: "18px 18px 24px", boxSizing: "border-box", borderRadius: 24,
-        background: "radial-gradient(120% 70% at 50% 30%, rgba(255,250,236,.95), rgba(255,250,236,.35) 70%)", border: "1px solid rgba(150,112,58,.18)", boxShadow: "0 24px 60px -34px rgba(90,58,34,.55)" }}>
-      {/* (v0.4.5 리디자인, 사용자 요청) 3개의 작은 궤도 점 대신, 직전 대국의 수 체계(탁월한 수·실수·
-          블런더 등)를 반영한 chess.com 스타일 아이콘들이 실제 천체처럼 얇은 타원 궤적을 따라 도는
-          장면으로 발전시켰다 — OrbitingQualityIcons 정의부 주석 참고. */}
-      <div style={{ position: "relative", width: 288, height: 288, marginBottom: 10 }}>
-        {/* (버그 수정, 사용자 제보) 예전엔 여기서 framer-motion으로 확장 원을 반복시켰는데, 루프가
-            다시 시작될 때마다 반지름·불투명도가 초기값으로 순간이동해 "깜빡인다"는 인상을 줬다 —
-            OrbitingQualityIcons 안으로 옮겨 아이콘과 같은 rAF 루프에서 sin 곡선으로(양 끝이 항상
-            0에서 자연스럽게 만나도록) 그리는 전파 효과로 바꿨다(WAVE_RINGS 주석 참고). */}
-        <OrbitingQualityIcons size={288} />
-        <motion.div
-          animate={{ y: [0, -6, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
-          style={{ position: "absolute", inset: 108, borderRadius: "50%", background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 8px 22px -6px rgba(0,0,0,.6), inset 0 1px 2px rgba(255,255,255,.55)", zIndex: 200 }}
-        >
-          {isInvite ? (
-            opponent && opponent.photo ? <img src={opponent.photo} alt="" style={{ width: 74, height: 74, borderRadius: "50%", objectFit: "cover" }} />
-              : <span style={{ fontSize: 30, fontWeight: 800, color: T.brassHi }}>{oppName[0].toUpperCase()}</span>
-          ) : <PieceGlyph type="N" color="w" size={58} />}
-        </motion.div>
-      </div>
-      <div style={{ fontSize: 14.5, fontWeight: 800, color: T.ink, marginBottom: 5, textAlign: "center" }}>
-        {isInvite ? t("@{0}님의 응답을 기다리는 중", oppName) : t("상대를 찾는 중")}
-      </div>
-      {timeControlLabel && <div style={{ fontSize: 11.5, fontWeight: 700, color: "rgba(90,58,34,.65)", marginBottom: 14 }}>{timeControlLabel}</div>}
-      {/* (v0.7.9) 경과 시간 — 밝은 배경 위 금색 글자는 잘 안 읽혀 짙은 알약 안에 */}
-      <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 16px", borderRadius: 999, background: "linear-gradient(180deg," + T.ebony3 + "," + T.ebony2 + ")", border: "1px solid rgba(236,203,134,.4)", marginBottom: 20 }}>
-        <PendingDots size={7} />
-        <span style={{ fontSize: 20, fontWeight: 800, color: T.brassHi, fontFamily: "ui-monospace,monospace", letterSpacing: ".04em", fontVariantNumeric: "tabular-nums" }}>{fmtClock(elapsed * 1000)}</span>
-      </div>
-      <button onClick={onCancel} className="press" style={{ padding: "10px 30px", borderRadius: 999, border: "1px solid rgba(150,112,58,.35)", background: "rgba(255,255,255,.7)", color: T.ink, fontWeight: 800, fontSize: 13, cursor: "pointer", boxShadow: "0 4px 12px -8px rgba(90,58,34,.6)" }}>{t("취소")}</button>
+      <style>{MM_CSS}</style>
+      <div role="status" aria-live="polite" style={{ position: "relative", overflow: "hidden", width: "100%", maxWidth: 440, boxSizing: "border-box", borderRadius: 24,
+        background: "linear-gradient(165deg," + T.ebony3 + " 0%," + T.ebony2 + " 70%,#1C1108 100%)", border: "1px solid rgba(236,203,134,.42)", boxShadow: "inset 0 1px 0 rgba(255,246,222,.08), 0 28px 60px -30px rgba(36,21,9,.9)" }}>
+        <span aria-hidden="true" style={{ position: "absolute", right: -60, top: -80, width: 260, height: 260, borderRadius: "50%", background: "radial-gradient(circle," + accent + "44 0%," + accent + "00 70%)", pointerEvents: "none" }} />
+        {/* 어떤 모드인지 */}
+        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12, padding: "16px 18px 14px" }}>
+          <span style={{ width: 46, height: 46, borderRadius: 14, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "rgba(255,246,222,.06)", border: "1px solid rgba(236,203,134,.35)" }}>
+            <ModeIcon mode={mode} size={28} />
+          </span>
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <span style={{ display: "block", fontSize: 9.5, fontWeight: 900, letterSpacing: ".22em", color: accent, textTransform: "uppercase" }}>{MODE_TAGS[mode] || ""} · {t("매칭")}</span>
+            <span style={{ display: "block", fontSize: 19, fontWeight: 900, letterSpacing: "-.02em", color: T.ivoryHi, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{modeName || t("일반 대국")}</span>
+          </span>
+          {timeControlLabel && <span style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 999, background: "rgba(236,203,134,.14)", border: "1px solid rgba(236,203,134,.35)", color: T.brassHi, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}><Clock size={12} />{timeControlLabel}</span>}
+        </div>
+        <div aria-hidden="true" style={{ height: 1, margin: "0 18px", background: "linear-gradient(90deg,rgba(196,154,80,0),rgba(236,203,134,.6),rgba(196,154,80,0))" }} />
+        {/* 대국장 — 나 ↔ VS ↔ 상대 자리 */}
+        <div style={{ position: "relative", height: 210, margin: "4px 0 0" }}>
+          <div style={{ position: "absolute", inset: "-20px 40px", opacity: 0.4 }}><OrbitingQualityIcons size={250} /></div>
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 28px" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <span style={seat}>
+                <svg viewBox="0 0 40 40" width={56} height={56} aria-hidden="true"><FacetPieceAt type="K" cx={20} cy={20} h={34} R={IVORY} /></svg>
+              </span>
+              <span style={seatLabel}>{t("나")}</span>
+            </div>
+            <svg viewBox="0 0 40 40" width={46} height={46} aria-hidden="true" style={{ flexShrink: 0, overflow: "visible" }}>
+              <g className="mm-vs"><FacetDiamond cx={20} cy={20} r={17} R={GOLD} gem={false} /></g>
+              <text x={20} y={24.5} textAnchor="middle" fontSize="12.5" fontWeight="900" fill="#3A2510" letterSpacing=".5">VS</text>
+            </svg>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <span style={{ ...seat, overflow: "visible" }}>
+                <svg viewBox="0 0 84 84" width={84} height={84} aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "visible", pointerEvents: "none" }}>
+                  {[0, 0.8, 1.6].map((d) => <circle key={d} className="mm-pulse" style={{ animationDelay: d + "s" }} cx={42} cy={42} r={46} fill={accent} opacity={0} />)}
+                </svg>
+                <span style={{ position: "relative", width: 84, height: 84, borderRadius: 22, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(160deg,#4A3220,#2A1A0E)" }}>
+                  {isInvite ? (
+                    opponent && opponent.photo ? <img src={opponent.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      : <span style={{ fontSize: 34, fontWeight: 900, color: T.brassHi }}>{oppName[0].toUpperCase()}</span>
+                  ) : (
+                    <svg viewBox="0 0 40 40" width={56} height={56} aria-hidden="true" style={{ overflow: "visible" }}>
+                      {MM_CYCLE.map((tp, i) => <g key={i} className="mm-cycle" style={{ animationDelay: (i * 4.2 / MM_CYCLE.length) + "s" }}><FacetPieceAt type={tp} cx={20} cy={20} h={32} R={GOLD} /></g>)}
+                    </svg>
+                  )}
+                </span>
+              </span>
+              <span style={seatLabel}>{isInvite ? "@" + oppName : "?"}</span>
+            </div>
+          </div>
+        </div>
+        {/* 상태 · 경과 시간 · 취소 */}
+        <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", padding: "2px 18px 22px" }}>
+          <div style={{ fontSize: 15, fontWeight: 900, color: T.ivoryHi, marginBottom: 10, textAlign: "center" }}>
+            {isInvite ? t("@{0}님의 응답을 기다리는 중", oppName) : t("상대를 찾는 중")}
+          </div>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 16px", borderRadius: 999, background: "rgba(0,0,0,.28)", border: "1px solid rgba(236,203,134,.3)", marginBottom: 16 }}>
+            <PendingDots size={6} />
+            <span style={{ fontSize: 19, fontWeight: 800, color: T.brassHi, fontFamily: "ui-monospace,monospace", letterSpacing: ".04em", fontVariantNumeric: "tabular-nums" }}>{fmtClock(elapsed * 1000)}</span>
+          </div>
+          <button onClick={onCancel} className="press" style={{ padding: "10px 34px", borderRadius: 999, border: "1px solid rgba(236,203,134,.5)", background: "transparent", color: T.brassHi, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("취소")}</button>
+        </div>
       </div>
     </motion.div>
   );
@@ -813,6 +861,10 @@ function popPlaySub(sub) {
     else window.history.replaceState({ ...(window.history.state || {}), playSub: null }, "", "/play");
   } catch { }
 }
+// (v0.8.1) 랭킹 → 소셜 탭으로 갈 때 열린 모드 화면(일반 대국 창·미니게임 로비, body에 portal로 떠 있어 탭을 바꿔도 남는다)을 닫는다.
+//  history.back()을 부르지 않는다(popPlaySub를 거치면 뒤로 가기가 곧이어 쌓을 /social 주소를 되돌려 버린다) — 소셜에서 뒤로 가면 원래 모드 주소로 돌아와 다시 열린다.
+const _navClosers = new Set();
+function openLeaderboardFromPlay(game) { _navClosers.forEach((f) => { try { f(); } catch { /* ignore */ } }); const lb = leaderboardTarget(game); openLeaderboard(lb.key, lb.tc); }
 // 뒤로가기 → 맨 위에 열린 MinigameScreen의 뒤로 버튼(onBack)
 const _mgScreenStack = [];
 export function playScreenBack() { const top = _mgScreenStack[_mgScreenStack.length - 1]; if (top) { top.current(); return true; } return false; }
@@ -880,6 +932,7 @@ function PlaySpecialGames({ myUid, onOpenProfile, resume, onConsumeResume, myRat
   const activeKeyRef = useRef(activeKey); activeKeyRef.current = activeKey;
   const setActiveKey = (k) => { const prev = activeKeyRef.current; if (k && k !== prev) pushPlaySub(PLAY_SUB_OF[k]); if (!k && prev) popPlaySub(PLAY_SUB_OF[prev]); activeKeyRef.current = k; setActiveKeyRaw(k); };
   useEffect(() => { if (onActiveChange) onActiveChange(activeKey); }, [activeKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const f = () => { activeKeyRef.current = null; setActiveKeyRaw(null); }; _navClosers.add(f); return () => { _navClosers.delete(f); }; }, []);
   useEffect(() => { if (openRequest && openRequest.key) setActiveKeyRaw(openRequest.key); }, [openRequest]);
   const [resumeGame, setResumeGame] = useState(null);
   // (v0.5.4) 목록 카드마다 내 미니게임 레이팅을 보여준다 — 게임을 마치고 목록으로 돌아올 때 다시 읽는다.
@@ -1335,7 +1388,28 @@ function MgMasterReplay({ cellPx, onGameChange }) {
 // 일반 대국 버튼과 같은 크림색 카드에, 왼쪽은 반복 애니메이션(덱 카드 → Bxf7+ → 체스판 → 희생, v0.8.0), 오른쪽은 오른쪽 정렬한 이름.
 // 아직 플레이할 수 없어 어두운 반투명 막과 "출시 예정" 표시를 덮고 누를 수 없게 둔다. fill이면 칸 높이를 채운다(데스크톱에서 일일 퀘스트 블록과 아래 끝을 맞춤).
 // 카드는 아이콘 규칙대로 윤곽선 없이 면으로만 — 두께 면(가장 어두움) 위에 앞면을 왼쪽 위 밝은 면 / 오른쪽 아래 어두운 면으로 나누고, 맨 앞 카드에만 금빛 보석 하이라이트.
-function DeckmateButton({ fill = false }) {
+// (v0.8.1, 사용자 요청) tall: 휴대폰 넘김 페이지 — 위쪽에 큰 애니메이션(체스판), 아래쪽에 이름·설명·출시 예정 배지. height로 높이를 받아
+//  옆 페이지 일일 퀘스트 블록과 아래 끝을 맞춘다(PlayPage가 잰다). 가로 배치에서 설명과 배지가 겹치던 것도 이 배치로 사라진다.
+function DeckmateButton({ fill = false, tall = false, height = null }) {
+  if (tall) {
+    return (
+      <div role="img" data-deckmate="" aria-label={t("데크메이트, 출시 예정")} style={{ containerType: "inline-size", position: "relative", display: "flex", flexDirection: "column", width: "100%", marginTop: 14, height: height || undefined, minHeight: 300, boxSizing: "border-box", border: "1px solid #DCCBA8", borderRadius: 14, overflow: "hidden", background: T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)" }}>
+        <OffscreenPause as="span" style={{ position: "relative", flex: "1 1 auto", minHeight: 0, display: "flex", background: "radial-gradient(120% 90% at 30% 20%, #F7EEDC 0%, #E7D6B2 70%, #D8C399 100%)" }}>
+          <DeckmateAnim />
+        </OffscreenPause>
+        <span style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "12px 16px 14px", fontFamily: SITE_FONT, color: T.ink, textAlign: "left" }}>
+          <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".22em", color: "#8A6C2F" }}>DECKMATE</span>
+          <span style={{ fontSize: 26, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{t("데크메이트")}</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.4, wordBreak: "keep-all", paddingRight: 120 }}>{t("기보 카드를 뽑아 조합해 수를 두는 체스 카드 게임")}</span>
+        </span>
+        <span style={{ position: "absolute", inset: 0, zIndex: 3, background: "linear-gradient(180deg, rgba(24,14,7,.28) 0%, rgba(24,14,7,.28) 60%, rgba(24,14,7,.5) 72%)", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", padding: "0 14px 16px 0" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 16px", borderRadius: 999, background: "rgba(20,12,6,.72)", border: "1px solid rgba(236,203,134,.55)", color: T.brassHi, fontSize: 14, fontWeight: 900, letterSpacing: ".04em", boxShadow: "0 6px 18px -6px rgba(0,0,0,.6)" }}>
+            <Lock size={14} color={T.brassHi} />{t("출시 예정")}
+          </span>
+        </span>
+      </div>
+    );
+  }
   return (
     <div role="img" data-deckmate="" aria-label={t("데크메이트, 출시 예정")} style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", marginTop: 14, ...(fill ? { flex: 1, minHeight: 150 } : { aspectRatio: "1 / 0.42" }), border: "1px solid #DCCBA8", borderRadius: 14, overflow: "hidden", background: T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)" }}>
       {/* (v0.8.0, 사용자 요청) 덱 카드 → Bxf7+ → 암전 → 체스판 깔기 → Bxf7+ 희생이 계속 반복되는 애니메이션(components/deckmateAnim.jsx) */}
@@ -1382,6 +1456,8 @@ function PlayNormalButton({ onClick, ratings }) {
         </MgBoardPiece>
       </span>
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "2.2cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink }}>
+        {/* (v0.8.1, 사용자 요청) 데크메이트 카드의 "DECKMATE"와 같은 디자인·위치의 영문 표지 */}
+        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: ".22em", color: "#8A6C2F", marginBottom: "-0.6cqw" }}>STANDARD</span>
         <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{t("일반 대국")}</span>
         {/* (v0.6.3, 사용자 요청) 분류별 레이팅 — 제목과 대국 시작 버튼 사이 한 줄, 오른쪽 정렬. 배치 중인 분류는 표시하지 않는다. */}
         {(() => {
@@ -2352,54 +2428,7 @@ function MinigameRankRow({ r, game, kind, onOpenProfile, index }) {
     </motion.button>
   );
 }
-function MinigameLeaderboard({ game: initialGame, myUid, onOpenProfile }) {
-  // (v0.6.2) 일반 대국은 타임 컨트롤 분류(불렛·블리츠·래피드·스탠다드)마다 랭킹이 따로 있어 위쪽 탭으로 바꿔 본다.
-  const [game, setGame] = useState(initialGame);
-  const [kind, setKind] = useState("rating");
-  const [scope, setScope] = useState("all");
-  const [rows, setRows] = useState(null);
-  const [err, setErr] = useState(false);
-  useEffect(() => {
-    if (!SB_ON) { setRows([]); return; }
-    let cancelled = false;
-    setRows(null); setErr(false);
-    sbRpc("minigame_leaderboard", { p_game: game, p_kind: kind, p_scope: scope, p_limit: 50 })
-      .then((r) => { if (!cancelled) setRows(Array.isArray(r) ? r : []); })
-      .catch(() => { if (!cancelled) { setRows([]); setErr(true); } });
-    return () => { cancelled = true; };
-  }, [game, kind, scope]);
-  const top = rows ? rows.filter((r) => r.rank <= 50) : [];
-  const meOutside = rows ? rows.find((r) => r.is_me && r.rank > 50) : null;
-  const empty = kind === "rating" ? t("랭킹 없음. 랜덤 매칭 {0}판을 마치면 등록", MINIGAME_PLACEMENT) : t("기록 없음. 혼자 플레이로 첫 기록 도전");
-  // (v0.5.7) 데스크톱에서 탭·순위 줄이 화면 폭 끝까지 늘어나지 않게 로비(520px)보다 조금 넓은 폭으로 모은다.
-  return (
-    <div style={{ width: "100%", maxWidth: 600, margin: "0 auto", padding: "8px 2px 4px" }}>
-      <div className="flex items-center justify-center" style={{ marginBottom: 10 }}>
-        <span style={{ fontSize: 13, fontWeight: 900, color: T.ink, display: "inline-flex", alignItems: "center", gap: 5 }}>{tx("{0}랭킹", <Trophy size={15} color={MG_GOLD} />)}</span>
-      </div>
-      <div style={{ display: "grid", gap: 6, marginBottom: 12 }}>
-        {isChessRatingGame(game) && <MinigameSegmented value={game} onChange={setGame} options={CHESS_RATING_CATS.map((c) => ({ key: "chess_" + c, label: tcCatLabel(TC_KEY_CAT[c]) }))} />}
-        {/* (v0.7.0 BUG-123) 혼자 플레이 기록은 브라우저가 신고한 점수라 순위에서 뺐다 — 내 기록은 로비 상단에서 본다. */}
-        <MinigameSegmented value={scope} onChange={setScope} options={[{ key: "all", label: t("전체") }, { key: "friends", label: t("친구"), disabled: !myUid }]} />
-      </div>
-      {rows == null ? (
-        <div style={{ textAlign: "center", padding: "28px 0" }}><PendingDots size={12} /></div>
-      ) : top.length === 0 ? (
-        <p style={{ textAlign: "center", fontSize: 11.5, color: "rgba(90,58,34,.70)", padding: "24px 10px", lineHeight: 1.6 }}>{err ? t("랭킹 로드 실패") : empty}</p>
-      ) : (
-        <div style={{ display: "grid", gap: 6 }}>
-          {top.map((r, i) => <MinigameRankRow key={r.uid} r={r} game={game} kind={kind} onOpenProfile={onOpenProfile} index={i} />)}
-          {meOutside && (<>
-            <div style={{ textAlign: "center", color: "rgba(90,58,34,.45)", fontSize: 12, lineHeight: 1 }}>⋮</div>
-            <MinigameRankRow r={meOutside} game={game} kind={kind} onOpenProfile={onOpenProfile} index={top.length} />
-          </>)}
-        </div>
-      )}
-      {kind === "rating" && <p style={{ fontSize: 11, color: "rgba(90,58,34,.55)", textAlign: "center", marginTop: 12, lineHeight: 1.5 }}>{t("레이팅은 랜덤 매칭에서만 변동. 친구 도전은 전적만 기록")}</p>}
-    </div>
-  );
-}
-// 대전 결과 화면에 넘길 레이팅 변화 — 레이팅 대전이면 { before, after }, 친선전이면 { unrated: true }.
+// (v0.8.1, 사용자 요청) 모드 안의 랭킹 화면(MinigameLeaderboard)은 없앴다 — 랭킹 버튼은 소셜 탭 리더보드로 간다(openLeaderboardFromPlay).
 function minigameRatingOf(game, myUid) {
   if (!game || game.status === "active" || game.status === "aborted") return null;
   if (!game.rated) return { unrated: true };
@@ -2714,16 +2743,16 @@ function MinigameHub({ title, gameType, myUid, onExit, onOpenProfile, initialGam
   if (m.game) body = <MgPvpContext.Provider value={pvpCtx}><MgOppContext.Provider value={opp}>{renderPvp({ ...common, runKey: "pvp" + m.game.id, game: m.game })}</MgOppContext.Provider></MgPvpContext.Provider>;
   else if (mode && mode.kind === "bot") body = <MgOppContext.Provider value={MG_BOT_OPP}>{renderBot({ ...common, opt: mode.opt })}</MgOppContext.Provider>;
   else if (mode && mode.kind === "solo") body = renderSolo(common);
-  else if (mode && mode.kind === "rank") body = <MinigameLeaderboard game={gameType} myUid={myUid} onOpenProfile={onOpenProfile} />;
   else if (m.waiting || m.myInvite) body = (
-    <MatchmakingScreen active variant={m.myInvite ? "invite" : "queue"}
+    <MatchmakingScreen active variant={m.myInvite ? "invite" : "queue"} mode={MODE_OF_GAMETYPE[gameType] || "standard"} modeName={title}
+      accent={(PLAY_SPECIAL_GAMES.find((g) => g.gameType === gameType) || {}).accent || T.brass}
       opponent={m.myInvite ? { name: m.myInvite.toUsername || t("상대"), photo: m.myInvite.toPhoto } : null}
-      timeControlLabel={title} onCancel={() => { if (m.waiting) m.leave(); if (m.myInvite) m.cancelInvite(); }} />
+      onCancel={() => { if (m.waiting) m.leave(); if (m.myInvite) m.cancelInvite(); }} />
   );
   const inLobby = !m.game && !mode && !m.waiting && !m.myInvite;
   if (inLobby) body = (
     <MinigameLobby footer={footer} myUid={myUid} soloSub={soloSub} botSub={botSub} botOptions={botOptions}
-      statsBar={<MinigameStatsBar myUid={myUid} game={gameType} row={myStats} onOpenRanking={() => start({ kind: "rank" })} />}
+      statsBar={<MinigameStatsBar myUid={myUid} game={gameType} row={myStats} onOpenRanking={() => openLeaderboardFromPlay(gameType)} />}
       spec={PLAY_SPECIAL_GAMES.find((g) => g.gameType === gameType)}
       onSolo={() => start({ kind: "solo" })} onBot={(opt) => start({ kind: "bot", opt })} onRandom={m.join} err={m.err || m.inviteErr}
       roster={<FriendPvpRoster lobby myUid={myUid} friendList={m.friendList} myInvite={m.myInvite} onInvite={m.sendInvite} onOpenProfile={onOpenProfile} />} />
@@ -4944,6 +4973,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   const [setupOpen, setSetupOpenRaw] = useState(() => typeof window !== "undefined" && playSubFromPath(window.location.pathname) === "standard");
   const setupOpenRef = useRef(setupOpen); setupOpenRef.current = setupOpen;
   const setSetupOpen = (v) => { const prev = setupOpenRef.current; if (v && !prev) pushPlaySub("standard"); if (!v && prev) popPlaySub("standard"); setupOpenRef.current = v; setSetupOpenRaw(v); };
+  useEffect(() => { const f = () => { setupOpenRef.current = false; setSetupOpenRaw(false); }; _navClosers.add(f); return () => { _navClosers.delete(f); }; }, []);
   const mgActiveRef = useRef(null);
   const [mgOpenRequest, setMgOpenRequest] = useState(null);
   useEffect(() => {
@@ -4968,12 +4998,11 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     const id = setTimeout(() => { const el = document.querySelector("[data-deckmate]"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 600);
     return () => clearTimeout(id);
   }, []);
-  const [chessRankOpen, setChessRankOpen] = useState(false); // (v0.6.1) 일반 대국 랭킹 화면
   // (v0.5.5, 사용자 요청) "일반/스페셜" 토글을 없애고 일반 대국 화면 아래에 미니게임 목록을 함께 보여준다 —
   // 전역 알람 박스에서 미니게임 친구 도전장을 수락하면(specialResume) PlaySpecialGames가 곧장 그 대국을 연다.
   const [step, setStep] = useState("setup"); // "setup" | "playing"
   // (v0.6.1, 사용자 요청) 일반 대국도 미니게임과 같은 전적·레이팅·랭킹 — 대국을 마치고 설정 화면으로 돌아올 때마다 다시 읽는다.
-  const chessAll = useMinigameAllStats(myUid, step + (setupOpen ? "o" : "c") + (chessRankOpen ? "r" : "n"));
+  const chessAll = useMinigameAllStats(myUid, step + (setupOpen ? "o" : "c") + "n");
   const [colorPick, setColorPick] = useState("w"); // "w" | "b" | "random"
   const [botTier, setBotTier] = useState(PLAY_BOT_TIERS[2]);
   // (신규 기능) 사용자 요청 — /play에서 봇 대신 다른 OpenChess 사용자와 실시간으로 대국. mode가
@@ -5640,14 +5669,43 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   // (v0.7.4, 사용자 요청) 모바일에서는 게임과 일일 퀘스트를 학습 탭과 완전히 같은 가로 스와이프 2페이지(SwipePager)로 보여 준다. 데스크톱은 좌우 2열.
   const pagedPlay = narrow && showQuest;
   // (v0.8.0) 넘김 페이지의 플레이 페이지(일반 대국~미니게임) 높이 — 퀘스트 페이지를 같은 높이로 맞춘다. 재기는 ResizeObserver 알림 안에서만(check-render-perf).
-  const [hubH, setHubH] = useState(0);
-  const hubRoRef = useRef(null);
-  const hubMeasureRef = useCallback((el) => {
-    if (hubRoRef.current) { hubRoRef.current.disconnect(); hubRoRef.current = null; }
-    if (!el || typeof ResizeObserver === "undefined") return;
-    hubRoRef.current = new ResizeObserver(() => { const h = Math.round(el.getBoundingClientRect().height); setHubH((p) => (Math.abs(p - h) > 1 ? h : p)); });
-    hubRoRef.current.observe(el);
-  }, []);
+  // (v0.8.1, 사용자 요청) 휴대폰 넘김 페이지 — 블록 아래 끝 맞추기: [일반 대국 + 데크메이트] ↔ 일일 퀘스트, [미니게임 4종] ↔ 플레이 퀘스트.
+  //  데크메이트를 세로로 키워(위 체스판·아래 글자) 일일 퀘스트의 제 높이(D)에 맞추고, 데크메이트 최소 높이가 더 크면 일일 퀘스트를 늘린다(fill — 줄 사이 고르게).
+  //  플레이 퀘스트는 미니게임 블록 높이에 맞춘다(넘치면 블록 안에서 스크롤). 재기는 ResizeObserver 알림 안에서만(check-render-perf).
+  const DECK_TALL_MIN = 300;
+  const [pagedH, setPagedH] = useState({ deck: 0, dq: 0, pq: 0 });
+  const stdWrapRef = useRef(null), specialWrapRef = useRef(null), dqWrapRef = useRef(null);
+  useEffect(() => {
+    if (!pagedPlay || typeof ResizeObserver === "undefined") return undefined;
+    // 일일 퀘스트 카드의 제 높이 — fill로 늘어나 있어도 줄(자식) 높이를 더해 계산한다(늘어난 칸 = flex-grow인 목록은 안쪽 줄의 합)
+    const naturalOf = (card) => {
+      if (!card) return 0;
+      let h = 2;
+      for (const ch of card.children) {
+        const cs = getComputedStyle(ch);
+        if (cs.flexGrow !== "0") {
+          const kids = [...ch.children], gap = parseFloat(cs.rowGap) || 0;
+          h += (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + kids.reduce((acc, k) => acc + k.offsetHeight, 0) + gap * Math.max(0, kids.length - 1);
+        } else h += ch.offsetHeight;
+      }
+      return Math.ceil(h);
+    };
+    const ro = new ResizeObserver(() => {
+      const std = stdWrapRef.current, sp = specialWrapRef.current, dw = dqWrapRef.current;
+      if (!std || !sp || !dw) return;
+      const hs = Math.round(std.getBoundingClientRect().height), h2 = Math.round(sp.getBoundingClientRect().height);
+      const D = naturalOf(dw.firstElementChild);
+      const deck = Math.max(DECK_TALL_MIN, D - hs - 14);
+      const next = { deck, dq: hs + 14 + deck, pq: h2 };
+      setPagedH((p) => (Math.abs(p.deck - next.deck) > 1 || Math.abs(p.dq - next.dq) > 1 || Math.abs(p.pq - next.pq) > 1 ? next : p));
+    });
+    const els = [stdWrapRef.current, specialWrapRef.current, dqWrapRef.current, dqWrapRef.current && dqWrapRef.current.firstElementChild].filter(Boolean);
+    els.forEach((el) => ro.observe(el));
+    // 일일 퀘스트 줄(내용이 바뀌면 줄 높이가 바뀐다)도 지켜본다
+    const card = dqWrapRef.current && dqWrapRef.current.firstElementChild;
+    if (card) for (const ch of card.children) { ro.observe(ch); for (const k of ch.children) ro.observe(k); }
+    return () => ro.disconnect();
+  }, [pagedPlay, dailyQuest]);   // eslint-disable-line react-hooks/exhaustive-deps
   // (v0.7.8, 사용자 요청) 데스크톱 2×2 격자 — [일반 대국 + 데크메이트 | 일일 퀘스트] / [미니게임 | 플레이 퀘스트]. 같은 줄의 두 블록은 위·아래 끝을 맞춘다:
   //  1줄은 더 높은 쪽에 맞춰 데크메이트·일일 퀘스트가 늘어나고, 2줄은 미니게임 블록(그대로) 높이에 플레이 퀘스트가 맞춘다(fill).
   const gridMode = showQuest && !narrow;
@@ -5656,9 +5714,9 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
         {step === "setup" ? (
           <>
             {/* (v0.5.5, 사용자 요청) 일반 대국도 미니게임처럼 체스보드 버튼을 먼저 누르고, 별도 창에서 타임 컨트롤·상대를 고른다. */}
-            <PlayNormalButton onClick={() => setSetupOpen(true)} ratings={chessAll} />
-            {/* (v0.7.8, 사용자 요청) 일반 대국과 미니게임 사이 — 데크메이트(출시 예정) */}
-            <DeckmateButton fill={gridMode} />
+            <div ref={stdWrapRef}><PlayNormalButton onClick={() => setSetupOpen(true)} ratings={chessAll} /></div>
+            {/* (v0.7.8, 사용자 요청) 일반 대국과 미니게임 사이 — 데크메이트(출시 예정). (v0.8.1) 휴대폰 넘김 페이지에서는 세로로 키운 배치(tall) */}
+            <DeckmateButton fill={gridMode} tall={pagedPlay} height={pagedPlay && pagedH.deck ? pagedH.deck : null} />
             {setupOpen && (
               <MinigameScreen title={t("일반 대국")} onBack={closeSetup} headerRight={<MinigameHelpButton title={t("일반 대국")}>
                 <div>{t("실시간 상대나 봇과 한 판을 둡니다. 타임 컨트롤을 고른 뒤 대국 상대 찾기, 봇과 플레이하기, 친구와 플레이하기 중 하나를 누릅니다")}</div>
@@ -5669,7 +5727,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                 {setupLobby && (
                   <div className="mg-lobby-col mg-lobby-left" style={{ display: "contents" }}>
                     <div style={{ marginBottom: 12 }}><ModeHero mode="standard" name={NORMAL_GAME_SPEC.name} accent={NORMAL_GAME_SPEC.accent} big /></div>
-                    <div style={{ marginBottom: 12 }}><MinigameStatsBar myUid={myUid} game={chessGame} row={chessStats} onOpenRanking={() => setChessRankOpen(true)} /></div>
+                    <div style={{ marginBottom: 12 }}><MinigameStatsBar myUid={myUid} game={chessGame} row={chessStats} onOpenRanking={() => openLeaderboardFromPlay(chessGame)} /></div>
                   </div>
                 )}
                 <div className={setupLobby ? "mg-lobby-col" : undefined} style={{ display: "contents" }}>
@@ -5682,7 +5740,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
               active={pvpWaiting || !!myInvite}
               variant={myInvite ? "invite" : "queue"}
               opponent={myInvite ? { name: myInvite.toUsername || t("상대"), photo: myInvite.toPhoto } : null}
-              timeControlLabel={timeControl.label}
+              timeControlLabel={timeControl.label} mode="standard" modeName={NORMAL_GAME_SPEC.name} accent={NORMAL_GAME_SPEC.accent}
               onCancel={() => { if (pvpWaiting) leavePvpQueue(); if (myInvite) cancelFriendInvite(); }}
             />
           ) : (
@@ -5771,7 +5829,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                 <div className="flex gap-2" style={{ marginBottom: 16 }}>
                   {[["w", t("백")], ["b", t("흑")], ["random", t("랜덤")]].map(([k, lb]) => (
                     <button key={k} onClick={() => setColorPick(k)} className="press" style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: "1px solid " + (colorPick === k ? "rgba(236,203,134,.6)" : "rgba(150,112,58,.22)"), background: colorPick === k ? "linear-gradient(180deg," + T.ebony3 + "," + T.ebony2 + ")" : "rgba(255,255,255,.6)", color: colorPick === k ? T.brassHi : T.ink, boxShadow: colorPick === k ? "0 0 0 3px rgba(196,154,80,.16)" : "none", fontWeight: 800, fontSize: 13, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 }}>
-                      <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: "50%", flexShrink: 0, border: "1.5px solid " + (k === "w" ? "#BFAA80" : "#000"), background: k === "w" ? "#FFFDF7" : k === "b" ? "#2A1A0E" : "conic-gradient(#FFFDF7 0 50%, #2A1A0E 0)" }} />{lb}</button>
+                      <SideSwatch side={k} size={14} />{lb}</button>
                   ))}
                 </div>
                 <div style={{ fontSize: 12.5, fontWeight: 800, color: T.ink, marginBottom: 8 }}>{t("상대할 봇 선택")}</div>
@@ -5786,11 +5844,6 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                 }
                 </div>
                 </div>
-              </MinigameScreen>
-            )}
-            {chessRankOpen && (
-              <MinigameScreen title={t("일반 대국")} onBack={() => setChessRankOpen(false)}>
-                <MinigameLeaderboard game={chessGame} myUid={myUid} onOpenProfile={onOpenProfile} />
               </MinigameScreen>
             )}
           </>
@@ -5986,20 +6039,22 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   // 그대로 마운트 — 친구 도전장 수락 등으로 연 미니게임은 자체 전체화면이라 계속 보인다).
   const specialNode = (
         <div style={{ display: step === "setup" ? "block" : "none", marginTop: gridMode ? 0 : 14 }}>
+          <div ref={specialWrapRef}>
           <PlaySpecialGames myUid={myUid} onOpenProfile={onOpenProfile} resume={specialResume} onConsumeResume={onConsumeSpecialResume} myRating={myPuzzleRating} canEditContent={canEditContent} hubMaxWidth={hubMaxW}
             openRequest={mgOpenRequest} onActiveChange={(k) => { mgActiveRef.current = k; }} />
+          </div>
         </div>
   );
-  const hubNode = <div ref={pagedPlay ? hubMeasureRef : undefined} style={{ minWidth: 0 }}>{hubTopNode}{specialNode}</div>;
-  // (v0.8.0, 사용자 요청) 모바일 넘김 페이지에서는 퀘스트 페이지가 옆 플레이 페이지와 같은 높이(SwipePager stretch)를 채워,
+  const hubNode = <div style={{ minWidth: 0 }}>{hubTopNode}{specialNode}</div>;
+  // (v0.8.0, 사용자 요청 → v0.8.1 다시 설계, 위 pagedH) 모바일 넘김 페이지에서는 퀘스트 페이지가 옆 플레이 페이지와 같은 높이(SwipePager stretch)를 채워,
   //  플레이 퀘스트 블록 아래 끝이 미니게임 블록 아래 끝과 같은 높이에 온다 — 일일 퀘스트는 촘촘하게(compact) 제 높이, 플레이 퀘스트가 남은 높이를 채우고
   //  넘치는 줄은 블록 안에서 스크롤한다. 화면이 낮아 다 못 담으면 일일 퀘스트도 줄어들어 목록을 블록 안에서 스크롤한다(플레이 퀘스트는 최소 190px).
   const questNode = showQuest ? (
         <div style={{ minWidth: 0, marginTop: narrow && !pagedPlay ? 18 : 0, maxWidth: narrow ? hubMaxW : undefined, marginLeft: narrow ? "auto" : undefined, marginRight: narrow ? "auto" : undefined, width: "100%",
-          ...(pagedPlay ? { height: hubH || undefined, display: "flex", flexDirection: "column", gap: 14 } : null) }}>
+          ...(pagedPlay ? { display: "flex", flexDirection: "column", gap: 14 } : null) }}>
           {pagedPlay ? <>
-            <div style={{ flex: "0 1 auto", minHeight: 0, display: "flex", flexDirection: "column" }}><DailyQuestCard dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={hasChesscom} highlight={questHighlight} fill compact /></div>
-            <div style={{ flex: "1 1 0", minHeight: 190, display: "flex", flexDirection: "column" }}><PlayQuestCard playQuest={playQuest} loggedIn={loggedIn} fill compact /></div>
+            <div ref={dqWrapRef} style={{ height: pagedH.dq || undefined, flexShrink: 0, display: "flex", flexDirection: "column" }}><DailyQuestCard dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={hasChesscom} highlight={questHighlight} fill /></div>
+            <div style={{ height: pagedH.pq || undefined, minHeight: 190, flexShrink: 0, display: "flex", flexDirection: "column" }}><PlayQuestCard playQuest={playQuest} loggedIn={loggedIn} fill compact /></div>
           </> : <>
             <DailyQuestCard dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={hasChesscom} highlight={questHighlight} />
             {/* (v0.7.4, 사용자 요청) 플레이 퀘스트 — 일일 퀘스트 바로 아래. 일반 대국·미니게임 조건을 달성하면 클리어 */}

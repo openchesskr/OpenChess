@@ -23,6 +23,7 @@ const ZONES = [
   ["src/components/titleEmblems.jsx", "const FacetSquare", "// 그림자(검정 단색"],
   ["src/app/analysis.jsx", "function CrownIcon(", "\n}\n"],
   ["src/app/play.jsx", "function MgCrosshair(", "\n}\n"],
+  ["src/app/play.jsx", "function MatchmakingScreen(", "\n}\n"],   // (v0.8.1) 매칭 화면 — 나·VS·상대 자리 기물, 파동(채운 원)
   ["src/components/deckmateAnim.jsx", "function DeckCardFace(", "\n}\n"],   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)
   ["src/components/postBackdrops.jsx", "function FacetStar(", "export function LegacyPostBackdrop("],   // (v0.7.9) 소셜 게시물 배경 — 별·별자리 선·(v0.8.0) 전류(모두 채운 면)   // (예전 v0.7.8 퍼즐 테마별 배경 그림 puzzleThemeBackdrop.jsx는 삭제)
   ["src/app/dexMasters.jsx", "function Laurel(", "\n}\n"],

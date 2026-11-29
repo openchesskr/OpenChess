@@ -48,29 +48,25 @@ export function ModeIcon({ mode, size = 24, R = GOLD, style }) {
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ display: "block", overflow: "visible", ...style }}><G R={R} /></svg>;
 }
 
-/* ───────────── 장면(200×120) ───────────── */
-const SQ_L = "#E9D3A6", SQ_D = "#9C6B43";
-function Squares({ x0, y0, cols, rows, s, light = SQ_L, dark = SQ_D, opacity = 1 }) {
-  const out = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push(<rect key={r * cols + c} x={x0 + c * s} y={y0 + r * s} width={s + 0.05} height={s + 0.05} fill={(r + c) % 2 ? dark : light} />);
-  return <g opacity={opacity}>{out}</g>;
-}
-// 보드 테두리 — 네 면(위 밝음 → 아래 가장 어두움)
-function BoardFrame({ x, y, w, h, k = 3, R = facetRamp("#7A5634") }) {
+/* ───────────── 장면(200×120) ─────────────
+   (v0.8.1, 사용자 요청) 실제 체스판(칸 무늬)을 쓰지 않고 모드를 상징하는 그림으로 다시 그렸다 — 모두 채운 면·왼쪽 위 광원·하이라이트 하나. */
+// 받침(파셋 단상) — 위 밝은 면 · 앞면 두 쪽 · 밑단 가장 어두움
+function Plinth({ cx, y, w, h = 8, R = GOLD }) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, k = 5;
   return <g>
-    <path d={P([[x - k, y - k], [x + w + k, y - k], [x + w, y], [x, y]])} fill={R.l1} />
-    <path d={P([[x - k, y - k], [x, y], [x, y + h], [x - k, y + h + k]])} fill={R.l2} />
-    <path d={P([[x + w + k, y - k], [x + w + k, y + h + k], [x + w, y + h], [x + w, y]])} fill={R.l4} />
-    <path d={P([[x - k, y + h + k], [x, y + h], [x + w, y + h], [x + w + k, y + h + k]])} fill={R.base} />
+    <path d={P([[x0 + k, y], [x1 - k, y], [x1, y + 3], [x0, y + 3]])} fill={R.l1} />
+    <path d={P([[x0, y + 3], [cx, y + 3], [cx, y + h], [x0 + 2, y + h]])} fill={R.l3} />
+    <path d={P([[cx, y + 3], [x1, y + 3], [x1 - 2, y + h], [cx, y + h]])} fill={R.l4} />
+    <path d={P([[x0 + 2, y + h], [x1 - 2, y + h], [x1 - 4, y + h + 3], [x0 + 4, y + h + 3]])} fill={R.base} />
   </g>;
 }
+// 일반 대국 — 단상 위에 마주 선 두 킹, 그 사이의 체스 시계(바늘이 돈다)
 function StandardScene() {
   return <g>
-    <Squares x0={12} y0={92} cols={11} rows={1} s={16} opacity={0.55} />
-    <g className="mh-float-a"><FacetPieceAt type="K" cx={40} cy={62} h={52} R={IVORY} /></g>
-    <g className="mh-float-b"><FacetPieceAt type="K" cx={160} cy={62} h={52} R={EBONY} /></g>
-    {/* 체스 시계 */}
-    <g transform="translate(100 64)">
+    <Plinth cx={100} y={92} w={176} />
+    <g className="mh-float-a"><FacetPieceAt type="K" cx={38} cy={62} h={54} R={IVORY} /></g>
+    <g className="mh-float-b"><FacetPieceAt type="K" cx={162} cy={62} h={54} R={EBONY} /></g>
+    <g transform="translate(100 66)">
       <path d={P([[-30, -16], [0, -16], [0, 20], [-27, 20]])} fill={GOLD.l2} /><path d={P([[0, -16], [30, -16], [27, 20], [0, 20]])} fill={GOLD.l4} />
       <path d={P([[-27, 20], [27, 20], [29, 25], [-29, 25]])} fill={GOLD.base} />
       <path d={P([[-21, -23], [-11, -23], [-11, -16], [-21, -16]])} fill={GOLD.l1} /><path d={P([[11, -20], [21, -20], [21, -16], [11, -16]])} fill={GOLD.l3} />
@@ -85,68 +81,76 @@ function StandardScene() {
     </g>
   </g>;
 }
+// 좌표 인지 — 파셋 조준경(네 조각 고리 + 십자 날) 가운데에 좌표 이름표가 차례로 바뀌어 뜬다
 function CoordScene() {
-  const s = 18, x0 = 56, y0 = 14, files = "abcdefg", rows = 5;
-  const hits = [[3, 1], [1, 3], [5, 2], [2, 0]];   // [col,row] — 차례로 조준
+  const C = [100, 60], R0 = 40, R1 = 31, T = facetRamp("#2EAA8C");
+  const arc = (a0, a1, ro, ri) => { const pt = (a, r) => [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]; const n = 6, out = [], inn = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; out.push(pt(a, ro)); inn.unshift(pt(a, ri)); } return P([...out, ...inn]); };
+  const g = 0.16, quads = [[Math.PI, 1.5 * Math.PI, T.l1], [1.5 * Math.PI, 2 * Math.PI, T.l2], [0.5 * Math.PI, Math.PI, T.l3], [0, 0.5 * Math.PI, T.l4]];
+  const names = ["e4", "c7", "g2", "b5"];
   return <g>
-    <BoardFrame x={x0} y={y0} w={s * 7} h={s * rows} />
-    <Squares x0={x0} y0={y0} cols={7} rows={rows} s={s} />
-    {files.split("").map((f, i) => <text key={f} x={x0 + i * s + s / 2} y={y0 + rows * s + 13} textAnchor="middle" fontSize="9" fontWeight="800" fill="rgba(255,246,222,.65)">{f}</text>)}
-    {Array.from({ length: rows }, (_, r) => <text key={r} x={x0 - 9} y={y0 + r * s + s / 2 + 3} textAnchor="middle" fontSize="9" fontWeight="800" fill="rgba(255,246,222,.65)">{8 - r}</text>)}
-    {hits.map(([c, r], i) => {
-      const cx = x0 + c * s + s / 2, cy = y0 + r * s + s / 2, name = files[c] + (8 - r);
-      return <g key={i} className="mh-hit" style={{ animationDelay: i * 1.1 + "s", transformOrigin: cx + "px " + cy + "px" }}>
-        <rect x={cx - s / 2} y={cy - s / 2} width={s} height={s} fill="rgba(46,170,140,.55)" />
-        {[[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy], j) => <path key={j} d={P(dy ? [[cx - 2.6, cy + dy * 5], [cx + 2.6, cy + dy * 5], [cx, cy + dy * 11]] : [[cx + dx * 5, cy - 2.6], [cx + dx * 5, cy + 2.6], [cx + dx * 11, cy]])} fill={j < 2 ? "#FFFFFF" : "#CFEFE6"} />)}
-        <FacetDiamond cx={cx} cy={cy} r={2.4} R={facetRamp("#2EAA8C")} gem={false} />
-        <g transform={`translate(${cx + 8} ${cy - 22})`}>
-          <path d={P([[0, 0], [24, 0], [24, 13], [0, 13]])} fill="#FFF6DE" /><path d={P([[0, 13], [24, 13], [24, 15], [0, 15]])} fill="#C9B58C" />
-          <text x={12} y={10} textAnchor="middle" fontSize="10" fontWeight="900" fill="#241509">{name}</text>
-        </g>
-      </g>;
+    <g className="mh-spin-slow" style={{ transformOrigin: C[0] + "px " + C[1] + "px" }}>
+      {quads.map(([a0, a1, f], i) => <path key={i} d={arc(a0 + g, a1 - g, R0, R1)} fill={f} />)}
+    </g>
+    {[[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy], j) => {
+      const tip = [C[0] + dx * 22, C[1] + dy * 22], far = [C[0] + dx * 50, C[1] + dy * 50], w = 3.2;
+      const side = dy ? [[far[0] - w, far[1]], [far[0] + w, far[1]]] : [[far[0], far[1] - w], [far[0], far[1] + w]];
+      return <g key={j}><path d={P([side[0], tip, [far[0], far[1]]])} fill={j < 2 ? "#FFFFFF" : "#CFEFE6"} /><path d={P([[far[0], far[1]], tip, side[1]])} fill={j < 2 ? "#CFEFE6" : "#9FD9C9"} /></g>;
     })}
+    {names.map((nm, i) => (
+      <g key={nm} className="mh-label" style={{ animationDelay: i * 1.2 + "s" }}>
+        <path d={P([[C[0] - 17, C[1] - 11], [C[0] + 17, C[1] - 11], [C[0] + 17, C[1] + 9], [C[0] - 17, C[1] + 9]])} fill="#FFF6DE" />
+        <path d={P([[C[0] - 17, C[1] + 9], [C[0] + 17, C[1] + 9], [C[0] + 15, C[1] + 12], [C[0] - 15, C[1] + 12]])} fill="#C9B58C" />
+        <text x={C[0]} y={C[1] + 5} textAnchor="middle" fontSize="15" fontWeight="900" fill="#241509">{nm}</text>
+      </g>
+    ))}
+    <FacetDiamond cx={C[0] + 32} cy={C[1] - 32} r={4} R={GOLD} gem={true} />
   </g>;
 }
+// 나이트 레이스 — L자 두 번을 그리는 금빛 점 길을 따라 나이트가 뛰어 별 보석(목표)에 닿는다
 function KnightScene() {
-  const s = 18, x0 = 46, y0 = 12, cols = 7, rows = 5;
-  const c = (col, row) => [x0 + col * s + s / 2, y0 + row * s + s / 2];
-  const a = c(0, 4), b = c(2, 3), d = c(3, 1), goal = c(5, 0);
+  const a = [36, 92], b = [36, 56], c = [92, 56], d = [92, 22], goal = [160, 22];
   const dots = (p, q, n) => Array.from({ length: n }, (_, i) => [p[0] + (q[0] - p[0]) * (i + 1) / (n + 1), p[1] + (q[1] - p[1]) * (i + 1) / (n + 1)]);
-  const trail = [...dots(a, b, 3), ...dots(b, d, 3), ...dots(d, goal, 3)];
+  const trail = [...dots(a, b, 3), b, ...dots(b, c, 4), c, ...dots(c, d, 3), d, ...dots(d, goal, 5)];
   return <g>
-    <BoardFrame x={x0} y={y0} w={s * cols} h={s * rows} />
-    <Squares x0={x0} y0={y0} cols={cols} rows={rows} s={s} />
-    {[b, d].map((p, i) => <rect key={i} x={p[0] - s / 2} y={p[1] - s / 2} width={s} height={s} fill="rgba(232,185,60,.35)" />)}
-    {trail.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={1.7} fill="#FFF6DE" className="mh-trail" style={{ animationDelay: i * 0.12 + "s" }} />)}
-    <g className="mh-goal" style={{ transformOrigin: goal[0] + "px " + goal[1] + "px" }}><FacetDiamond cx={goal[0]} cy={goal[1]} r={7.5} R={GOLD} gem={true} /></g>
-    <g className="mh-knight" style={{ "--k1x": (b[0] - a[0]) + "px", "--k1y": (b[1] - a[1]) + "px", "--k2x": (d[0] - a[0]) + "px", "--k2y": (d[1] - a[1]) + "px", "--k3x": (goal[0] - a[0]) + "px", "--k3y": (goal[1] - a[1]) + "px" }}>
-      <FacetPieceAt type="N" cx={a[0]} cy={a[1]} h={16} R={IVORY} />
+    <Plinth cx={36} y={100} w={44} h={6} R={facetRamp("#7A5634")} />
+    {trail.map(([x, y], i) => <g key={i} className="mh-trail" style={{ animationDelay: i * 0.09 + "s" }}><FacetDiamond cx={x} cy={y} r={2.2} R={GOLD} gem={false} /></g>)}
+    <g className="mh-goal" style={{ transformOrigin: goal[0] + "px " + goal[1] + "px" }}><FacetDiamond cx={goal[0]} cy={goal[1]} r={11} R={GOLD} gem={true} /></g>
+    <g className="mh-knight" style={{ "--k1x": (c[0] - a[0]) + "px", "--k1y": (c[1] - a[1]) + "px", "--k2x": (goal[0] - 22 - a[0]) + "px", "--k2y": (d[1] - a[1]) + "px", "--k3x": (goal[0] - 22 - a[0]) + "px", "--k3y": (d[1] - a[1]) + "px" }}>
+      <FacetPieceAt type="N" cx={a[0]} cy={a[1] - 8} h={30} R={IVORY} />
     </g>
   </g>;
 }
+// 무한 체크메이트 — ∞ 고리를 도는 보석 사이로 킹이 쓰러지고 "#", 옆에서 모래시계가 흐른다(시간 안에 끝없이 메이트)
 function AttackScene() {
-  const n = 22, A = 70, cx = 100, cy = 58;
+  const n = 22, A = 62, cx = 92, cy = 58;
   const pts = Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2, d = 1 + Math.sin(t) ** 2; return [cx + A * Math.cos(t) / d, cy + A * Math.sin(t) * Math.cos(t) / d * 1.25]; });
+  const H = facetRamp("#C8453B");
   return <g>
-    {pts.map(([x, y], i) => <g key={i} className="mh-bead" style={{ animationDelay: (i / n) * 2.4 + "s", transformOrigin: x + "px " + y + "px" }}><FacetDiamond cx={x} cy={y} r={3.6} R={GOLD} gem={false} /></g>)}
-    <g className="mh-topple" style={{ transformOrigin: "100px 74px" }}><FacetPieceAt type="K" cx={100} cy={60} h={34} R={EBONY} /></g>
-    <text x={100} y={112} textAnchor="middle" fontSize="13" fontWeight="900" fill={GOLD.l1} letterSpacing="1">3:00</text>
-    <text x={128} y={42} textAnchor="middle" fontSize="16" fontWeight="900" fill="#F4B2A6" className="mh-mate">#</text>
+    {pts.map(([x, y], i) => <g key={i} className="mh-bead" style={{ animationDelay: (i / n) * 2.4 + "s", transformOrigin: x + "px " + y + "px" }}><FacetDiamond cx={x} cy={y} r={3.4} R={GOLD} gem={false} /></g>)}
+    <g className="mh-topple" style={{ transformOrigin: cx + "px 76px" }}><FacetPieceAt type="K" cx={cx} cy={60} h={34} R={EBONY} /></g>
+    <text x={cx + 26} y={40} textAnchor="middle" fontSize="16" fontWeight="900" fill="#F4B2A6" className="mh-mate">#</text>
+    {/* 모래시계 */}
+    <g transform="translate(178 58)"><g className="mh-tilt">
+      <path d={P([[-11, -26], [11, -26], [11, -22], [-11, -22]])} fill={GOLD.l1} /><path d={P([[-11, 22], [11, 22], [11, 26], [-11, 26]])} fill={GOLD.base} />
+      <path d={P([[-9, -22], [0, -22], [0, 0], [-1.5, 0]])} fill="rgba(255,246,222,.22)" /><path d={P([[0, -22], [9, -22], [1.5, 0], [0, 0]])} fill="rgba(255,246,222,.12)" />
+      <path d={P([[-1.5, 0], [0, 0], [0, 22], [-9, 22]])} fill="rgba(255,246,222,.22)" /><path d={P([[0, 0], [1.5, 0], [9, 22], [0, 22]])} fill="rgba(255,246,222,.12)" />
+      <path d={P([[-6, -16], [6, -16], [0, -3]])} fill={H.l2} /><path d={P([[0, 4], [7, 21], [-7, 21]])} fill={H.l3} />
+      <path d={P([[-9, -22], [-6, -22], [-9, -17]])} fill={GOLD.hi} />
+    </g></g>
   </g>;
 }
+// 백랭크 러시아워 — 금빛 룩이 속도선을 끌며 위로 솟아, 맨 위 가로대(백랭크)의 킹에게 닿는다
 function RushScene() {
-  const s = 15, x0 = 40, y0 = 10, cols = 8, rows = 6;
-  const sq = (c, r) => [x0 + c * s + s / 2, y0 + r * s + s / 2];
-  const rook = sq(5, 5), top = sq(5, 0);
-  const blockers = [[2, 4, "P", IVORY], [3, 5, "B", IVORY], [6, 4, "P", IVORY], [1, 1, "P", EBONY], [2, 0, "R", EBONY], [7, 1, "P", EBONY]];
+  const rx = 96, bar = 18, E = facetRamp("#7A5634");
   return <g>
-    <BoardFrame x={x0} y={y0} w={s * cols} h={s * rows} />
-    <Squares x0={x0} y0={y0} cols={cols} rows={rows} s={s} />
-    <rect x={x0} y={y0} width={s * cols} height={s} fill="rgba(244,178,166,.28)" />
-    {blockers.map(([c, r, tp, R], i) => { const [x, y] = sq(c, r); return <FacetPieceAt key={i} type={tp} cx={x} cy={y} h={12} R={R} />; })}
-    {(() => { const [x, y] = sq(4, 0); return <FacetPieceAt type="K" cx={x} cy={y} h={13} R={EBONY} />; })()}
-    {[0, 1, 2].map((i) => <g key={i} className="mh-chev" style={{ animationDelay: i * 0.25 + "s" }}><FacetArrow pts={[[x0 + cols * s + 14, y0 + rows * s - 8 - i * 26], [x0 + cols * s + 14, y0 + rows * s - 22 - i * 26]]} w={3} head={6} R={GOLD} /></g>)}
-    <g className="mh-rook" style={{ "--ry": (top[1] - rook[1]) + "px" }}><FacetPieceAt type="R" cx={rook[0]} cy={rook[1]} h={13} R={GOLD} /></g>
+    {/* 백랭크 가로대 */}
+    <path d={P([[30, bar - 6], [176, bar - 6], [172, bar], [34, bar]])} fill={E.l2} /><path d={P([[34, bar], [172, bar], [170, bar + 3], [36, bar + 3]])} fill={E.base} />
+    <g className="mh-mate-flash"><FacetPieceAt type="K" cx={rx} cy={bar - 15} h={18} R={EBONY} /></g>
+    <FacetPieceAt type="P" cx={58} cy={bar - 12} h={12} R={EBONY} /><FacetPieceAt type="P" cx={134} cy={bar - 12} h={12} R={EBONY} />
+    {/* 속도선(끝이 가늘어지는 채운 면) */}
+    {[-16, 0, 16].map((dx, i) => <path key={i} className="mh-streak" style={{ animationDelay: i * 0.18 + "s" }} d={P([[rx + dx - 2, 112], [rx + dx + 2, 112], [rx + dx, 56]])} fill={i === 1 ? GOLD.l2 : GOLD.l4} />)}
+    <g className="mh-rook" style={{ "--ry": (bar + 22 - 96) + "px" }}><FacetPieceAt type="R" cx={rx} cy={96} h={30} R={GOLD} /></g>
+    {[0, 1, 2].map((i) => <g key={i} className="mh-chev" style={{ animationDelay: i * 0.25 + "s" }}><FacetArrow pts={[[160, 104 - i * 24], [160, 90 - i * 24]]} w={3} head={6} R={GOLD} /></g>)}
   </g>;
 }
 const SCENES = { standard: StandardScene, coord: CoordScene, knight: KnightScene, attack: AttackScene, rush: RushScene };
@@ -163,6 +167,10 @@ const HERO_CSS = `
 @keyframes mhMate{0%,45%{opacity:0}55%,85%{opacity:1}100%{opacity:0}}
 @keyframes mhChev{0%,100%{opacity:.2;transform:translateY(4px)}40%{opacity:1;transform:translateY(-2px)}}
 @keyframes mhRook{0%,15%{transform:translateY(0)}55%,85%{transform:translateY(var(--ry))}100%{transform:translateY(0)}}
+@keyframes mhLabel{0%,100%{opacity:0;transform:translateY(4px)}4%,22%{opacity:1;transform:translateY(0)}26%{opacity:0;transform:translateY(-4px)}}
+@keyframes mhTilt{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(180deg)}}
+@keyframes mhStreak{0%,100%{opacity:0}30%,60%{opacity:.85}}
+@keyframes mhFlash{0%,50%{opacity:1}60%,85%{opacity:.35}100%{opacity:1}}
 .mh-float-a{animation:mhFloat 3.2s ease-in-out infinite}.mh-float-b{animation:mhFloat 3.2s ease-in-out 1.6s infinite}
 .mh-hand{transform-box:fill-box;transform-origin:50% 100%;animation:mhSpin 3s linear infinite}.mh-hand-slow{transform-box:fill-box;transform-origin:50% 100%;animation:mhSpin 12s linear infinite}
 .mh-hit{opacity:0;animation:mhHit 4.4s ease-in-out infinite}
@@ -171,11 +179,16 @@ const HERO_CSS = `
 .mh-bead{animation:mhBead 2.4s linear infinite}
 .mh-topple{animation:mhTopple 4.8s ease-in-out infinite}.mh-mate{animation:mhMate 4.8s ease-in-out infinite}
 .mh-chev{animation:mhChev 1.2s ease-in-out infinite}.mh-rook{animation:mhRook 3.6s cubic-bezier(.6,0,.3,1) infinite}
+.mh-spin-slow{animation:mhSpin 14s linear infinite}
+.mh-label{opacity:0;animation:mhLabel 4.8s ease-in-out infinite}
+.mh-tilt{transform-box:fill-box;transform-origin:50% 50%;animation:mhTilt 4.8s ease-in-out infinite}
+.mh-streak{opacity:0;animation:mhStreak 3.6s ease-in-out infinite}
+.mh-mate-flash{animation:mhFlash 3.6s ease-in-out infinite}
 html[data-perf="lite"] .mode-hero *{animation-iteration-count:1!important}
 .mode-hero .mh-name{font-size:clamp(19px,6.2vw,26px)}
 .mode-hero .mh-text{flex:1 1 auto}
 @media (max-width:440px){.mode-hero .mh-scene{width:112px!important;height:68px!important}}
-@media (min-width:900px){.mode-hero.big{min-height:250px;flex-direction:column;align-items:stretch}.mode-hero.big .mh-text{flex:none}.mode-hero.big .mh-scene{width:100%!important;height:150px!important}.mode-hero.big .mh-name{font-size:34px}}
+@media (min-width:900px){.mode-hero.big{min-height:200px}.mode-hero.big .mh-scene{width:240px!important;height:144px!important}.mode-hero.big .mh-name{font-size:32px}.mode-hero.big .mh-icon{width:64px!important;height:64px!important;border-radius:18px!important}}
 `;
 
 /** 모드 소개 박스 — mode: standard | coord | knight | attack | rush, name: 화면에 보일 모드 이름, accent: 모드 강조색, big: 데스크톱 로비 왼쪽의 큰 카드 */
@@ -186,9 +199,10 @@ export function ModeHero({ mode, name, accent = T.brass, big = false }) {
       background: "linear-gradient(135deg," + T.ebony3 + "," + T.ebony2 + ")", border: "1px solid rgba(236,203,134,.38)", boxShadow: "inset 0 1px 0 rgba(255,246,222,.08), 0 12px 26px -14px rgba(36,21,9,.75)" }}>
       <style>{HERO_CSS}</style>
       <span aria-hidden="true" style={{ position: "absolute", right: -40, top: -60, width: 220, height: 220, borderRadius: "50%", background: "radial-gradient(circle," + accent + "55 0%," + accent + "00 70%)", pointerEvents: "none" }} />
+      {/* (v0.8.1, 사용자 요청) 왼쪽: 둥근 사각 아이콘 + 모드 이름(왼쪽 정렬), 오른쪽: 모드 장면 — 휴대폰·데스크톱 모두 같은 가로 배치. */}
       {/* (v0.8.0, BUG-220) 이름 칸은 늘 줄어들 수 있게(mh-text flex 1) — 휴대폰에서 big이 flex:none이라 다른 언어의 긴 모드 이름이 잘렸다. 데스크톱 세로 배치에서만 flex none */}
-      <div className="mh-text" style={{ position: "relative", minWidth: 0, display: "flex", alignItems: "center", gap: 12, order: big ? 2 : 0 }}>
-        <span style={{ width: 52, height: 52, borderRadius: 15, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "rgba(255,246,222,.06)", border: "1px solid rgba(236,203,134,.35)" }}>
+      <div className="mh-text" style={{ position: "relative", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 12 }}>
+        <span className="mh-icon" style={{ width: 52, height: 52, borderRadius: 15, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "rgba(255,246,222,.06)", border: "1px solid rgba(236,203,134,.35)" }}>
           <ModeIcon mode={mode} size={32} />
         </span>
         <span style={{ minWidth: 0 }}>
@@ -196,7 +210,7 @@ export function ModeHero({ mode, name, accent = T.brass, big = false }) {
           <span className="mh-name" style={{ display: "block", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.12, color: T.ivoryHi, wordBreak: "keep-all", overflowWrap: "break-word" }}>{name}</span>
         </span>
       </div>
-      <svg className="mh-scene" viewBox="0 0 200 120" aria-hidden="true" style={{ position: "relative", flexShrink: 0, width: 150, height: 90, overflow: "visible" }}>
+      <svg className="mh-scene" viewBox="0 0 200 120" aria-hidden="true" style={{ position: "relative", flexShrink: 0, marginLeft: "auto", width: 150, height: 90, overflow: "visible" }}>
         <Scene />
       </svg>
     </div>

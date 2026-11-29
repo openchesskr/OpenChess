@@ -6,7 +6,7 @@
  *   ② 대국 종료 트리거(minigame_game_end_trigger)가 'chess'를 포함.
  *   ③ 트리거 함수가 집계 실패를 삼켜 결과 확정을 막지 않는다(exception when others).
  *   ④ 랜덤 매칭(pvp_queue_join)으로 만든 대국은 모든 game_type이 rated.
- *   ⑤ 화면: 일반 대국 설정 화면에 통계 카드(game="chess")와 랭킹 화면(MinigameLeaderboard game="chess").
+ *   ⑤ 화면: 일반 대국 설정 화면에 통계 카드(game="chess")와 랭킹 버튼(v0.8.1부터 소셜 탭 리더보드로).
  */
 import { readFileSync } from "node:fs";
 import { readAppSource } from "./lib/appSource.mjs";
@@ -27,7 +27,7 @@ if (!/exception when others then/.test(fn)) fails.push("_minigame_on_game_end가
 if (!/now\(\), true\)\s*\n\s*returning \* into v_game;\s*\n\s*return v_game;/.test(sql.slice(sql.indexOf("create or replace function public.pvp_queue_join(p_time_control text default '600-0', p_game_type text default 'chess')")))) fails.push("pvp_queue_join이 모든 game_type을 rated로 만들지 않음");
 const app = readAppSource();
 if (!/<MinigameStatsBar[^>]*game=\{chessGame\}/.test(app)) fails.push("일반 대국 화면에 MinigameStatsBar(game={chessGame})가 없음 — 고른 타임 컨트롤 분류의 레이팅을 보여야 함");
-if (!/<MinigameLeaderboard game=\{chessGame\}/.test(app)) fails.push("일반 대국 랭킹 화면(MinigameLeaderboard game={chessGame})이 없음");
+if (!/onOpenRanking=\{\(\) => openLeaderboardFromPlay\(chessGame\)\}/.test(app)) fails.push("일반 대국 랭킹이 고른 타임 컨트롤 분류의 소셜 탭 리더보드로 가지 않음(v0.8.1 — openLeaderboardFromPlay(chessGame))");
 // ⑦ (v0.6.2) /user 프로필: 미니게임 카드가 일반 대국 카드보다 위, 일반 대국 카드 안에 최근 대국 기록(chess.com 통계와 같은 컴포넌트)이 있다. /play에는 두지 않는다.
 {
   const play = readFileSync(new URL("../src/app/play.jsx", import.meta.url), "utf8");

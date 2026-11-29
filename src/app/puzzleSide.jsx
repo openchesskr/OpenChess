@@ -2,6 +2,7 @@
 //  ① 리더보드(v0.8.0: 한 블록에 종목별로 옆으로 넘김 + 전체/친구 — 아래 Leaderboards)
 //  ③ 친구 퍼즐 현황(내 친구들 + 나를 XP 순으로: 티어·퍼즐 레이팅·푼 퍼즐 수, 친구 중 내 순위).
 //  모두 서버 공개 프로필(profiles.pub, 누구나 읽기)만 쓴다. 이름을 누르면 그 사람의 /user 페이지.
+import { LEADERBOARD_EVENT, takePendingLeaderboard } from "../lib/leaderboardNav.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { T } from "../lib/theme.js";
 import { t, tx } from "../lib/i18n.js";
@@ -109,8 +110,9 @@ function useBoardRows(page, scope, tc, friendIds, me, active) {
   }, [rows, page.key, scope, me && me.uid, me && me.xp, me && me.rating]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function BoardPage({ page, scope, friendIds, me, active, onOpenProfile }) {
-  const [tc, setTc] = useState("blitz");
+function BoardPage({ page, scope, friendIds, me, active, onOpenProfile, tcReq }) {
+  const [tc, setTc] = useState(() => (tcReq && TC_CATS.includes(tcReq.tc) ? tcReq.tc : "blitz"));
+  useEffect(() => { if (tcReq && TC_CATS.includes(tcReq.tc)) setTc(tcReq.tc); }, [tcReq && tcReq.nonce]);   // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useBoardRows(page, scope, tc, friendIds, me, active);
   const valueLabel = page.key === "xp" ? "XP" : page.key === "titles" ? t("칭호") : t("레이팅");
   const loginNeeded = scope === "friends" && !(me && me.uid);
@@ -140,7 +142,29 @@ function Leaderboards({ me, friendUids, onOpenProfile }) {
   const [scope, setScope] = useState("all");
   const [idx, setIdx] = useState(0);
   const [seen, setSeen] = useState(() => new Set([0]));   // 한 번 본 종목만 불러온다(넘기기 전까지 8번 요청하지 않게)
-  const scRef = useRef(null), raf = useRef(0);
+  const scRef = useRef(null), raf = useRef(0), secRef = useRef(null);
+  // (v0.8.1, 사용자 요청) 플레이 탭 모드의 "랭킹" → 이 리더보드의 그 종목으로(lib/leaderboardNav.js). 소셜 탭이 처음 그려질 때 남아 있던 요청도 받는다.
+  //  종목으로 넘기고(일반 대국은 시간 분류까지), 리더보드가 화면에 오도록 스크롤(휴대폰은 넘김 2페이지로 가로 이동까지), 테두리를 잠깐 빛낸다.
+  const [req, setReq] = useState(null);
+  const [flash, setFlash] = useState(0);
+  useEffect(() => {
+    const apply = (r) => {
+      if (!r) return;
+      const i = LB_PAGES.findIndex((p) => p.key === r.key);
+      if (i < 0) return;
+      setReq(r); setIdx(i); setSeen((st) => (st.has(i) ? st : new Set([...st, i])));
+      setTimeout(() => {
+        const sc = scRef.current; if (sc) sc.scrollTo({ left: i * sc.clientWidth, behavior: "auto" });
+        try { if (secRef.current) secRef.current.scrollIntoView({ behavior: "smooth", block: "start", inline: "start" }); } catch { /* ignore */ }
+        setFlash(r.nonce);
+      }, 380);
+    };
+    apply(takePendingLeaderboard());
+    const on = () => apply(takePendingLeaderboard());
+    window.addEventListener(LEADERBOARD_EVENT, on);
+    return () => window.removeEventListener(LEADERBOARD_EVENT, on);
+  }, []);
+  useEffect(() => { if (!flash) return undefined; const id = setTimeout(() => setFlash(0), 1800); return () => clearTimeout(id); }, [flash]);
   const friendIds = useMemo(() => [...new Set((friendUids || []).filter(Boolean))].slice(0, 100).sort(), [friendUids]);
   const go = (i) => { const sc = scRef.current; if (sc) sc.scrollTo({ left: i * sc.clientWidth, behavior: "smooth" }); };
   const onScroll = () => {
@@ -152,7 +176,7 @@ function Leaderboards({ me, friendUids, onOpenProfile }) {
   useEffect(() => { const el = tabsRef.current && tabsRef.current.children[idx]; if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [idx]);
   const page = LB_PAGES[idx] || LB_PAGES[0];
   return (
-    <section style={card} aria-label={t("리더보드")}>
+    <section ref={secRef} style={{ ...card, scrollMarginTop: 72, transition: "box-shadow .4s", ...(flash ? { boxShadow: "0 0 0 3px rgba(232,196,106,.85), 0 0 22px rgba(232,196,106,.45)" } : null) }} aria-label={t("리더보드")}>
       <div className="flex items-center" style={{ gap: 8, marginBottom: 8 }}>
         <span style={{ width: 28, height: 28, borderRadius: 9, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "rgba(168,132,47,.16)", border: "1px solid rgba(168,132,47,.4)", color: "#8A6C2F" }}><page.Icon size={15} /></span>
         <div style={{ minWidth: 0, flex: 1, fontSize: 13.5, fontWeight: 900, color: T.ink, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{page.label()}</div>
@@ -172,7 +196,7 @@ function Leaderboards({ me, friendUids, onOpenProfile }) {
         ))}
       </div>
       <div ref={scRef} onScroll={onScroll} className="no-scrollbar" style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", overscrollBehaviorX: "contain", scrollbarWidth: "none" }}>
-        {LB_PAGES.map((p, i) => <BoardPage key={p.key} page={p} scope={scope} friendIds={friendIds} me={me} active={seen.has(i)} onOpenProfile={onOpenProfile} />)}
+        {LB_PAGES.map((p, i) => <BoardPage key={p.key} page={p} scope={scope} friendIds={friendIds} me={me} active={seen.has(i)} onOpenProfile={onOpenProfile} tcReq={req && req.key === p.key ? req : null} />)}
       </div>
       {/* 넘김 점 */}
       <div className="flex justify-center" style={{ gap: 4, marginTop: 6 }} aria-hidden="true">
