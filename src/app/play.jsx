@@ -1,6 +1,7 @@
 // (v0.6.0, App.jsx 분할) 'play' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
 import { FacetCrosshair, FacetDiamond, facetRamp } from "../components/facetIcons.jsx";
+import { REP_AWARE_MIN_ELO, repetitionAwareScores } from "../lib/botRepetition.js";
 import { sanSrc, legalDests, plyIsWhite, fenOfRoot, MAX_SEARCH_DEPTH, uciToSan, boardOfRoot, stripSuffix, parseFenFull, replayFromFen, epTarget, colorOfRoot, gameEndState, pvpStatusFromEnd, safeGameEndState, fenLegalDests, liveLegalDests, buildSan, plyMoveNum } from "../lib/chessRules.js";
 import { DailyQuestCard, PlayQuestCard } from "./dailyQuest.jsx";
 import { SwipePager } from "../components/swipePager.jsx";
@@ -187,7 +188,12 @@ function botThinkDelayMs(elo) {
 // 있었다 — moveMemory(이 대국 안에서 "이 FEN에서 이미 골랐던 수"를 세는 Map<fen, Map<uci, count>>)를
 // 받아, 이미 골랐던 적 있는 후보는 고를 때마다 가중치를 큰 폭으로 깎는다(전혀 못 고르게 막지는 않고,
 // 다른 대안이 없으면 여전히 고를 수 있다 — 외길 수순까지 막지 않기 위해서다).
-async function pickBotMove(engine, fen, elo, moveMemory, style) {
+// (v0.8.1, 사용자 제보: KOKOA가 스모더드 메이트를 두지 않고 같은 포지션을 반복해 3회 동형 무승부) 엔진은 FEN 하나만 보고 평가해 지나온 수순을 모른다 —
+//  반복으로 비기는 수도 "여전히 이기는 수"로 점수가 나와 그대로 골랐다. 상위 봇(REP_AWARE_MIN_ELO 이상, 일반 대국)은 지나온 수순(history)을 보고
+//  ① 3회 동형 반복을 완성하는 수는 무승부(0.00)로 다시 점수 매기고 ② 이기고 있을 때(+1.0 이상) 같은 포지션을 두 번째로 만드는 수는 REP_STEP_PENALTY_CP만큼 깎는다
+//  (반복 쪽으로 끌려가지 않게). 지고 있을 때 반복으로 비기는 건 0.00이 더 나으므로 그대로 고를 수 있다. 하위 봇은 사람처럼 반복 실수를 할 수 있게 그대로 둔다.
+//  순수 함수는 lib/botRepetition.js(scripts/check-bot-repetition.mjs가 검사).
+async function pickBotMove(engine, fen, elo, moveMemory, style, history) {
   // (v0.8.0) 코치 봇은 레퍼토리 안이면 그 기사가 즐겨 둔 수를 가중치대로 고른다
   if (style) {
     const book = botBookAt(style, fen);
@@ -200,6 +206,7 @@ async function pickBotMove(engine, fen, elo, moveMemory, style) {
   const lines = await engine.evaluateMulti(fen, depth, style ? 6 : 5, movetime, undefined, undefined, "play-bot");
   if (!lines || !lines.length) return null;
   let scored = lines.map((l) => ({ uci: l.uci, cp: l.mate != null ? (l.mate > 0 ? 100000 - l.mate : -100000 - l.mate) : (l.cp || 0) }));
+  if (elo >= REP_AWARE_MIN_ELO) scored = repetitionAwareScores(scored, history, fen);
   const rawBest = Math.max(...scored.map((s) => s.cp));
   // (v0.8.0) 성향 — 엔진 평가에 기풍 보정을 더해 고른다(어디까지나 엔진이 받아들일 만한 수 안에서)
   //  탈(tal): 희생 +70, 체크 +25, 잡기 +10, 퀸을 남기는 수(퀸 교환이 아님) +15 — 최선보다 1.2점 넘게 나쁜 수는 후보에서 뺀다.
@@ -5453,7 +5460,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     setBotThinking(true);
     const fen = fenOfRoot(fenRoot, sans);
     const curSans = sans;
-    Promise.all([pickBotMove(engine, fen, botTier.elo, botMoveMemoryRef.current, botTier.style), new Promise((r) => setTimeout(r, botThinkDelayMs(botTier.elo)))]).then(([uci]) => {
+    Promise.all([pickBotMove(engine, fen, botTier.elo, botMoveMemoryRef.current, botTier.style, { sans: curSans, fenRoot }), new Promise((r) => setTimeout(r, botThinkDelayMs(botTier.elo)))]).then(([uci]) => {
       if (cancelled) return;
       setBotThinking(false);
       if (!uci) return;

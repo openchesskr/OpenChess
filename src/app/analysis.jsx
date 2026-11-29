@@ -9,7 +9,7 @@ import { BRASS_SCROLLBAR, BrassScrollStyle, MoreBelowHint, BrassScrollArea } fro
 import { MasterNameLink } from "../components/masterLink.jsx";   // (v0.7.6) 마스터 이름 → /master 페이지
 import { LOOP, engineLineGapMs } from "../lib/perfMode.js";
 import CustomScroll from "../components/CustomScroll.jsx";
-import { sansToUci, stripSuffix, looksLikeFen, parseFenFull, startBoard, sanSrc, legalDests, applySan, boardToFen, sqName, STANDARD_START_FEN, EDITOR_EMPTY_FEN, castleRightsStr, epTargetFromMoveInfo, moveNumber, pvUciToSans, sansToFen, MAX_SEARCH_DEPTH, boardFromSans, uciToSan, decorateSan, canMove, drawKindLabel, replayFromFen, plyIsWhite, decorateLine, epTarget, countLegalMoves, gameEndState, fenOfRoot, colorOfRoot, boardOfRoot, fenLegalDests, liveLegalDests, buildSan } from "../lib/chessRules.js";
+import { isRepetitionDraw, sansToUci, stripSuffix, looksLikeFen, parseFenFull, startBoard, sanSrc, legalDests, applySan, boardToFen, sqName, STANDARD_START_FEN, EDITOR_EMPTY_FEN, castleRightsStr, epTargetFromMoveInfo, moveNumber, pvUciToSans, sansToFen, MAX_SEARCH_DEPTH, boardFromSans, uciToSan, decorateSan, canMove, drawKindLabel, replayFromFen, plyIsWhite, decorateLine, epTarget, countLegalMoves, gameEndState, fenOfRoot, colorOfRoot, boardOfRoot, fenLegalDests, liveLegalDests, buildSan } from "../lib/chessRules.js";
 import { fullPlayerName } from "../lib/masterFullName.js";
 import { masterInfoLine } from "../lib/masterSearchInfo.js";
 import { rankMasterMatches } from "../lib/masterNameSearch.js";
@@ -3450,6 +3450,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
             loss, matched, bestCp, playedCp: thisCp, secondCp: matched && second ? cpOf(second) : undefined,   // 2순위 줄이 아직 없으면(스트리밍 중) 모름
             isSac: sacCheckSync(fenRoot, sans, san, col, board), priorSac: ownPriorMoveWasSacrifice(sans, col, fenRoot),   // 엔진 확인된 희생만(v0.5.9 BUG-038)
             singleRecapture: singleRecaptureCheck(sans, san, col, fenRoot), san,
+            repDraw: isRepetitionDraw(sans, san, fenRoot),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
           });
           kind = stickyBrilliant(fenRoot, sans, san, kind);   // (v0.7.8 BUG-177) depth가 바뀌어도 탁월 유지
         }
@@ -3605,6 +3606,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         loss: matched ? 0 : bestCp - ourCp, matched, bestCp, playedCp: ourCp, secondCp,
         priorSac: ownPriorMoveWasSacrifice(prevSans, col, fenRootParam),
         singleRecapture: singleRecaptureCheck(prevSans, san, col, fenRootParam), san,
+        repDraw: isRepetitionDraw(prevSans, san, fenRootParam),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
       };
     };
     const computeKind = (after) => stickyBrilliant(fenRootParam, prevSans, san, gradeMoveKind({ ...kindArgs(after), isSac: () => isSacrifice(boardOfRoot(fenRootParam, prevSans), san, col) && sacVerdict(fenRootParam, prevSans, san) === true }));

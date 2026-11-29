@@ -406,6 +406,42 @@ export function gameEndState(sans, fenRoot) {
   if (seen.get(positionKey(board, toMove)) >= 3) return { end: "threefold" };
   return { end: null };
 }
+// (v0.8.1, 사용자 요청) 3회 동형 반복 판정 공용 함수 — 엔진은 FEN 하나만 보고 평가해 지나온 수순(반복 횟수)을 모른다. 그래서 이기던 쪽이 같은 포지션을
+//  되풀이해 무승부가 되는 수도 "여전히 이기는 수"로 평가됐다(수 등급: 우수한 수, 봇: 계속 반복). 수 등급(lib/moveQuality.js gradeMoveKind repDraw)과
+//  봇 수 선택(app/play.jsx pickBotMove)이 이 함수로 지나온 수순을 함께 본다. 열쇠는 gameEndState와 같은 positionKey(같은 규칙).
+/** 지금까지 나온 포지션(둘 차례 포함)별 횟수 Map — 시작 포지션 포함. */
+export function positionCounts(sans, fenRoot) {
+  const startColor = fenRoot ? fenRoot.turn : "w";
+  let board = fenRoot ? fenRoot.board : startBoard();
+  const seen = new Map([[positionKey(board, startColor), 1]]);
+  const n = sans ? sans.length : 0;
+  for (let i = 0; i < n; i++) {
+    const color = plyIsWhite(i, startColor) ? "w" : "b";
+    board = applySan(board, sans[i], color);
+    const key = positionKey(board, color === "w" ? "b" : "w");
+    seen.set(key, (seen.get(key) || 0) + 1);
+  }
+  return { seen, board, toMove: n === 0 ? startColor : (plyIsWhite(n - 1, startColor) ? "b" : "w") };
+}
+/** prevSans 다음에 san을 두면 그 포지션이 몇 번째로 나오는지(1 = 처음). 계산 못 하면 0. */
+export function repetitionCountAfter(prevSans, san, fenRoot) {
+  try {
+    const { seen, board, toMove } = positionCounts(prevSans, fenRoot);
+    const after = applySan(board, san, toMove);
+    return (seen.get(positionKey(after, toMove === "w" ? "b" : "w")) || 0) + 1;
+  } catch { return 0; }
+}
+const _repDrawCache = new Map();
+/** prevSans 다음의 san이 3회 동형 반복으로 대국을 끝내는 수인가. 같은 질문은 캐시(분석 탭 후보 블록이 렌더마다 묻는다). */
+export function isRepetitionDraw(prevSans, san, fenRoot) {
+  if (!san || !prevSans || prevSans.length < 7) return false;   // 같은 포지션이 세 번 나오려면 최소 8수(왕복 두 번)가 필요하다
+  const k = (fenRoot ? (fenRoot.raw || JSON.stringify(fenRoot.board) + fenRoot.turn) : "") + "|" + prevSans.join(" ") + "|" + san;
+  if (_repDrawCache.has(k)) return _repDrawCache.get(k);
+  const v = repetitionCountAfter(prevSans, san, fenRoot) >= 3;
+  if (_repDrawCache.size > 3000) _repDrawCache.clear();
+  _repDrawCache.set(k, v);
+  return v;
+}
 // (v0.6.4) gameEndState 결과를 pvp_games.status 값으로 바꾼다 — 서버(api/pvp-finish.js)가 chess.js로 다시 계산하는 값과 같은 규칙이다.
 // 체크메이트면 걸린 쪽의 반대편 승, 스테일메이트·3회 동형 반복은 무승부, 진행 중이면 null. 이 변환을 한 곳에 둬 호출부마다 다르게 쓰지 않는다.
 export function pvpStatusFromEnd(es) {

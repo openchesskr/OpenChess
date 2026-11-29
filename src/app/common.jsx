@@ -20,7 +20,7 @@ import { strategicFact } from "../lib/mecStrategy.js";
 import { structureFactInGame } from "../lib/mecPawnStructure.js";
 import { structurePhrase } from "../lib/mecStructureText.js";
 import { openingMoveFact } from "../lib/mecOpenings.js";
-import { sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
+import { positionKey, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
 import { matePliesOf, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves } from "../lib/moveQuality.js";
 import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS, WIKI_API } from "../lib/lichessApi.js";
 import { bookPositionKey, isEcoBookPosition } from "../lib/ecoBook.js";
@@ -1216,6 +1216,8 @@ export function useSacConfirmTick() {
 // 비동기 채점용 — 정적 판정으로 매긴 등급이 희생 때문에 탁월이 됐을 때만 엔진 확인을 기다리고, 가짜 희생이면 희생 없이 다시 매긴다.
 // 엔진이 답하지 못하면(드묾) 정적 판정을 그대로 둔다. args는 gradeMoveKind 인자(isSac 제외), sac는 confirmSacrifice 인자.
 export async function gradeMoveKindConfirmed(args, sac) {
+  // (v0.8.1, 사용자 요청) 3회 동형 반복으로 비기는 수인지 — 호출부가 따로 넘기지 않았으면 지나온 수순으로 직접 판정한다(대국 실시간 채점·리뷰 자유 탐색·퍼즐 등)
+  if (args.repDraw === undefined) args = { ...args, repDraw: isRepetitionDraw(sac.prevSans || [], sac.san, sac.fenRoot) };
   const board = boardOfRoot(sac.fenRoot, sac.prevSans);
   const withSac = gradeMoveKind({ ...args, isSac: () => isSacrifice(board, sac.san, sac.color) });
   if (withSac !== "brilliant") return withSac;
@@ -1541,6 +1543,8 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
   // 실제 합법수 개수를 미리 세어 두고 MultiPV 목표를 그 이상 요구하지 않으면, 소프트 스톱이 movetime
   // 안에 정상적으로 끝난다(탐색 깊이·movetime 자체는 전혀 건드리지 않으므로 정확도에 영향 없음).
   const legalCounts = new Array(N + 1);
+  // (v0.8.1, 사용자 요청) repAfter[i] — i번째 수로 3회 동형 반복 무승부가 됐는가(엔진은 FEN만 봐서 모른다). gradeMoveKind repDraw로 넘긴다.
+  const repAfter = new Array(N).fill(false);
   {
     // (20차 기능5) 매 반복마다 sansToFen(fullSans.slice(0,i))로 처음부터 다시 재생하면 O(n²)가 되어
     // 기보가 길어질수록 분석이 급격히 느려진다 — 보드를 한 번만 만들어 한 수씩 전진시키며 재사용한다.
@@ -1548,6 +1552,7 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
     // 않고, 이 한 번의 순회 안에서 함께 누적한다 — 매 수의 sanSrc 결과 하나로 rights 갱신과 그
     // 수가 진짜 더블 푸시였는지(다음 위치의 ep) 판정을 모두 얻으므로 추가 순회가 필요 없다.
     let board = fenRoot ? fenRoot.board : startBoard(), rights = fenRoot ? fenRoot.rights : { K: true, Q: true, k: true, q: true }, ep = fenRoot ? fenRoot.ep : null;
+    const posSeen = new Map([[positionKey(board, startColor), 1]]);
     for (let i = 0; i <= N; i++) {
       fens[i] = boardToFen(board, i, castleRightsStr(rights), ep ? sqName(ep[0], ep[1]) : "-", startColor);
       const color = plyIsWhite(i, startColor) ? "w" : "b";
@@ -1557,6 +1562,9 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
         rights = updateCastleRights(rights, info, color);
         ep = epTargetFromMoveInfo(info);
         board = applySan(board, fullSans[i], color);
+        const pk = positionKey(board, color === "w" ? "b" : "w"), pc = (posSeen.get(pk) || 0) + 1;
+        posSeen.set(pk, pc);
+        repAfter[i] = pc >= 3;
       }
     }
   }
@@ -1686,14 +1694,16 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
       loss, matched, bestCp, playedCp, secondCp: posEval[i].second == null ? null : posEval[i].second,
       isSac, priorSac: i >= 2 && moves[i - 2].kind === "brilliant",
       singleRecapture: singleRecaptureCheck(fullSans.slice(0, i), fullSans[i], color, fenRoot),
-      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i],
+      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i], repDraw: repAfter[i],
     });
     if (sacWait && kind === "brilliant") return sacWait;
+    // (v0.8.1) 3회 동형 반복으로 비겨 등급이 내려간 수는 정확도도 "무승부(0.00)가 된 수"로 계산한다(엔진의 둔 뒤 평가는 반복을 모른다)
+    const repDrawn = repAfter[i] && ["inaccuracy", "mistake"].includes(kind) && bestCp >= 100;
     // (v0.3.4 유지) best/only/brilliant/book로 분류된 수는 원 손실(엔진 depth 노이즈로 미세하게
     // 남을 수 있음)과 무관하게 정확도 계산에서 감점하지 않는다 — 예전 chess.com 근사 체계의 규칙을
     // 그대로 물려받는다(이 판정 자체는 "어떤 수가 감점 대상인지"이지, 손실→정확도 변환 공식과는 무관).
     const noPenalty = ["best", "only", "brilliant", "book"].includes(kind);
-    const winBefore = winPctFromCp(bestCp), winAfter = winPctFromCp(playedCp);
+    const winBefore = winPctFromCp(bestCp), winAfter = winPctFromCp(repDrawn ? 0 : playedCp);
     const lossWinPct = noPenalty ? 0 : Math.max(0, winBefore - winAfter) * NEW_ACC_PENALTY_MULT;
     // (v0.3.8 기능) 독립 정확도 체계의 "날카로움" — 이 수를 두기 전 포지션에서 엔진 상위 1·2·3위
     // 후보 수 평가(승률%)가 서로 얼마나 퍼져 있는지(표준편차). 후보가 2개 미만(사실상 강제수)이면
@@ -1948,6 +1958,7 @@ export function assignTiers(moves, ply, board, keyStr, sans, kwPool, kwOpts) {
       // 엔진 확인된 희생만(v0.5.9 BUG-038) — 확인 전엔 탁월로 치지 않고, 끝나면 호출부가 useSacConfirmTick으로 다시 그린다.
       isSac: () => !!(board && sans) && sacCheckSync(null, sans, m.san, color, board)(), priorSac: !!sans && ownPriorMoveWasSacrifice(sans, color),
       singleRecapture: () => { if (!sans) return false; const rc = recaptureFact(sans, m.san, color); return !!(rc && rc.onlyCandidate); }, san: m.san,
+      repDraw: !!sans && isRepetitionDraw(sans, m.san, null),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
     });
     return { ...m, kind: sans ? stickyBrilliant(null, sans, m.san, kind) : kind, book: false };   // (v0.7.8 BUG-177) depth가 바뀌어도 탁월 유지
   }

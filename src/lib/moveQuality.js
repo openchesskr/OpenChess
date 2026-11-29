@@ -520,7 +520,24 @@ export const BRILLIANT_MIN_PLAYED_CP = -150;   // (v0.7.3) -100 → -150. 실측
 //   메이트 점수(±1e5)도 이 기준에 자연히 걸린다. 값을 바꾸려면 여기 한 곳만 고친다(check-move-grading이 경계 사례를 검사한다).
 export const DECIDED_CP = 400;
 export const ONLY_MAX_BEST_CP = DECIDED_CP;    // 유일한 수는 두기 전 평가가 +4.0 미만일 때만(이미 이긴 포지션의 수는 유일해도 의미가 작다)
-export function gradeMoveKind({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "" }) {
+// (v0.8.1, 사용자 요청) 유리한 쪽이 스스로 3회 동형 반복으로 비기는 마지막 수 — 엔진은 지나온 수순을 모르고 FEN만 평가해 그 수를 여전히 이기는 수(우수한 수 등)로
+//  봤다. 이길 게임을 비기는 수이므로, 두기 전 평가(둔 쪽 관점)가 +1.0 이상 +1.5 미만이면 부정확한 수, +1.5 이상(메이트 포함)이면 실수. 블런더 조건(승부 뒤집힘)엔
+//  해당하지 않는다. 다른 수를 고를 수 없었던 강제 수(secondCp === null)는 매기지 않는다. 경계값은 여기 한 곳(check-move-grading이 검사).
+export const REP_DRAW_INACCURACY_CP = 100;
+export const REP_DRAW_MISTAKE_CP = 150;
+const KIND_RANK = { blunder: 0, mistake: 1, miss: 2, inaccuracy: 3 };
+export function repDrawKind(kind, bestCp, secondCp) {
+  if (secondCp === null || !Number.isFinite(bestCp)) return kind;
+  const target = bestCp >= REP_DRAW_MISTAKE_CP ? "mistake" : bestCp >= REP_DRAW_INACCURACY_CP ? "inaccuracy" : null;
+  if (!target) return kind;
+  const cur = KIND_RANK[kind];
+  return cur !== undefined && cur <= KIND_RANK[target] ? kind : target;   // 이미 더 나쁜 등급이면 그대로
+}
+export function gradeMoveKind({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "", repDraw = false }) {
+  const kind = gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac, singleRecapture, oppJustErred, san });
+  return repDraw ? repDrawKind(kind, bestCp, secondCp) : kind;
+}
+function gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "" }) {
   let kind = tierOf(Math.max(0, loss));
   if (kind === "best" && !matched) kind = "excellent";
   // 탁월 — 희생이면서 둔 뒤 포지션이 나쁘지 않고(BRILLIANT_MIN_PLAYED_CP), 두기 전 이미 2점 이상 지고 있지 않을 때.
