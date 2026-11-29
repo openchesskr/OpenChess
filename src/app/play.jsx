@@ -33,9 +33,9 @@ import { LICHESS_API } from "../lib/lichessApi.js";
 import { NavBtn } from "../components/uiPrimitives.jsx";
 import { Mascot, Board, COORD_GRID_CSS, COORD_NG_BG, COORD_OK_BG, DEFAULT_TIME_CONTROL, END_FX_GAP_MS, EngineContext, GAME_END_COLOR, GAME_END_MS, GameEndFx, MINIGAME_PLACEMENT, MgRatingChip, MOVE_FX_MS, moveFxKindOn, MgOppBadge, MinigamePrefsContext, MoveClassFx, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, TIME_CONTROLS, VisualPrefsContext, fetchMinigameStats, fmtClock, fmtFull, friendEdges, gradeMoveKindConfirmed, inviteFailText, minigameBestFromServer, minigameBestLabel, minigameRecordText, presenceLabel, singleRecaptureCheck, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, PIECE_KOR } from "./common.jsx";
 
-import { t, tx } from "../lib/i18n.js";
+import { t, tx, lang } from "../lib/i18n.js";
 import { PLAY_SPECIAL_GAMES } from "./playSpecialGames.jsx";
-import { ModeHero, ModeIcon, MODE_TAGS } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
+import { ModeHero, ModeIcon, MODE_TAGS, modeHeading } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
 import { BotTierButton, SideSwatch } from "../components/botTierButton.jsx";
 import { openLeaderboard, leaderboardTarget } from "../lib/leaderboardNav.js";   // (v0.8.1) 랭킹 → 소셜 탭 리더보드   // (v0.8.0) 봇 수준 버튼
 import { DeckmateAnim } from "../components/deckmateAnim.jsx";   // (v0.8.0) 데크메이트 블록 애니메이션
@@ -457,8 +457,9 @@ function MatchmakingScreen({ active, variant, opponent, timeControlLabel, onCanc
             <ModeIcon mode={mode} size={28} />
           </span>
           <span style={{ minWidth: 0, flex: 1 }}>
-            <span style={{ display: "block", fontSize: 9.5, fontWeight: 900, letterSpacing: ".22em", color: accent, textTransform: "uppercase" }}>{MODE_TAGS[mode] || ""} · {t("매칭")}</span>
-            <span style={{ display: "block", fontSize: 19, fontWeight: 900, letterSpacing: "-.02em", color: T.ivoryHi, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{modeName || t("일반 대국")}</span>
+            {/* (v0.8.1) 영어는 같은 말 되풀이를 피해 금색 "MATCHMAKING" + 흰 영문 모드 이름(modeHeading) */}
+            <span style={{ display: "block", fontSize: 9.5, fontWeight: 900, letterSpacing: ".22em", color: accent, textTransform: "uppercase" }}>{lang === "en" ? t("매칭") : (MODE_TAGS[mode] || "") + " · " + t("매칭")}</span>
+            <span style={{ display: "block", fontSize: 19, fontWeight: 900, letterSpacing: "-.02em", color: T.ivoryHi, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{modeHeading(mode, modeName || t("일반 대국")).title}</span>
           </span>
           {timeControlLabel && <span style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 999, background: "rgba(236,203,134,.14)", border: "1px solid rgba(236,203,134,.35)", color: T.brassHi, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}><Clock size={12} />{timeControlLabel}</span>}
         </div>
@@ -1398,8 +1399,8 @@ function DeckmateButton({ fill = false, tall = false, height = null }) {
           <DeckmateAnim />
         </OffscreenPause>
         <span style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "12px 16px 14px", fontFamily: SITE_FONT, color: T.ink, textAlign: "left" }}>
-          <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".22em", color: "#8A6C2F" }}>DECKMATE</span>
-          <span style={{ fontSize: 26, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{t("데크메이트")}</span>
+          <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F" }}>{modeHeading("deckmate", "").kicker}</span>
+          <span style={{ fontSize: 26, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{modeHeading("deckmate", t("데크메이트")).title}</span>
           <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.4, wordBreak: "keep-all", paddingRight: 120 }}>{t("기보 카드를 뽑아 조합해 수를 두는 체스 카드 게임")}</span>
         </span>
         <span style={{ position: "absolute", inset: 0, zIndex: 3, background: "linear-gradient(180deg, rgba(24,14,7,.28) 0%, rgba(24,14,7,.28) 60%, rgba(24,14,7,.5) 72%)", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", padding: "0 14px 16px 0" }}>
@@ -1417,8 +1418,8 @@ function DeckmateButton({ fill = false, tall = false, height = null }) {
         <DeckmateAnim />
       </OffscreenPause>
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "1.6cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink, textAlign: "right" }}>
-        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: ".22em", color: "#8A6C2F" }}>DECKMATE</span>
-        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{t("데크메이트")}</span>
+        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F" }}>{modeHeading("deckmate", "").kicker}</span>
+        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{modeHeading("deckmate", t("데크메이트")).title}</span>
         <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{t("기보 카드를 뽑아 조합해 수를 두는 체스 카드 게임")}</span>
       </span>
       {/* 출시 예정 — 어두운 반투명 막(왼쪽 애니메이션 쪽은 옅게). (v0.8.0) 배지는 오른쪽 아래 구석 — 가운데면 제목·설명(BUG-203)이나 애니메이션을 덮는다. */}
@@ -1457,8 +1458,8 @@ function PlayNormalButton({ onClick, ratings }) {
       </span>
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "2.2cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink }}>
         {/* (v0.8.1, 사용자 요청) 데크메이트 카드의 "DECKMATE"와 같은 디자인·위치의 영문 표지 */}
-        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: ".22em", color: "#8A6C2F", marginBottom: "-0.6cqw" }}>STANDARD</span>
-        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{t("일반 대국")}</span>
+        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F", marginBottom: "-0.6cqw" }}>{modeHeading("standard", "").kicker}</span>
+        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{modeHeading("standard", t("일반 대국")).title}</span>
         {/* (v0.6.3, 사용자 요청) 분류별 레이팅 — 제목과 대국 시작 버튼 사이 한 줄, 오른쪽 정렬. 배치 중인 분류는 표시하지 않는다. */}
         {(() => {
           const placed = TIME_CONTROL_CATS.filter((cat) => { const r = ratings && ratings["chess_" + TC_CAT_KEY[cat]]; return r && r.rated_games >= MINIGAME_PLACEMENT; });

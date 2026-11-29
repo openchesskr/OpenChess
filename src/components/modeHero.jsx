@@ -9,10 +9,21 @@
 import { GOLD, FacetDiamond, FacetRook, FacetArrow, facetRamp } from "./facetIcons.jsx";
 import { FacetPieceShape, FacetPieceAt, IVORY, EBONY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
+import { lang } from "../lib/i18n.js";
 
 const P = (pts) => "M" + pts.map((p) => p[0].toFixed(2) + " " + p[1].toFixed(2)).join("L") + "Z";
 
 export const MODE_TAGS = { standard: "STANDARD", coord: "COORDINATES", knight: "KNIGHT RACE", attack: "ENDLESS MATE", rush: "BACK RANK RUSH" };
+// (v0.8.1, 사용자 요청) 영어에서는 금색 영문 표지와 흰 모드 이름이 같은 말을 되풀이했다("STANDARD / Standard game", "KNIGHT RACE / Knight Race").
+//  영어일 때만 표지 내용을 흰 이름 자리로 옮기고, 금색 자리에는 게임을 한 줄로 설명하는 문구를 둔다(다른 언어는 영문 표지 + 그 언어 이름 그대로).
+//  이 문구는 영어 화면에만 나오므로 번역 키가 아니라 영어 상수다. 휴대폰 소개 박스 한 줄에 들어가게 20자 안쪽.
+export const MODE_TITLES_EN = { standard: "Standard", coord: "Coordinates", knight: "Knight Race", attack: "Endless Mate", rush: "Back Rank Rush", deckmate: "Deckmate" };
+export const MODE_TAGLINES_EN = { standard: "Classic timed chess", coord: "Find squares fast", knight: "Knight to the goal", attack: "Mate after mate", rush: "Rook to back rank", deckmate: "Card chess" };
+/** 모드 머리글 — { kicker: 금색 작은 글씨, title: 흰 이름 }. name: 그 언어의 모드 이름(t()). */
+export function modeHeading(mode, name) {
+  if (lang === "en" && MODE_TITLES_EN[mode]) return { kicker: MODE_TAGLINES_EN[mode], title: MODE_TITLES_EN[mode] };
+  return { kicker: MODE_TAGS[mode] || (mode === "deckmate" ? "DECKMATE" : ""), title: name };
+}
 
 /* ───────────── 아이콘(24×24) ───────────── */
 function ClockGlyph({ R }) {
@@ -194,6 +205,7 @@ html[data-perf="lite"] .mode-hero *{animation-iteration-count:1!important}
 /** 모드 소개 박스 — mode: standard | coord | knight | attack | rush, name: 화면에 보일 모드 이름, accent: 모드 강조색, big: 데스크톱 로비 왼쪽의 큰 카드 */
 export function ModeHero({ mode, name, accent = T.brass, big = false }) {
   const Scene = SCENES[mode] || StandardScene;
+  const head = modeHeading(mode, name);
   return (
     <div className={"mode-hero" + (big ? " big" : "")} style={{ position: "relative", overflow: "hidden", display: "flex", alignItems: "center", gap: 10, padding: "14px 14px 14px 16px", borderRadius: 16,
       background: "linear-gradient(135deg," + T.ebony3 + "," + T.ebony2 + ")", border: "1px solid rgba(236,203,134,.38)", boxShadow: "inset 0 1px 0 rgba(255,246,222,.08), 0 12px 26px -14px rgba(36,21,9,.75)" }}>
@@ -206,8 +218,8 @@ export function ModeHero({ mode, name, accent = T.brass, big = false }) {
           <ModeIcon mode={mode} size={32} />
         </span>
         <span style={{ minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: 10, fontWeight: 900, letterSpacing: ".22em", color: accent }}>{MODE_TAGS[mode] || ""}</span>
-          <span className="mh-name" style={{ display: "block", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.12, color: T.ivoryHi, wordBreak: "keep-all", overflowWrap: "break-word" }}>{name}</span>
+          <span style={{ display: "block", fontSize: 10, fontWeight: 900, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: accent }}>{head.kicker}</span>
+          <span className="mh-name" style={{ display: "block", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.12, color: T.ivoryHi, wordBreak: "keep-all", overflowWrap: "break-word" }}>{head.title}</span>
         </span>
       </div>
       <svg className="mh-scene" viewBox="0 0 200 120" aria-hidden="true" style={{ position: "relative", flexShrink: 0, marginLeft: "auto", width: 150, height: 90, overflow: "visible" }}>

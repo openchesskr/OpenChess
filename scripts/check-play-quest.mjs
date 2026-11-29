@@ -62,6 +62,10 @@ ok(/playQuestStatus\(\)/.test(app) && /economyClaimPlayQuest\(key\)/.test(app) &
   ok(i1 > 0 && i2 > i1 && i3 > i2, "데크메이트 블록이 일반 대국과 미니게임 사이에 없음");
   // (v0.8.1, 사용자 요청) 휴대폰 넘김 페이지 — 데크메이트 세로 배치(tall)로 일일 퀘스트와, 플레이 퀘스트는 미니게임 블록과 아래 끝 맞춤(pagedH)
   ok(/<DeckmateButton fill=\{gridMode\} tall=\{pagedPlay\} height=\{pagedPlay && pagedH\.deck \? pagedH\.deck : null\} \/>/.test(play) && /height: pagedH\.dq \|\| undefined/.test(play) && /height: pagedH\.pq \|\| undefined/.test(play), "휴대폰 플레이 탭: 데크메이트·일일 퀘스트·플레이 퀘스트 높이 맞춤(pagedH)이 없음");
+  // (v0.8.1, 사용자 요청) 영어는 금색 표지 = 게임 한 줄 설명, 흰 이름 = 영문 모드 이름(표지와 이름이 같은 말을 되풀이하지 않게)
+  { const mh = rd("src/components/modeHero.jsx");
+    ok(/if \(lang === "en" && MODE_TITLES_EN\[mode\]\) return \{ kicker: MODE_TAGLINES_EN\[mode\], title: MODE_TITLES_EN\[mode\] \};/.test(mh) && /\{head\.kicker\}/.test(mh) && /\{head\.title\}/.test(mh), "모드 소개 박스: 영어 머리글 규칙(modeHeading)이 없음");
+    ok((play.match(/modeHeading\(/g) || []).length >= 5, "플레이 탭 카드·매칭 화면이 영어 머리글 규칙(modeHeading)을 쓰지 않음"); }
   ok(!/장의 퀘스트를 모두 클리어하면/.test(dq), "플레이 퀘스트 설명 문구가 다시 들어감(v0.8.1 사용자 요청으로 삭제)");
   ok(/t\("출시 예정"\)/.test(play) && /background: "linear-gradient\(90deg, rgba\(24,14,7,\.3\)[^"]*rgba\(24,14,7,\.58\)/.test(play), "데크메이트에 어두운 반투명 막(v0.8.0: 애니메이션 쪽은 옅게)·출시 예정 표시가 없음");
   ok(/gridTemplateAreas: '"hub dq" "mg pq"'/.test(play) && /alignItems: "stretch"/.test(play), "데스크톱 2×2 격자(일반 대국+데크메이트↔일일 퀘스트, 미니게임↔플레이 퀘스트)가 없음");
