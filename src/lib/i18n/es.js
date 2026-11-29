@@ -7034,4 +7034,8 @@ export default {
   "흑이 ...e6으로 d5를 지키면 백은 g3·b3로 두 비숍을 모두 피안케토해 멀리서 중앙을 압박합니다.": "Cuando las negras defienden d5 con ...e6, las blancas fianchettan ambos alfiles con g3 y b3 y presionan el centro a distancia.",
   "주요 레슨을 끝내면 열립니다": "Se desbloquea al terminar la lección principal",
   "앞에서 배운 「{0}」 문제입니다. 설명 없이 풀어 보세요.": "Un problema de una lección anterior, «{0}». Resuélvelo sin pistas.",
+  "깊은 숲의 안내인": "Guía del bosque profundo",
+  "체스의 정점": "Cumbre del ajedrez",
+  "KOKOA 봇에게 승리": "Vence al bot KOKOA",
+  "MILKU 봇에게 승리": "Vence al bot MILKU",
 };

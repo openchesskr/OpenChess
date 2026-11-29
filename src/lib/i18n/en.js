@@ -7034,4 +7034,8 @@ export default {
   "흑이 ...e6으로 d5를 지키면 백은 g3·b3로 두 비숍을 모두 피안케토해 멀리서 중앙을 압박합니다.": "When Black defends d5 with ...e6, White fianchettoes both bishops with g3 and b3 and presses the center from afar.",
   "주요 레슨을 끝내면 열립니다": "Unlocks when you finish the main lesson",
   "앞에서 배운 「{0}」 문제입니다. 설명 없이 풀어 보세요.": "A problem from an earlier lesson, “{0}”. Solve it without hints.",
+  "깊은 숲의 안내인": "Guide of the Deep Forest",
+  "체스의 정점": "Summit of Chess",
+  "KOKOA 봇에게 승리": "Beat the KOKOA bot",
+  "MILKU 봇에게 승리": "Beat the MILKU bot",
 };

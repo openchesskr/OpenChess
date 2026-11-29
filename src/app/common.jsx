@@ -5721,7 +5721,15 @@ export function openingNameOf(moves) {
 //  · 칭호 id는 "계열:단계번호"(예 "solve:3"). 계열은 오프닝 숙련·활동·대국/레이팅·희귀 네 갈래.
 //  · 배너는 이미지 파일 없이 코드(SVG·CSS)로 그린다: 에보니 바탕 + 금색 기하 장식 + 이탤릭 세리프. 단계(1~5)가 오를수록 금이 밝아지고, 계열마다 아이콘이 다르다.
 export { TITLE_OPENINGS, OPENING_FAMILIES, openingSide, TITLE_SERIES, TITLE_CATEGORIES, titleId, titleDef, seriesOf, validTitleId, sanitizeTitleSet, ALL_TITLE_IDS, titleLabel, achievableTitles, computeTitleMetrics, ccTitleStats, seriesProgress, featuredTitlesFor, sortTitlesByRank, titleRank, FEATURED_TITLE_COUNT } from "../lib/titles.js";
-const TITLE_ICONS = { Puzzle, Flame, BookOpen, Heart, Users, Coins, Trophy, Target, Swords, TrendingUp, Zap, Crown, Rocket, Hourglass, Sun, Moon, Sword, Handshake, MoonStar, Compass, Library, Medal, Gem, Star, Timer, Clock, ChevronsUp };
+// (v0.8.1, 사용자 요청) 코치 봇 히든 칭호의 아이콘 — 그 봇의 마스코트 그림(사용자 제공 이미지라 파셋 규칙 예외). 다른 아이콘과 같은 속성(size·style)으로 쓴다.
+const mascotTitleIcon = (key) => function MascotTitleIcon({ size = 16, style }) {
+  const S = Math.round(size * 1.7);
+  return <span style={{ display: "inline-flex", width: S, height: S, borderRadius: "50%", overflow: "hidden", flexShrink: 0, background: "radial-gradient(circle at 40% 35%, #FFF6E2, #E9D4AE)", boxShadow: "0 0 0 1.5px rgba(20,11,5,.35)", ...style }}>
+    <img src={MASCOT_ART[key]} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 12%", transform: "scale(1.25)", transformOrigin: "50% 20%" }} />
+  </span>;
+};
+const Kokoa = mascotTitleIcon("kokoa_celebrate"), Milku = mascotTitleIcon("milku_great");
+const TITLE_ICONS = { Kokoa, Milku, Puzzle, Flame, BookOpen, Heart, Users, Coins, Trophy, Target, Swords, TrendingUp, Zap, Crown, Rocket, Hourglass, Sun, Moon, Sword, Handshake, MoonStar, Compass, Library, Medal, Gem, Star, Timer, Clock, ChevronsUp };
 // 조건 문구 — 지표마다 한 줄. 오프닝은 퍼즐 해결과 chess.com 플레이를 함께 요구하므로 따로 처리한다.
 function titleCondText(def) {
   const s = def.series, n = fmtFull(def.min);
@@ -5748,6 +5756,8 @@ function titleCondText(def) {
     case "ccGiantWins": return pre + t("레이팅 100 이상 높은 상대에게 {0}회 승리", n);
     case "ccDraws": return pre + t("무승부 {0}회", n);
     case "ccNight": return pre + t("새벽(0~5시) 대국 {0}판", n);
+    case "botKokoaWins": return pre + t("KOKOA 봇에게 승리");
+    case "botMilkuWins": return pre + t("MILKU 봇에게 승리");
     case "ccOpenings": return pre + t("서로 다른 오프닝 {0}가지 플레이", n);
     case "ccTopOpening": return pre + t("한 오프닝으로 {0}판 플레이", n);
     case "ccBlitzWins": return pre + t("chess.com 블리츠 승리 {0}회", n);
@@ -5932,6 +5942,10 @@ const titleTextMap = () => _titleTextMap || (_titleTextMap = {
   "무패": t("무패"),
   "정점": t("정점"),
   "정상": t("정상"),
+  "깊은 숲의 안내인": t("깊은 숲의 안내인"),
+  "2+2=5": "2+2=5",   // 숫자·기호뿐이라 모든 언어에서 그대로
+  "체스의 정점": t("체스의 정점"),
+  "+120": "+120",
 });
 // 히든 칭호 계열은 하나도 못 얻었으면 이름을 "???"로 가린다(earnedCount = 그 계열에서 얻은 칭호 수).
 export function seriesDisplayLabel(series, earnedCount) { return series.cat === "rare" && !earnedCount ? "???" : seriesLabelText(series); }

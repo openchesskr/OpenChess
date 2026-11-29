@@ -5347,7 +5347,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     questEmittedRef.current = resultKey;
     if (fenRoot) return;
     const loser = (result.end === "checkmate" || result.end === "resign" || result.end === "flag") ? result.color : null;
-    emitPlayEvent({ type: "game", won: !!loser && loser !== activeColor, plies: sans.length });
+    emitPlayEvent({ type: "game", won: !!loser && loser !== activeColor, plies: sans.length, bot: mode === "bot" && botTier ? botTier.coach || null : null });   // (v0.8.1) bot: 코치 봇(kokoa·milku) 승리 히든 칭호
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultKey]);
   const botRecordedKeyRef = useRef(null);
