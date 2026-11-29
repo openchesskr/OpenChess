@@ -19,15 +19,16 @@ export const LESSON_REWARD = 20;   // 레슨 하나를 처음 끝내면 받는 �
 // (v0.7.8, 사용자 요청) 레슨 트리 재설계 — 단계마다 수 등급의 "상징 의도"에 맞는 내용을 담는다.
 //  이론 = 체스 규칙·기초 이론 / 좋음 = 좋은 습관 / 부정확 = 작은 부정확 / 실수 = 흔한 실수 / 블런더 = 절대 두면 안 되는 수·만들면 안 되는 약점 /
 //  놓친 수 = 놓치면 안 되는 기회 / 우수 = 기본 전술 / 최선 = 전략과 계획 / 유일 = 정확해야 하는 엔드게임 / 탁월 = 희생과 메이트 패턴.
-//  오프닝별 레슨은 항상 마지막 단계(s_rep) — 이론 수 아이콘에 금빛 왕관을 더한 변형 아이콘(variant: "repertoire", app/lessons.jsx GradeBadge).
+//  오프닝별 레슨은 항상 마지막 단계(s_rep) — 이론 수 아이콘(v0.8.1부터 왕관 없이, app/lessons.jsx GradeBadge).
+//  (v0.8.1, 사용자 요청) 1단계 아이콘은 오픈체스 흰 나이트(/favicon-white.png), 색은 사이트 헤더 갈색(theme.js T.ebony3).
 //  단계 id는 진행 기록·보상과 무관하다(보상·기록은 레슨 id 기준). 레슨 순서는 아래 ORDER가 정한다(check-lessons가 빠짐·중복을 막는다).
 export const STAGES = [
-  { id: "s_rules", grade: "book", deco: ["R", "N", "B"], title: () => t("규칙과 기초 이론"), desc: () => t("기물의 움직임부터 오프닝 원칙까지") },
+  { id: "s_rules", grade: "book", icon: "/favicon-white.png", color: "#3D2616", deco: ["R", "N", "B"], title: () => t("규칙과 기초 이론"), desc: () => t("기물의 움직임부터 오프닝 원칙까지") },
   { id: "s_good", grade: "good", deco: ["N", "B", "P"], title: () => t("좋은 습관"), desc: () => t("지키고, 살피고, 활동하는 수") },
   { id: "s_inacc", grade: "inaccuracy", deco: ["P", "Q", "N"], title: () => t("작은 부정확"), desc: () => t("조금씩 손해가 쌓이는 수") },
   { id: "s_mistake", grade: "mistake", deco: ["B", "Q", "P"], title: () => t("흔한 실수"), desc: () => t("누구나 한 번쯤 두는 실수") },
   { id: "s_blunder", grade: "blunder", deco: ["K", "Q", "P"], title: () => t("치명적인 실수"), desc: () => t("절대 두면 안 되는 수와 약점") },
-  { id: "s_miss", grade: "miss", deco: ["Q", "N", "R"], title: () => t("놓치면 안 되는 기회"), desc: () => t("상대의 실수를 알아채고 벌주기") },
+  { id: "s_miss", grade: "miss", deco: ["Q", "N", "R"], title: () => t("놓치면 안 되는 기회"), desc: () => t("상대의 실수를 알아채고 응징하기") },
   { id: "s_tactic", grade: "excellent", deco: ["N", "B", "Q"], title: () => t("기본 전술"), desc: () => t("기물을 얻는 전술의 모든 것") },
   CALC_STAGE,   // (v0.7.9) 새 단계 "계산과 조합" — curriculumCalc.js
   { id: "s_plan", grade: "best", deco: ["R", "N", "P"], title: () => t("전략과 계획"), desc: () => t("가장 좋은 수를 고르는 기준") },

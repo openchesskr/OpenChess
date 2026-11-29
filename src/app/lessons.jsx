@@ -16,7 +16,7 @@ import { SITE_FONT } from "../components/engineLines.jsx";
 import { t } from "../lib/i18n.js";
 import { playSfx } from "../lib/prefs.js";
 import { Board, CoinIcon, Mascot, useBoardSize, useNarrow } from "./common.jsx";
-import { FacetDiamond, FacetCrown, FacetCrosshair, GOLD as GOLD_FACET, facetRamp } from "../components/facetIcons.jsx";
+import { FacetDiamond, GOLD as GOLD_FACET, facetRamp } from "../components/facetIcons.jsx";
 import { PieceIcon, BoardIcon } from "../components/pieceIcons.jsx";   // (v0.7.9) 새 파셋 기물·보드 아이콘
 import { noteLessonViewed } from "../lib/lessonPuzzles.js";
 import { ThemePuzzles } from "./themePuzzles.jsx";   // (v0.7.9) 레슨 완료 화면의 추가 학습
@@ -34,7 +34,7 @@ const themeCache = {};
 export function stageTheme(stage) {
   if (themeCache[stage.id]) return themeCache[stage.id];
   const c = stage.color || QCOLOR[stage.grade] || "#8FB55E";   // (v0.7.8) 오프닝 레파토리는 이론 색을 금빛 쪽으로 살짝 옮긴 색
-  return (themeCache[stage.id] = { c, hi: mix(c, "#FFFFFF", 0.42), lo: mix(c, "#000000", 0.32), edge: mix(c, "#000000", 0.58), bg: mix(c, "#0B0704", 0.88), bg2: mix(c, "#0B0704", 0.76), icon: "/move-fx/" + stage.grade + ".png" });
+  return (themeCache[stage.id] = { c, hi: mix(c, "#FFFFFF", 0.42), lo: mix(c, "#000000", 0.32), edge: mix(c, "#000000", 0.58), bg: mix(c, "#0B0704", 0.88), bg2: mix(c, "#0B0704", 0.76), icon: stage.icon || "/move-fx/" + stage.grade + ".png" });
 }
 const stageNo = (id) => STAGES.findIndex((s) => s.id === id) + 1;
 const CHECKER = { backgroundImage: "repeating-conic-gradient(rgba(255,255,255,.035) 0 25%, transparent 0 50%)", backgroundSize: "64px 64px",
@@ -93,22 +93,37 @@ function LessonIcon({ lesson, icon, size, th }) {
   );
 }
 /** 수 등급 배지(원 + 흰 글리프) — 단계의 상징. */
+// (v0.8.1, 사용자 요청) 8단계 "계산과 조합" 아이콘 — 숫자로: 1·2·3을 계단처럼 점점 크게(한 수씩 더 깊이 읽는다).
+//  숫자는 7분할 숫자판 모양을 끝이 깎인 채운 면으로 그렸다(윤곽선 없음) — 왼쪽·위 마디는 밝게, 오른쪽·아래 마디는 어둡게, "3" 위 마디에 하이라이트 하나.
+const SEG = { a: [[1, 0], [5, 0]], b: [[6, 1], [6, 5]], c: [[6, 7], [6, 11]], d: [[1, 12], [5, 12]], e: [[0, 7], [0, 11]], f: [[0, 1], [0, 5]], g: [[1, 6], [5, 6]] };
+const DIGIT_SEGS = { 1: "bc", 2: "abged", 3: "abgcd" };
+const SEG_TONE = { a: "l1", f: "l1", g: "l2", b: "l3", e: "l2", c: "l4", d: "l4" };
+function SevenSegDigit({ d, x, y, k, R, hi = false }) {
+  const w = 0.95;
+  return <g>{[...DIGIT_SEGS[d]].map((sg) => {
+    const [[x0, y0], [x1, y1]] = SEG[sg], hor = y0 === y1;
+    const pts = hor ? [[x0, y0], [x0 + w, y0 - w], [x1 - w, y1 - w], [x1, y1], [x1 - w, y1 + w], [x0 + w, y0 + w]]
+      : [[x0, y0], [x0 + w, y0 + w], [x1 + w, y1 - w], [x1, y1], [x1 - w, y1 - w], [x0 - w, y0 + w]];
+    return <path key={sg} d={"M" + pts.map(([px, py]) => (x + px * k).toFixed(2) + " " + (y + py * k).toFixed(2)).join("L") + "Z"} fill={R[SEG_TONE[sg]]} />;
+  })}{hi && <path d={`M${(x + 1 * k).toFixed(2)} ${(y - 0.6 * k).toFixed(2)}L${(x + 2.4 * k).toFixed(2)} ${(y - 0.6 * k).toFixed(2)}L${(x + 1 * k).toFixed(2)} ${(y + 0.5 * k).toFixed(2)}Z`} fill={R.hi} />}</g>;
+}
+export function CalcDigitsGlyph({ size }) {
+  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ overflow: "visible", filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,.4))" }}>
+    <SevenSegDigit d={1} x={1.2} y={15} k={0.62} R={GOLD_FACET} />
+    <SevenSegDigit d={2} x={6.4} y={9.4} k={0.86} R={GOLD_FACET} />
+    <SevenSegDigit d={3} x={13.6} y={2.4} k={1.18} R={GOLD_FACET} hi />
+  </svg>;
+}
 export function GradeBadge({ stage, size = 36, glow = false }) {
   const th = stageTheme(stage);
   return (
     <span aria-hidden="true" style={{ position: "relative", width: size, height: size, flexShrink: 0, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center",
       background: "radial-gradient(circle at 35% 30%, " + th.hi + ", " + th.c + " 62%, " + th.lo + ")", boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), 0 " + Math.max(2, size / 14) + "px 0 " + th.edge + (glow ? ", 0 0 " + size * 0.6 + "px " + alpha(th.c, 0.55) : "") }}>
-      <img src={th.icon} alt="" draggable={false} style={{ width: size * 0.58, height: size * 0.58, objectFit: "contain" }} />
-      {/* (v0.7.8, 사용자 요청) 오프닝 레파토리 단계 = 이론 수 아이콘 + 위에 얹은 금빛 파셋 왕관(변형 아이콘) */}
-      {/* (v0.7.9) 계산과 조합 단계 = 우수한 수 아이콘 + 파셋 조준경(여러 수 앞을 겨눈다) */}
-      {stage.variant === "calc" && (
-        <FacetCrosshair size={size * 0.5} color={GOLD_FACET.l1} style={{ position: "absolute", top: -size * 0.2, right: -size * 0.12, filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,.45))" }} />
-      )}
-      {stage.variant === "repertoire" && (
-        <svg viewBox="0 0 24 24" width={size * 0.52} height={size * 0.52} style={{ position: "absolute", top: -size * 0.22, right: -size * 0.12, overflow: "visible", filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,.45))" }}>
-          <FacetCrown x={12} y={12} s={20} R={GOLD_FACET} />
-        </svg>
-      )}
+      {/* (v0.8.1, 사용자 요청) 8단계 계산과 조합 = 숫자 1·2·3 계단(CalcDigitsGlyph, 예전 우수한 수 아이콘 + 조준경) · 12단계 오프닝 레파토리 = 이론 수 아이콘만(예전 금빛 왕관 삭제)
+          · 1단계 규칙과 기초 이론 = 오픈체스 흰 나이트(stage.icon, 바탕은 헤더 갈색) */}
+      {stage.variant === "calc"
+        ? <CalcDigitsGlyph size={size * 0.62} />
+        : <img src={th.icon} alt="" draggable={false} style={{ width: size * 0.58, height: size * 0.58, objectFit: "contain" }} />}
     </span>
   );
 }
