@@ -88,6 +88,40 @@
 
 ## 버전 기록
 
+### OpenChess v0.8.1 - 2026/11/29
+
+테마: 학습 탭 확장(오프닝 서브 트리 68개·수 번호 표기·레슨 분량 2배·진척도 초기화·추가 학습 중복 제거), 플레이 탭 재디자인(미니게임 아이콘·모드 장면·매칭·봇 선택·랭킹 → 소셜), 소셜 탭 랭킹 재디자인·끝없이 더 받기, 3회 동형 반복 판정, 코치 봇 히든 칭호, 빠른 리뷰 속도, 분석 탭 안정화. **서버 SQL 변경 있음**(`supabase-setup.sql`: 랭킹 RPC 상한 100 → 1000, `leaderboard_top` 상한 추가 — 통합 파일 전체를 다시 실행).
+
+**기능**
+- 오프닝 서브 트리: `src/lib/lessons/openingSubs.js`(부모 id·이름·수순·핵심 계획, 오프닝마다 2개 = 68개). `curriculum.js` `subLesson`·`allSubLessons`·`subLessonsOf` — 주요 순서(`allLessons`)에 넣지 않아 다음 레슨·잠금·요약·코인에 영향 없음, `progress.lessonStatus`는 "부모__갈래" id를 부모 완료 시 `open`. 경로에 갈래 칩(`SubChip`)과 가지 곡선, 오프닝 문양 띠는 반대쪽. 서브 레슨 코인 요청 생략(App `onLessonComplete`).
+- 오프닝 레슨 수 번호 표기: `numSan`·`numberedLine`, 코치 설명 "상대의 수는 3...Bc5입니다. 다음 수 4.?의 의도는", 주요 수순 표기, 상대 주요 응수 맞히기, 보기에 수 번호. MEC 설명이 없는 수는 `genericIdea`(캐슬링·잡기·체크·폰·전개 템플릿).
+- 레슨 분량: 복습 `REVIEW_MIN` 6·본문 2배·변형 두 벌(`REVIEW_ROUNDS` 2, 세 번째 변형은 추가 학습 몫), 새 레슨도 `withReview`, 같은 단계 앞 레슨 3문제 섞어 풀기. 레슨당 수 두기 약 3.5 → 9, 예상 시간 약 85 → 150초.
+- 레슨 진척도 초기화: `state.js` `LESSON_STATE_VERSION` 2 — 버전 없는 기록은 비우고 끝냈던 id를 `prev`에(서버가 이미 코인을 준 레슨이라 완료 화면이 코인을 약속하지 않음, `wasLessonDoneBefore`).
+- 추가 학습: `lessonPositionKeys`·`puzzleHitsLesson`으로 레슨에 나온 포지션(시작 판 + 수순)을 지나는 퍼즐 제외(은행 생성·화면 둘 다), Lichess 고유번호 숨김, 오프닝 은행은 서브 레슨 수순에서, 모자라면 같은 단계 이웃 레슨 변형으로 3개 이상(`build-lesson-puzzles` `BANK_MIN`).
+- 코치 봇 히든 칭호: `r_kokoa` "깊은 숲의 안내인"(2+2=5), `r_milku` "체스의 정점"(+120), 아이콘은 마스코트 그림(`mascotTitleIcon`). 봇 대국 결과 이벤트에 `bot`(코치 id), App `botWins` 저장·`computeTitleMetrics`.
+- 3회 동형 반복(BUG-226·227): `gradeMoveKind` `repDraw`(유리한 쪽 반복 무승부 +1.0~1.5 부정확, +1.5 이상 실수, 리뷰 정확도는 0.00 기준), 2000 이상 봇 반복 회피(`lib/botRepetition.js`), 공용 판정 `chessRules.isRepetitionDraw`.
+- 성장 분석: 5판 뒤 최대 30판까지 이어서(`GROWTH_MAX_GAMES`, "+ SCAN").
+- 플레이 탭 랭킹 → 소셜 탭 리더보드의 그 종목(`lib/leaderboardNav.js`, 일반 대국은 시간 분류까지).
+
+**성능**
+- 빠른 리뷰(`analyzeGame` opts.quick): 이론 수 사이 포지션은 movetime 0.25배로 짧게 보고 시간 예산에서도 차감, MultiPV 3 → 2, 리뷰 화면 부분 결과 다시 그리기 0.15초 단위 묶음, 성장 분석 자동 리뷰에도 적용. 메모리 6GB·6코어 이상 휴대폰은 Lite 풀 3개(`poolSizeFor`, iOS 등 메모리 미상은 2). 85수 대국 휴대폰 에뮬레이션 24.0 → 13.9~15.6초.
+- 소셜 탭 랭킹은 지금 종목 하나만 그리고 끝이 보이면 20명씩 더(서버 상한 1000).
+
+**UI**
+- 미니게임 4종 아이콘(`components/modeIcons.jsx` — 조준경, 달리는 나이트, 화살표 고리+#, 러시아워 차고+룩)과 모드 소개 장면 재디자인, 영어 머리글(금색 표지 = 한 줄 설명, 흰 글씨 = 영문 이름).
+- 플레이 탭: 휴대폰 데크메이트 세로 배치·페이지 높이 맞춤, STANDARD 표지, 봇 선택(진영 표시·GM 글자 아이콘·KOKOA/MILKU 설명), 매칭 화면(모드 머리·나 VS 상대·파동), 플레이 퀘스트 설명 삭제.
+- 소셜 탭: 상단 헤더 연속 출석 일수(`components/streakCount.jsx`, 출석 애니메이션 삭제), 게시물 보드 0.95, 친구 퍼즐 현황 삭제, 랭킹 재디자인(금색 제목·종목 아이콘 `RankIcon`·메달·사진).
+- 학습 탭 배지: 1단계 흰 나이트 + 헤더 갈색, 8단계 파셋 숫자 1·2·3(`CalcDigitsGlyph`), 12단계 왕관 삭제. "벌주기" → "응징하기".
+- 집중 분석: 황동 스크롤바 통일, "해설" → "커뮤니티", 웹 검색 20개.
+- 화면 글자에서 가운뎃점(U+00B7)·줄표(U+2014) 제거(사용자 지정 개발 규칙, 웹사이트 업데이트 내역에는 적지 않음).
+
+**버그 수정**
+- BUG-221(분석 탭 보드 깜빡임), BUG-222(자동 리뷰 희생 확인 정지), BUG-223 P1(화면 끈 사이 평가 실패투성이 리뷰 저장 — 저장 금지·재시도), BUG-224(전체 통계 기보), BUG-225(최근 대국 탁월 수 갱신), BUG-228(퀘스트 배지), BUG-229(데크메이트 글자 겹침), BUG-230(랭킹 [object Object]). 기록만: BUG-231·232·233.
+
+**시스템**
+- prebuild 검사 추가·갱신: `check-no-middot`(새), `check-bot-repetition`(새), `check-lessons`(서브 트리·진척도 초기화·수 번호), `check-theme-puzzles`(레슨 포지션 중복·번호 숨김), `check-titles`(코치 봇 칭호), `check-review-speed`(빠른 리뷰 최적화), `check-engine-health`(휴대폰 풀 3), `check-growth`, `check-play-quest`, `check-social-feed`, `check-facet-icons` ZONES.
+- `package.json` 0.8.1, 새 문구 5개 언어 번역.
+
 ### OpenChess v0.8.0 - 2026/11/27
 
 테마: 전체 품질 점검(이미지·캐시·접근성·링크 미리보기), 분석 탭 휴대폰 렉·평가 속도·키워드 정확도, 플레이 탭 개편(모드 소개 장면·데크메이트 애니메이션·봇 버튼·코치 봇 KOKOA/MILKU·하위 주소), 소셜 탭 개편(연속 출석·리더보드 한 블록·게시물 정리·작성기 대국 불러오기), 레슨 용어 정리. **서버 SQL 변경 없음**(`supabase-setup.sql`은 그대로 다시 실행해도 됨). 마스터 대국 DB 원본은 `data/master-games.json`, 배포용 조각 `public/master/`는 빌드 때 생성(git 제외).

@@ -482,101 +482,108 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.8.0) 이번 버전(최신)의 핵심 — "두 코치 봇과 한곳에 모인 순위" 버전. 왼쪽 큰 카드는 KOKOA(탈)·MILKU(피셔) 두 봇이 서로 다른 수를 두는 데모,
-//  오른쪽은 데크메이트(카드가 Bxf7+로 모이는 작은 데모)와 리더보드(종목 이름표가 옆으로 흐르고 전체/친구가 바뀜), 아래 줄 전체에 분석 탭 속도와 탭별 소식.
-//  장식은 모두 채운 면(CLAUDE.md 파셋 규칙). 코치 그림은 사이트 마스코트 이미지(/mascot).
-const BOT_DUEL = () => [
-  { who: "kokoa", img: "kokoa_celebrate", elo: 2705, style: t("희생과 복잡한 포지션"), move: "Bxf7+!", meter: 0.86, color: "#E0995F" },
-  { who: "milku", img: "milku_great", elo: 2785, style: t("정확한 수와 확실한 우세"), move: "Rd7", meter: 0.94, color: "#6FA8DC" },
-];
-function BotDuel() {
+// (v0.8.1) 이번 버전(최신)의 핵심: "더 깊어진 레슨, 더 빨라진 리뷰". 왼쪽 큰 카드는 오프닝 서브 트리(주요 레슨에서 갈래 레슨 두 개가 뻗고,
+//  수 번호를 붙인 수순이 한 수씩 이어지다 갈림 수가 금색으로 빛남), 오른쪽은 레슨 분량(전후 막대)과 히든 칭호(잠긴 메달이 뒤집혀 코치 그림이 드러남),
+//  아래 줄 전체는 빠른 리뷰 속도 비교(두 막대 경주)와 탭별 소식. 장식은 모두 채운 면(CLAUDE.md 파셋 규칙), 연결선도 채운 막대로 그린다.
+const BRANCH_LINE = ["1.e4", "e5", "2.Nf3", "Nc6", "3.Bc4", "Bc5"];
+const SUB_WALL = () => [t("위나워 변화"), t("메란 변화"), t("스톤월 더치"), t("유고슬라브 어택"), t("베를린 엔드게임"), t("파노프 어택"), t("오픈 카탈란"), t("케레스 어택"), t("가속 드래곤"), t("그랑프리 어택"), t("모던 베노니"), t("키제리츠키 갬빗")];
+function BranchTree() {
+  const R = facetRamp("#C49A50");
+  const subs = [{ name: t("에반스 갬빗"), move: "4.b4", color: "#E0995F" }, { name: t("투 나이츠 대응(4.d3)"), move: "3...Nf6", color: "#6FA8DC" }];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12, marginTop: 18 }}>
-      {BOT_DUEL().map((b, i) => (
-        <motion.div key={b.who} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: false, amount: 0.4 }} transition={{ delay: 0.15 + i * 0.25, duration: 0.45 }}
-          style={{ position: "relative", padding: "14px 12px 12px", background: "linear-gradient(160deg,#3A2516,#1F130B)", clipPath: octagon(12), textAlign: "center" }}>
-          <div style={{ position: "relative", width: 74, height: 74, margin: "0 auto 8px", borderRadius: "50%", padding: 3, background: "conic-gradient(from 210deg," + GOLD.l1 + "," + GOLD.l3 + "," + GOLD.base + "," + GOLD.l2 + "," + GOLD.l1 + ")" }}>
-            <img src={"/mascot/" + b.img + ".webp"} alt="" width={68} height={68} style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "contain", background: "#F7EEDC" }} />
-          </div>
-          <div style={{ fontSize: 15, fontWeight: 900, letterSpacing: ".06em", color: T.ivoryHi }}>{b.who.toUpperCase()} <span style={{ fontSize: 11.5, color: GOLD.l1 }}>{b.elo}</span></div>
-          <div style={{ fontSize: 11.5, color: T.inkSoft, marginTop: 3, minHeight: 32, lineHeight: 1.4 }}>{b.style}</div>
-          <div style={{ height: 6, background: "rgba(255,255,255,.08)", marginTop: 8 }}>
-            <motion.div initial={{ width: 0 }} whileInView={{ width: b.meter * 100 + "%" }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 0.9, delay: 0.4 + i * 0.25 }} style={{ height: "100%", background: b.color }} />
-          </div>
-          <motion.div initial={{ opacity: 0, scale: 0.6 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 0.9 + i * 0.3, type: "spring", stiffness: 300, damping: 14 }}
-            style={{ display: "inline-block", marginTop: 10, padding: "4px 12px", clipPath: octagon(5), background: b.color + "33", color: b.color, fontSize: 14, fontWeight: 900, fontFamily: "Georgia,serif" }}>{b.move}</motion.div>
+    <div style={{ marginTop: 18 }}>
+      <div className="flex flex-wrap" style={{ gap: 4, marginBottom: 16 }}>
+        {[...BRANCH_LINE, "4.b4"].map((m, k) => (
+          <motion.span key={k} initial={{ opacity: 0, y: 6 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 0.2 + k * 0.12 }}
+            style={{ padding: "3px 8px", fontSize: 12.5, fontWeight: 800, fontFamily: "Georgia,serif", clipPath: octagon(4),
+              color: k === BRANCH_LINE.length ? "#241509" : m.includes(".") ? T.ivoryHi : T.inkSoft, background: k === BRANCH_LINE.length ? GOLD.l2 : m.includes(".") ? "rgba(196,154,80,.18)" : "transparent" }}>{m}</motion.span>
+        ))}
+      </div>
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "auto 1fr", alignItems: "center", gap: 0 }}>
+        <motion.div initial={{ scale: 0.6, opacity: 0 }} whileInView={{ scale: 1, opacity: 1 }} viewport={{ once: false, amount: 0.5 }} transition={{ type: "spring", stiffness: 220, damping: 16 }}
+          style={{ width: 92, height: 92, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <span aria-hidden="true" style={{ position: "absolute", width: 64, height: 64, transform: "rotate(45deg)", borderRadius: "22%", background: "linear-gradient(135deg," + R.l1 + " 0 48%," + R.l3 + " 52% 100%)", boxShadow: "0 6px 0 " + R.base }} />
+          <span style={{ position: "relative", maxWidth: 58, fontSize: 11.5, fontWeight: 900, color: "#FFFFFF", textAlign: "center", lineHeight: 1.15, wordBreak: "keep-all", textShadow: "0 1px 0 " + R.base }}>{t("이탈리안 게임")}</span>
         </motion.div>
-      ))}
+        <div style={{ display: "grid", gap: 10, paddingLeft: 4 }}>
+          {subs.map((b, k) => (
+            <div key={b.move} className="flex items-center" style={{ gap: 0 }}>
+              <motion.span aria-hidden="true" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 0.9 + k * 0.25, duration: 0.4 }}
+                style={{ width: 28, height: 3, transformOrigin: "0 50%", background: b.color, flexShrink: 0 }} />
+              <motion.span initial={{ opacity: 0, x: -10 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 1.1 + k * 0.25 }}
+                className="flex items-center" style={{ gap: 8, padding: "7px 12px", minWidth: 0, clipPath: octagon(6), background: b.color + "26", color: T.ivoryHi, fontSize: 12.5, fontWeight: 800 }}>
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><FacetDiamond cx={6} cy={6} r={5} /></svg>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</span>
+                <span style={{ fontFamily: "Georgia,serif", color: b.color }}>{b.move}</span>
+              </motion.span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 1.7 }}
+        style={{ marginTop: 16, padding: "10px 12px", background: "rgba(255,255,255,.05)", clipPath: octagon(8), fontSize: 12.5, color: T.ivoryHi, lineHeight: 1.6 }}>
+        {t("상대의 수는 {0}입니다.", "3...Bc5")} {t("다음 수 {0}의 의도는 이렇습니다.", "4.?")} <span style={{ color: GOLD.l1 }}>{t("백은 b4 폰을 내주고 c3, d4로 빠르게 중앙을 차지해 전개를 앞섭니다.")}</span>
+      </motion.div>
+      <div style={{ marginTop: 16, fontSize: 11, fontWeight: 800, color: T.inkSoft, letterSpacing: ".04em" }}>{t("오프닝 34개, 갈래 레슨 68개")}</div>
+      <div className="flex flex-wrap" style={{ gap: 6, marginTop: 8 }}>
+        {SUB_WALL().map((n, k) => (
+          <motion.span key={k} initial={{ opacity: 0, scale: 0.8 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: false, amount: 0.4 }} transition={{ delay: 1.9 + k * 0.06 }}
+            style={{ padding: "4px 10px", fontSize: 11.5, fontWeight: 800, color: T.ivoryHi, background: k % 3 === 0 ? "rgba(224,153,95,.18)" : k % 3 === 1 ? "rgba(111,168,220,.18)" : "rgba(196,154,80,.18)", clipPath: octagon(5) }}>{n}</motion.span>
+        ))}
+      </div>
     </div>
   );
 }
-// 두 봇이 즐겨 두는 오프닝(실제 BOT_BOOKS의 대표 수순) — 수가 하나씩 이어진다
-const BOT_LINES = () => [
-  { who: "KOKOA", color: "#E0995F", name: t("시칠리안 나이도르프"), sans: ["1.e4", "c5", "2.Nf3", "d6", "3.d4", "cxd4", "4.Nxd4", "Nf6", "5.Nc3", "a6"] },
-  { who: "MILKU", color: "#6FA8DC", name: t("루이 로페즈"), sans: ["1.e4", "e5", "2.Nf3", "Nc6", "3.Bb5", "a6", "4.Bxc6", "dxc6"] },
-];
-function BotLines() {
+function VolumeBars() {
+  const rows = [[t("레슨당 수 두기 문제"), 3.5, 9, ""], [t("레슨당 예상 시간"), 85, 150, "s"]];
   return (
-    <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
-      {BOT_LINES().map((l, i) => (
-        <div key={l.who} style={{ padding: "10px 12px", background: "rgba(255,255,255,.04)", clipPath: octagon(8) }}>
-          <div className="flex items-center" style={{ gap: 8, marginBottom: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: ".08em", color: l.color }}>{l.who}</span>
-            <span style={{ fontSize: 11.5, fontWeight: 800, color: T.ivoryHi }}>{l.name}</span>
+    <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+      {rows.map(([label, a, b, unit], i) => (
+        <div key={i}>
+          <div className="flex items-baseline justify-between" style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft }}>
+            <span>{label}</span>
+            <span style={{ fontFamily: "Georgia,serif", fontSize: 18, fontWeight: 900, color: "#A9C589" }}>{a}{unit} <span style={{ color: T.inkSoft, fontSize: 12 }}>{"→"}</span> {b}{unit}</span>
           </div>
-          <div className="flex flex-wrap" style={{ gap: 4 }}>
-            {l.sans.map((m, k) => (
-              <motion.span key={k} initial={{ opacity: 0, y: 6 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 0.3 + i * 0.4 + k * 0.08 }}
-                style={{ padding: "2px 7px", fontSize: 11.5, fontWeight: 800, fontFamily: "Georgia,serif", color: m.includes(".") ? T.ivoryHi : T.inkSoft, background: m.includes(".") ? l.color + "26" : "transparent" }}>{m}</motion.span>
-            ))}
+          <div style={{ position: "relative", height: 8, background: "rgba(255,255,255,.08)", marginTop: 4 }}>
+            <motion.div initial={{ width: 0 }} whileInView={{ width: (a / b) * 100 + "%" }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 0.6, delay: 0.2 + i * 0.2 }} style={{ position: "absolute", inset: 0, right: "auto", background: "rgba(169,197,137,.45)" }} />
+            <motion.div initial={{ width: 0 }} whileInView={{ width: "100%" }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 1.1, delay: 0.7 + i * 0.2 }} style={{ position: "absolute", inset: 0, right: "auto", background: "#A9C589", mixBlendMode: "screen", opacity: 0.55 }} />
           </div>
         </div>
       ))}
     </div>
   );
 }
-function DeckCards() {
-  const cards = ["B", "x", "f", "7", "+"], R = facetRamp("#E9D8B4");
+const HIDDEN_TITLES = () => [
+  { img: "kokoa_celebrate", label: t("깊은 숲의 안내인"), name: "2+2=5", color: "#3E6B2E" },
+  { img: "milku_great", label: t("체스의 정점"), name: "+120", color: "#5A6E8E" },
+];
+function HiddenMedals() {
   return (
-    <div style={{ position: "relative", height: 74, marginTop: 14, display: "flex", justifyContent: "center", alignItems: "flex-end" }}>
-      {cards.map((c, i) => (
-        <motion.span key={i} initial={{ rotate: (i - 2) * 16, y: 0, x: (i - 2) * -8 }} whileInView={{ rotate: 0, y: 0, x: 0 }} viewport={{ once: false, amount: 0.7 }} transition={{ delay: 0.5 + i * 0.06, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          style={{ width: 34, height: 48, marginLeft: i ? 4 : 0, transformOrigin: "50% 160%", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 900, color: "#5A3A22",
-            background: "linear-gradient(135deg," + R.hi + " 0 48%," + R.l1 + " 52% 100%)", clipPath: octagon(5), boxShadow: "0 6px 12px -6px rgba(0,0,0,.6)" }}>{c}</motion.span>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10, marginTop: 14 }}>
+      {HIDDEN_TITLES().map((h, i) => (
+        <motion.div key={h.img} initial={{ rotateY: 180, opacity: 0.4 }} whileInView={{ rotateY: 0, opacity: 1 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 0.3 + i * 0.35, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          style={{ textAlign: "center", padding: "10px 6px", background: "linear-gradient(160deg," + h.color + "55,#1F130B)", clipPath: octagon(10) }}>
+          <div style={{ width: 54, height: 54, margin: "0 auto 6px", borderRadius: "50%", padding: 3, background: "conic-gradient(from 210deg," + GOLD.l1 + "," + GOLD.l3 + "," + GOLD.base + "," + GOLD.l2 + "," + GOLD.l1 + ")" }}>
+            <img src={"/mascot/" + h.img + ".webp"} alt="" width={48} height={48} loading="lazy" style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover", objectPosition: "50% 12%", background: "#F7EEDC" }} />
+          </div>
+          <div style={{ fontSize: 11.5, fontWeight: 900, color: T.ivoryHi, lineHeight: 1.3 }}>{h.label}</div>
+          <div style={{ fontSize: 11, fontWeight: 800, color: GOLD.l1, fontFamily: "Georgia,serif" }}>{h.name}</div>
+        </motion.div>
       ))}
     </div>
   );
 }
-function BoardTicker() {
-  const items = [t("일반 대국"), t("좌표 인지 게임"), t("나이트 레이스"), t("무한 체크메이트 게임"), t("백랭크 러시아워"), t("퍼즐 XP"), t("퍼즐 레이팅"), t("칭호")];
-  const [scope, setScope] = useState(0);
-  useEffect(() => { if (isLite()) return undefined; const id = setInterval(() => setScope((v) => 1 - v), 2200); return () => clearInterval(id); }, []);
+function ReviewRace() {
+  const rows = [[t("이전"), 24.0, "rgba(255,255,255,.28)"], [t("지금"), 14.0, "#8FD3C8"]];
   return (
-    <div style={{ marginTop: 14 }}>
-      <div className="flex justify-end" style={{ marginBottom: 8 }}>
-        <span style={{ display: "inline-flex", padding: 2, background: "rgba(255,255,255,.06)", clipPath: octagon(5) }}>
-          {[t("전체"), t("친구")].map((l, i) => <span key={l} style={{ padding: "3px 10px", fontSize: 11, fontWeight: 800, background: scope === i ? "#C49A50" : "transparent", color: scope === i ? "#241509" : T.inkSoft, transition: "background .3s" }}>{l}</span>)}
-        </span>
-      </div>
-      <div style={{ overflow: "hidden", WebkitMaskImage: "linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)", maskImage: "linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)" }}>
-        <motion.div animate={isLite() ? undefined : { x: ["0%", "-50%"] }} transition={{ duration: 16, repeat: LOOP(), ease: "linear" }} style={{ display: "flex", gap: 6, width: "max-content" }}>
-          {[...items, ...items].map((l, i) => <span key={i} style={{ padding: "4px 10px", fontSize: 11, fontWeight: 800, whiteSpace: "nowrap", background: "rgba(196,154,80,.14)", color: T.ivoryHi, clipPath: octagon(5) }}>{l}</span>)}
-        </motion.div>
-      </div>
-    </div>
-  );
-}
-function FastBars() {
-  const rows = [[t("이미지 용량 감량"), 49, "MB"], [t("평가 대기 단축"), 5, "s"]];
-  return (
-    <div className="flex flex-wrap" style={{ gap: 18, marginTop: 14 }}>
-      {rows.map(([label, n, unit], i) => (
-        <div key={i} style={{ minWidth: 150 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft }}>{label}</div>
-          <div className="flex items-baseline" style={{ gap: 4 }}>
-            <motion.span initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: i * 0.2 }} style={{ fontFamily: "Georgia,serif", fontSize: 34, fontWeight: 900, color: "#8FD3C8", lineHeight: 1.1 }}>−{n}</motion.span>
-            <span style={{ fontSize: 13, fontWeight: 800, color: T.ivoryHi }}>{unit}</span>
+    <div style={{ display: "grid", gap: 10, marginTop: 14, maxWidth: 560 }}>
+      {rows.map(([label, sec, c], i) => (
+        <div key={i} className="flex items-center" style={{ gap: 10 }}>
+          <span style={{ width: 44, fontSize: 11, fontWeight: 800, color: T.inkSoft, flexShrink: 0 }}>{label}</span>
+          <div style={{ flex: 1, height: 12, background: "rgba(255,255,255,.06)", position: "relative" }}>
+            <motion.div initial={{ width: 0 }} whileInView={{ width: (sec / 24) * 100 + "%" }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: sec / 8, ease: "linear", delay: 0.2 }} style={{ height: "100%", background: c }} />
           </div>
+          <span style={{ width: 52, textAlign: "right", fontFamily: "Georgia,serif", fontSize: 18, fontWeight: 900, color: i ? "#8FD3C8" : T.inkSoft }}>{sec.toFixed(1)}s</span>
         </div>
       ))}
     </div>
@@ -604,22 +611,21 @@ function WhatsNew({ version }) {
   const chip = (Icon, label, c) => <span key={label} className="inline-flex items-center" style={{ gap: 6, padding: "6px 12px", clipPath: octagon(6), background: c + "26", color: T.ivoryHi, fontSize: 12, fontWeight: 800 }}><Icon size={14} color={c} />{label}</span>;
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("두 코치 봇, 한곳에 모인 순위")} desc={t("탈과 피셔의 기풍을 닮은 KOKOA와 MILKU 봇이 생기고, 소셜 탭 순위를 한 블록에서 넘겨 봅니다. 분석 탭은 휴대폰에서도 가볍고 빨라졌습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("더 깊어진 레슨, 더 빨라진 리뷰")} desc={t("오프닝마다 하위 변화 레슨이 생기고 레슨 분량이 크게 늘었습니다. 빠른 리뷰는 휴대폰에서 40% 가까이 빨라졌고, 코치 봇을 이기면 히든 칭호를 얻습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={2} rows={2} color={T.brassHi} Icon={Crown} tag={t("코치 봇")} title={t("같은 포지션, 다른 기풍")}
-          desc={t("KOKOA는 희생으로 포지션을 복잡하게 만들고, MILKU는 정확한 수로 확실한 우세를 쌓습니다. 오프닝도 두 사람이 즐겨 두던 수를 따릅니다.")}>
-          <BotDuel />
-          <BotLines />
+        <NewPanel i={0} span={2} rows={2} color={T.brassHi} Icon={BookOpen} tag={t("서브 트리")} title={t("오프닝마다 갈라지는 하위 변화")}
+          desc={t("주요 수순을 익힌 뒤 갈래 레슨으로 하위 변화를 배웁니다. 수마다 1.e4, 1...e5처럼 수 번호를 붙여 설명하고, 갈래 레슨은 건너뛰어도 됩니다.")}>
+          <BranchTree />
         </NewPanel>
-        <NewPanel i={1} color="#E0995F" Icon={Gem} tag={t("데크메이트")} title={t("카드가 기보가 됩니다")} desc={t("덱 카드가 모여 Bxf7+가 되고, 체스판 위에서 그 희생이 펼쳐집니다.")}>
-          <DeckCards />
+        <NewPanel i={1} color="#A9C589" Icon={GraduationCap} tag={t("레슨 분량")} title={t("레슨 하나가 두 배로")} desc={t("복습 문제가 늘고 앞에서 배운 문제도 섞여 나옵니다. 그래서 모든 레슨 진척도가 처음부터 다시 시작합니다.")}>
+          <VolumeBars />
         </NewPanel>
-        <NewPanel i={2} color="#A9C589" Icon={Trophy} tag={t("리더보드")} title={t("모든 순위를 한 블록에")} desc={t("일반 대국부터 칭호까지 옆으로 넘겨 보고, 전체와 친구 순위를 바꿔 봅니다.")}>
-          <BoardTicker />
+        <NewPanel i={2} color="#E0995F" Icon={Crown} tag={t("히든 칭호")} title={t("코치 봇을 이긴 사람만")} desc={t("KOKOA와 MILKU를 이기면 각자의 그림이 새겨진 히든 칭호를 얻습니다.")}>
+          <HiddenMedals />
         </NewPanel>
-        <NewPanel i={3} span={3} color="#8FD3C8" Icon={Zap} tag={t("성능")} title={t("휴대폰에서도 가벼운 분석 탭")} desc={t("수를 둘 때의 렉을 없애고 평가치와 통계를 더 빨리 보여 줍니다. 이미지를 줄이고 받은 파일을 다시 쓰게 해 모든 화면이 빨라졌습니다.")}>
-          <FastBars />
-          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 14 }}>{chip(Play, t("모드별 주소"), T.brassHi)}{chip(Star, t("연속 출석"), "#E8874A")}{chip(Send, t("대국 불러오기"), "#6FA8DC")}{chip(Sparkles, t("포지션 키워드 10종"), "#C9A0DC")}{chip(BookOpen, t("레슨 용어 정리"), "#A9C589")}{chip(Search, t("빠른 리뷰 18 Lite"), "#D9736A")}</div>
+        <NewPanel i={3} span={3} color="#8FD3C8" Icon={Zap} tag={t("빠른 리뷰")} title={t("휴대폰 빠른 리뷰 40% 단축")} desc={t("이론 수 구간은 짧게 보고 후보 수를 줄여, 85수 대국 기준 24초 걸리던 분석이 14초 안팎으로 끝납니다.")}>
+          <ReviewRace />
+          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 14 }}>{chip(Star, t("헤더 연속 출석"), "#E8874A")}{chip(Trophy, t("끝없는 랭킹"), "#A9C589")}{chip(Target, t("미니게임 새 아이콘"), T.brassHi)}{chip(Scale, t("3회 반복 판정"), "#6FA8DC")}{chip(BarChart3, t("성장 분석 30판"), "#B98CFF")}</div>
         </NewPanel>
       </div>
     </section>
@@ -1194,6 +1200,46 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.8.1", date: "2026.11.29",
+    summary: t("학습 탭 레슨이 훨씬 길어지고 오프닝마다 하위 변화 레슨이 생겼습니다. 빠른 리뷰는 더 빨라지고, 코치 봇을 이기면 히든 칭호를 얻습니다."),
+    highlight: { kind: "icon", Icon: BookOpen, color: T.brassHi, label: t("오프닝 하위 변화 레슨 68개.") },
+    sections: [
+      { cat: "feature", items: [
+        t("학습 탭 오프닝 레파토리에 오프닝마다 하위 변화 레슨이 2개씩, 모두 68개 생겼습니다. 주요 레슨을 끝내면 열리고, 건너뛰어도 다음 레슨으로 넘어갑니다."),
+        t("오프닝 레슨이 1.e4, 1...e5처럼 수 번호를 붙여 설명하고, 상대의 주요 응수를 맞히는 문제가 생겼습니다."),
+        t("모든 레슨의 분량을 크게 늘렸습니다. 복습 문제가 많아지고 앞에서 배운 레슨의 문제도 섞여 나와, 레슨 진척도를 처음부터 다시 시작합니다."),
+        t("KOKOA 봇을 이기면 히든 칭호 '깊은 숲의 안내인', MILKU 봇을 이기면 '체스의 정점'을 얻습니다."),
+        t("성장 분석이 최근 5판을 분석한 뒤에도 최대 30판까지 이어서 분석합니다."),
+        t("이기고 있던 대국을 3회 동형 반복으로 비기게 한 수는 부정확이나 실수로 평가하고, 높은 수준의 봇은 이기고 있을 때 반복을 피합니다."),
+      ] },
+      { cat: "ui", items: [
+        t("미니게임 4종 아이콘과 플레이 탭 모드 소개 장면을 새로 디자인했습니다."),
+        t("매칭 화면과 봇 선택 화면을 다시 디자인했습니다."),
+        t("소셜 탭 랭킹을 종목 아이콘, 메달, 프로필 사진으로 다시 디자인했습니다."),
+        t("학습 탭 1단계, 8단계, 12단계 배지를 새로 디자인했습니다."),
+        t("화면 글자의 구분 기호를 쉼표와 쌍점으로 정리했습니다."),
+      ] },
+      { cat: "ux", items: [
+        t("상단 헤더에 연속 출석 일수가 보이고, 누르면 소셜 탭으로 갑니다."),
+        t("소셜 탭 랭킹을 아래로 내리면 끝없이 더 불러오고, 플레이 탭 모드의 랭킹 버튼은 소셜 탭의 그 종목 랭킹으로 바로 갑니다."),
+        t("추가 학습 퍼즐에 레슨에서 이미 나온 포지션은 다시 나오지 않습니다."),
+        t("집중 분석의 해설을 커뮤니티로 바꾸고, 웹 검색 결과를 20개까지 보여 줍니다."),
+        t("소셜 탭 게시물 체스보드를 더 키우고 친구 퍼즐 현황 블록을 정리했습니다."),
+      ] },
+      { cat: "perf", items: [
+        t("빠른 리뷰가 훨씬 빨라졌습니다. 휴대폰에서 분석 시간이 40% 가까이 줄었습니다."),
+      ] },
+      { cat: "fix", items: [
+        t("분석 탭에서 수를 둘 때 보드가 깜빡이던 문제를 고쳤습니다."),
+        t("휴대폰 성장 분석 자동 리뷰가 멈추거나, 화면을 끈 사이 '좋음'만 가득한 결과를 남기던 문제를 고쳤습니다."),
+        t("집중 분석 전체 통계의 대국을 눌러도 기보를 불러오지 못하던 문제를 고쳤습니다."),
+        t("분석 탭 수 블록의 퀘스트 배지를 눌러도 퀘스트 화면이 보이지 않던 문제를 고쳤습니다."),
+        t("소셜 탭 랭킹에 [object Object]가 보이던 문제를 고쳤습니다."),
+        t("휴대폰 플레이 탭 데크메이트 카드에서 글자가 겹치던 문제를 고쳤습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.8.0", date: "2026.11.27",
     summary: t("플레이 탭에 탈과 피셔의 기풍을 닮은 두 코치 봇이 생기고, 소셜 탭 리더보드가 한 블록으로 모였습니다. 분석 탭은 더 빠르고 가벼워졌습니다."),
