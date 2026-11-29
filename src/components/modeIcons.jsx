@@ -121,3 +121,46 @@ export function ModeIcon({ mode, size = 24, R = GOLD, style }) {
   const G = GLYPHS[mode] || ClockGlyph;
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ display: "block", overflow: "visible", ...style }}><G R={R} /></svg>;
 }
+
+/* ───────── (v0.8.1, 사용자 요청) 소셜 탭 랭킹 종목 아이콘 — 일반 대국·미니게임은 위 ModeIcon 그대로, 나머지 셋을 같은 파셋 규칙으로 새로 그렸다 ─────────
+   · 퍼즐 XP   — 다섯 꼭짓점 별(가운데에서 꼭짓점마다 두 면, 왼쪽 위 밝음 → 오른쪽 아래 어두움, 맨 위 꼭짓점 하이라이트)
+   · 퍼즐 레이팅 — 퍼즐 조각(몸통 대각선 두 면 + 위·오른쪽 돌기, 밑단 가장 어두움)
+   · 칭호      — 리본 두 갈래에 매달린 팔각 메달(네 면 + 가운데 보석) */
+function StarGlyph({ R }) {
+  const C = [12, 12.8], ro = 11, ri = 4.6, pts = [];
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? ri : ro; pts.push([C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]); }
+  const shade = (mx, my) => { const d = (mx - C[0]) * 0.7 + (my - C[1]) * 0.7; return d < -2.5 ? R.l1 : d < 0 ? R.l2 : d < 2.5 ? R.l3 : R.l4; };
+  return <g>
+    {pts.map((p, i) => { const q = pts[(i + 1) % 10]; const mx = (p[0] + q[0] + C[0]) / 3, my = (p[1] + q[1] + C[1]) / 3; return <path key={i} d={P([C, p, q])} fill={shade(mx, my)} />; })}
+    <path d={P([pts[0], [pts[0][0] - 1.1, pts[0][1] + 3.2], [pts[0][0], pts[0][1] + 2.4]])} fill={R.hi} />
+  </g>;
+}
+function PuzzleGlyph({ R }) {
+  const knob = (cx, cy, r, f) => <circle cx={cx} cy={cy} r={r} fill={f} />;
+  return <g>
+    {knob(11, 6.4, 3.4, R.l1)}
+    {knob(19.6, 14.4, 3.4, R.l3)}
+    <path d={P([[3.4, 8.6], [18.4, 8.6], [3.4, 21.4]])} fill={R.l2} />
+    <path d={P([[18.4, 8.6], [18.4, 21.4], [3.4, 21.4]])} fill={R.l4} />
+    <path d={P([[3.4, 21.4], [18.4, 21.4], [18.4, 22.8], [3.4, 22.8]])} fill={R.base} />
+    <path d={P([[3.4, 8.6], [6.4, 8.6], [3.4, 11.6]])} fill={R.hi} />
+  </g>;
+}
+function MedalGlyph({ R }) {
+  const C = [12, 15.4], r = 7.2, oct = Array.from({ length: 8 }, (_, i) => { const a = Math.PI / 8 + i * Math.PI / 4; return [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]; });
+  // 팔각형 꼭짓점: 0 오른쪽 아래 … 시계 방향. 네 면: 왼쪽 위(4,5,6) 밝음 · 오른쪽 위(6,7,0) · 왼쪽 아래(2,3,4) · 오른쪽 아래(0,1,2) 어두움
+  const face = (a, b, c, f) => <path d={P([C, oct[a], oct[b], oct[c]])} fill={f} />;
+  return <g>
+    <path d={P([[4.2, 0.8], [8.6, 0.8], [12.4, 8.6], [9.6, 9.6]])} fill={R.l2} />
+    <path d={P([[15.4, 0.8], [19.8, 0.8], [14.4, 9.6], [11.6, 8.6]])} fill={R.l4} />
+    {face(4, 5, 6, R.l1)}{face(6, 7, 0, R.l2)}{face(2, 3, 4, R.l3)}{face(0, 1, 2, R.l4)}
+    <FacetDiamond cx={C[0]} cy={C[1]} r={2.8} R={R} gem={true} />
+  </g>;
+}
+const RANK_GLYPHS = { xp: StarGlyph, rating: PuzzleGlyph, titles: MedalGlyph };
+/** 랭킹 종목 아이콘 — kind: chess(=standard)·coord·knight·attack·rush는 ModeIcon, xp·rating·titles는 위 세 그림 */
+export function RankIcon({ kind, size = 24, R = GOLD }) {
+  const G = RANK_GLYPHS[kind];
+  if (!G) return <ModeIcon mode={kind === "chess" ? "standard" : kind} size={size} R={R} />;
+  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ display: "block", overflow: "visible" }}><G R={R} /></svg>;
+}

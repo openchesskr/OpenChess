@@ -18,7 +18,6 @@ const ZONES = [
   ["src/components/modeHero.jsx", null, null],
   ["src/components/modeIcons.jsx", null, null],   // (v0.8.1) 플레이 모드 아이콘(미니게임 4종 다시 디자인)
   ["src/components/botTierButton.jsx", null, null],
-  ["src/components/streakAttend.jsx", null, null],   // (v0.8.0) 연속 출석 애니메이션 — 파셋 다이아몬드 칸   // (v0.8.0) 봇 수준 버튼 — 파셋 기물·왕관·모서리 보석   // (v0.8.0) 플레이 탭 모드 소개 박스 — 모드 아이콘 5종과 장면(모두 채운 면)   // (v0.7.9) 새 파셋 기물 6종·8×8 보드 아이콘
   ["src/components/dexCardKit.jsx", "export function CardEmblem(", "\n}\n"],   // (v0.7.9) 마스터 상세 카드 엠블럼
   ["src/app/lessons.jsx", "function GlyphChip(", "\n}\n"],   // (v0.7.9) 레슨 아이콘 배지 바탕   // (v0.7.5) 사이트 전체 UI 아이콘 세트(예전 lucide 대체)
   ["src/components/titleEmblems.jsx", "const FacetSquare", "// 그림자(검정 단색"],

@@ -247,7 +247,7 @@ function KwBox({ label, color = SOFT, title }) {
 // 게시물 미디어 칸 — 보드를 칸 폭의 POST_BOARD_FRAC로 줄여 가운데에, 칸은 PUZZLE_MEDIA_RATIO(위아래로 조금 길게). bg·backdrop: 보드 뒤 배경
 // (v0.7.9, 사용자 요청 "보드 크기를 75% 정도 키울 것") 0.6 → 0.8 — 면적 1.78배. 폭 1.75배(1.05)는 칸을 넘어, 면적 기준으로 키우고 둘레에 종류별 배경 효과가 보일 여백을 남긴다.
 // (v0.8.0, 사용자 요청 "보드를 더 키울 것") 0.8 → 0.9
-const POST_BOARD_FRAC = 0.9;
+const POST_BOARD_FRAC = 0.95;   // (v0.8.1, 사용자 요청) 0.9 → 0.95 조금 더 크게
 function PostMedia({ bg, backdrop, children }) {
   return (
     <div style={{ position: "relative", width: "100%", aspectRatio: PUZZLE_MEDIA_RATIO, background: bg, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>

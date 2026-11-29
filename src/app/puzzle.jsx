@@ -6,7 +6,6 @@ import { ownPriorMoveWasSacrifice, materialDiff, posEvalToWhite, isSacrifice, fm
 import { useRef, useMemo, useState, useEffect, useContext, useLayoutEffect } from "react";
 import { DRAG_SCROLL_MULT, T, BOARD_SKINS, BOARD_GLOSS, boardSquareBg } from "../lib/theme.js";
 import { SEQ_FONT, SITE_FONT, EvalBar } from "../components/engineLines.jsx";
-import { StreakAttendAnim } from "../components/streakAttend.jsx";   // (v0.8.0) 연속 출석 애니메이션
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
 import { SB_ON, sbSelect, sbRpc, sbInsert } from "../lib/supabaseClient.js";
 import { SkinContext, PieceGlyph, TierLogoDisc } from "../components/pieces.jsx";
@@ -23,7 +22,7 @@ import { parsePgnMoves, sansToPgnText } from "../lib/pgn.js";
 import { createPortal } from "react-dom";
 import { AnimatePresence } from "framer-motion";
 import { PUZZLE_THEME_KEYS, puzzleThemeLabel, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
-import { PostComposer, NewPostButton, StreakCount, PostGamePicker } from "./postComposer.jsx";
+import { PostComposer, NewPostButton, PostGamePicker } from "./postComposer.jsx";
 
 import { t, tx } from "../lib/i18n.js";
 import { useSchematicFullscreen, SchematicFsButton } from "../components/schematicFullscreen.jsx";
@@ -2405,7 +2404,7 @@ const DAILY_SLOT_W = DAILY_CARD_W + 28; // 카드 폭 + 여백 28px = 카드 사
 // (기능) 사용자 요청 — 오프닝명·"일일 퍼즐" 라벨 등 텍스트를 다 빼고, 정사각형 블록 안에 체스보드만
 // 기존(68px)보다 약 3배 크게 보여준 뒤, 그 아래에 작게 "N명이 풀었습니다"만 표시한다.
 const DAILY_BOARD_SIZE = 190;
-// (v0.7.7, 사용자 요청) 연속 기록 줄(DailyStreakStrip·배지 목록)은 없앴다 — 소셜 탭 머리줄의 StreakCount(불꽃 + 일수)만 남는다.
+// (v0.7.7, 사용자 요청) 연속 기록 줄(DailyStreakStrip·배지 목록)은 없앴다 — (v0.8.1) 연속 출석(StreakCount)은 사이트 상단 헤더로 옮겼다.
 // (v0.8.0, BUG-200) 일일 퍼즐 카드 상태: loading(스켈레톤) · ready(보드) · none(그 날짜 퍼즐 없음) · failed(불러오기 실패, 눌러서 다시 시도).
 //  예전엔 퍼즐이 아니면 모두 스켈레톤이라 "없음"·"실패"가 끝없는 로딩처럼 보였다.
 const DAILY_FAILED = "__daily_failed__";
@@ -3554,8 +3553,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   const headerNode = (
       <>
         {/* (v0.7.8, 사용자 요청) 왼쪽 연속 출석 · 오른쪽 새 게시물. (v0.8.0) 검색창·필터는 일일 퍼즐 캐러셀 아래(searchRowNode)로 내렸다 */}
-        <div className="flex items-center justify-between" style={{ marginBottom: 8, paddingLeft: 2, gap: 10 }}>
-          <StreakCount count={dailyPuzzleStreak ? dailyPuzzleStreak.count : 0} />
+        <div className="flex items-center justify-end" style={{ marginBottom: 8, paddingLeft: 2, gap: 10 }}>
           <NewPostButton onClick={() => openComposer(composeType)} disabled={!myUid} />
         </div>
       </>
@@ -3595,7 +3593,6 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
           {sideNode}
         </aside>
         {composerNode}
-        <StreakAttendAnim streak={dailyPuzzleStreak} />
       </div>
     );
   }
@@ -3607,8 +3604,6 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
         { key: "side", node: <div style={{ minWidth: 0 }}>{sideNode}</div> },
       ]} />
       {composerNode}
-      {/* (v0.8.0, 사용자 요청) 하루 한 번 첫 진입 때 연속 출석 애니메이션 */}
-      <StreakAttendAnim streak={dailyPuzzleStreak} />
     </div>
   );
 }

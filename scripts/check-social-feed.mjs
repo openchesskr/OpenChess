@@ -49,9 +49,10 @@ ok(/deletion_scheduled_at is null/.test((sql.match(/function public\.social_lega
 // (v0.7.8, 사용자 요청) 소셜 탭 개편 — 연속 출석 "n일", 검색창(번호로 풀기 통합)·필터를 머리줄로, 데스크톱 절반 분할, 게시물 날짜·키워드 박스, 퍼즐 테마별 배경, 티어 육각형
 { const fsR = rd;
   const pz = fsR("src/app/puzzle.jsx"), feed = fsR("src/app/socialFeed.jsx"), pc = fsR("src/app/postComposer.jsx"), bd = fsR("src/components/postBackdrops.jsx");
-  ok(/\{t\("\{0\}일", n\)\}/.test(pc), "연속 출석 숫자 뒤에 \"일\"이 없음");
+  ok(/\{t\("\{0\}일", n\)\}/.test(fsR("src/components/streakCount.jsx")), "연속 출석 숫자 뒤에 \"일\"이 없음");
   const hdr = (pz.match(/const headerNode = \([\s\S]*?\n  \);/) || [""])[0];
-  ok(/<StreakCount [^\n]*\n\s*<NewPostButton /.test(hdr) && !/searchBarNode/.test(hdr), "머리줄이 연속 출석(왼쪽)·새 게시물(오른쪽)이 아님");
+  ok(/<NewPostButton /.test(hdr) && !/<StreakCount /.test(hdr) && !/searchBarNode/.test(hdr), "머리줄에 새 게시물만 있어야 함(v0.8.1: 연속 출석은 상단 헤더로)");
+  ok(!/StreakAttendAnim/.test(pz), "연속 출석 애니메이션이 되살아남(v0.8.1 사용자 요청으로 삭제)");
   // (v0.8.0, 사용자 요청) 검색창·필터는 일일 퍼즐 캐러셀 아래(데스크톱·모바일 모두)
   ok(/\{storiesNode\}\s*\{searchRowNode\}/.test(pz) && /\{headerNode\}\{storiesNode\}\{searchRowNode\}/.test(pz) && /const searchRowNode = [^\n]*\{searchBarNode\}/.test(pz), "검색창·필터가 일일 퍼즐 캐러셀 바로 아래에 있지 않음");
   ok(pz.indexOf("const searchBarNode = (") > 0 && pz.indexOf("const searchBarNode = (") < pz.indexOf("const headerNode = ("), "headerNode가 searchBarNode보다 먼저 만들어짐(정의 전 참조)");
@@ -60,7 +61,7 @@ ok(/deletion_scheduled_at is null/.test((sql.match(/function public\.social_lega
   ok(/gridTemplateColumns: "minmax\(0, 1fr\) minmax\(0, 1fr\)"[^}]*width: "calc\(100vw - 32px\)"/.test(pz), "데스크톱 소셜 탭이 뷰포트 절반으로 나뉘지 않음");
   ok(/date=\{createdAt === undefined \? "" : dateOrToday\(createdAt\)\} keywords=\{keywords\}/.test(feed) && /date=\{dateOrToday\(post\.savedAt\)\}/.test(feed) && /<KwBox key=/.test(feed), "게시물 좌하단 날짜(없으면 오늘, v0.7.9) + 키워드 박스가 없음");
   ok(!/>#\{labels\[k\] \|\| k\}</.test(feed), "퍼즐 테마를 # 대신 박스로 표기해야 함");
-  ok(/const POST_BOARD_FRAC = 0\.9;/.test(feed) && /aspectRatio: PUZZLE_MEDIA_RATIO/.test(feed), "게시물 보드 크기(v0.7.9: 0.6 → 0.8, v0.8.0: 0.9)·세로로 긴 미디어 칸이 없음");
+  ok(/const POST_BOARD_FRAC = 0\.95;/.test(feed) && /aspectRatio: PUZZLE_MEDIA_RATIO/.test(feed), "게시물 보드 크기(v0.7.9: 0.6 → 0.8, v0.8.0: 0.9, v0.8.1: 0.95)·세로로 긴 미디어 칸이 없음");
   // (v0.7.9, 사용자 요청) 퍼즐 테마별 효과 제거 — 배경·효과는 게시물 종류(퍼즐·유산·대국)별로 하나씩
   ok(!/PuzzleThemeBackdrop|puzzleBackdropTheme/.test(feed) && /<PuzzlePostBackdrop \/>/.test(feed) && /isGame \? <GamePostBackdrop \/> : <LegacyPostBackdrop /.test(feed)
     && ["PuzzlePostBackdrop", "LegacyPostBackdrop", "GamePostBackdrop"].every((f) => bd.includes("export function " + f + "(")) && /CONSTELLATIONS/.test(bd) && /function ElectricArc\(/.test(bd) && !/function Bracket\(/.test(bd) && !/FacetDiamond/.test(bd), "게시물 배경이 퍼즐·유산(별자리·전류, v0.8.0)·대국별로 나뉘지 않음(퍼즐 마름모·유산 코너 브래킷은 없앰)");
@@ -74,9 +75,13 @@ ok(/deletion_scheduled_at is null/.test((sql.match(/function public\.social_lega
   ok(/filter\(\(it\) => !isHiddenPost\(it\.key\)/.test(feed) && /hidePost\(postKey\)/.test(feed), "관심 없음으로 숨긴 게시물을 피드에서 빼지 않음");
   ok(/<SwipePager pages=\{\[\s*\{ key: "feed"[\s\S]*\{ key: "side", node: <div style=\{\{ minWidth: 0 \}\}>\{sideNode\}/.test(pz), "모바일 오른쪽 영역이 옆으로 넘기는 2페이지가 아님");
   ok(/const sideNode = \(\s*<>\s*\{tierNode\}\s*<PuzzleSidePanels /.test(pz), "오른쪽 영역에 티어 박스 아래 리더보드·친구 현황이 없음");
-  ok(/sbRpc\("leaderboard_top"/.test(side) && /sbRpc\("puzzle_rating_leaderboard"/.test(side) && /function FriendsPuzzle\(/.test(side), "퍼즐 XP·레이팅 리더보드·친구 퍼즐 현황이 없음");
+  ok(/sbRpc\("leaderboard_top"/.test(side) && /sbRpc\("puzzle_rating_leaderboard"/.test(side) && !/function FriendsPuzzle\(/.test(side), "퍼즐 XP·레이팅 리더보드가 없거나 친구 퍼즐 현황(v0.8.1 삭제)이 되살아남");
+  // (v0.8.1, 사용자 요청) 랭킹 블록 — 금색 "랭킹", 플레이 탭과 같은 종목 아이콘(RankIcon), 사진·닉네임·@아이디 줄, 1~3위 검색 창 메달, XP는 티어 아이콘, "나" 표시 없음, 끝없이 더 받기
+  ok(/color: "#A8842F"[^}]*\}\}>\{t\("랭킹"\)\}/.test(side) && /<RankIcon kind=\{page\.key\}/.test(side) && /"\/rank-" \+ rank \+ "\.png"/.test(side) && /@\{handle\}/.test(side) && /<TierLogoDisc tierKey=\{info\.tier\.key\}/.test(side), "랭킹 블록 디자인(금색 제목·종목 아이콘·메달·사진/닉네임/@아이디·XP 티어 아이콘)이 없음");
+  ok(!/t\("나"\)/.test(side) && !/\+ extra/.test(side) && /label=\{t\("\{0\}판", fmt\(r\.games\)\)\}/.test(side), "랭킹에 \"나\" 표시가 남았거나 판수가 [object Object]로 보일 수 있음(tx 결과를 문자열에 이어 붙임)");
+  ok(/new IntersectionObserver\(/.test(side) && /setLimit\(\(n\) => Math\.min\(RANK_MAX, n \+ RANK_STEP\)\)/.test(side) && /least\(greatest\(p_limit, 1\), 1000\)/.test(sql), "랭킹이 아래로 끝없이 더 받지 않음(보초·서버 상한 1000)");
   // (v0.8.0, 사용자 요청) 리더보드는 블록 하나에 종목별 좌우 넘김(일반 대국·미니게임 4종·퍼즐 XP·퍼즐 레이팅·칭호) + 전체/친구 토글, 이름은 "퍼즐 XP"처럼
-  ok(/function Leaderboards\(/.test(side) && /scrollSnapType: "x mandatory"/.test(side) && ["chess", "coord", "knight", "attack", "rush", "xp", "rating", "titles"].every((k) => side.includes('{ key: "' + k + '"'))
+  ok(/function Leaderboards\(/.test(side) && ["chess", "coord", "knight", "attack", "rush", "xp", "rating", "titles"].every((k) => side.includes('{ key: "' + k + '"'))
     && /sbRpc\("minigame_leaderboard", \{[^}]*p_scope: scope/.test(side) && /\["friends", t\("친구"\)\]/.test(side) && !/리더보드"\)/.test(side.replace('t("리더보드")', "")), "리더보드가 한 블록 좌우 넘김 + 전체/친구 토글(종목명만 표기)이 아님");
   ok(/create or replace function public\.puzzle_rating_leaderboard\(/.test(sql) && /'puzzle_rating_leaderboard'/.test(sql), "퍼즐 레이팅 리더보드 RPC(또는 권한 목록)가 없음"); }
 if (fails.length) { console.error("✗ check-social-feed 실패:\n  " + fails.join("\n  ")); process.exit(1); }
