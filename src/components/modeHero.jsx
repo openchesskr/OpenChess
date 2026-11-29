@@ -6,7 +6,8 @@
 //  · 백랭크 러시아워: 막힌 줄 사이로 주인공 룩이 파일을 타고 올라가 백랭크로
 //  아이콘·장식은 모두 CLAUDE.md 파셋 규칙(채운 면, 왼쪽 위 광원, GOLD/IVORY/EBONY ramp, 하이라이트 하나) — scripts/check-facet-icons.mjs ZONES에 등록.
 //  애니메이션은 transform·opacity만 쓰고, 가벼운 모드(html[data-perf="lite"])에서는 멈춘다.
-import { GOLD, FacetDiamond, FacetRook, FacetArrow, facetRamp } from "./facetIcons.jsx";
+import { GOLD, FacetDiamond, FacetArrow, facetRamp } from "./facetIcons.jsx";
+import { ModeIcon } from "./modeIcons.jsx";
 import { FacetPieceShape, FacetPieceAt, IVORY, EBONY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
 import { lang } from "../lib/i18n.js";
@@ -25,39 +26,8 @@ export function modeHeading(mode, name) {
   return { kicker: MODE_TAGS[mode] || (mode === "deckmate" ? "DECKMATE" : ""), title: name };
 }
 
-/* ───────────── 아이콘(24×24) ───────────── */
-function ClockGlyph({ R }) {
-  return <g>
-    <path d={P([[6, 5.4], [9.4, 5.4], [9.4, 8.4], [6, 8.4]])} fill={R.l1} /><path d={P([[14.6, 6.6], [18, 6.6], [18, 8.4], [14.6, 8.4]])} fill={R.l3} />
-    <path d={P([[2.6, 8.4], [12, 8.4], [12, 19.6], [3.4, 19.6]])} fill={R.l2} /><path d={P([[12, 8.4], [21.4, 8.4], [20.6, 19.6], [12, 19.6]])} fill={R.l4} />
-    <path d={P([[3.4, 19.6], [20.6, 19.6], [21.2, 21.8], [2.8, 21.8]])} fill={R.base} />
-    <FacetDiamond cx={7.6} cy={14} r={3.3} R={R} gem={false} /><FacetDiamond cx={16.4} cy={14} r={3.3} R={R} gem={true} />
-  </g>;
-}
-function TargetGlyph({ R }) {
-  const C = [12, 12];
-  return <g>
-    <path d={P([[3, 3], [21, 3], C])} fill={R.l1} /><path d={P([[3, 3], C, [3, 21]])} fill={R.l2} />
-    <path d={P([[21, 3], [21, 21], C])} fill={R.l3} /><path d={P([[3, 21], C, [21, 21]])} fill={R.l4} />
-    <path d={P([[3, 3], [7.5, 3], [3, 7.5]])} fill={R.base} /><path d={P([[21, 21], [16.5, 21], [21, 16.5]])} fill={R.base} />
-    <FacetDiamond cx={12} cy={12} r={4.2} R={R} gem={true} />
-  </g>;
-}
-function KnightGlyph({ R }) {
-  return <g><FacetPieceShape type="N" R={R} /><FacetDiamond cx={19.6} cy={4.6} r={2.6} R={R} gem={false} /></g>;
-}
-function EndlessGlyph({ R }) {
-  return <g><FacetDiamond cx={7.2} cy={12} r={5.6} R={R} gem={true} /><FacetDiamond cx={16.8} cy={12} r={5.6} R={R} gem={false} /><FacetDiamond cx={12} cy={12} r={1.6} R={R} gem={false} /></g>;
-}
-function RushGlyph({ R }) {
-  return <g><FacetRook x={9.6} y={13.2} s={17} R={R} /><FacetArrow pts={[[19.4, 19.5], [19.4, 4.5]]} w={2.6} head={5} R={R} /></g>;
-}
-const GLYPHS = { standard: ClockGlyph, coord: TargetGlyph, knight: KnightGlyph, attack: EndlessGlyph, rush: RushGlyph };
-/** 모드 아이콘(파셋). R 기본 GOLD. */
-export function ModeIcon({ mode, size = 24, R = GOLD, style }) {
-  const G = GLYPHS[mode] || ClockGlyph;
-  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ display: "block", overflow: "visible", ...style }}><G R={R} /></svg>;
-}
+/* 아이콘(24×24)은 components/modeIcons.jsx로 옮겼다(v0.8.1 미니게임 4종 다시 디자인, 프로필 전적 목록도 같은 아이콘). */
+export { ModeIcon };
 
 /* ───────────── 장면(200×120) ─────────────
    (v0.8.1, 사용자 요청) 실제 체스판(칸 무늬)을 쓰지 않고 모드를 상징하는 그림으로 다시 그렸다 — 모두 채운 면·왼쪽 위 광원·하이라이트 하나. */
