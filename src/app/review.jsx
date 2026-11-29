@@ -1623,8 +1623,13 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
     let cancelled = false;
     (async () => {
       try {
+        // (v0.8.1, 사용자 요청 "빠른 리뷰를 더 빠르게") 빠른 리뷰는 진입 연출 동안 부분 결과를 다시 그리는 횟수를 줄인다(약 0.15초에 한 번) —
+        //  휴대폰에서 수마다 리뷰 화면 전체를 다시 그리면 메인 스레드가 엔진 응답 처리를 늦춰 전체 분석이 느려졌다.
+        let pend = null, tmr = null;
+        const push = () => { tmr = null; if (!cancelled && pend) { setResult(pend[0]); setGradedCount(pend[1]); pend = null; } };
         const r = await analyzeGame(sans, engine, reviewDepth, undefined, reviewMovetimeMs,
-          (partial, gradedIdx) => { if (!cancelled) { setResult(partial); setGradedCount(gradedIdx); } }, fenRoot);
+          (partial, gradedIdx) => { if (cancelled) return; if (!quick) { setResult(partial); setGradedCount(gradedIdx); return; } pend = [partial, gradedIdx]; if (!tmr) tmr = setTimeout(push, 150); }, fenRoot, { quick: !!quick });
+        if (tmr) clearTimeout(tmr);
         if (!cancelled) {
           setResult(r); setGradedCount(sans.length); setResultDone(true);
           saveCachedReviewResult(resultCacheKey, r, reviewDepth);

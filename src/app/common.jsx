@@ -1520,7 +1520,14 @@ export function poolWorker(pool, idx, engine) {
 // isBookMoveAt(이론 수 판정)만은 표준 시작 위치 전제 DB 자체가 임의 FEN에 대응되지 않아 fenRoot일
 // 때 건너뛴다.
 const REVIEW_ALTS_KINDS = ["inaccuracy", "mistake", "blunder", "miss"];   // (v0.7.4) moves[].alts를 저장하는 등급
-export async function analyzeGame(fullSans, engine, depth, onProgress, movetime = 250, onMove, fenRoot) {
+// (v0.8.1, 사용자 요청 "빠른 리뷰를 더 빠르게, 특히 모바일") opts.quick — 빠른 리뷰 전용 최적화(일반 리뷰는 예전 그대로):
+//  ① 이론 수 사이의 포지션(그 포지션으로 들어온 수와 거기서 둔 수가 모두 이론 수)은 채점에 엔진 평가가 필요 없어(둘 다 "이론"으로 매김)
+//     그래프·평가치용으로 짧게(QUICK_BOOK_MT_MULT)만 보고, 그만큼 전체 시간 예산에서도 뺀다(아낀 시간을 다른 포지션에 몰아주지 않는다).
+//  ② MultiPV 3 → 2: 1·2순위만으로 유일한 수·날카로움을 계산한다(3순위는 날카로움 보정의 표본 하나 — 빠른 리뷰에서는 생략). 같은 깊이에 더 빨리 닿는다.
+//  ③ 휴대폰 분석 풀은 enginePool.poolSizeFor가 빠른 리뷰(Lite)에서 메모리가 넉넉한 기기만 3개로 늘린다(getAnalysisPool은 프로필별 하나라 그대로 공유).
+const QUICK_BOOK_MT_MULT = 0.25, QUICK_MULTIPV = 2;
+export async function analyzeGame(fullSans, engine, depth, onProgress, movetime = 250, onMove, fenRoot, opts = null) {
+  const quick = !!(opts && opts.quick);
   // (20차) 분석 결과의 수 표기가 항상 체크(+)/체크메이트(#) 기호를 갖도록 수순을 보정해 둔다.
   fullSans = decorateLine(fullSans);
   const N = fullSans.length;
@@ -1568,6 +1575,13 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
       }
     }
   }
+  // (v0.8.1) 빠른 리뷰: 이론 수 사이 포지션 표시(lightPos[i] — 포지션 i로 들어온 수와 i에서 둔 수가 모두 이론 수)
+  const lightPos = new Array(N + 1).fill(false);
+  if (quick && !fenRoot) {
+    const isBook = fullSans.map((san, i) => { try { return isBookMoveAt(fullSans.slice(0, i).join(" "), san); } catch { return false; } });
+    for (let i = 0; i < N; i++) lightPos[i] = isBook[i] && (i === 0 || isBook[i - 1]);
+  }
+  const lightCount = lightPos.filter(Boolean).length;
   // (버그 수정) 예전엔 풀의 첫 자리로 앱 전역에서 공유하는 메인 엔진(engine.evaluateMulti)을 "유휴
   // 상태이므로" 그대로 재사용했는데, 이 가정이 항상 맞지는 않았다 — 집중 분석의 실수 분석
   // (useFocusAnalysis)처럼 게임 리뷰 모달과 무관하게 같은 큐에 평가를 계속 넣는 경로가 있어, 이미
@@ -1785,26 +1799,29 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
   const REVIEW_BUDGET_FACTOR = 1.15, REVIEW_PER_POS_CAP_MULT = 2.5, REVIEW_PER_POS_FLOOR_MULT = 0.4;
   const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   const workersLen = Math.max(1, workers.length);
-  const wallBudgetMs = ((N + 1) / workersLen) * movetime * REVIEW_BUDGET_FACTOR;
+  // (v0.8.1) 빠른 리뷰는 이론 수 사이 포지션을 짧게 보므로 예산도 그만큼 줄인다(남는 시간을 다른 포지션에 넘기지 않아 전체가 빨리 끝난다)
+  const fullCount = (N + 1) - lightCount;
+  const wallBudgetMs = ((fullCount + lightCount * QUICK_BOOK_MT_MULT) / workersLen) * movetime * REVIEW_BUDGET_FACTOR;
   const startTs = now();
   const nextMovetime = (doneSoFar) => {
     const remainingBudget = Math.max(0, wallBudgetMs - (now() - startTs));
-    const remainingPositions = Math.max(1, (N + 1) - doneSoFar);
+    const remainingPositions = Math.max(1, (N + 1) - lightCount - doneSoFar);
     const fairShare = (remainingBudget * workersLen) / remainingPositions;
     return Math.round(Math.min(movetime * REVIEW_PER_POS_CAP_MULT, Math.max(movetime * REVIEW_PER_POS_FLOOR_MULT, fairShare)));
   };
-  let nextIdx = 0, doneCount = 0;
+  let nextIdx = 0, doneCount = 0, doneFull = 0;
   async function runWorker(w) {
     for (;;) {
       const i = nextIdx++; if (i > N) return;
-      const mt = nextMovetime(doneCount);
+      const light = lightPos[i];
+      const mt = light ? Math.max(60, Math.round(movetime * QUICK_BOOK_MT_MULT)) : nextMovetime(doneFull);
       // (v0.3.8 기능) 독립 정확도 체계의 "날카로움 보정"이 후보 1·2·3위 평가를 다 필요로 해 MultiPV를
       // 2→3으로 늘렸다 — 그만큼 포지션마다 엔진 호출이 조금 더 걸린다(리뷰 정확도가 최우선이므로
       // 감수한다, 위 REVIEW_BUDGET_FACTOR가 알아서 나머지 시간 배분을 흡수한다). 다만 실제 합법수가
       // 3개 미만인 포지션엔 그 이상을 요구하지 않는다(위 legalCounts 주석 참고) — 안 그러면 소프트
       // 스톱이 절대 나올 수 없는 3순위 줄을 기다리다 하드 워치독까지 가서 포지션 하나가 몇 초씩
       // gradeIdx를 막는다.
-      const multipvTarget = Math.max(1, Math.min(3, legalCounts[i]));
+      const multipvTarget = Math.max(1, Math.min(quick ? QUICK_MULTIPV : 3, legalCounts[i]));
       // (v0.3.8 버그 수정) 사용자 보고 — 리뷰 진입 애니메이션의 그래프가 "멈춰 있다가 갑자기
       // 한꺼번에 그려지는" 문제를 Playwright로 실제 재현해 보니, 극히 드물게(약 40포지션에 1~2개
       // 꼴) 워커가 이 포지션 하나에서 멈춰(엔진 자체 문제로 추정 — 합법수 부족 때문은 아님, 위에서
@@ -1834,7 +1851,7 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
       posEval[i] = { cp: cpOfLine(p0), mate: p0 && p0.mate != null ? p0.mate : null, best: p0 && p0.uci, second: p1 ? cpOfLine(p1) : null, third: p2 ? cpOfLine(p2) : null, ok: !!p0,
         // (v0.7.4) 상위 후보 수(UCI)와 평가 — 나쁜 등급의 수에서 "대신 둘 수 있는 수"를 보여 주려고 이 수 채점 때 SAN·승률로 바꿔 함께 저장한다(moves[].alts).
         cands: [p0, p1, p2].filter((l) => l && l.uci).map((l) => ({ uci: l.uci, cp: cpOfLine(l) })) };
-      doneCount++;
+      doneCount++; if (!light) doneFull++;
       onProgress && onProgress(doneCount / (N + 1));
       tryFlush();
     }

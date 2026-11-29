@@ -30,7 +30,10 @@ export function isConstrainedDevice() {
   return mobileUA || (typeof mem === "number" && mem <= 4);
 }
 export function poolSizeFor({ cores = 4, heavy = false, constrained = false, memGB = null } = {}) {
-  let n = heavy ? (constrained ? 0 : 2) : (constrained ? 2 : Math.max(2, Math.min(cores - 2, 8)));
+  // (v0.8.1, 사용자 요청 "빠른 리뷰를 모바일에서 더 빠르게") 메모리 6GB 이상·6코어 이상 휴대폰은 Lite 3개(약 270MB) — 그 아래는 예전처럼 2개.
+  //  메모리를 알려 주지 않는 기기(iOS Safari 등)는 탭이 강제 종료되기 쉬워 2개로 둔다.
+  const roomyPhone = constrained && !heavy && typeof memGB === "number" && memGB >= 6 && cores >= 6;
+  let n = heavy ? (constrained ? 0 : 2) : (constrained ? (roomyPhone ? 3 : 2) : Math.max(2, Math.min(cores - 2, 8)));
   if (typeof memGB === "number" && memGB > 0) n = Math.min(n, Math.floor((memGB * 1024 * 0.25) / (heavy ? POOL_WORKER_MB.heavy : POOL_WORKER_MB.light)));
   return Math.max(heavy ? 0 : 1, n);
 }

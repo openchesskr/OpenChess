@@ -47,7 +47,7 @@ export function ensureReview(game, { engine, reviewSpeed, quick }) {
     const movetime = quick ? QUICK_REVIEW_MOVETIME_MS : reviewSpeed === "accurate" ? Math.round(REVIEW_MOVETIME_MS * 2.5) : REVIEW_MOVETIME_MS;
     progress.set(key, { done: 0, total: len, moves: [], evalWin: [] }); emit();
     const onMove = (partial, idx, total) => { progress.set(key, { done: idx, total, moves: partial.moves || [], evalWin: partial.evalWin || [] }); emit(); };
-    const r = await analyzeGame(game.sans, { ...engine, sacTimeoutMs: AUTO_REVIEW_SAC_TIMEOUT_MS }, depth, undefined, movetime, onMove, null);
+    const r = await analyzeGame(game.sans, { ...engine, sacTimeoutMs: AUTO_REVIEW_SAC_TIMEOUT_MS }, depth, undefined, movetime, onMove, null, { quick: !!quick });   // (v0.8.1) 빠른 리뷰 최적화(이론 수 구간 짧게·MultiPV 2)
     progress.delete(key); emit();
     if (!r || tooManyFailedMoves(r)) return null;
     sessionResults.set(key, r);
