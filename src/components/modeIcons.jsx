@@ -20,7 +20,7 @@ function ClockGlyph({ R }) {
   </g>;
 }
 // 좌표 인지 — 조준경
-function TargetGlyph({ R }) {
+export function TargetGlyph({ R, ringClass, gemClass, spikeClass }) {
   const C = 12, ro = 10.4, ri = 6.9, gap = 0.3;
   const arc = (a0, a1) => {
     const n = 5, out = [], inn = [];
@@ -34,24 +34,26 @@ function TargetGlyph({ R }) {
     return <g key={dx + "," + dy}><path d={P([a, tip, far])} fill={light ? R.l1 : R.l3} /><path d={P([far, tip, b])} fill={light ? R.l2 : R.l4} /></g>;
   };
   return <g>
-    <path d={arc(2 * q + gap, 3 * q - gap)} fill={R.l1} />
-    <path d={arc(3 * q + gap, 4 * q - gap)} fill={R.l2} />
-    <path d={arc(q + gap, 2 * q - gap)} fill={R.l3} />
-    <path d={arc(gap, q - gap)} fill={R.l4} />
-    {spike(0, -1, true)}{spike(-1, 0, true)}{spike(1, 0, false)}{spike(0, 1, false)}
-    <FacetDiamond cx={C} cy={C} r={2.3} R={R} gem={true} />
+    <g className={ringClass}>
+      <path d={arc(2 * q + gap, 3 * q - gap)} fill={R.l1} />
+      <path d={arc(3 * q + gap, 4 * q - gap)} fill={R.l2} />
+      <path d={arc(q + gap, 2 * q - gap)} fill={R.l3} />
+      <path d={arc(gap, q - gap)} fill={R.l4} />
+    </g>
+    <g className={spikeClass}>{spike(0, -1, true)}{spike(-1, 0, true)}{spike(1, 0, false)}{spike(0, 1, false)}</g>
+    <g className={gemClass}><FacetDiamond cx={C} cy={C} r={2.3} R={R} gem={true} /></g>
   </g>;
 }
 // 나이트 레이스 — 달리는 나이트 + 속도선
-function KnightGlyph({ R }) {
-  const streak = (y, x0, len, w, f) => <path d={P([[x0, y], [x0 + len, y - w], [x0 + len, y + w]])} fill={f} />;
+export function KnightGlyph({ R, streakClass, knightClass }) {
+  const streak = (y, x0, len, w, f, i) => <path className={streakClass} style={streakClass ? { animationDelay: i * 0.16 + "s" } : undefined} d={P([[x0, y], [x0 + len, y - w], [x0 + len, y + w]])} fill={f} />;
   return <g>
-    {streak(8.6, 0.6, 7.2, 1.15, R.l2)}{streak(12.6, 1.6, 6.4, 1.1, R.l3)}{streak(16.6, 2.6, 5.6, 1.05, R.l4)}
-    <g transform="translate(5.6 0.4) scale(.82)"><FacetPieceShape type="N" R={R} /></g>
+    {streak(8.6, 0.6, 7.2, 1.15, R.l2, 0)}{streak(12.6, 1.6, 6.4, 1.1, R.l3, 1)}{streak(16.6, 2.6, 5.6, 1.05, R.l4, 2)}
+    <g className={knightClass}><g transform="translate(5.6 0.4) scale(.82)"><FacetPieceShape type="N" R={R} /></g></g>
   </g>;
 }
 // 무한 체크메이트 — 면으로 쌓은 ∞ 고리 + 가운데 보석
-function EndlessGlyph({ R }) {
+export function EndlessGlyph({ R, gemClass }) {
   const loop = (cx, faces) => {
     const a = 6, b = 6.6, a2 = 2.7, b2 = 2.9, cy = 12;
     const L = [cx - a, cy], T = [cx, cy - b], Rt = [cx + a, cy], B = [cx, cy + b];
@@ -64,15 +66,19 @@ function EndlessGlyph({ R }) {
   return <g>
     {loop(7, [R.l1, R.l2, R.l3, R.l4])}
     {loop(17, [R.l2, R.l3, R.l4, R.base])}
-    <FacetDiamond cx={12} cy={12} r={2.6} R={R} gem={true} />
+    <g className={gemClass}><FacetDiamond cx={12} cy={12} r={2.6} R={R} gem={true} /></g>
   </g>;
 }
 // 백랭크 러시아워 — 가로대 + 갈매기표 + 솟는 룩
-function RushGlyph({ R }) {
-  const chev = (y) => <g>
-    <path d={P([[12, y], [12, y + 2.2], [8.6, y + 4.6], [7.2, y + 3.6]])} fill={R.l1} />
-    <path d={P([[12, y], [16.8, y + 3.6], [15.4, y + 4.6], [12, y + 2.2]])} fill={R.l3} />
+/** 위를 가리키는 갈매기표(24×24 좌표, 꼭짓점 (cx, y)) — 왼쪽 면 밝음 · 오른쪽 면 어두움 */
+export function Chevron({ cx = 12, y, k = 1, R, className, style }) {
+  return <g className={className} style={style}>
+    <path d={P([[cx, y], [cx, y + 2.2 * k], [cx - 3.4 * k, y + 4.6 * k], [cx - 4.8 * k, y + 3.6 * k]])} fill={R.l1} />
+    <path d={P([[cx, y], [cx + 4.8 * k, y + 3.6 * k], [cx + 3.4 * k, y + 4.6 * k], [cx, y + 2.2 * k]])} fill={R.l3} />
   </g>;
+}
+function RushGlyph({ R }) {
+  const chev = (y) => <Chevron y={y} R={R} />;
   return <g>
     <path d={P([[1.6, 1.4], [22.4, 1.4], [21.4, 3.1], [2.6, 3.1]])} fill={R.l2} />
     <path d={P([[2.6, 3.1], [21.4, 3.1], [21.4, 4.4], [2.6, 4.4]])} fill={R.base} />

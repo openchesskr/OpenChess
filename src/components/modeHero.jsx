@@ -6,8 +6,8 @@
 //  · 백랭크 러시아워: 막힌 줄 사이로 주인공 룩이 파일을 타고 올라가 백랭크로
 //  아이콘·장식은 모두 CLAUDE.md 파셋 규칙(채운 면, 왼쪽 위 광원, GOLD/IVORY/EBONY ramp, 하이라이트 하나) — scripts/check-facet-icons.mjs ZONES에 등록.
 //  애니메이션은 transform·opacity만 쓰고, 가벼운 모드(html[data-perf="lite"])에서는 멈춘다.
-import { GOLD, FacetDiamond, FacetArrow, facetRamp } from "./facetIcons.jsx";
-import { ModeIcon } from "./modeIcons.jsx";
+import { GOLD, FacetDiamond, FacetRook, facetRamp } from "./facetIcons.jsx";
+import { ModeIcon, TargetGlyph, KnightGlyph, EndlessGlyph, Chevron } from "./modeIcons.jsx";
 import { FacetPieceShape, FacetPieceAt, IVORY, EBONY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
 import { lang } from "../lib/i18n.js";
@@ -62,76 +62,58 @@ function StandardScene() {
     </g>
   </g>;
 }
-// 좌표 인지 — 파셋 조준경(네 조각 고리 + 십자 날) 가운데에 좌표 이름표가 차례로 바뀌어 뜬다
+// (v0.8.1, 사용자 요청) 미니게임 4종 장면은 모드 아이콘(components/modeIcons.jsx)과 같은 도형을 크게 키워 움직이게 했다 — 아이콘과 장면이 한 가족으로 보이게.
+// 좌표 인지 — 아이콘의 조준경(십자 날이 가운데로 조여들고 가운데 보석이 맥박) 오른쪽 위로 좌표 이름표가 차례로 바뀌어 뜬다
 function CoordScene() {
-  const C = [100, 60], R0 = 40, R1 = 31, T = facetRamp("#2EAA8C");
-  const arc = (a0, a1, ro, ri) => { const pt = (a, r) => [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]; const n = 6, out = [], inn = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; out.push(pt(a, ro)); inn.unshift(pt(a, ri)); } return P([...out, ...inn]); };
-  const g = 0.16, quads = [[Math.PI, 1.5 * Math.PI, T.l1], [1.5 * Math.PI, 2 * Math.PI, T.l2], [0.5 * Math.PI, Math.PI, T.l3], [0, 0.5 * Math.PI, T.l4]];
+  const k = 4.6, ox = 100 - 12 * k, oy = 60 - 12 * k;
   const names = ["e4", "c7", "g2", "b5"];
   return <g>
-    <g className="mh-spin-slow" style={{ transformOrigin: C[0] + "px " + C[1] + "px" }}>
-      {quads.map(([a0, a1, f], i) => <path key={i} d={arc(a0 + g, a1 - g, R0, R1)} fill={f} />)}
-    </g>
-    {[[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy], j) => {
-      const tip = [C[0] + dx * 22, C[1] + dy * 22], far = [C[0] + dx * 50, C[1] + dy * 50], w = 3.2;
-      const side = dy ? [[far[0] - w, far[1]], [far[0] + w, far[1]]] : [[far[0], far[1] - w], [far[0], far[1] + w]];
-      return <g key={j}><path d={P([side[0], tip, [far[0], far[1]]])} fill={j < 2 ? "#FFFFFF" : "#CFEFE6"} /><path d={P([[far[0], far[1]], tip, side[1]])} fill={j < 2 ? "#CFEFE6" : "#9FD9C9"} /></g>;
-    })}
+    <g transform={`translate(${ox} ${oy}) scale(${k})`}><TargetGlyph R={GOLD} spikeClass="mh-aim" gemClass="mh-pulse" /></g>
     {names.map((nm, i) => (
       <g key={nm} className="mh-label" style={{ animationDelay: i * 1.2 + "s" }}>
-        <path d={P([[C[0] - 17, C[1] - 11], [C[0] + 17, C[1] - 11], [C[0] + 17, C[1] + 9], [C[0] - 17, C[1] + 9]])} fill="#FFF6DE" />
-        <path d={P([[C[0] - 17, C[1] + 9], [C[0] + 17, C[1] + 9], [C[0] + 15, C[1] + 12], [C[0] - 15, C[1] + 12]])} fill="#C9B58C" />
-        <text x={C[0]} y={C[1] + 5} textAnchor="middle" fontSize="15" fontWeight="900" fill="#241509">{nm}</text>
+        <path d={P([[150, 10], [182, 10], [182, 28], [150, 28]])} fill="#FFF6DE" />
+        <path d={P([[150, 28], [182, 28], [180, 31], [152, 31]])} fill="#C9B58C" />
+        <path d={P([[150, 28], [156, 28], [146, 36]])} fill="#FFF6DE" />
+        <text x={166} y={24} textAnchor="middle" fontSize="14" fontWeight="900" fill="#241509">{nm}</text>
       </g>
     ))}
-    <FacetDiamond cx={C[0] + 32} cy={C[1] - 32} r={4} R={GOLD} gem={true} />
   </g>;
 }
-// 나이트 레이스 — L자 두 번을 그리는 금빛 점 길을 따라 나이트가 뛰어 별 보석(목표)에 닿는다
+// 나이트 레이스 — 아이콘의 달리는 나이트(속도선이 깜빡이며 흐르고 나이트는 출렁인다) + 앞쪽 보석 길 끝의 목표 보석
 function KnightScene() {
-  const a = [36, 92], b = [36, 56], c = [92, 56], d = [92, 22], goal = [160, 22];
-  const dots = (p, q, n) => Array.from({ length: n }, (_, i) => [p[0] + (q[0] - p[0]) * (i + 1) / (n + 1), p[1] + (q[1] - p[1]) * (i + 1) / (n + 1)]);
-  const trail = [...dots(a, b, 3), b, ...dots(b, c, 4), c, ...dots(c, d, 3), d, ...dots(d, goal, 5)];
+  const k = 4.4, ox = 18, oy = 60 - 12 * k;
+  const goal = [178, 60];
+  const trail = Array.from({ length: 4 }, (_, i) => [128 + i * 10, 60 + Math.sin(i * 1.3) * 2]);
   return <g>
-    <Plinth cx={36} y={100} w={44} h={6} R={facetRamp("#7A5634")} />
-    {trail.map(([x, y], i) => <g key={i} className="mh-trail" style={{ animationDelay: i * 0.09 + "s" }}><FacetDiamond cx={x} cy={y} r={2.2} R={GOLD} gem={false} /></g>)}
-    <g className="mh-goal" style={{ transformOrigin: goal[0] + "px " + goal[1] + "px" }}><FacetDiamond cx={goal[0]} cy={goal[1]} r={11} R={GOLD} gem={true} /></g>
-    <g className="mh-knight" style={{ "--k1x": (c[0] - a[0]) + "px", "--k1y": (c[1] - a[1]) + "px", "--k2x": (goal[0] - 22 - a[0]) + "px", "--k2y": (d[1] - a[1]) + "px", "--k3x": (goal[0] - 22 - a[0]) + "px", "--k3y": (d[1] - a[1]) + "px" }}>
-      <FacetPieceAt type="N" cx={a[0]} cy={a[1] - 8} h={30} R={IVORY} />
-    </g>
+    <g transform={`translate(${ox} ${oy}) scale(${k})`}><KnightGlyph R={GOLD} streakClass="mh-streak-x" knightClass="mh-bob" /></g>
+    {trail.map(([x, y], i) => <g key={i} className="mh-trail" style={{ animationDelay: i * 0.18 + "s" }}><FacetDiamond cx={x} cy={y} r={2.6} R={GOLD} gem={false} /></g>)}
+    <g className="mh-goal" style={{ transformOrigin: goal[0] + "px " + goal[1] + "px" }}><FacetDiamond cx={goal[0]} cy={goal[1]} r={12} R={GOLD} gem={true} /></g>
   </g>;
 }
-// 무한 체크메이트 — ∞ 고리를 도는 보석 사이로 킹이 쓰러지고 "#", 옆에서 모래시계가 흐른다(시간 안에 끝없이 메이트)
+// 무한 체크메이트 — 아이콘의 ∞ 고리. 고리 바깥 테를 따라 빛 보석이 끝없이 돌고, 가운데 보석이 맥박하며 "#"이 번쩍인다
 function AttackScene() {
-  const n = 22, A = 62, cx = 92, cy = 58;
-  const pts = Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2, d = 1 + Math.sin(t) ** 2; return [cx + A * Math.cos(t) / d, cy + A * Math.sin(t) * Math.cos(t) / d * 1.25]; });
-  const H = facetRamp("#C8453B");
+  const k = 4.6, ox = 100 - 12 * k, oy = 60 - 12 * k;
+  const S = (x, y) => [ox + x * k, oy + y * k];
+  // 아이콘 좌표의 두 고리 바깥 마름모(가운데 (7,12)·(17,12), 반지름 6·6.6)를 따라 점을 찍는다 — ∞ 순서(왼쪽 고리 → 가운데 → 오른쪽 고리)
+  const rhomb = (cx, dir) => { const pts = []; const V = [[cx, 12 - 6.6], [cx + 6 * dir, 12], [cx, 18.6], [cx - 6 * dir, 12]]; for (let e = 0; e < 4; e++) { const p0 = V[e], p1 = V[(e + 1) % 4]; for (let i = 0; i < 3; i++) pts.push([p0[0] + (p1[0] - p0[0]) * i / 3, p0[1] + (p1[1] - p0[1]) * i / 3]); } return pts; };
+  const beads = [...rhomb(7, -1), ...rhomb(17, 1)].map(([x, y]) => S(x, y)), n = beads.length;
   return <g>
-    {pts.map(([x, y], i) => <g key={i} className="mh-bead" style={{ animationDelay: (i / n) * 2.4 + "s", transformOrigin: x + "px " + y + "px" }}><FacetDiamond cx={x} cy={y} r={3.4} R={GOLD} gem={false} /></g>)}
-    <g className="mh-topple" style={{ transformOrigin: cx + "px 76px" }}><FacetPieceAt type="K" cx={cx} cy={60} h={34} R={EBONY} /></g>
-    <text x={cx + 26} y={40} textAnchor="middle" fontSize="16" fontWeight="900" fill="#F4B2A6" className="mh-mate">#</text>
-    {/* 모래시계 */}
-    <g transform="translate(178 58)"><g className="mh-tilt">
-      <path d={P([[-11, -26], [11, -26], [11, -22], [-11, -22]])} fill={GOLD.l1} /><path d={P([[-11, 22], [11, 22], [11, 26], [-11, 26]])} fill={GOLD.base} />
-      <path d={P([[-9, -22], [0, -22], [0, 0], [-1.5, 0]])} fill="rgba(255,246,222,.22)" /><path d={P([[0, -22], [9, -22], [1.5, 0], [0, 0]])} fill="rgba(255,246,222,.12)" />
-      <path d={P([[-1.5, 0], [0, 0], [0, 22], [-9, 22]])} fill="rgba(255,246,222,.22)" /><path d={P([[0, 0], [1.5, 0], [9, 22], [0, 22]])} fill="rgba(255,246,222,.12)" />
-      <path d={P([[-6, -16], [6, -16], [0, -3]])} fill={H.l2} /><path d={P([[0, 4], [7, 21], [-7, 21]])} fill={H.l3} />
-      <path d={P([[-9, -22], [-6, -22], [-9, -17]])} fill={GOLD.hi} />
-    </g></g>
+    <g transform={`translate(${ox} ${oy}) scale(${k})`}><EndlessGlyph R={GOLD} gemClass="mh-pulse" /></g>
+    {beads.map(([x, y], i) => <g key={i} className="mh-bead" style={{ animationDelay: (i / n) * 3.2 + "s", transformOrigin: x + "px " + y + "px" }}><FacetDiamond cx={x} cy={y} r={3} R={GOLD} gem={false} /></g>)}
+    <text x={100} y={30} textAnchor="middle" fontSize="18" fontWeight="900" fill="#F4B2A6" className="mh-mate">#</text>
   </g>;
 }
-// 백랭크 러시아워 — 금빛 룩이 속도선을 끌며 위로 솟아, 맨 위 가로대(백랭크)의 킹에게 닿는다
+// 백랭크 러시아워 — 아이콘의 가로대(위에 흑 킹)와 갈매기표, 그리고 아래에서 솟는 룩. 갈매기표가 아래에서 위로 차례로 빛나고 룩이 가로대까지 솟았다 돌아온다
 function RushScene() {
-  const rx = 96, bar = 18, E = facetRamp("#7A5634");
+  const bar = 14, rx = 100;
   return <g>
-    {/* 백랭크 가로대 */}
-    <path d={P([[30, bar - 6], [176, bar - 6], [172, bar], [34, bar]])} fill={E.l2} /><path d={P([[34, bar], [172, bar], [170, bar + 3], [36, bar + 3]])} fill={E.base} />
-    <g className="mh-mate-flash"><FacetPieceAt type="K" cx={rx} cy={bar - 15} h={18} R={EBONY} /></g>
-    <FacetPieceAt type="P" cx={58} cy={bar - 12} h={12} R={EBONY} /><FacetPieceAt type="P" cx={134} cy={bar - 12} h={12} R={EBONY} />
-    {/* 속도선(끝이 가늘어지는 채운 면) */}
-    {[-16, 0, 16].map((dx, i) => <path key={i} className="mh-streak" style={{ animationDelay: i * 0.18 + "s" }} d={P([[rx + dx - 2, 112], [rx + dx + 2, 112], [rx + dx, 56]])} fill={i === 1 ? GOLD.l2 : GOLD.l4} />)}
-    <g className="mh-rook" style={{ "--ry": (bar + 22 - 96) + "px" }}><FacetPieceAt type="R" cx={rx} cy={96} h={30} R={GOLD} /></g>
-    {[0, 1, 2].map((i) => <g key={i} className="mh-chev" style={{ animationDelay: i * 0.25 + "s" }}><FacetArrow pts={[[160, 104 - i * 24], [160, 90 - i * 24]]} w={3} head={6} R={GOLD} /></g>)}
+    <path d={P([[34, bar], [166, bar], [160, bar + 6], [40, bar + 6]])} fill={GOLD.l2} />
+    <path d={P([[40, bar + 6], [160, bar + 6], [160, bar + 10], [40, bar + 10]])} fill={GOLD.base} />
+    <g className="mh-mate-flash"><FacetPieceAt type="K" cx={rx} cy={bar - 12} h={24} R={EBONY} /></g>
+    <FacetPieceAt type="P" cx={60} cy={bar - 9} h={17} R={EBONY} /><FacetPieceAt type="P" cx={140} cy={bar - 9} h={17} R={EBONY} />
+    {[0, 1, 2].map((i) => <Chevron key={i} cx={rx + 38} y={74 - i * 18} k={3.2} R={GOLD} className="mh-chev" style={{ animationDelay: (0.5 - i * 0.25) + "s" }} />)}
+    {[0, 1, 2].map((i) => <Chevron key={"l" + i} cx={rx - 38} y={74 - i * 18} k={3.2} R={GOLD} className="mh-chev" style={{ animationDelay: (0.5 - i * 0.25) + "s" }} />)}
+    <g className="mh-rook" style={{ "--ry": (bar + 34 - 96) + "px" }}><FacetRook x={rx} y={96} s={34} R={GOLD} /></g>
   </g>;
 }
 const SCENES = { standard: StandardScene, coord: CoordScene, knight: KnightScene, attack: AttackScene, rush: RushScene };
@@ -151,6 +133,9 @@ const HERO_CSS = `
 @keyframes mhLabel{0%,100%{opacity:0;transform:translateY(4px)}4%,22%{opacity:1;transform:translateY(0)}26%{opacity:0;transform:translateY(-4px)}}
 @keyframes mhTilt{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(180deg)}}
 @keyframes mhStreak{0%,100%{opacity:0}30%,60%{opacity:.85}}
+@keyframes mhAim{0%,100%{transform:scale(1.1);opacity:.75}45%,60%{transform:scale(.94);opacity:1}}
+@keyframes mhBob{from{transform:translateY(.5px) rotate(0)}to{transform:translateY(-.7px)}}
+@keyframes mhStreakX{0%,100%{opacity:.35;transform:translateX(1.2px)}50%{opacity:1;transform:translateX(-1.2px)}}
 @keyframes mhFlash{0%,50%{opacity:1}60%,85%{opacity:.35}100%{opacity:1}}
 .mh-float-a{animation:mhFloat 3.2s ease-in-out infinite}.mh-float-b{animation:mhFloat 3.2s ease-in-out 1.6s infinite}
 .mh-hand{transform-box:fill-box;transform-origin:50% 100%;animation:mhSpin 3s linear infinite}.mh-hand-slow{transform-box:fill-box;transform-origin:50% 100%;animation:mhSpin 12s linear infinite}
@@ -161,6 +146,10 @@ const HERO_CSS = `
 .mh-topple{animation:mhTopple 4.8s ease-in-out infinite}.mh-mate{animation:mhMate 4.8s ease-in-out infinite}
 .mh-chev{animation:mhChev 1.2s ease-in-out infinite}.mh-rook{animation:mhRook 3.6s cubic-bezier(.6,0,.3,1) infinite}
 .mh-spin-slow{animation:mhSpin 14s linear infinite}
+.mh-aim{transform-box:fill-box;transform-origin:50% 50%;animation:mhAim 2.4s ease-in-out infinite}
+.mh-pulse{transform-box:fill-box;transform-origin:50% 50%;animation:mhGoal 1.6s ease-in-out infinite}
+.mh-streak-x{animation:mhStreakX 1.1s ease-in-out infinite}
+.mh-bob{animation:mhBob .55s ease-in-out infinite alternate}
 .mh-label{opacity:0;animation:mhLabel 4.8s ease-in-out infinite}
 .mh-tilt{transform-box:fill-box;transform-origin:50% 50%;animation:mhTilt 4.8s ease-in-out infinite}
 .mh-streak{opacity:0;animation:mhStreak 3.6s ease-in-out infinite}
