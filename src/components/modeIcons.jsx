@@ -3,7 +3,7 @@
 //   · 좌표 인지  — 네 조각 고리 조준경 + 고리 틈으로 들어오는 십자 날 + 가운데 보석(칸을 짚는다)
 //   · 나이트 레이스 — 오른쪽으로 달리는 나이트 + 뒤로 끌리는 속도선(끝이 가늘어지는 면)
 //   · 무한 체크메이트 — 끝없이 도는 화살표 고리 + 가운데 메이트 기호 "#"(v0.8.1 2차)
-//   · 백랭크 러시아워 — 백랭크 메이트 장면: 폰 벽 뒤에 갇힌 킹 + 그 줄로 미끄러져 오는 룩(v0.8.1 2차)
+//   · 백랭크 러시아워 — 러시아워 퍼즐 차고: 위쪽 출구 틀 + 엉킨 상아 블록 + 출구로 빠져나가는 금빛 룩(v0.8.1 3차)
 //  CLAUDE.md 파셋 규칙: 윤곽선 없이 채운 면, 빛은 왼쪽 위(왼쪽·위 면 밝게, 오른쪽·아래 면 어둡게), 받침은 가장 어두운 톤, 하이라이트 하나.
 //  작은 크기(16px)에서도 뭉개지지 않게 면 수를 줄이고 면끼리 틈 없이 맞닿게 했다. scripts/check-facet-icons.mjs ZONES에 등록.
 import { GOLD, FacetDiamond } from "./facetIcons.jsx";
@@ -82,15 +82,37 @@ export function HashMark({ R }) {
 export function EndlessGlyph({ R }) {
   return <g><LoopRing R={R} /><HashMark R={R} /></g>;
 }
-// 백랭크 러시아워 — 백랭크 메이트 한 장면: 맨 윗줄의 상아 킹이 자기 폰 벽(아래 세 폰)에 갇혀 있고, 왼쪽에서 금빛 룩이 그 줄로 미끄러져 들어온다(뒤로 속도선)
-const RUSH_ENEMY = { hi: "#FFFFFF", l1: "#FFF9EC", l2: "#F2E6CC", l3: "#DCC7A0", l4: "#BEA477", base: "#8C7350", gem: "#FFFFFF" };   // 상아(pieceIcons IVORY와 같은 값) — 어두운 바탕에서도 금빛 룩과 구분된다
-export function RushGlyph({ R }) {
-  const streak = (y, x0, len, w, f) => <path d={P([[x0, y], [x0 + len, y - w], [x0 + len, y + w]])} fill={f} />;
+// 백랭크 러시아워(v0.8.1 3차) — 러시아워 퍼즐처럼 꽉 막힌 "차고": 위쪽에만 출구가 난 틀 안에 상아색 막힘 블록(가로 하나·세로 하나)이 엉켜 있고,
+//  금빛 룩이 그 사이를 뚫고 출구(백랭크 쪽)로 빠져나간다(속도선은 작은 크기에서 룩 다리처럼 보여 장면에만 둔다). 장면(modeHero.jsx RushScene)은 같은 부품(GarageFrame·JamBlock)을 키워 쓴다.
+const RUSH_IVORY = { hi: "#FFFFFF", l1: "#FFF9EC", l2: "#F2E6CC", l3: "#DCC7A0", l4: "#BEA477", base: "#8C7350", gem: "#FFFFFF" };   // 상아(pieceIcons IVORY와 같은 값) — 금빛 룩과 구분
+export { RUSH_IVORY };
+/** 위쪽 가운데에 출구가 난 틀 — 왼쪽 벽 밝음, 아래 벽 가장 어두움, 오른쪽 벽 어두움, 위 왼쪽 턱 가장 밝음. (x,y) 왼쪽 위, w·h 크기, t 두께, gap 출구 폭 */
+export function GarageFrame({ x, y, w, h, t, gap, R }) {
+  const gx0 = x + (w - gap) / 2, gx1 = gx0 + gap, x1 = x + w, y1 = y + h;
   return <g>
-    {streak(4.6, 0.2, 3.6, 0.8, R.l2)}{streak(8.6, 0.6, 3.2, 0.75, R.l4)}
-    <FacetPieceAt type="R" cx={7.6} cy={6.8} h={11.6} R={R} />
-    <FacetPieceAt type="K" cx={18.4} cy={6.4} h={11.4} R={RUSH_ENEMY} />
-    {[13.6, 18.4, 23.2].map((x) => <FacetPieceAt key={x} type="P" cx={x} cy={18} h={7.6} R={RUSH_ENEMY} />)}
+    <path d={P([[x, y], [gx0, y], [gx0, y + t], [x + t, y + t]])} fill={R.l1} />
+    <path d={P([[gx1, y], [x1, y], [x1 - t, y + t], [gx1, y + t]])} fill={R.l3} />
+    <path d={P([[x, y], [x + t, y + t], [x + t, y1 - t], [x, y1]])} fill={R.l2} />
+    <path d={P([[x1, y], [x1, y1], [x1 - t, y1 - t], [x1 - t, y + t]])} fill={R.l4} />
+    <path d={P([[x, y1], [x + t, y1 - t], [x1 - t, y1 - t], [x1, y1]])} fill={R.base} />
+  </g>;
+}
+/** 막힘 블록(러시아워의 차) — 위·왼쪽 테 밝음, 오른쪽·아래 테 어두움, 가운데 면. 모서리는 비스듬히 깎아 둥근 느낌 */
+export function JamBlock({ x, y, w, h, R }) {
+  const c = Math.min(w, h) * 0.22, b = Math.min(w, h) * 0.2, x1 = x + w, y1 = y + h;
+  return <g>
+    <path d={P([[x + c, y], [x1 - c, y], [x1, y + c], [x1, y1 - c], [x1 - c, y1], [x + c, y1], [x, y1 - c], [x, y + c]])} fill={R.l3} />
+    <path d={P([[x + c, y], [x1 - c, y], [x1 - b, y + b], [x + b, y + b]])} fill={R.l1} />
+    <path d={P([[x, y + c], [x + c, y], [x + b, y + b], [x + b, y1 - b], [x, y1 - c]])} fill={R.l2} />
+    <path d={P([[x1, y + c], [x1, y1 - c], [x1 - c, y1], [x + c, y1], [x + b, y1 - b], [x1 - b, y1 - b], [x1 - b, y + b], [x1 - c, y]])} fill={R.l4} />
+  </g>;
+}
+export function RushGlyph({ R }) {
+  return <g>
+    <GarageFrame x={1.6} y={5.2} w={20.8} h={17.2} t={1.9} gap={7.6} R={R} />
+    <JamBlock x={4.1} y={15.4} w={6.6} h={4.4} R={RUSH_IVORY} />
+    <JamBlock x={15.2} y={8.6} w={4.6} h={11.2} R={RUSH_IVORY} />
+    <FacetPieceAt type="R" cx={12} cy={7.4} h={11.2} R={R} />
   </g>;
 }
 const GLYPHS = { standard: ClockGlyph, coord: TargetGlyph, knight: KnightGlyph, attack: EndlessGlyph, rush: RushGlyph };

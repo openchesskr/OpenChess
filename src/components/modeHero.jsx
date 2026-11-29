@@ -7,7 +7,7 @@
 //  아이콘·장식은 모두 CLAUDE.md 파셋 규칙(채운 면, 왼쪽 위 광원, GOLD/IVORY/EBONY ramp, 하이라이트 하나) — scripts/check-facet-icons.mjs ZONES에 등록.
 //  애니메이션은 transform·opacity만 쓰고, 가벼운 모드(html[data-perf="lite"])에서는 멈춘다.
 import { GOLD, FacetDiamond, facetRamp } from "./facetIcons.jsx";
-import { ModeIcon, TargetGlyph, KnightGlyph, LoopRing, HashMark } from "./modeIcons.jsx";
+import { ModeIcon, TargetGlyph, KnightGlyph, LoopRing, HashMark, GarageFrame, JamBlock, RUSH_IVORY } from "./modeIcons.jsx";
 import { FacetPieceShape, FacetPieceAt, IVORY, EBONY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
 import { lang } from "../lib/i18n.js";
@@ -102,20 +102,27 @@ function AttackScene() {
     {[0, 1, 2, 3, 4].map((i) => <g key={i} className="mh-count" style={{ animationDelay: i * 0.6 + "s", transformOrigin: (76 + i * 12) + "px 110px" }}><FacetDiamond cx={76 + i * 12} cy={110} r={4} R={GOLD} gem={i === 4} /></g>)}
   </g>;
 }
-// 백랭크 러시아워 — 아이콘의 백랭크 메이트 장면을 키웠다. 맨 윗줄(옅은 금빛 줄)에 상아 킹, 그 아래 폰 벽. 왼쪽의 금빛 룩이 속도선을 끌며 그 줄을 미끄러져
-//  킹 옆까지 오면 "#"이 뜨고, 처음으로 돌아가 반복한다.
+// 백랭크 러시아워(v0.8.1 3차) — 아이콘의 차고를 키웠다. 출구 바로 아래를 가로 블록이 막고 있다가 옆으로 비켜나면, 금빛 룩이 속도선을 끌며 출구로 솟아
+//  맨 위 백랭크(옅은 금빛 줄)의 상아 킹 옆에 닿고 "#"이 뜬다. 처음으로 돌아가 반복한다.
 function RushScene() {
-  const rankY = 46, kx = 158, rx0 = 30, rx1 = 120;
-  const streak = (y, x0, len, w, f, i) => <path key={i} className="mh-slide-streak" d={P([[x0, y], [x0 + len, y - w], [x0 + len, y + w]])} fill={f} />;
+  const fx = 62, fy = 34, fw = 76, fh = 80, t = 7, gap = 28, cx = fx + fw / 2;
+  const rookY = 96, topY = 24;
   return <g>
-    <path d={P([[8, rankY + 20], [192, rankY + 20], [190, rankY + 23], [10, rankY + 23]])} fill={GOLD.l4} opacity={0.55} />
-    <FacetPieceAt type="K" cx={kx} cy={rankY} h={38} R={IVORY} />
-    {[kx - 30, kx, kx + 30].map((x) => <FacetPieceAt key={x} type="P" cx={x} cy={rankY + 46} h={24} R={IVORY} />)}
-    <g className="mh-slide" style={{ "--sx": (rx1 - rx0) + "px" }}>
-      {streak(rankY - 8, rx0 - 34, 18, 2.4, GOLD.l2, 0)}{streak(rankY + 4, rx0 - 30, 14, 2.2, GOLD.l4, 1)}
-      <FacetPieceAt type="R" cx={rx0} cy={rankY + 1} h={40} R={GOLD} />
+    {/* 백랭크 줄 + 상아 킹 */}
+    <path d={P([[20, topY + 15], [180, topY + 15], [178, topY + 18], [22, topY + 18]])} fill={GOLD.l4} opacity={0.55} />
+    <FacetPieceAt type="K" cx={cx + 42} cy={topY} h={28} R={RUSH_IVORY} />
+    <text x={cx + 64} y={16} textAnchor="middle" fontSize="16" fontWeight="900" fill="#F4B2A6" className="mh-mate">#</text>
+    <GarageFrame x={fx} y={fy} w={fw} h={fh} t={t} gap={gap} R={GOLD} />
+    {/* 엉킨 블록 — 세로 블록 둘은 그대로, 출구 밑 가로 블록이 왼쪽으로 비켜난다 */}
+    <JamBlock x={fx + t + 3} y={fy + 44} w={14} h={26} R={RUSH_IVORY} />
+    <JamBlock x={fx + fw - t - 17} y={fy + t + 4} w={14} h={36} R={RUSH_IVORY} />
+    <g className="mh-car" style={{ "--cx": "-30px" }}><JamBlock x={cx - 14} y={fy + t + 6} w={30} h={13} R={RUSH_IVORY} /></g>
+    {/* 룩 — 아래 속도선과 함께 솟는다 */}
+    <g className="mh-rook-up" style={{ "--ry": (topY + 1 - rookY) + "px" }}>
+      <path className="mh-slide-streak" d={P([[cx - 7, rookY + 40], [cx - 9.5, rookY + 22], [cx - 4.5, rookY + 22]])} fill={GOLD.l3} />
+      <path className="mh-slide-streak" d={P([[cx + 7, rookY + 40], [cx + 4.5, rookY + 22], [cx + 9.5, rookY + 22]])} fill={GOLD.l4} />
+      <FacetPieceAt type="R" cx={cx} cy={rookY} h={30} R={GOLD} />
     </g>
-    <text x={kx} y={14} textAnchor="middle" fontSize="18" fontWeight="900" fill="#F4B2A6" className="mh-mate">#</text>
   </g>;
 }
 const SCENES = { standard: StandardScene, coord: CoordScene, knight: KnightScene, attack: AttackScene, rush: RushScene };
@@ -137,6 +144,8 @@ const HERO_CSS = `
 @keyframes mhStreak{0%,100%{opacity:0}30%,60%{opacity:.85}}
 @keyframes mhAim{0%,100%{transform:scale(1.1);opacity:.75}45%,60%{transform:scale(.94);opacity:1}}
 @keyframes mhCount{0%,100%{opacity:.3;transform:scale(.8)}15%,55%{opacity:1;transform:scale(1.1)}}
+@keyframes mhCar{0%,8%{transform:translateX(0)}20%,90%{transform:translateX(var(--cx))}100%{transform:translateX(0)}}
+@keyframes mhRookUp{0%,22%{transform:translateY(0)}44%,88%{transform:translateY(var(--ry))}100%{transform:translateY(0)}}
 @keyframes mhSlide{0%,18%{transform:translateX(0)}42%,88%{transform:translateX(var(--sx))}100%{transform:translateX(0)}}
 @keyframes mhSlideStreak{0%,18%{opacity:0}24%,38%{opacity:.9}45%,100%{opacity:0}}
 @keyframes mhBob{from{transform:translateY(.5px) rotate(0)}to{transform:translateY(-.7px)}}
@@ -158,6 +167,8 @@ const HERO_CSS = `
 .mh-loop{animation:mhSpin 9s linear infinite}
 .mh-count{animation:mhCount 3s ease-in-out infinite}
 .mh-slide{animation:mhSlide 4.8s cubic-bezier(.6,0,.25,1) infinite}
+.mh-car{animation:mhCar 4.8s cubic-bezier(.5,0,.3,1) infinite}
+.mh-rook-up{animation:mhRookUp 4.8s cubic-bezier(.6,0,.25,1) infinite}
 .mh-slide-streak{opacity:0;animation:mhSlideStreak 4.8s ease-in-out infinite}
 .mh-label{opacity:0;animation:mhLabel 4.8s ease-in-out infinite}
 .mh-tilt{transform-box:fill-box;transform-origin:50% 50%;animation:mhTilt 4.8s ease-in-out infinite}
