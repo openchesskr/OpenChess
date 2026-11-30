@@ -13,12 +13,14 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { Chess } from "chess.js";
-import { allLessons } from "../src/lib/lessons/curriculum.js";
+import { allLessons, subLessonsOf } from "../src/lib/lessons/curriculum.js";
+import { lessonPositionKeys, puzzleHitsLesson } from "../src/lib/lessonPuzzles.js";
 import { variantsOf, solveGoal, goalAnswers } from "../src/lib/lessons/variants.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const OUT = "src/data/lessonPuzzleBank.json";
 export const BANK_MAX = 10;   // 레슨당 최대
+const BANK_MIN = 3;          // (v0.8.1) 레슨당 최소 — 모자라면 같은 단계 이웃 레슨의 변형으로 채운다
 
 // 메이트 패턴 레슨 → 마스터 대국 메이트 테마(attackPositions의 3번째 칸). mateMax: 메이트까지 학습자 수.
 const MASTER = {
@@ -95,13 +97,21 @@ function openingSteps(l) {
 }
 
 export function buildBank() {
-  const bank = {};
-  for (const l of allLessons()) {
+  const bank = {}, all = allLessons();
+  for (const l of all) {
     // 레슨 자신의 변형이 먼저, 그다음 마스터 대국 메이트(메이트 패턴 레슨은 둘을 번갈아)
-    let list = l.motif ? openingSteps(l) : lessonVariants(l);
+    // (v0.8.1, 사용자 요청) 오프닝은 서브 레슨(하위 오프닝) 수순에서 — 주요 레슨에 나온 판은 다시 내지 않는다
+    let list = l.motif ? subLessonsOf(l.id).flatMap((s) => openingSteps(s)) : lessonVariants(l);
     if (MASTER[l.id]) { const ms = masterMates(MASTER[l.id]), mix = []; for (let i = 0; i < Math.max(list.length, ms.length); i++) { if (list[i]) mix.push(list[i]); if (ms[i]) mix.push(ms[i]); } list = mix; }
-    const seen = new Set();
-    bank[l.id] = list.filter((p) => (seen.has(p[0]) ? false : (seen.add(p[0]), true))).slice(0, BANK_MAX);
+    const seen = new Set(), keys = lessonPositionKeys(l);   // (v0.8.1) 레슨에 나온 포지션을 지나는 퍼즐은 은행에 넣지 않는다(화면도 한 번 더 거른다)
+    const fresh = (p) => (seen.has(p[0]) ? false : (seen.add(p[0]), true)) && !puzzleHitsLesson({ fen: p[0], sol: String(p[1]).split(" ") }, keys);
+    let out = list.filter(fresh);
+    // 레슨 자신의 변형을 복습에 다 썼으면 같은 단계 이웃 레슨(앞뒤)의 변형으로 채운다 — 같은 단계의 개념, 이 레슨에 나오지 않은 판
+    if (out.length < BANK_MIN && !l.motif) {
+      const near = all.filter((x) => x.stage === l.stage && x.id !== l.id && !x.motif).sort((a, b) => Math.abs(a.index - l.index) - Math.abs(b.index - l.index));
+      for (const x of near) { if (out.length >= BANK_MIN) break; for (const p of lessonVariants(x)) { if (out.length >= BANK_MIN) break; if (fresh(p)) out.push(p); } }
+    }
+    bank[l.id] = out.slice(0, BANK_MAX);
   }
   return bank;
 }

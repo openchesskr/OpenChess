@@ -42,6 +42,14 @@ if (!/quick=\{quickReview\}/.test(app)) fails.push("App.jsx: ReviewPage에 quick
 const rv = readFileSync(new URL("../src/app/review.jsx", import.meta.url), "utf8");
 if (!/const reviewDepth = reviewDepthFor\(reviewSpeed, quick\);/.test(rv)) fails.push("review.jsx: 리뷰 depth를 reviewDepthFor로 정하지 않음");
 if ((rv.match(/reviewDepth >= REVIEW_DEPTH/g) || []).length < 2) fails.push("review.jsx: 표준 깊이 미만 결과를 공유 캐시에 올리지 않는 조건이 빠짐");
+// (v0.8.1, 사용자 요청 "빠른 리뷰를 더 빠르게, 특히 모바일") 빠른 리뷰 최적화가 연결돼 있는지
+const cm = readFileSync(new URL("../src/app/common.jsx", import.meta.url), "utf8");
+if (!/export async function analyzeGame\(fullSans, engine, depth, onProgress, movetime = 250, onMove, fenRoot, opts = null\)/.test(cm)) fails.push("common.jsx: analyzeGame이 opts(quick)를 받지 않음");
+if (!/const mt = light \? /.test(cm) || !/lightCount \* QUICK_BOOK_MT_MULT/.test(cm)) fails.push("common.jsx: 빠른 리뷰의 이론 수 구간 단축·예산 차감이 빠짐");
+if (!/Math\.min\(quick \? QUICK_MULTIPV : 3, legalCounts\[i\]\)/.test(cm)) fails.push("common.jsx: 빠른 리뷰 MultiPV 2가 빠짐(일반 리뷰는 3)");
+if (!/fenRoot, \{ quick: !!quick \}\)/.test(rv) || !/setTimeout\(push, 150\)/.test(rv)) fails.push("review.jsx: 빠른 리뷰 옵션 전달·부분 결과 다시 그리기 묶음이 빠짐");
+const ar = readFileSync(new URL("../src/app/autoReview.js", import.meta.url), "utf8");
+if (!/\{ quick: !!quick \}\)/.test(ar)) fails.push("autoReview.js: 성장 분석 자동 리뷰에 빠른 리뷰 옵션이 전달되지 않음");
 
 if (fails.length) { console.error("✗ 리뷰 속도·빠른 리뷰 검사 실패:"); fails.forEach((x) => console.error("  · " + x)); process.exit(1); }
-console.log("✓ review speed check: 15/20/25·빠른 리뷰 15 고정·Lite 엔진, 옛 저장값 이전, 공유 캐시는 표준 깊이 이상만");
+console.log("✓ review speed check: 15/20/25·빠른 리뷰 15 고정·Lite 엔진, 옛 저장값 이전, 공유 캐시는 표준 깊이 이상만, 빠른 리뷰 최적화(이론 구간 단축·MultiPV 2·다시 그리기 묶음) 연결");

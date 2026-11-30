@@ -71,7 +71,7 @@ const ANGLE_LABEL = {
   fork: () => t("포크"), pin: () => t("핀"), skewer: () => t("스큐어"), discoveredAttack: () => t("디스커버드 공격"), doubleCheck: () => t("이중 체크"), hangingPiece: () => t("행잉 피스"),
   trappedPiece: () => t("갇힌 기물"), capturingDefender: () => t("수비수 제거"), deflection: () => t("디플렉션"), attraction: () => t("유인"), clearance: () => t("길 비우기"), interference: () => t("차단"),
   intermezzo: () => t("사잇수"), xRayAttack: () => t("투시"), sacrifice: () => t("희생"), quietMove: () => t("조용한 수"), defensiveMove: () => t("디펜시브 무브"), zugzwang: () => t("수 강제"),
-  exposedKing: () => t("노출된 킹"), kingsideAttack: () => t("킹사이드 공격"), attackingF2F7: () => t("f2·f7 공격"), advancedPawn: () => t("전진한 폰"), promotion: () => t("프로모션"),
+  exposedKing: () => t("노출된 킹"), kingsideAttack: () => t("킹사이드 공격"), attackingF2F7: () => t("f2, f7 공격"), advancedPawn: () => t("전진한 폰"), promotion: () => t("프로모션"),
   underPromotion: () => t("하위 프로모션"), enPassant: () => t("앙파상"), castling: () => t("캐슬링"), backRankMate: () => t("백랭크 메이트"), smotheredMate: () => t("스모더드 메이트"),
   arabianMate: () => t("아라비안 메이트"), bodenMate: () => t("보덴 메이트"), anastasiaMate: () => t("아나스타샤 메이트"), hookMate: () => t("훅 메이트"), doubleBishopMate: () => t("더블 비숍 메이트"),
   dovetailMate: () => t("도브테일 메이트"), mateIn1: () => t("1수 메이트"), mateIn2: () => t("2수 메이트"), mateIn3: () => t("3수 메이트"), mate: () => t("체크메이트"),
@@ -178,6 +178,40 @@ export function recentThemeGroups(recentIds, lessonOf, max = 3) {
     if (out.length >= max) break;
   }
   return out;
+}
+
+/* ── (v0.8.1, 사용자 요청) 레슨에 나온 포지션은 추가 학습 퍼즐로 다시 내지 않는다 ── */
+// 포지션 키: 기물 배치 + 둘 차례(캐슬링·앙파상·수 번호는 무시 — 같은 판이면 같은 문제로 본다).
+export const positionKey = (fen) => String(fen || "").split(" ").slice(0, 2).join(" ");
+const playOn = (c, u) => { try { return !!c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { return false; } };
+/** 레슨(steps())에 나온 모든 포지션의 키 — 스텝의 시작 판 + 수 두기 수순(정답·응수)을 따라간 판. 레슨 객체가 없으면 빈 집합. */
+export function lessonPositionKeys(lesson) {
+  const keys = new Set();
+  let steps = [];
+  try { steps = lesson ? lesson.steps() : []; } catch { return keys; }
+  for (const s of steps) {
+    if (!s || !s.fen) continue;
+    keys.add(positionKey(s.fen));
+    if (s.kind !== "move" || !Array.isArray(s.line)) continue;
+    let c; try { c = new Chess(s.fen); } catch { continue; }
+    for (let j = 0; j < s.line.length; j++) {
+      const g = s.line[j] || {}, u = g.hint || (g.goal && Array.isArray(g.goal.uci) ? g.goal.uci[0] : null) || (j === 0 ? s.hint : null);
+      if (!u || !playOn(c, u)) break;
+      keys.add(positionKey(c.fen()));
+      if (!g.reply) continue;
+      if (!playOn(c, g.reply)) break;
+      keys.add(positionKey(c.fen()));
+    }
+  }
+  return keys;
+}
+/** 퍼즐({ fen, sol: SAN[] })이 지나가는 판 중 하나라도 레슨에 나왔으면 true. */
+export function puzzleHitsLesson(p, keys) {
+  if (!p || !keys || !keys.size) return false;
+  if (keys.has(positionKey(p.fen))) return true;
+  let c; try { c = new Chess(p.fen); } catch { return false; }
+  for (const san of p.sol || []) { try { if (!c.move(san)) break; } catch { break; } if (keys.has(positionKey(c.fen()))) return true; }
+  return false;
 }
 
 /** (v0.7.9) OpenChess 테마 퍼즐 은행(src/data/lessonPuzzleBank.json, scripts/build-lesson-puzzles.mjs)의 한 레슨 → 퍼즐 목록. */

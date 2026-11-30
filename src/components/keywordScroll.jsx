@@ -12,7 +12,7 @@ export const KW = {
   "INTUITIVE": { bg: "#DCE8EC", fg: "#3C5A63", desc: t("의도가 직관적으로 보이는 수") },
   "DRAWING-WEAPON": { bg: "#E2E2E2", fg: "#555", desc: t("무승부를 노리는 수단") },
   "ANTI-": { bg: "#EAD7D7", fg: "#8A3A3A", desc: t("특정 시스템에 대한 대응(안티) 수") },
-  "SWITCH": { bg: "#DCE0EA", fg: "#43507A", desc: t("다른 구조·플랜으로 전환하는 수") },
+  "SWITCH": { bg: "#DCE0EA", fg: "#43507A", desc: t("다른 구조, 플랜으로 전환하는 수") },
   // 상보쌍 (대비색, 상호 배타)
   "MAIN-LINE": { bg: "#CDE8C9", fg: "#1E6B2C", desc: t("정석 메인 라인") },
   "SIDESTEPPING": { bg: "#E0DAEC", fg: "#574A78", desc: t("잘 알려지지 않은 사이드라인") },
@@ -20,12 +20,12 @@ export const KW = {
   "IMBALANCE": { bg: "#F5DEC9", fg: "#9A5418", desc: t("불균형(비대칭) 포지션") },
   "SHARP": { bg: "#F4D2D2", fg: "#A8322F", desc: t("날카롭고 전술적인 수") },
   "QUIET": { bg: "#D2ECE6", fg: "#1F6E63", desc: t("조용하고 포지셔널한 수") },
-  "STRAIGHT-LINE": { bg: "#E6E2D8", fg: "#5C564A", desc: t("이후가 단순·강제적인 수") },
+  "STRAIGHT-LINE": { bg: "#E6E2D8", fg: "#5C564A", desc: t("이후가 단순, 강제적인 수") },
   "FLEXIBLE": { bg: "#F3E8C6", fg: "#8A6A18", desc: t("여러 플랜을 남겨두는 유연한 수") },
   "OPEN": { bg: "#FBE3CE", fg: "#A85A1E", desc: t("개방적인 포지션을 지향") },
   "CLOSED": { bg: "#D7DEE8", fg: "#3E4C66", desc: t("폐쇄적인 포지션을 지향") },
   // (v0.8.0, 사용자 요청) 포지션 성격 키워드 — 평가·채택률과 무관하게 보드만 보고 붙는다(lib/moveKeywords.js 19~28)
-  "GAMBIT": { bg: "#F6D9C4", fg: "#94431A", desc: t("폰을 내주고 발전·주도권을 얻는 갬빗") },
+  "GAMBIT": { bg: "#F6D9C4", fg: "#94431A", desc: t("폰을 내주고 발전, 주도권을 얻는 갬빗") },
   "EARLY QUEEN": { bg: "#EED7E3", fg: "#86365F", desc: t("이른 퀸 출동. 상대 발전 수에 쫓기기 쉬움") },
   "TEMPO LOSS": { bg: "#E7DCCF", fg: "#7A5634", desc: t("이미 나간 기물을 다시 움직여 발전이 늦어지는 수") },
   "KING WALK": { bg: "#F0D6CF", fg: "#923B2A", desc: t("캐슬링 대신 킹이 직접 움직이는 수") },

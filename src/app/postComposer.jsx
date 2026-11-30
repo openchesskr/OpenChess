@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { T } from "../lib/theme.js";
 import { t, tx } from "../lib/i18n.js";
-import { X, Puzzle as PuzzleIcon, Swords, Gem, Undo2, Check, Plus, Flame as FlameIcon } from "../components/ocIcons.jsx";
+import { X, Puzzle as PuzzleIcon, Swords, Gem, Undo2, Check, Plus } from "../components/ocIcons.jsx";
 import { postBadge } from "../components/badges.jsx";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
@@ -244,7 +244,7 @@ function LegacyPane({ engine, onPublish, onDone, chesscom, chesscomUsername, myU
           {!ready && !res && <div style={{ fontSize: 11.5, color: T.inkSoft }}>{t("엔진 준비 중...")}</div>}
           {busy && !res && <div style={{ fontSize: 11.5, color: T.inkSoft }}>{t("기보를 채점하는 중...")}</div>}
           {aErr && <div style={{ fontSize: 11.5, color: T.blunder }}>{aErr}</div>}
-          {res && !cands.length && <div style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6 }}>{t("이 기보에는 최선·유일·탁월한 수가 없음")}</div>}
+          {res && !cands.length && <div style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6 }}>{t("이 기보에는 최선, 유일, 탁월한 수가 없음")}</div>}
           {res && cands.length > 0 && (
             <div className="flex flex-wrap" style={{ gap: 6 }}>
               {cands.map((m) => { const on = pick && pick.ply === m.ply; const c = QCOLOR[m.kind]; return (
@@ -348,7 +348,7 @@ function GamePane({ onPublish, onDone, chesscom, chesscomUsername, myUid, myUser
             <Row label={t("보드 방향")}>{[["w", t("백 쪽에서")], ["b", t("흑 쪽에서")]].map(([k, lb]) => <button key={k} type="button" onClick={() => setSide(k)} className="press" style={pill(side === k)}>{lb}</button>)}</Row>
           </div>
           {banned && <div role="alert" style={{ fontSize: 11.5, color: T.blunder, marginBottom: 8 }}>{t("사용할 수 없는 단어가 포함됨")}</div>}
-          <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 8, textAlign: "center" }}>{tx("{0}수 · 마지막 수 미리보기", Math.ceil(sans.length / 2))}</div>
+          <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 8, textAlign: "center" }}>{tx("{0}수, 마지막 수 미리보기", Math.ceil(sans.length / 2))}</div>
           <PostPreview entry={entry} kind="game" />
           <PublishBar msg={msg} onPublish={publish} label={t("대국 게시")} disabled={banned} />
         </div>
@@ -406,13 +406,5 @@ export function NewPostButton({ onClick, disabled }) {
   );
 }
 
-/* 연속 출석 — 불꽃 아이콘 + 연속 일수("n일", v0.7.8). 기록이 없으면 0일. */
-export function StreakCount({ count }) {
-  const n = Math.max(0, count | 0), lit = n > 0;
-  return (
-    <span className="flex items-center" title={tx("{0}일 연속", n)} aria-label={tx("{0}일 연속", n)} style={{ gap: 5, flexShrink: 0 }}>
-      <span style={{ display: "inline-flex", color: lit ? "#E8874A" : "rgba(235,221,196,.35)" }}><FlameIcon size={20} /></span>
-      <span style={{ fontSize: 16, fontWeight: 900, color: lit ? T.ivoryHi : "rgba(235,221,196,.5)", fontFamily: SITE_FONT, lineHeight: 1 }}>{t("{0}일", n)}</span>
-    </span>
-  );
-}
+/* 연속 출석(StreakCount)은 components/streakCount.jsx로 옮겼다(v0.8.1 — 상단 헤더로). 예전 import 경로를 위해 다시 내보낸다. */
+export { StreakCount } from "../components/streakCount.jsx";

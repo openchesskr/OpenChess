@@ -280,8 +280,8 @@ function GamePostPlayer({ entry, onKey }) {
         {playing && <EqBars n={4} />}
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-        <Tag color={K.ivoryHi}>{t("백") + " · " + (m.white || "?")}</Tag>
-        <Tag color={K.ivoryHi}>{t("흑") + " · " + (m.black || "?")}</Tag>
+        <Tag color={K.ivoryHi}>{t("백") + ", " + (m.white || "?")}</Tag>
+        <Tag color={K.ivoryHi}>{t("흑") + ", " + (m.black || "?")}</Tag>
         {m.result && m.result !== "*" && <Tag solid color={K.brassHi} style={{ background: "linear-gradient(180deg," + K.brassHi + "," + K.brass + ")", color: "#241509" }}>{m.result}</Tag>}
       </div>
       <div style={{ position: "relative", padding: "clamp(12px, 4vw, 20px)" }}>

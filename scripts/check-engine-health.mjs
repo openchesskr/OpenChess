@@ -19,6 +19,8 @@ const ok = (c, m) => { if (!c) fails.push(m); };
 const eq = (args, want, why) => { const got = poolSizeFor(args); ok(got === want, why + ": " + JSON.stringify(args) + " → " + got + " (기대 " + want + ")"); };
 eq({ cores: 8, heavy: false, constrained: true, memGB: 4 }, 2, "휴대폰 Lite 풀");
 eq({ cores: 8, heavy: true, constrained: true, memGB: 6 }, 0, "휴대폰 대형 신경망은 풀 없음");
+eq({ cores: 8, heavy: false, constrained: true, memGB: 8 }, 3, "(v0.8.1) 메모리 넉넉한 휴대폰 Lite 풀 3");
+eq({ cores: 8, heavy: false, constrained: true, memGB: null }, 2, "(v0.8.1) 메모리를 모르는 휴대폰(iOS)은 Lite 2");
 eq({ cores: 16, heavy: false, constrained: false, memGB: 8 }, 8, "데스크톱 Lite 상한 8");
 eq({ cores: 4, heavy: false, constrained: false, memGB: 8 }, 2, "4코어 데스크톱은 2(화면·메인 엔진 몫 2코어)");
 eq({ cores: 12, heavy: true, constrained: false, memGB: 8 }, 2, "데스크톱 대형 신경망 2");
@@ -26,7 +28,8 @@ eq({ cores: 12, heavy: true, constrained: false, memGB: 2 }, 0, "메모리 2GB�
 for (let cores = 1; cores <= 64; cores++) for (const heavy of [false, true]) for (const constrained of [false, true]) {
   const n = poolSizeFor({ cores, heavy, constrained, memGB: 8 });
   ok(n <= (heavy ? 2 : 8), "풀이 상한을 넘음: " + JSON.stringify({ cores, heavy, constrained, n }));
-  if (constrained) ok(n <= (heavy ? 0 : 2), "휴대폰 풀이 너무 큼: " + JSON.stringify({ cores, heavy, n }));
+  if (constrained) ok(n <= (heavy ? 0 : 3), "휴대폰 풀이 너무 큼: " + JSON.stringify({ cores, heavy, n }));
+  if (constrained && !heavy) ok(poolSizeFor({ cores, heavy, constrained, memGB: 4 }) <= 2 && poolSizeFor({ cores, heavy, constrained, memGB: null }) <= 2, "메모리 6GB 미만·모르는 휴대폰은 Lite 2개 이하: " + cores);
 }
 
 // ② 풀 관리

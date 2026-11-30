@@ -109,7 +109,7 @@ export function traitLabel(key, high) {
   return ({
     w_e4: high ? t("백으로 1.e4를 즐겨 둠") : t("백으로 1.e4를 잘 안 둠"),
     w_d4: high ? t("백으로 1.d4를 즐겨 둠") : t("백으로 1.d4를 잘 안 둠"),
-    w_flank: high ? t("백으로 1.c4·1.Nf3 같은 측면 오프닝을 즐겨 둠") : t("백으로 측면 오프닝을 잘 안 둠"),
+    w_flank: high ? t("백으로 1.c4, 1.Nf3 같은 측면 오프닝을 즐겨 둠") : t("백으로 측면 오프닝을 잘 안 둠"),
     b_e5: high ? t("흑으로 1.e4에 …e5로 응수") : t("흑으로 1.e4에 …e5를 잘 안 둠"),
     b_c5: high ? t("흑으로 1.e4에 시실리안으로 응수") : t("흑으로 1.e4에 시실리안을 잘 안 둠"),
     b_d5: high ? t("흑으로 1.d4에 …d5로 응수") : t("흑으로 1.d4에 …d5를 잘 안 둠"),
@@ -130,7 +130,7 @@ export const CRITERIA_GROUPS = [
   { id: "game", keys: ["length", "drawRate"] },
 ];
 export const criterionLabel = (key) => ({
-  w_e4: t("백 1.e4 선택"), w_d4: t("백 1.d4 선택"), w_flank: t("백 측면 오프닝(1.c4·1.Nf3 등)"),
+  w_e4: t("백 1.e4 선택"), w_d4: t("백 1.d4 선택"), w_flank: t("백 측면 오프닝(1.c4, 1.Nf3 등)"),
   b_e5: t("1.e4에 …e5 응수"), b_c5: t("1.e4에 …c5(시실리안) 응수"), b_d5: t("1.d4에 …d5 응수"), b_nf6: t("1.d4에 …Nf6 응수"),
   castleQ: t("퀸사이드 캐슬링(캐슬링한 대국 중)"), capRate: t("기물을 잡는 수의 비율"), checkRate: t("체크를 거는 수의 비율"),
   length: t("평균 대국 길이"), queenTrade: t("퀸 교환이 나온 대국"), drawRate: t("무승부 비율"), retreatRate: t("기물을 후퇴시키는 수의 비율"),

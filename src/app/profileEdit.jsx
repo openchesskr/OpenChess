@@ -47,7 +47,7 @@ function FeaturedSlot({ id, index, auto }) {
   const BASE_W = 260, BASE_H = 74 * TITLE_SCALE, k = w ? w / BASE_W : 0;
   return (
     <div style={{ flex: "1 1 0", minWidth: 0 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 800, color: T.inkSoft, marginBottom: 5 }}>{t("칭호 {0}", index + 1)}{auto && <span style={{ fontWeight: 600 }}> · {t("자동")}</span>}</div>
+      <div style={{ fontSize: 10.5, fontWeight: 800, color: T.inkSoft, marginBottom: 5 }}>{t("칭호 {0}", index + 1)}{auto && <span style={{ fontWeight: 600 }}>, {t("자동")}</span>}</div>
       <div ref={ref} style={{ height: k ? Math.round(BASE_H * k) : BASE_H * 0.5, borderRadius: 8, border: id ? "none" : "1.5px dashed #CDB98E" }}>
         {id && k > 0 && <div style={{ width: BASE_W, transform: `scale(${k})`, transformOrigin: "left top" }}><TitleBadge id={id} compact earned noPeek /></div>}
       </div>
@@ -183,7 +183,7 @@ export function ProfileEditSheet({ onClose, profile, setProfile, totalXp, earned
                       <SeriesGlyph series={d.series} size={26} />
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ display: "block", fontSize: 12.5, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
-                        <span style={{ display: "block", fontSize: 10.5, color: T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.label}{d.rare ? " · " + t("희귀") : " · " + t("{0}단계", d.tier)}</span>
+                        <span style={{ display: "block", fontSize: 10.5, color: T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.label}{d.rare ? ", " + t("희귀") : ", " + t("{0}단계", d.tier)}</span>
                       </span>
                       <span style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 900,
                         background: on ? T.brass : "transparent", color: "#241509", border: on ? "none" : "1.5px solid #CDB98E" }}>{on ? slot + 1 : ""}</span>
@@ -211,7 +211,7 @@ export function ProfileEditSheet({ onClose, profile, setProfile, totalXp, earned
           </Section>
 
           {/* chess.com 계정 */}
-          <Section title={<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{tx("{0} 계정", <ChesscomLogo height={15} />)}</span>} hint={t("최근 기보로 수별 전적·승률과 오프닝 실수를 집중 분석 모드에서 분석")}>
+          <Section title={<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{tx("{0} 계정", <ChesscomLogo height={15} />)}</span>} hint={t("최근 기보로 수별 전적, 승률과 오프닝 실수를 집중 분석 모드에서 분석")}>
             {linked ? (
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ flex: "1 1 160px", display: "inline-flex", alignItems: "center", gap: 7, padding: "9px 12px", borderRadius: 10, background: "rgba(63,122,58,.12)", border: "1px solid rgba(63,122,58,.4)", color: T.ink, fontSize: 13, fontWeight: 800, minWidth: 0 }}>

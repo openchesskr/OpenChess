@@ -9,6 +9,7 @@ import { CALC_STAGE, CALC_LESSONS } from "./curriculumCalc.js";
 import { Chess } from "chess.js";
 import { openingFamily, openingIdeaAt } from "../mecOpenings.js";
 import { MORE_LESSONS, MORE_EXTRA } from "./curriculumMore.js";
+import { OPENING_SUBS } from "./openingSubs.js";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const KK = "4k3/8/8/8/8/8/8/4K3 w - - 0 1";
@@ -19,15 +20,16 @@ export const LESSON_REWARD = 20;   // 레슨 하나를 처음 끝내면 받는 �
 // (v0.7.8, 사용자 요청) 레슨 트리 재설계 — 단계마다 수 등급의 "상징 의도"에 맞는 내용을 담는다.
 //  이론 = 체스 규칙·기초 이론 / 좋음 = 좋은 습관 / 부정확 = 작은 부정확 / 실수 = 흔한 실수 / 블런더 = 절대 두면 안 되는 수·만들면 안 되는 약점 /
 //  놓친 수 = 놓치면 안 되는 기회 / 우수 = 기본 전술 / 최선 = 전략과 계획 / 유일 = 정확해야 하는 엔드게임 / 탁월 = 희생과 메이트 패턴.
-//  오프닝별 레슨은 항상 마지막 단계(s_rep) — 이론 수 아이콘에 금빛 왕관을 더한 변형 아이콘(variant: "repertoire", app/lessons.jsx GradeBadge).
+//  오프닝별 레슨은 항상 마지막 단계(s_rep) — 이론 수 아이콘(v0.8.1부터 왕관 없이, app/lessons.jsx GradeBadge).
+//  (v0.8.1, 사용자 요청) 1단계 아이콘은 오픈체스 흰 나이트(/favicon-white.png), 색은 사이트 헤더 갈색(theme.js T.ebony3).
 //  단계 id는 진행 기록·보상과 무관하다(보상·기록은 레슨 id 기준). 레슨 순서는 아래 ORDER가 정한다(check-lessons가 빠짐·중복을 막는다).
 export const STAGES = [
-  { id: "s_rules", grade: "book", deco: ["R", "N", "B"], title: () => t("규칙과 기초 이론"), desc: () => t("기물의 움직임부터 오프닝 원칙까지") },
+  { id: "s_rules", grade: "book", icon: "/favicon-white.png", color: "#3D2616", deco: ["R", "N", "B"], title: () => t("규칙과 기초 이론"), desc: () => t("기물의 움직임부터 오프닝 원칙까지") },
   { id: "s_good", grade: "good", deco: ["N", "B", "P"], title: () => t("좋은 습관"), desc: () => t("지키고, 살피고, 활동하는 수") },
   { id: "s_inacc", grade: "inaccuracy", deco: ["P", "Q", "N"], title: () => t("작은 부정확"), desc: () => t("조금씩 손해가 쌓이는 수") },
   { id: "s_mistake", grade: "mistake", deco: ["B", "Q", "P"], title: () => t("흔한 실수"), desc: () => t("누구나 한 번쯤 두는 실수") },
   { id: "s_blunder", grade: "blunder", deco: ["K", "Q", "P"], title: () => t("치명적인 실수"), desc: () => t("절대 두면 안 되는 수와 약점") },
-  { id: "s_miss", grade: "miss", deco: ["Q", "N", "R"], title: () => t("놓치면 안 되는 기회"), desc: () => t("상대의 실수를 알아채고 벌주기") },
+  { id: "s_miss", grade: "miss", deco: ["Q", "N", "R"], title: () => t("놓치면 안 되는 기회"), desc: () => t("상대의 실수를 알아채고 응징하기") },
   { id: "s_tactic", grade: "excellent", deco: ["N", "B", "Q"], title: () => t("기본 전술"), desc: () => t("기물을 얻는 전술의 모든 것") },
   CALC_STAGE,   // (v0.7.9) 새 단계 "계산과 조합" — curriculumCalc.js
   { id: "s_plan", grade: "best", deco: ["R", "N", "P"], title: () => t("전략과 계획"), desc: () => t("가장 좋은 수를 고르는 기준") },
@@ -62,7 +64,7 @@ const LESSONS = [
     { kind: "tap", fen: KK, tap: ["d5"], say: t("d5 칸을 눌러 보세요.") },
     { kind: "tap", fen: KK, tap: ["g2"], say: t("이번에는 g2 칸을 눌러 보세요.") },
   ]),
-  L("b_rook", "s1", "piece:R", () => t("룩"), () => t("가로·세로로 곧게"), () => [
+  L("b_rook", "s1", "piece:R", () => t("룩"), () => t("가로, 세로로 곧게"), () => [
     { kind: "read", fen: "4k3/8/8/8/3R4/8/8/4K3 w - - 0 1", marksFrom: "d4", say: t("룩은 가로와 세로로 원하는 만큼 곧게 움직입니다. 다른 기물을 뛰어넘을 수는 없습니다.") },
     { kind: "move", fen: "4k3/8/8/8/3R4/8/8/4K3 w - - 0 1", say: t("룩을 a4로 옮기세요."), line: [{ goal: { uci: ["d4a4"] } }], hint: "d4a4" },
     { kind: "move", fen: "4k3/8/1p6/8/8/8/1R6/4K3 w - - 0 1", say: t("룩으로 흑 폰을 잡으세요. 상대 기물이 있는 칸으로 가면 그 기물을 잡습니다."), line: [{ goal: { uci: ["b2b6"] } }], hint: "b2b6" },
@@ -74,7 +76,7 @@ const LESSONS = [
     { kind: "choice", say: t("밝은 칸의 비숍이 어두운 칸으로 갈 수 있을까요?"), options: [t("갈 수 있다"), t("갈 수 없다")], answer: 1 },
   ]),
   L("b_queen", "s1", "piece:Q", () => t("퀸"), () => t("가장 강한 기물"), () => [
-    { kind: "read", fen: "4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1", marksFrom: "d4", say: t("퀸은 룩과 비숍을 합친 기물입니다. 가로·세로·대각선 어느 쪽으로든 원하는 만큼 움직입니다.") },
+    { kind: "read", fen: "4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1", marksFrom: "d4", say: t("퀸은 룩과 비숍을 합친 기물입니다. 가로, 세로, 대각선 어느 쪽으로든 원하는 만큼 움직입니다.") },
     { kind: "move", fen: "4k3/r7/8/8/8/8/8/Q3K3 w - - 0 1", say: t("퀸으로 흑 룩을 잡으세요."), line: [{ goal: { uci: ["a1a7"] } }], hint: "a1a7" },
     { kind: "move", fen: "4k3/8/8/5b2/8/8/8/1Q2K3 w - - 0 1", say: t("이번에는 대각선으로 흑 비숍을 잡으세요."), line: [{ goal: { uci: ["b1f5"] } }], hint: "b1f5" },
   ]),
@@ -303,48 +305,87 @@ const OPENINGS = [
 ];
 // 첫 수 맞히기의 보기 후보 — 흔한 첫 수들(그 포지션에서 둘 수 있고 정답이 아닌 것 2개)
 const FIRST_MOVE_POOL = ["e4", "d4", "c4", "Nf3", "e5", "d5", "c5", "e6", "c6", "Nf6", "g6", "d6", "f5", "b6"];
+// (v0.8.1, 사용자 요청) 오프닝 레슨은 수마다 1.e4 · 1...e5처럼 수 번호를 붙여 말한다. ply: 0부터 센 반수 번호.
+export const numSan = (ply, san) => (ply % 2 === 0 ? (ply / 2 + 1) + "." : Math.floor(ply / 2) + 1 + "...") + san;
+export const numberedLine = (sans) => sans.map((s, i) => (i % 2 === 0 ? (i / 2 + 1) + "." + s : s)).join(" ");
+// MEC·보충 설명이 없는 수의 기본 설명 — 그 수의 모양(캐슬링·잡기·체크·폰·전개)으로 고른다.
+const BACK = { w: "1", b: "8" };
+function genericIdea(sansBefore, san) {
+  let m = null;
+  try { const c = new Chess(); for (const s of sansBefore) c.move(s); m = c.move(san); } catch { return null; }
+  if (!m) return null;
+  if (m.san.startsWith("O-O-O")) return t("퀸사이드로 캐슬링해 킹을 피하고 룩을 중앙으로 보냅니다.");
+  if (m.san.startsWith("O-O")) return t("캐슬링으로 킹을 안전하게 하고 룩을 연결합니다.");
+  if (m.san.includes("+")) return t("체크로 상대 킹을 흔들며 템포를 얻습니다.");
+  if (m.captured) return m.piece === "p" ? t("폰으로 잡아 중앙의 폰 구조를 바꿉니다.") : t("{0}에서 상대 기물을 잡습니다.", m.to);
+  if (m.piece === "p") {
+    const f = m.to[0];
+    if (f === "d" || f === "e") return t("중앙 폰을 {0}까지 밀어 중앙을 차지합니다.", m.to);
+    if (f === "c" || f === "f") return t("측면 폰을 {0}까지 밀어 상대 중앙을 공격합니다.", m.to);
+    if ((f === "g" || f === "b") && Math.abs(+m.to[1] - +m.from[1]) === 1) return t("비숍이 긴 대각선에 설 자리를 만드는 폰 수입니다.");
+    return t("측면 폰을 밀어 공간을 얻고 상대 기물을 견제합니다.");
+  }
+  const fromBack = m.from[1] === BACK[m.color];
+  if (m.piece === "n") return fromBack ? t("나이트를 전개해 중앙 칸을 지배합니다.") : t("나이트를 더 좋은 칸으로 옮겨 활동성을 높입니다.");
+  if (m.piece === "b") return /^[bg][27]$/.test(m.to) ? t("비숍을 피안케토해 긴 대각선을 지배합니다.") : fromBack ? t("비숍을 전개해 대각선을 엽니다.") : t("비숍을 더 좋은 칸으로 옮겨 활동성을 높입니다.");
+  if (m.piece === "q") return t("퀸을 움직여 상대 진영에 압박을 더합니다.");
+  if (m.piece === "r") return t("룩을 중앙이나 열린 줄로 옮깁니다.");
+  return t("킹을 옮겨 위험을 피합니다.");
+}
+// 수순 sans의 학습자 수(first부터 2칸씩)를 목표로 — 상대 수(번호 포함)와 그 의도, 이어서 둘 수의 의도를 말한다
+function lineGoals(sans, first, idea, extraSay = {}) {
+  const c = new Chess(), ucis = [];
+  for (const s of sans) { const m = c.move(s); ucis.push(m.from + m.to + (m.promotion || "")); }
+  const goals = [];
+  for (let i = first; i < sans.length; i += 2) {
+    const parts = [];
+    if (i > 0) { parts.push(t("상대의 수는 {0}입니다.", numSan(i - 1, sans[i - 1]))); const b = idea(i - 1); if (b) parts.push(b); if (extraSay[i - 1]) parts.push(extraSay[i - 1]); }
+    if (extraSay[i]) parts.push(extraSay[i]);
+    parts.push(t("다음 수 {0}의 의도는 이렇습니다.", numSan(i, "?")), idea(i) || t("이 오프닝의 다음 수를 두세요."));
+    goals.push({ goal: { uci: [ucis[i]] }, hint: ucis[i], reply: ucis[i + 1], say: parts.join(" ") });
+  }
+  goals[goals.length - 1].reply = undefined;
+  return goals;
+}
+const fenAfter = (sans) => { const c = new Chess(); for (const s of sans) c.move(s); return c.fen(); };
+// 그 포지션에서 둘 수 있는 다른 수 2개(정답 제외, 흔한 수 우선)
+function otherMoves(sansBefore, ans, n = 2) {
+  const c = new Chess(); for (const s of sansBefore) c.move(s);
+  const all = c.moves(), pool = [...FIRST_MOVE_POOL.filter((m) => all.includes(m)), ...all.sort()];
+  return [...new Set(pool)].filter((m) => m !== ans).slice(0, n);
+}
+function moveChoice(sansBefore, ans, k, say) {
+  const ply = sansBefore.length, others = otherMoves(sansBefore, ans), a = k % (others.length + 1);
+  const opts = others.map((m) => numSan(ply, m)); opts.splice(a, 0, numSan(ply, ans));
+  return { kind: "choice", fen: fenAfter(sansBefore), say, options: opts, answer: a };
+}
 function openingLesson([id, fam, side, line, wrong, extra = {}], k) {
   const famName = () => (openingFamily(fam) || {}).name || fam;
   return { motif: fam, line, side, ...L(id, REPERTOIRE_STAGE, "BookOpen", famName, () => (side === "w" ? t("백으로 두기") : t("흑으로 두기")), () => {
-    const sans = line.split(" "), c = new Chess(), ucis = [];
-    for (const s of sans) { const m = c.move(s); ucis.push(m.from + m.to + (m.promotion || "")); }
+    const sans = line.split(" ");
     const first = side === "w" ? 0 : 1;   // 학습자의 첫 수 번호
-    const startC = new Chess(); if (first) startC.move(sans[0]);
-    const goals = [];
-    for (let i = first; i < sans.length; i += 2) {
-      const idea = (j) => (extra[j] ? extra[j]() : openingIdeaAt(sans.slice(0, j + 1)));
-      const mine = idea(i) || t("이 오프닝의 다음 수를 두세요.");
-      // 바로 앞 상대 수(백의 첫 수 또는 응수)의 의도를 먼저 알려 주고, 이어서 둘 수의 의도를 알려 준다
-      const before = i > 0 ? idea(i - 1) : null;
-      const say = before ? t("상대의 수는 {0}입니다.", sans[i - 1]) + " " + before + " " + t("다음 수의 의도는 이렇습니다.") + " " + mine : mine;
-      goals.push({ goal: { uci: [ucis[i]] }, hint: ucis[i], reply: ucis[i + 1], say });
-    }
-    goals[goals.length - 1].reply = undefined;
-    const endC = new Chess(); for (const s of sans) endC.move(s);   // 수순은 항상 학습자의 수로 끝난다(check-lessons)
+    const startFen = fenAfter(sans.slice(0, first));
+    const idea = (j) => (extra[j] ? extra[j]() : openingIdeaAt(sans.slice(0, j + 1)) || genericIdea(sans.slice(0, j), sans[j]));
+    const goals = lineGoals(sans, first, idea);
+    const endFen = fenAfter(sans);   // 수순은 항상 학습자의 수로 끝난다(check-lessons)
     const fam0 = openingFamily(fam) || {};
     const opts = [famName(), ...wrong.map((w) => (openingFamily(w) || {}).name || w)];
     const ans = k % 3;   // 정답 위치를 레슨마다 바꾼다
     const options = [...opts.slice(1)]; options.splice(ans, 0, opts[0]);
-    // (v0.7.7, 사용자 요청 "레슨 분량") 이름 맞히기 뒤에 — 첫 수 맞히기 + 설명 없이 처음부터 다시 두기(복습)
-    const firstSan = sans[first];
-    const firstPool = FIRST_MOVE_POOL.filter((m) => m !== firstSan && (() => { try { return !!new Chess(startC.fen()).move(m); } catch { return false; } })()).slice(0, 2);
-    const fAns = (k + 1) % 3, firstOpts = [...firstPool]; firstOpts.splice(fAns, 0, firstSan);
     const review = goals.map((g, j) => ({ goal: g.goal, hint: g.hint, reply: g.reply, say: j === 0 ? t("이번에는 코치 설명 없이 처음부터 다시 두어 보세요.") : t("설명 없이 다음 수를 두세요.") }));
+    const side0 = side === "w" ? t("백") : t("흑"), opp0 = side === "w" ? t("흑") : t("백");
+    // (v0.8.1, 사용자 요청 "레슨 분량") 상대 응수 맞히기 — 수순 가운데쯤의 상대 수를 그 직전 포지션에서 고른다
+    const oppPly = (() => { const opp = []; for (let i = 1 - first; i < sans.length; i += 2) if (i > 0) opp.push(i); return opp[Math.floor(opp.length / 2)]; })();
     return [
-      { kind: "read", fen: startC.fen(), say: t("{0}의 주요 수순을 {1}으로 직접 두어 봅니다. 수마다 코치가 그 수의 의도를 알려 줍니다.", famName(), side === "w" ? t("백") : t("흑")) },
-      { kind: "move", fen: startC.fen(), say: goals[0].say, line: goals, hint: goals[0].hint },
-      { kind: "read", fen: endC.fen(), say: fam0.plan || t("주요 수순을 끝까지 두었습니다.") },
-      { kind: "choice", fen: endC.fen(), say: t("지금 둔 오프닝의 이름은?"), options, answer: ans },
-      { kind: "choice", fen: startC.fen(), say: t("이 오프닝에서 {0}의 첫 수는?", side === "w" ? t("백") : t("흑")), options: firstOpts, answer: fAns },
-      { kind: "move", fen: startC.fen(), say: review[0].say, line: review, hint: review[0].hint },
+      { kind: "read", fen: startFen, say: t("{0}의 주요 수순을 {1}으로 직접 두어 봅니다. 수마다 코치가 그 수의 의도를 알려 줍니다.", famName(), side0) + " " + t("주요 수순: {0}", numberedLine(sans)) },
+      { kind: "move", fen: startFen, say: goals[0].say, line: goals, hint: goals[0].hint },
+      { kind: "read", fen: endFen, say: (fam0.plan || t("주요 수순을 끝까지 두었습니다.")) + " " + t("주요 수순: {0}", numberedLine(sans)) },
+      { kind: "choice", fen: endFen, say: t("지금 둔 오프닝의 이름은?"), options, answer: ans },
+      moveChoice(sans.slice(0, first), sans[first], k + 1, t("이 오프닝에서 {0}의 첫 수는?", side0)),
+      ...(oppPly != null ? [moveChoice(sans.slice(0, oppPly), sans[oppPly], k + 2, t("{0}의 주요 응수는 무엇이었을까요?", opp0))] : []),
+      { kind: "move", fen: startFen, say: review[0].say, line: review, hint: review[0].hint },
       // (v0.7.8, 사용자 요청 "레슨 길이") 마지막 확인 — 주요 수순의 마지막 수(학습자의 수)를 그 직전 포지션에서 고르기
-      (() => {
-        const beforeC = new Chess(); sans.slice(0, -1).forEach((s) => beforeC.move(s));
-        const lastSan = sans[sans.length - 1];
-        const others = beforeC.moves().filter((m) => m !== lastSan).sort().slice(0, 2);
-        const la = (k + 2) % 3, lastOpts = [...others]; lastOpts.splice(la, 0, lastSan);
-        return { kind: "choice", fen: beforeC.fen(), say: t("주요 수순의 마지막 수는 무엇이었을까요?"), options: lastOpts, answer: la };
-      })(),
+      moveChoice(sans.slice(0, -1), sans[sans.length - 1], k + 2, t("주요 수순의 마지막 수는 무엇이었을까요?")),
     ];
   }) };   // motif: 오프닝 계열, line·side: 주요 수순과 학습자 진영(레슨 경로 배경의 기보·대표 기물에 쓴다)
 }
@@ -365,7 +406,7 @@ const EXTRA = {
     { kind: "read", fen: "4k3/8/8/8/2BB4/8/8/4K3 w - - 0 1", say: t("두 비숍은 서로 다른 색의 칸을 맡습니다. 함께 있으면 체스판 전체를 덮을 수 있어 강력합니다.") },
   ],
   b_queen: () => [
-    { kind: "move", fen: "4k3/8/8/8/8/8/8/3QK3 w - - 0 1", say: t("퀸으로 흑 킹에게 체크를 거세요. 가로·세로·대각선 중 어느 길이든 좋습니다."), line: [{ goal: { check: true } }], hint: "d1a4" },
+    { kind: "move", fen: "4k3/8/8/8/8/8/8/3QK3 w - - 0 1", say: t("퀸으로 흑 킹에게 체크를 거세요. 가로, 세로, 대각선 중 어느 길이든 좋습니다."), line: [{ goal: { check: true } }], hint: "d1a4" },
     { kind: "choice", say: t("퀸을 잃지 않으려면 어떻게 해야 할까요?"), options: [t("상대 폰이나 기물이 공격하는 칸에 함부로 두지 않는다"), t("항상 상대 진영 깊숙이 둔다"), t("움직이지 않는다")], answer: 0 },
   ],
   b_knight: () => [
@@ -382,7 +423,7 @@ const EXTRA = {
   ],
   r_check: () => [
     { kind: "move", fen: "4k3/4r3/8/8/8/2B5/8/4K3 w - - 0 1", say: t("흑 룩의 체크를 비숍으로 사이를 막아 벗어나세요."), line: [{ goal: { uci: ["c3e5"] } }], hint: "c3e5" },
-    { kind: "read", fen: "4k3/4r3/8/4B3/8/8/8/4K3 b - - 0 1", say: t("사이를 막은 비숍은 이제 킹을 지키는 방패입니다. 체크를 벗어나는 세 가지 방법인 피하기·막기·잡기를 늘 함께 떠올리세요.") },
+    { kind: "read", fen: "4k3/4r3/8/4B3/8/8/8/4K3 b - - 0 1", say: t("사이를 막은 비숍은 이제 킹을 지키는 방패입니다. 체크를 벗어나는 세 가지 방법인 피하기, 막기, 잡기를 늘 함께 떠올리세요.") },
   ],
   r_mate: () => [
     { kind: "move", fen: "k7/7R/8/8/8/8/8/6RK w - - 0 1", say: t("두 룩이 함께하면 쉽게 끝납니다. 한 룩이 7랭크를 막고 있으니 다른 룩으로 체크메이트하세요."), line: [{ goal: { mate: true } }], hint: "g1g8" },
@@ -467,7 +508,7 @@ const EXTRA = {
 Object.assign(EXTRA, {
   t_skewer: ((prev) => () => [...prev(), { kind: "choice", say: t("스큐어와 핀의 차이는?"), options: [t("스큐어는 앞에 더 가치 있는 기물이 있고, 핀은 뒤에 더 가치 있는 기물이 있다"), t("둘은 같은 전술이다"), t("스큐어는 나이트만 할 수 있다")], answer: 0 }])(EXTRA.t_skewer),
   t_discovered: ((prev) => () => [...prev(), { kind: "move", fen: "4k3/8/8/8/4N3/8/8/4RK2 w - - 0 1", say: t("나이트를 움직여 룩의 체크를 여세요. 이것을 디스커버드 체크라고 합니다."), line: [{ goal: { check: true } }], hint: "e4c5" }])(EXTRA.t_discovered),
-  m_smothered: ((prev) => () => [...prev(), { kind: "read", fen: "6rk/5Npp/8/8/8/8/8/6K1 b - - 0 1", say: t("흑 킹은 g8의 룩과 g7·h7의 폰에 막혀 움직일 수 없고, f7의 나이트를 잡을 기물도 없습니다. 나이트의 체크는 사이를 막을 수도 없습니다.") }])(EXTRA.m_smothered),
+  m_smothered: ((prev) => () => [...prev(), { kind: "read", fen: "6rk/5Npp/8/8/8/8/8/6K1 b - - 0 1", say: t("흑 킹은 g8의 룩과 g7, h7의 폰에 막혀 움직일 수 없고, f7의 나이트를 잡을 기물도 없습니다. 나이트의 체크는 사이를 막을 수도 없습니다.") }])(EXTRA.m_smothered),
   e_opposition: ((prev) => () => [...prev(), { kind: "read", fen: "8/8/4k3/8/4K3/8/4P3/8 b - - 0 1", say: t("흑 차례인데 킹끼리 마주 보고 있습니다. 흑 킹이 옆으로 비키면 백 킹이 앞으로 나아가 폰의 길을 엽니다.") }])(EXTRA.e_opposition),
   e_rookmate: ((prev) => () => [...prev(), { kind: "choice", say: t("킹과 룩으로 체크메이트할 때 상대 킹은 어디로 몰아야 할까요?"), options: [t("체스판의 끝 랭크나 끝 파일"), t("체스판 한가운데"), t("내 킹 뒤")], answer: 0 }])(EXTRA.e_rookmate),
   t_double: () => [{ kind: "read", fen: "4k3/8/8/r7/Q7/8/8/4K3 b - - 0 1", say: t("Qa4는 체크이면서 a5의 룩을 동시에 공격합니다. 흑은 체크부터 벗어나야 하므로 룩을 지킬 여유가 없습니다.") }],
@@ -481,7 +522,7 @@ Object.assign(EXTRA, {
   st_outpost: () => [{ kind: "read", fen: "r1bq1rk1/pp3ppp/3p4/2pNp3/4P3/8/PPP2PPP/R2Q1RK1 b - - 0 1", say: t("d5의 나이트는 흑 폰에게 쫓겨나지 않아 오래 자리를 지킵니다. 여러 칸을 공격하며 흑 진영을 압박합니다.") }],
   st_passed: () => [{ kind: "read", fen: "6k1/5ppp/3P4/8/8/8/5PPP/6K1 b - - 0 1", say: t("폰이 앞으로 갈수록 프로모션이 가까워져 상대는 더 많은 힘을 써서 막아야 합니다.") }],
   st_badbishop: () => [
-    { kind: "read", fen: "4k3/8/8/2p1p3/2P1P3/4B3/8/4K3 w - - 0 1", say: t("백 폰은 c4·e4의 밝은 칸에, 비숍은 어두운 칸에 있습니다. 폰이 비숍의 길을 막지 않아 좋은 비숍입니다.") },
+    { kind: "read", fen: "4k3/8/8/2p1p3/2P1P3/4B3/8/4K3 w - - 0 1", say: t("백 폰은 c4, e4의 밝은 칸에, 비숍은 어두운 칸에 있습니다. 폰이 비숍의 길을 막지 않아 좋은 비숍입니다.") },
     { kind: "move", fen: "4k3/8/8/2p1p3/2P1P3/4B3/8/4K3 w - - 0 1", say: t("좋은 비숍으로 흑 폰을 잡으세요."), line: [{ goal: { uci: ["e3c5"] } }], hint: "e3c5" },
   ],
   e_activeking: () => [{ kind: "read", fen: "8/5k2/8/8/8/4K3/8/8 b - - 0 1", say: t("한가운데의 킹은 어느 쪽으로든 빨리 갈 수 있습니다. 엔드게임에서는 킹이 한 칸 먼저 도착하는 것이 승부를 가릅니다.") }],
@@ -534,7 +575,7 @@ LESSONS.push(
     { kind: "choice", say: t("상대의 통과 폰은 어떻게 막는 것이 좋을까요?"), options: [t("폰 바로 앞 칸에 기물을 세워 막는다"), t("그냥 둔다"), t("폰 옆에서 기다린다")], answer: 0 },
   ]),
   L("st_badbishop", "s8", "Scale", () => t("좋은 비숍과 나쁜 비숍"), () => t("폰의 색과 비숍의 색"), () => [
-    { kind: "read", fen: "4k3/8/8/2p1p3/2P1P3/8/4B3/4K3 w - - 0 1", say: t("내 폰이 비숍과 같은 색 칸에 서 있으면 비숍의 길을 막습니다. 이런 비숍을 나쁜 비숍이라고 합니다. 백의 e2 비숍은 c4·e4 폰과 같은 밝은 칸에 있어 앞길이 막혀 있습니다.") },
+    { kind: "read", fen: "4k3/8/8/2p1p3/2P1P3/8/4B3/4K3 w - - 0 1", say: t("내 폰이 비숍과 같은 색 칸에 서 있으면 비숍의 길을 막습니다. 이런 비숍을 나쁜 비숍이라고 합니다. 백의 e2 비숍은 c4, e4 폰과 같은 밝은 칸에 있어 앞길이 막혀 있습니다.") },
     { kind: "choice", say: t("비숍을 좋게 만들려면 폰을 어떤 색 칸에 두는 것이 좋을까요?"), options: [t("비숍과 다른 색 칸"), t("비숍과 같은 색 칸"), t("상관없다")], answer: 0 },
   ]),
 );
@@ -560,13 +601,13 @@ LESSONS.push(
 const EXTRA3 = {
   b_king: [{ kind: "choice", fen: "8/8/8/3K4/8/8/8/4k3 w - - 0 1", say: t("가운데에 있는 킹은 한 번에 몇 칸으로 갈 수 있을까요?"), options: [t("8칸"), t("4칸"), t("2칸")], answer: 0 }],
   r_enpassant: [{ kind: "choice", say: t("앙파상으로 잡은 폰은 어느 칸으로 갈까요?"), options: [t("상대 폰이 지나친 칸"), t("상대 폰이 서 있던 칸"), t("제자리")], answer: 0 }],
-  o_center: [{ kind: "choice", say: t("중앙의 네 칸은?"), options: ["d4 · e4 · d5 · e5", "a1 · h1 · a8 · h8", "c3 · f3 · c6 · f6"], answer: 0 }],
+  o_center: [{ kind: "choice", say: t("중앙의 네 칸은?"), options: ["d4, e4, d5, e5", "a1, h1, a8, h8", "c3, f3, c6, f6"], answer: 0 }],
   o_develop: [{ kind: "choice", say: t("오프닝에서 보통 먼저 전개하는 기물은?"), options: [t("나이트와 비숍"), t("퀸"), t("룩")], answer: 0 }],
   o_trap: [{ kind: "choice", say: t("오프닝에서 f7 칸이 약한 이유는?"), options: [t("처음에는 킹만 지키는 칸이라서"), t("폰이 없는 칸이라서"), t("항상 비어 있어서")], answer: 0 }],
   t_hanging: [{ kind: "choice", say: t("공짜 기물이란?"), options: [t("아무도 지키지 않아 그냥 잡을 수 있는 기물"), t("가치가 가장 높은 기물"), t("상대 킹 옆에 있는 기물")], answer: 0 }],
   t_fork: [{ kind: "move", fen: "4k3/1r6/8/8/4N3/8/8/4K3 w - - 0 1", say: t("나이트로 체크를 걸면서 b7의 룩도 노리세요."),
     line: [{ goal: { uci: ["e4d6"] }, reply: "e8f8" }, { goal: { uci: ["d6b7"] }, say: t("킹이 피했습니다. 이제 룩을 잡으세요.") }], hint: "e4d6" }],
-  t_skewer: [{ kind: "choice", say: t("스큐어에 가장 잘 쓰이는 기물은?"), options: [t("룩·비숍·퀸처럼 멀리 가는 기물"), t("나이트"), t("폰")], answer: 0 }],
+  t_skewer: [{ kind: "choice", say: t("스큐어에 가장 잘 쓰이는 기물은?"), options: [t("룩, 비숍, 퀸처럼 멀리 가는 기물"), t("나이트"), t("폰")], answer: 0 }],
   t_discovered: [{ kind: "choice", say: t("디스커버드 어택에서 움직이는 기물은?"), options: [t("앞을 가리던 기물"), t("뒤에서 공격하는 기물"), t("상대 킹")], answer: 0 }],
   m_backrank: [{ kind: "choice", say: t("백랭크 메이트가 일어나기 쉬운 이유는?"), options: [t("킹 앞의 폰들이 도망칠 칸을 막아서"), t("킹이 중앙에 있어서"), t("퀸이 없어서")], answer: 0 }],
   m_queen: [{ kind: "choice", say: t("퀸으로 체크메이트할 때 내 킹이 하는 일은?"), options: [t("퀸을 지키며 상대 킹의 칸을 빼앗는다"), t("아무것도 하지 않는다"), t("구석에 숨는다")], answer: 0 }],
@@ -659,7 +700,7 @@ LESSONS.push(
   L("m_epaulette", "s10", "Shield", () => t("에폴렛 메이트"), () => t("어깨에 붙은 룩들"), () => [
     { kind: "read", fen: "3rkr2/8/8/8/8/8/8/4Q1K1 w - - 0 1", marks: ["d8", "f8"], say: t("흑 킹 양옆을 자기 룩이 막고 있습니다. 군복의 어깨 장식처럼 보여 에폴렛 메이트라고 부릅니다.") },
     { kind: "move", fen: "3rkr2/8/8/8/8/8/8/4Q1K1 w - - 0 1", say: t("퀸으로 체크메이트하세요."), line: [{ goal: { mate: true } }], hint: "e1e6" },
-    { kind: "read", fen: "3rkr2/8/4Q3/8/8/8/8/6K1 b - - 1 1", say: t("e6의 퀸이 d7·e7·f7을 모두 막고, 양옆 칸은 흑의 룩이 차지하고 있어 킹이 움직일 수 없습니다.") },
+    { kind: "read", fen: "3rkr2/8/4Q3/8/8/8/8/6K1 b - - 1 1", say: t("e6의 퀸이 d7, e7, f7을 모두 막고, 양옆 칸은 흑의 룩이 차지하고 있어 킹이 움직일 수 없습니다.") },
     { kind: "choice", say: t("에폴렛 메이트에서 킹을 막는 것은?"), options: [t("킹 양옆에 있는 자기 기물"), t("상대의 두 룩"), t("체스판 가장자리")], answer: 0 },
   ]),
   L("m_anastasia", "s10", "Flag", () => t("아나스타샤 메이트"), () => t("나이트와 룩의 가장자리 공격"), () => [
@@ -671,7 +712,7 @@ LESSONS.push(
   L("m_h7", "s10", "Target", () => t("h7 메이트"), () => t("퀸과 비숍의 협력"), () => [
     { kind: "read", fen: "5rk1/5pp1/8/7Q/8/3B4/8/6K1 w - - 0 1", marks: ["h7"], say: t("d3 비숍이 대각선으로 h7을 지키고 있습니다. 흑의 h폰이 사라져 h7이 비어 있습니다.") },
     { kind: "move", fen: "5rk1/5pp1/8/7Q/8/3B4/8/6K1 w - - 0 1", say: t("퀸으로 h7에서 체크메이트하세요."), line: [{ goal: { mate: true } }], hint: "h5h7" },
-    { kind: "read", fen: "5rk1/5ppQ/8/8/8/3B4/8/6K1 b - - 1 1", say: t("퀸은 비숍이 지켜 잡을 수 없고, f8은 흑의 룩이, f7·g7은 흑의 폰이 막습니다.") },
+    { kind: "read", fen: "5rk1/5ppQ/8/8/8/3B4/8/6K1 b - - 1 1", say: t("퀸은 비숍이 지켜 잡을 수 없고, f8은 흑의 룩이, f7, g7은 흑의 폰이 막습니다.") },
     { kind: "choice", say: t("이 패턴을 막으려면 흑은 무엇을 지켜야 할까요?"), options: [t("h7 칸"), t("a7 칸"), t("e5 칸")], answer: 0 },
   ]),
   L("m_corridor", "s10", "ArrowRightLeft", () => t("복도 메이트"), () => t("한 줄에 갇힌 킹"), () => [
@@ -705,7 +746,8 @@ for (const [id, fn] of Object.entries(MORE_EXTRA)) { const prev = EXTRA[id]; EXT
 /** (v0.7.8) 레슨 끝의 복습 — 그 레슨의 수 두기 스텝을 코치 설명 없이 한 번 더 둔다(오프닝 레슨은 자체 복습이 있어 제외). */
 // (v0.7.9, 사용자 요청) 복습은 같은 포지션을 되풀이하지 않는다 — 레슨 문제의 대칭 변형(좌우 반전·색 바꿈, lessons/variants.js)으로 낸다.
 //  문제마다 변형 하나씩, 모자라면 다른 변형을 더해 복습 문제가 최소 REVIEW_MIN개가 되게 한다(변형이 없는 문제는 원래 포지션 그대로).
-const REVIEW_MIN = 3;
+// (v0.8.1, 사용자 요청 "레슨 분량을 훨씬 더") 복습은 최소 6문제, 본문 문제 수의 2배까지 — 변형 두 벌(0·1번째)을 쓰고, 세 번째 변형은 추가 학습 퍼즐 몫으로 남긴다.
+const REVIEW_MIN = 6, REVIEW_ROUNDS = 2;
 // 본문에서 같은 포지션·같은 목표의 문제가 다시 나오면 좌우 반전(색은 그대로)한 변형으로 바꾼다 — 안내 문장이 칸 이름을 말하면 그대로 둔다.
 const SQUARE_REF = /(^|[^A-Za-z])[a-h][1-8]/;
 function dedupeMoves(steps) {
@@ -728,8 +770,8 @@ function withReview(raw) {
   const moves = steps.filter((s) => s.kind === "move" && !s.review);
   if (!moves.length) return steps;
   const vars = moves.map((s) => variantsOf(s));
-  const target = Math.max(REVIEW_MIN, moves.length), picked = moves.map((s, i) => vars[i][0] || s);
-  for (let round = 1; round < 3; round++) moves.forEach((s, i) => { if (picked.length < target && vars[i][round]) picked.push(vars[i][round]); });
+  const target = Math.max(REVIEW_MIN, moves.length * 2), picked = moves.map((s, i) => vars[i][0] || s);
+  for (let round = 1; round < REVIEW_ROUNDS; round++) moves.forEach((s, i) => { if (picked.length < target && vars[i][round]) picked.push(vars[i][round]); });
   const rev = picked.map((s, i) => ({ ...s, review: true, say: i === 0 ? t("이번에는 설명 없이 이 레슨의 문제를 다시 풀어 보세요.") : t("설명 없이 다음 문제를 푸세요."),
     line: s.line.map((g) => ({ ...g, say: g.say ? t("설명 없이 다음 수를 두세요.") : undefined })) }));
   return [...steps, ...rev];
@@ -751,10 +793,19 @@ export function allLessons() {
   // (v0.7.9) 대화 층(curriculumTalk.js): 질문 앞 설명(TEACH)을 본문에 끼우고, 맨 앞에 지난 레슨 요약·연결·복습 문제(recap)를 붙인다.
   //  body(): 대화 층 전 본문(+복습) — 다음 레슨이 복습 문제를 고를 때 쓴다. steps(): 화면이 쓰는 전체. 둘 다 처음 부를 때 한 번 만든다.
   const memo = (f) => { let v = null; return () => v || (v = f()); };
+  const bases = [];
   _cache = seq.map(({ l, stage }, i) => {
     const more = [...(EXTRA[l.id] ? EXTRA[l.id]() : [])], pr = PRACTICE[l.id];
     const base = () => [...l.steps(), ...more, ...(pr ? pr() : [])];
-    const body = memo(() => withTeach(l.id, l.motif ? base() : isNew.has(l.id) ? dedupeMoves(base()) : withReview(base())));
+    bases.push({ l, stage, base });
+    // (v0.8.1, 사용자 요청 "레슨 분량을 훨씬 더") 끝에 같은 단계 앞 레슨 세 개의 문제를 섞어 다시 푼다(섞어 풀기 — 배운 것을 잊지 않게).
+    const earlier = bases.slice(0, -1).filter((b) => b.stage === stage && !b.l.motif).slice(-3);
+    const mixed = () => l.motif ? [] : earlier.flatMap((b) => {
+      const mv = b.base().find((x) => x.kind === "move" && !x.review && x.line && x.line.length);
+      if (!mv) return [];
+      return [{ ...mv, review: true, mixed: b.l.id, say: t("앞에서 배운 「{0}」 문제입니다. 설명 없이 풀어 보세요.", b.l.title()), line: mv.line.map((g) => ({ ...g, say: g.say ? t("설명 없이 다음 수를 두세요.") : undefined })) }];
+    });
+    const body = memo(() => withTeach(l.id, l.motif ? base() : [...(isNew.has(l.id) ? withReview(base().filter((x) => !x.review)) : withReview(base())), ...mixed()]));
     return { id: l.id, stage, icon: l.icon, motif: l.motif || null, line: l.line || null, side: l.side || null, index: i, title: l.title, sub: l.sub, body };
   });
   _cache.forEach((L, i) => {
@@ -763,6 +814,53 @@ export function allLessons() {
   });
   return _cache;
 }
+// (v0.8.1, 사용자 요청) 오프닝 레파토리 서브 트리 — 주요 오프닝 레슨마다 하위 오프닝(갈래) 레슨. 데이터: openingSubs.js.
+//  주요 레슨 순서(allLessons)에는 넣지 않는다 → 다음 레슨·잠금·요약·코인 보상에 영향이 없다(끝내지 않아도 다음 레슨으로 넘어간다).
+//  부모 레슨을 끝내면 열리고(lessonStatus), 완료 기록은 같은 done 맵에 "부모__갈래" id로 남는다.
+function subLesson([parentId, key, name, line, plan], k) {
+  const P = LESSONS.find((l) => l.id === parentId);
+  if (!P) throw new Error("openingSubs: unknown parent lesson " + parentId);
+  const id = parentId + "__" + key, side = P.side, sans = line.split(" "), main = P.line.split(" ");
+  let dev = 0; while (dev < main.length && sans[dev] === main[dev]) dev++;
+  const mine = (ply) => (ply % 2 === 0) === (side === "w");
+  const startPly = mine(dev) ? dev : dev + 1;   // 상대의 갈림 수는 판에 두고 시작한다
+  const parentName = () => (openingFamily(P.motif) || {}).name || P.motif;
+  const steps = () => {
+    const idea = (j) => openingIdeaAt(sans.slice(0, j + 1)) || genericIdea(sans.slice(0, j), sans[j]);
+    const ext = dev >= main.length;
+    const devSay = ext ? {} : { [dev]: t("여기서 주요 수순과 갈라집니다.") };
+    const goals = lineGoals(sans, startPly, idea, devSay);
+    const review = goals.map((g, j) => ({ goal: g.goal, hint: g.hint, reply: g.reply, say: j === 0 ? t("이번에는 코치 설명 없이 이 변화를 다시 두어 보세요.") : t("설명 없이 다음 수를 두세요.") }));
+    const startFen = fenAfter(sans.slice(0, startPly)), endFen = fenAfter(sans);
+    const intro = ext ? t("{0}의 주요 수순을 더 깊이 이어 갑니다.", parentName())
+      : t("{0}의 주요 수순에서 갈라지는 변화입니다.", parentName()) + " " + t("갈림 수: {0} (주요 수순: {1})", numSan(dev, sans[dev]), numSan(dev, main[dev]));
+    const out = [
+      { kind: "read", fen: fenAfter(sans.slice(0, Math.min(dev, sans.length - 1))), say: intro },
+      { kind: "read", fen: startFen, say: t("이 변화의 수순: {0}", numberedLine(sans)) },
+      { kind: "move", fen: startFen, say: goals[0].say, line: goals, hint: goals[0].hint },
+      { kind: "read", fen: endFen, say: plan() },
+    ];
+    if (!ext) {
+      const before = sans.slice(0, dev), others = otherMoves(before, sans[dev], 1).filter((m) => m !== main[dev]);
+      const opts = [numSan(dev, main[dev]), ...others.map((m) => numSan(dev, m))], a = k % (opts.length + 1);
+      opts.splice(a, 0, numSan(dev, sans[dev]));
+      out.push({ kind: "choice", fen: fenAfter(before), say: t("이 변화로 들어가는 갈림 수는?"), options: opts, answer: a });
+    }
+    out.push(
+      { kind: "move", fen: startFen, say: review[0].say, line: review, hint: review[0].hint },
+      moveChoice(sans.slice(0, -1), sans[sans.length - 1], k + 1, t("이 변화의 마지막 수는 무엇이었을까요?")),
+    );
+    return out;
+  };
+  return { id, branchOf: parentId, stage: REPERTOIRE_STAGE, icon: "BookOpen", motif: P.motif, line, side, title: name, sub: parentName, steps, body: steps };
+}
+let _subs = null;
+/** 모든 서브 레슨(부모 순서대로). */
+export function allSubLessons() {
+  if (!_subs) { const idx = new Map(allLessons().map((l) => [l.id, l.index])); _subs = OPENING_SUBS.map((r, k) => ({ ...subLesson(r, k), index: idx.get(r[0]) })); }
+  return _subs;
+}
+export const subLessonsOf = (parentId) => allSubLessons().filter((l) => l.branchOf === parentId);
 /** check-lessons용: ORDER/오프닝에 빠졌거나 두 번 들어간 레슨 id. */
 export function orderProblems() {
   const all = [...LESSONS, ...MORE_LESSONS, ...CALC_LESSONS].map((l) => l.id), seen = new Map();
@@ -770,5 +868,5 @@ export function orderProblems() {
   return { missing: all.filter((id) => !seen.has(id)), dup: [...seen].filter(([, n]) => n > 1).map(([id]) => id), unknown: [...seen.keys()].filter((id) => !all.includes(id)) };
 }
 export const stageOf = (id) => STAGES.find((s) => s.id === id) || STAGES[0];
-export const lessonById = (id) => allLessons().find((l) => l.id === id) || null;
+export const lessonById = (id) => allLessons().find((l) => l.id === id) || allSubLessons().find((l) => l.id === id) || null;
 export const lessonsOfStage = (sid) => allLessons().filter((l) => l.stage === sid);

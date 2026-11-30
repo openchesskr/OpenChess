@@ -20,7 +20,7 @@ import { strategicFact } from "../lib/mecStrategy.js";
 import { structureFactInGame } from "../lib/mecPawnStructure.js";
 import { structurePhrase } from "../lib/mecStructureText.js";
 import { openingMoveFact } from "../lib/mecOpenings.js";
-import { sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
+import { positionKey, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
 import { matePliesOf, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves } from "../lib/moveQuality.js";
 import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS, WIKI_API } from "../lib/lichessApi.js";
 import { bookPositionKey, isEcoBookPosition } from "../lib/ecoBook.js";
@@ -175,7 +175,7 @@ export function useRealtimeTable(table, filter, onEvent, enabled, fallbackMs) {
 export { SNAP };
 /* 편집 오버레이 — 주요분기·마스코트·집중분석 상세 */
 const OVERLAY = {
-  "": { mascot: t("백의 첫 수. e4는 개방적·공격적, d4는 전략적·폐쇄적") },
+  "": { mascot: t("백의 첫 수. e4는 개방적, 공격적, d4는 전략적, 폐쇄적") },
   "e4 e5 Nf3 Nc6 Bc4": {
     majorBranch: true,
     branchNote: t("이탈리안 게임의 갈림길. 흑 …Bc5(지우코 피아노, 조용한 전략전) 또는 …Nf6(투 나이츠, 날카로운 전술전). 채택률 비슷"),
@@ -741,7 +741,7 @@ const BRANCH = {
   "e4 e5 Nf3 Nc6 Bc4": t("이탈리안의 성격: 3...Bc5(지우코 피아노, 전략전) vs 3...Nf6(투 나이츠, 전술전)"),
   "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5": t("프라이드 리버: f7 위협에 4...d5만 사실상 유일한 정수"),
   "e4 e5 Nf3 Nc6 Bb5": t("루이 로페즈 핵심: 3...a6(모펀 메인) vs 3...Nf6(베를린 디펜스)"),
-  "e4 c5": t("안티-시칠리안: 2.Nf3(오픈 시칠리안) vs 2.Nc3 / c3 / Bc4(폐쇄·알라핀 등)"),
+  "e4 c5": t("안티-시칠리안: 2.Nf3(오픈 시칠리안) vs 2.Nc3 / c3 / Bc4(폐쇄, 알라핀 등)"),
   "e4 c5 Nf3": t("오픈 시칠리안: 2...d6(나이도르프/드래곤), Nc6(스벤니/클래식), e6(타이마노프/카안)"),
   "e4 e6 d4 d5": t("프렌치 구조: 3.Nc3, Nd2(타라쉬), e5(어드밴스), exd5(익스체인지)로 폰 구조가 갈림"),
   "e4 c6 d4 d5": t("카로칸 구조: 3.Nc3/Nd2(클래시컬), e5(어드밴스), exd5(익스체인지), f3(핀란드)"),
@@ -1216,6 +1216,8 @@ export function useSacConfirmTick() {
 // 비동기 채점용 — 정적 판정으로 매긴 등급이 희생 때문에 탁월이 됐을 때만 엔진 확인을 기다리고, 가짜 희생이면 희생 없이 다시 매긴다.
 // 엔진이 답하지 못하면(드묾) 정적 판정을 그대로 둔다. args는 gradeMoveKind 인자(isSac 제외), sac는 confirmSacrifice 인자.
 export async function gradeMoveKindConfirmed(args, sac) {
+  // (v0.8.1, 사용자 요청) 3회 동형 반복으로 비기는 수인지 — 호출부가 따로 넘기지 않았으면 지나온 수순으로 직접 판정한다(대국 실시간 채점·리뷰 자유 탐색·퍼즐 등)
+  if (args.repDraw === undefined) args = { ...args, repDraw: isRepetitionDraw(sac.prevSans || [], sac.san, sac.fenRoot) };
   const board = boardOfRoot(sac.fenRoot, sac.prevSans);
   const withSac = gradeMoveKind({ ...args, isSac: () => isSacrifice(board, sac.san, sac.color) });
   if (withSac !== "brilliant") return withSac;
@@ -1518,7 +1520,14 @@ export function poolWorker(pool, idx, engine) {
 // isBookMoveAt(이론 수 판정)만은 표준 시작 위치 전제 DB 자체가 임의 FEN에 대응되지 않아 fenRoot일
 // 때 건너뛴다.
 const REVIEW_ALTS_KINDS = ["inaccuracy", "mistake", "blunder", "miss"];   // (v0.7.4) moves[].alts를 저장하는 등급
-export async function analyzeGame(fullSans, engine, depth, onProgress, movetime = 250, onMove, fenRoot) {
+// (v0.8.1, 사용자 요청 "빠른 리뷰를 더 빠르게, 특히 모바일") opts.quick — 빠른 리뷰 전용 최적화(일반 리뷰는 예전 그대로):
+//  ① 이론 수 사이의 포지션(그 포지션으로 들어온 수와 거기서 둔 수가 모두 이론 수)은 채점에 엔진 평가가 필요 없어(둘 다 "이론"으로 매김)
+//     그래프·평가치용으로 짧게(QUICK_BOOK_MT_MULT)만 보고, 그만큼 전체 시간 예산에서도 뺀다(아낀 시간을 다른 포지션에 몰아주지 않는다).
+//  ② MultiPV 3 → 2: 1·2순위만으로 유일한 수·날카로움을 계산한다(3순위는 날카로움 보정의 표본 하나 — 빠른 리뷰에서는 생략). 같은 깊이에 더 빨리 닿는다.
+//  ③ 휴대폰 분석 풀은 enginePool.poolSizeFor가 빠른 리뷰(Lite)에서 메모리가 넉넉한 기기만 3개로 늘린다(getAnalysisPool은 프로필별 하나라 그대로 공유).
+const QUICK_BOOK_MT_MULT = 0.25, QUICK_MULTIPV = 2;
+export async function analyzeGame(fullSans, engine, depth, onProgress, movetime = 250, onMove, fenRoot, opts = null) {
+  const quick = !!(opts && opts.quick);
   // (20차) 분석 결과의 수 표기가 항상 체크(+)/체크메이트(#) 기호를 갖도록 수순을 보정해 둔다.
   fullSans = decorateLine(fullSans);
   const N = fullSans.length;
@@ -1541,6 +1550,8 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
   // 실제 합법수 개수를 미리 세어 두고 MultiPV 목표를 그 이상 요구하지 않으면, 소프트 스톱이 movetime
   // 안에 정상적으로 끝난다(탐색 깊이·movetime 자체는 전혀 건드리지 않으므로 정확도에 영향 없음).
   const legalCounts = new Array(N + 1);
+  // (v0.8.1, 사용자 요청) repAfter[i] — i번째 수로 3회 동형 반복 무승부가 됐는가(엔진은 FEN만 봐서 모른다). gradeMoveKind repDraw로 넘긴다.
+  const repAfter = new Array(N).fill(false);
   {
     // (20차 기능5) 매 반복마다 sansToFen(fullSans.slice(0,i))로 처음부터 다시 재생하면 O(n²)가 되어
     // 기보가 길어질수록 분석이 급격히 느려진다 — 보드를 한 번만 만들어 한 수씩 전진시키며 재사용한다.
@@ -1548,6 +1559,7 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
     // 않고, 이 한 번의 순회 안에서 함께 누적한다 — 매 수의 sanSrc 결과 하나로 rights 갱신과 그
     // 수가 진짜 더블 푸시였는지(다음 위치의 ep) 판정을 모두 얻으므로 추가 순회가 필요 없다.
     let board = fenRoot ? fenRoot.board : startBoard(), rights = fenRoot ? fenRoot.rights : { K: true, Q: true, k: true, q: true }, ep = fenRoot ? fenRoot.ep : null;
+    const posSeen = new Map([[positionKey(board, startColor), 1]]);
     for (let i = 0; i <= N; i++) {
       fens[i] = boardToFen(board, i, castleRightsStr(rights), ep ? sqName(ep[0], ep[1]) : "-", startColor);
       const color = plyIsWhite(i, startColor) ? "w" : "b";
@@ -1557,9 +1569,19 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
         rights = updateCastleRights(rights, info, color);
         ep = epTargetFromMoveInfo(info);
         board = applySan(board, fullSans[i], color);
+        const pk = positionKey(board, color === "w" ? "b" : "w"), pc = (posSeen.get(pk) || 0) + 1;
+        posSeen.set(pk, pc);
+        repAfter[i] = pc >= 3;
       }
     }
   }
+  // (v0.8.1) 빠른 리뷰: 이론 수 사이 포지션 표시(lightPos[i] — 포지션 i로 들어온 수와 i에서 둔 수가 모두 이론 수)
+  const lightPos = new Array(N + 1).fill(false);
+  if (quick && !fenRoot) {
+    const isBook = fullSans.map((san, i) => { try { return isBookMoveAt(fullSans.slice(0, i).join(" "), san); } catch { return false; } });
+    for (let i = 0; i < N; i++) lightPos[i] = isBook[i] && (i === 0 || isBook[i - 1]);
+  }
+  const lightCount = lightPos.filter(Boolean).length;
   // (버그 수정) 예전엔 풀의 첫 자리로 앱 전역에서 공유하는 메인 엔진(engine.evaluateMulti)을 "유휴
   // 상태이므로" 그대로 재사용했는데, 이 가정이 항상 맞지는 않았다 — 집중 분석의 실수 분석
   // (useFocusAnalysis)처럼 게임 리뷰 모달과 무관하게 같은 큐에 평가를 계속 넣는 경로가 있어, 이미
@@ -1577,8 +1599,12 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
   // 없이 정적 판정으로 남았다. 멈춘 엔진은 작업별 워치독이 정리한다.
   let flushWait = null;
   const sacTried = new Set();
+  // (v0.8.1, BUG-222) engine.sacTimeoutMs가 있으면(백그라운드 자동 리뷰) 그 시간 안에 답이 없을 때 확인을 포기한다 — 메인 엔진이 분석 탭 심화 탐색으로 바쁘면
+  //  채점 전체가 그 뒤에서 멈췄다. 리뷰 화면은 기존대로 끝까지 기다린다.
+  const sacTimeoutMs = engine && Number.isFinite(engine.sacTimeoutMs) ? engine.sacTimeoutMs : null;
   const sacEval = async (fen) => {
-    const lines = await (dedicated.length ? engine : workers[0]).evaluateMulti(fen, depth, 1, movetime * 4);
+    const run = (dedicated.length ? engine : workers[0]).evaluateMulti(fen, depth, 1, movetime * 4);
+    const lines = sacTimeoutMs ? await Promise.race([run, new Promise((r) => setTimeout(() => r(null), sacTimeoutMs))]) : await run;
     return lines && lines[0] ? lines[0] : null;
   };
   // (v0.3.0 성능) 예전엔 포지션 N+1개를 전부 평가(await Promise.all)한 "다음"에야 채점 루프를 한
@@ -1682,14 +1708,16 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
       loss, matched, bestCp, playedCp, secondCp: posEval[i].second == null ? null : posEval[i].second,
       isSac, priorSac: i >= 2 && moves[i - 2].kind === "brilliant",
       singleRecapture: singleRecaptureCheck(fullSans.slice(0, i), fullSans[i], color, fenRoot),
-      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i],
+      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i], repDraw: repAfter[i],
     });
     if (sacWait && kind === "brilliant") return sacWait;
+    // (v0.8.1) 3회 동형 반복으로 비겨 등급이 내려간 수는 정확도도 "무승부(0.00)가 된 수"로 계산한다(엔진의 둔 뒤 평가는 반복을 모른다)
+    const repDrawn = repAfter[i] && ["inaccuracy", "mistake"].includes(kind) && bestCp >= 100;
     // (v0.3.4 유지) best/only/brilliant/book로 분류된 수는 원 손실(엔진 depth 노이즈로 미세하게
     // 남을 수 있음)과 무관하게 정확도 계산에서 감점하지 않는다 — 예전 chess.com 근사 체계의 규칙을
     // 그대로 물려받는다(이 판정 자체는 "어떤 수가 감점 대상인지"이지, 손실→정확도 변환 공식과는 무관).
     const noPenalty = ["best", "only", "brilliant", "book"].includes(kind);
-    const winBefore = winPctFromCp(bestCp), winAfter = winPctFromCp(playedCp);
+    const winBefore = winPctFromCp(bestCp), winAfter = winPctFromCp(repDrawn ? 0 : playedCp);
     const lossWinPct = noPenalty ? 0 : Math.max(0, winBefore - winAfter) * NEW_ACC_PENALTY_MULT;
     // (v0.3.8 기능) 독립 정확도 체계의 "날카로움" — 이 수를 두기 전 포지션에서 엔진 상위 1·2·3위
     // 후보 수 평가(승률%)가 서로 얼마나 퍼져 있는지(표준편차). 후보가 2개 미만(사실상 강제수)이면
@@ -1771,26 +1799,29 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
   const REVIEW_BUDGET_FACTOR = 1.15, REVIEW_PER_POS_CAP_MULT = 2.5, REVIEW_PER_POS_FLOOR_MULT = 0.4;
   const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   const workersLen = Math.max(1, workers.length);
-  const wallBudgetMs = ((N + 1) / workersLen) * movetime * REVIEW_BUDGET_FACTOR;
+  // (v0.8.1) 빠른 리뷰는 이론 수 사이 포지션을 짧게 보므로 예산도 그만큼 줄인다(남는 시간을 다른 포지션에 넘기지 않아 전체가 빨리 끝난다)
+  const fullCount = (N + 1) - lightCount;
+  const wallBudgetMs = ((fullCount + lightCount * QUICK_BOOK_MT_MULT) / workersLen) * movetime * REVIEW_BUDGET_FACTOR;
   const startTs = now();
   const nextMovetime = (doneSoFar) => {
     const remainingBudget = Math.max(0, wallBudgetMs - (now() - startTs));
-    const remainingPositions = Math.max(1, (N + 1) - doneSoFar);
+    const remainingPositions = Math.max(1, (N + 1) - lightCount - doneSoFar);
     const fairShare = (remainingBudget * workersLen) / remainingPositions;
     return Math.round(Math.min(movetime * REVIEW_PER_POS_CAP_MULT, Math.max(movetime * REVIEW_PER_POS_FLOOR_MULT, fairShare)));
   };
-  let nextIdx = 0, doneCount = 0;
+  let nextIdx = 0, doneCount = 0, doneFull = 0;
   async function runWorker(w) {
     for (;;) {
       const i = nextIdx++; if (i > N) return;
-      const mt = nextMovetime(doneCount);
+      const light = lightPos[i];
+      const mt = light ? Math.max(60, Math.round(movetime * QUICK_BOOK_MT_MULT)) : nextMovetime(doneFull);
       // (v0.3.8 기능) 독립 정확도 체계의 "날카로움 보정"이 후보 1·2·3위 평가를 다 필요로 해 MultiPV를
       // 2→3으로 늘렸다 — 그만큼 포지션마다 엔진 호출이 조금 더 걸린다(리뷰 정확도가 최우선이므로
       // 감수한다, 위 REVIEW_BUDGET_FACTOR가 알아서 나머지 시간 배분을 흡수한다). 다만 실제 합법수가
       // 3개 미만인 포지션엔 그 이상을 요구하지 않는다(위 legalCounts 주석 참고) — 안 그러면 소프트
       // 스톱이 절대 나올 수 없는 3순위 줄을 기다리다 하드 워치독까지 가서 포지션 하나가 몇 초씩
       // gradeIdx를 막는다.
-      const multipvTarget = Math.max(1, Math.min(3, legalCounts[i]));
+      const multipvTarget = Math.max(1, Math.min(quick ? QUICK_MULTIPV : 3, legalCounts[i]));
       // (v0.3.8 버그 수정) 사용자 보고 — 리뷰 진입 애니메이션의 그래프가 "멈춰 있다가 갑자기
       // 한꺼번에 그려지는" 문제를 Playwright로 실제 재현해 보니, 극히 드물게(약 40포지션에 1~2개
       // 꼴) 워커가 이 포지션 하나에서 멈춰(엔진 자체 문제로 추정 — 합법수 부족 때문은 아님, 위에서
@@ -1820,7 +1851,7 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
       posEval[i] = { cp: cpOfLine(p0), mate: p0 && p0.mate != null ? p0.mate : null, best: p0 && p0.uci, second: p1 ? cpOfLine(p1) : null, third: p2 ? cpOfLine(p2) : null, ok: !!p0,
         // (v0.7.4) 상위 후보 수(UCI)와 평가 — 나쁜 등급의 수에서 "대신 둘 수 있는 수"를 보여 주려고 이 수 채점 때 SAN·승률로 바꿔 함께 저장한다(moves[].alts).
         cands: [p0, p1, p2].filter((l) => l && l.uci).map((l) => ({ uci: l.uci, cp: cpOfLine(l) })) };
-      doneCount++;
+      doneCount++; if (!light) doneFull++;
       onProgress && onProgress(doneCount / (N + 1));
       tryFlush();
     }
@@ -1944,6 +1975,7 @@ export function assignTiers(moves, ply, board, keyStr, sans, kwPool, kwOpts) {
       // 엔진 확인된 희생만(v0.5.9 BUG-038) — 확인 전엔 탁월로 치지 않고, 끝나면 호출부가 useSacConfirmTick으로 다시 그린다.
       isSac: () => !!(board && sans) && sacCheckSync(null, sans, m.san, color, board)(), priorSac: !!sans && ownPriorMoveWasSacrifice(sans, color),
       singleRecapture: () => { if (!sans) return false; const rc = recaptureFact(sans, m.san, color); return !!(rc && rc.onlyCandidate); }, san: m.san,
+      repDraw: !!sans && isRepetitionDraw(sans, m.san, null),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
     });
     return { ...m, kind: sans ? stickyBrilliant(null, sans, m.san, kind) : kind, book: false };   // (v0.7.8 BUG-177) depth가 바뀌어도 탁월 유지
   }
@@ -4494,7 +4526,15 @@ function summaryOfResult(result) {
   return { wa: num(result.whiteAcc), ba: num(result.blackAcc), w, b };
 }
 function readSummaries() { try { return JSON.parse(window.localStorage.getItem(SUMMARY_KEY)) || {}; } catch { return {}; } }
-export function recordReviewSummary(storageKey, result) {
+// (v0.8.1, 사용자 요청) 요약이 새로 기록되면(자동 리뷰가 한 판 끝남 등) 최근 대국 박스가 탁월·유일 개수를 바로 다시 읽도록 알린다.
+const summaryListeners = new Set();
+let summaryVersion = 0;
+export function useReviewSummaryVersion() {
+  const [v, setV] = useState(summaryVersion);
+  useEffect(() => { const f = () => setV(summaryVersion); summaryListeners.add(f); f(); return () => { summaryListeners.delete(f); }; }, []);
+  return v;
+}
+export function recordReviewSummary(storageKey, result, silent = false) {
   try {
     if (!storageKey || typeof window === "undefined") return;
     const sm = summaryOfResult(result); if (!sm) return;
@@ -4503,6 +4543,8 @@ export function recordReviewSummary(storageKey, result) {
     if (keys.length > SUMMARY_MAX) for (const k of keys.slice(0, keys.length - SUMMARY_MAX)) delete all[k]; // 오래된 것부터(삽입 순서)
     window.localStorage.setItem(SUMMARY_KEY, JSON.stringify(all));
   } catch { }
+  if (silent) return;   // 렌더 중 읽기(cachedReviewSummary)가 빈 요약을 채울 때는 알리지 않는다(렌더 중 다른 컴포넌트 갱신 방지)
+  summaryVersion++; summaryListeners.forEach((f) => { try { f(); } catch { } });
 }
 export function cachedReviewSummary(game) {
   try {
@@ -4515,7 +4557,7 @@ export function cachedReviewSummary(game) {
       const p = JSON.parse(raw);
       if (p && p.v === REVIEW_RESULT_CACHE_VERSION && p.result && Array.isArray(p.result.moves)) {
         const sm = summaryOfResult(fixForcedOnlyMoves(p.result));
-        if (sm) { if (!readSummaries()[rk]) recordReviewSummary(rk, p.result); return pick(sm); }
+        if (sm) { if (!readSummaries()[rk]) recordReviewSummary(rk, p.result, true); return pick(sm); }
       }
     }
     const saved = readSummaries()[rk];
@@ -5696,7 +5738,15 @@ export function openingNameOf(moves) {
 //  · 칭호 id는 "계열:단계번호"(예 "solve:3"). 계열은 오프닝 숙련·활동·대국/레이팅·희귀 네 갈래.
 //  · 배너는 이미지 파일 없이 코드(SVG·CSS)로 그린다: 에보니 바탕 + 금색 기하 장식 + 이탤릭 세리프. 단계(1~5)가 오를수록 금이 밝아지고, 계열마다 아이콘이 다르다.
 export { TITLE_OPENINGS, OPENING_FAMILIES, openingSide, TITLE_SERIES, TITLE_CATEGORIES, titleId, titleDef, seriesOf, validTitleId, sanitizeTitleSet, ALL_TITLE_IDS, titleLabel, achievableTitles, computeTitleMetrics, ccTitleStats, seriesProgress, featuredTitlesFor, sortTitlesByRank, titleRank, FEATURED_TITLE_COUNT } from "../lib/titles.js";
-const TITLE_ICONS = { Puzzle, Flame, BookOpen, Heart, Users, Coins, Trophy, Target, Swords, TrendingUp, Zap, Crown, Rocket, Hourglass, Sun, Moon, Sword, Handshake, MoonStar, Compass, Library, Medal, Gem, Star, Timer, Clock, ChevronsUp };
+// (v0.8.1, 사용자 요청) 코치 봇 히든 칭호의 아이콘 — 그 봇의 마스코트 그림(사용자 제공 이미지라 파셋 규칙 예외). 다른 아이콘과 같은 속성(size·style)으로 쓴다.
+const mascotTitleIcon = (key) => function MascotTitleIcon({ size = 16, style }) {
+  const S = Math.round(size * 1.7);
+  return <span style={{ display: "inline-flex", width: S, height: S, borderRadius: "50%", overflow: "hidden", flexShrink: 0, background: "radial-gradient(circle at 40% 35%, #FFF6E2, #E9D4AE)", boxShadow: "0 0 0 1.5px rgba(20,11,5,.35)", ...style }}>
+    <img src={MASCOT_ART[key]} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 12%", transform: "scale(1.25)", transformOrigin: "50% 20%" }} />
+  </span>;
+};
+const Kokoa = mascotTitleIcon("kokoa_celebrate"), Milku = mascotTitleIcon("milku_great");
+const TITLE_ICONS = { Kokoa, Milku, Puzzle, Flame, BookOpen, Heart, Users, Coins, Trophy, Target, Swords, TrendingUp, Zap, Crown, Rocket, Hourglass, Sun, Moon, Sword, Handshake, MoonStar, Compass, Library, Medal, Gem, Star, Timer, Clock, ChevronsUp };
 // 조건 문구 — 지표마다 한 줄. 오프닝은 퍼즐 해결과 chess.com 플레이를 함께 요구하므로 따로 처리한다.
 function titleCondText(def) {
   const s = def.series, n = fmtFull(def.min);
@@ -5706,7 +5756,7 @@ function titleCondText(def) {
     case "solved": return pre + t("퍼즐 {0}개 해결", n);
     case "dailyBest": return pre + t("일일 퍼즐 {0}일 연속 해결", n);
     case "unlocked": return pre + t("오프닝 도감 {0}개 해금", n);
-    case "community": return pre + t("퍼즐 좋아요·리포스트 {0}회", n);
+    case "community": return pre + t("퍼즐 좋아요, 리포스트 {0}회", n);
     case "friends": return pre + t("친구 {0}명", n);
     case "coins": return pre + t("OC 코인 {0}개 보유", n);
     case "tierIndex": return t("{0} 티어 달성", TIERS[def.min] ? TIERS[def.min].label : "");
@@ -5723,6 +5773,8 @@ function titleCondText(def) {
     case "ccGiantWins": return pre + t("레이팅 100 이상 높은 상대에게 {0}회 승리", n);
     case "ccDraws": return pre + t("무승부 {0}회", n);
     case "ccNight": return pre + t("새벽(0~5시) 대국 {0}판", n);
+    case "botKokoaWins": return pre + t("KOKOA 봇에게 승리");
+    case "botMilkuWins": return pre + t("MILKU 봇에게 승리");
     case "ccOpenings": return pre + t("서로 다른 오프닝 {0}가지 플레이", n);
     case "ccTopOpening": return pre + t("한 오프닝으로 {0}판 플레이", n);
     case "ccBlitzWins": return pre + t("chess.com 블리츠 승리 {0}회", n);
@@ -5907,6 +5959,10 @@ const titleTextMap = () => _titleTextMap || (_titleTextMap = {
   "무패": t("무패"),
   "정점": t("정점"),
   "정상": t("정상"),
+  "깊은 숲의 안내인": t("깊은 숲의 안내인"),
+  "2+2=5": "2+2=5",   // 숫자·기호뿐이라 모든 언어에서 그대로
+  "체스의 정점": t("체스의 정점"),
+  "+120": "+120",
 });
 // 히든 칭호 계열은 하나도 못 얻었으면 이름을 "???"로 가린다(earnedCount = 그 계열에서 얻은 칭호 수).
 export function seriesDisplayLabel(series, earnedCount) { return series.cat === "rare" && !earnedCount ? "???" : seriesLabelText(series); }
@@ -5919,11 +5975,11 @@ export function titleNameText(def) {
   return [t("초급"), t("중급"), t("상급"), t("마스터"), t("그랜드마스터")][def.tier - 1];
 }
 // 업적 4분류 이름 — key: opening | activity | game | rare
-const TITLE_CATEGORY_SRC = { opening: "오프닝 숙련", activity: "활동", game: "대국·레이팅", rare: "히든 칭호" };
+const TITLE_CATEGORY_SRC = { opening: "오프닝 숙련", activity: "활동", game: "대국, 레이팅", rare: "히든 칭호" };
 export const titleCategoryText = (key) => {
   const src = TITLE_CATEGORY_SRC[key] || key;
   if (lang === "ko") return KO_TITLE_CATEGORY[src] || src;
-  return { opening: t("오프닝 숙련"), activity: t("활동"), game: t("대국·레이팅"), rare: t("히든 칭호") }[key] || src;
+  return { opening: t("오프닝 숙련"), activity: t("활동"), game: t("대국, 레이팅"), rare: t("히든 칭호") }[key] || src;
 };
 // 단계별 윤곽 모양: 1단계는 네 모서리를 살짝 깎은 판, 2단계는 두 모서리, 3~5단계는 네 모서리를 크게 깎은 모양. 4·5단계는 같은 모양에 바깥 장식(모서리 쇠장식·옆 끝 마름모·왕관)을 더한다.
 const TITLE_BORDER_W = [1, 1.5, 2, 2.5, 3];
@@ -6204,7 +6260,7 @@ export function ShareLinkBlock({ url, title, text }) {
       {canNativeShare ? (
         <>
           <button onClick={doShare} className="press" style={{ ...SHARE_BTN_PRIMARY, width: "100%" }}><Share2 size={14} />{status === "shared" ? t("공유됨") : t("공유하기")}</button>
-          <div style={{ fontSize: 10.5, color: T.inkSoft, textAlign: "center", marginTop: 6 }}>{t("카카오톡·인스타그램 등 설치된 앱으로 전송")}</div>
+          <div style={{ fontSize: 10.5, color: T.inkSoft, textAlign: "center", marginTop: 6 }}>{t("카카오톡, 인스타그램 등 설치된 앱으로 전송")}</div>
         </>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
@@ -6741,7 +6797,7 @@ export function postTypeInfo(kind) { return kind === "game" ? GAME_POST_TYPE : L
 // 대국 게시물 제목 — "백 이름 vs 흑 이름 · 결과"(이름이 비면 백·흑).
 export function gamePostTitle(entry) {
   const m = (entry && entry.meta) || {};
-  return (m.white || t("백")) + " vs " + (m.black || t("흑")) + (m.result && m.result !== "*" ? " · " + m.result : "");
+  return (m.white || t("백")) + " vs " + (m.black || t("흑")) + (m.result && m.result !== "*" ? ", " + m.result : "");
 }
 // 유산 블록 공통 스타일 — 채워진 칸(LegacyStoneTile)과 빈 칸(LegacyEmptySlot)이 완전히 같은 크기·
 // 재질(어보니+브래스)을 쓰도록 버튼 자체의 스타일을 하나로 공유한다(사용자 요청: 추가 전후로 블록

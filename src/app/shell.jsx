@@ -1129,7 +1129,7 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
       style={{ x: dragX, opacity: dragFade, touchAction: "pan-y", position: "relative", overflow: "hidden", cursor: onOpen ? "pointer" : undefined, background: "linear-gradient(160deg,#F3E6CC,#E2C89A)", color: T.ink, padding: "9px 12px 12px", borderRadius: 12, border: "2px solid " + T.book, boxShadow: "inset 0 0 0 1px rgba(138,90,43,.35), 0 12px 30px -8px rgba(0,0,0,.6)" }}>
       <div className="flex items-center gap-2" style={{ marginBottom: 6 }}>
         <span style={{ fontSize: 10.5, fontWeight: 800, color: T.book }}>{t("최근 대국")}</span>
-        {game.timeClass && <span style={{ fontSize: 10, fontWeight: 700, color: T.inkSoft }}>· {TIME_CLASS_LABEL[game.timeClass] || game.timeClass}</span>}
+        {game.timeClass && <span style={{ fontSize: 10, fontWeight: 700, color: T.inkSoft }}>, {TIME_CLASS_LABEL[game.timeClass] || game.timeClass}</span>}
         <span style={{ flex: 1 }} />
         {more > 0 && <span style={{ fontSize: 9.5, fontWeight: 800, color: "#FFF6DE", background: T.book, borderRadius: 999, padding: "1px 7px" }}>{tx("다음 {0}판", more)}</span>}
         <button onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label={t("닫기")} className="press" style={{ width: 20, height: 20, padding: 0, border: "none", background: "transparent", color: T.inkSoft, cursor: "pointer", fontSize: 15, lineHeight: 1 }}>×</button>
@@ -1904,7 +1904,7 @@ export function UsernameSetupModal({ account, onDone, onCancel }) {
           <div style={{ fontSize: 17, fontWeight: 800, color: T.ink }}>{t("아이디 설정")}</div>
           <button onClick={onCancel} className="press" style={{ width: 28, height: 28, borderRadius: 8, border: "none", background: "#0002", color: T.ink, cursor: "pointer" }}>✕</button>
         </div>
-        <p style={{ fontSize: 12.5, color: T.inkSoft, lineHeight: 1.5, marginBottom: 12 }}>{t("Google 계정으로 첫 로그인. 친구 검색·프로필에 표시될 아이디 설정")}</p>
+        <p style={{ fontSize: 12.5, color: T.inkSoft, lineHeight: 1.5, marginBottom: 12 }}>{t("Google 계정으로 첫 로그인. 친구 검색, 프로필에 표시될 아이디 설정")}</p>
         <input value={id} onChange={(e) => setId(e.target.value)} placeholder={t("아이디 (영문+숫자 3~20자)")} autoComplete="username" onKeyDown={(e) => e.key === "Enter" && submit()} style={inputStyle} />
         <input value={ccId} onChange={(e) => setCcId(e.target.value)} placeholder={t("chess.com 아이디 (선택)")} onKeyDown={(e) => e.key === "Enter" && submit()} style={inputStyle} />
         <p style={{ fontSize: 10.5, color: T.inkSoft, margin: "-2px 0 8px" }}>{t("chess.com 아이디는 생략 가능, 나중에 설정 탭에서 변경")}</p>
@@ -2043,7 +2043,7 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
             {mode === "signup" && <input type={showPw ? "text" : "password"} value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder={t("비밀번호 확인")} autoComplete="new-password" onKeyDown={(e) => e.key === "Enter" && submit()} style={inputStyle} />}
             {err && <div style={{ fontSize: 12, color: hintProvider ? T.ink : T.blunder, marginBottom: 8, lineHeight: 1.5, fontWeight: hintProvider ? 700 : 400 }}>{err}</div>}
             <button onClick={submit} disabled={busy} className="press" style={{ width: "100%", padding: "11px 0", borderRadius: 10, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer", marginBottom: 10 }}>{busy ? t("처리 중…") : (mode === "login" ? t("로그인") : t("가입하고 시작"))}</button>
-            {mode === "signup" && <p style={{ fontSize: 11, color: T.inkSoft, lineHeight: 1.6, margin: "0 0 10px", textAlign: "center" }}>{tx("가입 시 {0}·{1}에 동의로 간주", <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: "#5A3A22", fontWeight: 800 }}>{t("이용약관")}</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "#5A3A22", fontWeight: 800 }}>{t("개인정보처리방침")}</a>)}</p>}
+            {mode === "signup" && <p style={{ fontSize: 11, color: T.inkSoft, lineHeight: 1.6, margin: "0 0 10px", textAlign: "center" }}>{tx("가입 시 {0}, {1}에 동의로 간주", <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: "#5A3A22", fontWeight: 800 }}>{t("이용약관")}</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "#5A3A22", fontWeight: 800 }}>{t("개인정보처리방침")}</a>)}</p>}
             <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "2px 0 10px" }}><div style={{ flex: 1, height: 1, background: "#C9B58C" }} /><span style={{ fontSize: 11, color: T.inkSoft }}>{t("또는")}</span><div style={{ flex: 1, height: 1, background: "#C9B58C" }} /></div>
             {/* (v0.4.3 기능, 사용자 요청) Apple/Facebook 로그인 추가 — Google과 완전히 같은 방식(GoTrue
                 authorize 리다이렉트, provider 이름만 다름)이라 authOAuthStart(provider) 하나로 통일했다. */}
@@ -2055,7 +2055,7 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
               {mode === "login" ? t("계정이 없나요? ") : t("이미 계정이 있나요? ")}
               <button onClick={() => { setMode(mode === "login" ? "signup" : "login"); setErr(""); setHintProvider(null); setPw2(""); }} style={{ color: "#5A3A22", fontWeight: 800, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>{mode === "login" ? t("회원가입") : t("로그인")}</button>
             </div>
-            <p style={{ fontSize: 10.5, color: T.inkSoft, marginTop: 10, lineHeight: 1.4 }}>{t("이메일·비밀번호로 가입. 아이디는 친구 검색·프로필에 공개 표시, 진도(도감·해결한 퍼즐)는 계정에 저장")}</p>
+            <p style={{ fontSize: 10.5, color: T.inkSoft, marginTop: 10, lineHeight: 1.4 }}>{t("이메일, 비밀번호로 가입. 아이디는 친구 검색, 프로필에 공개 표시, 진도(도감, 해결한 퍼즐)는 계정에 저장")}</p>
           </>
         )}
       </motion.div>

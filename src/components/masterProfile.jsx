@@ -105,7 +105,7 @@ export default function MasterProfile({ name, profileKey, onOpenGame, onOpenGame
         )}
         {p.ev.length > 0 && (
           <Section title={t("자주 나온 대회")} aside={p.ev.length}>
-            {p.ev.map(([n, c, y0, y1]) => <TimeRow key={n} when={y0 ? y0 + (y1 !== y0 ? "–" + String(y1).slice(-2) : "") : "—"}>{n} <span style={{ color: T.inkSoft, fontSize: 11 }}>{t("{0}판", c)}</span></TimeRow>)}
+            {p.ev.map(([n, c, y0, y1]) => <TimeRow key={n} when={y0 ? y0 + (y1 !== y0 ? "–" + String(y1).slice(-2) : "") : "-"}>{n} <span style={{ color: T.inkSoft, fontSize: 11 }}>{t("{0}판", c)}</span></TimeRow>)}
           </Section>
         )}
       </>}
@@ -136,7 +136,7 @@ export default function MasterProfile({ name, profileKey, onOpenGame, onOpenGame
           })}
         </Section>
       )}
-      {p && <div style={{ ...small, marginTop: 10 }}>{t("래피드·블리츠·온라인 대국이 섞여 있음.")}</div>}
+      {p && <div style={{ ...small, marginTop: 10 }}>{t("래피드, 블리츠, 온라인 대국이 섞여 있음.")}</div>}
     </div>
   );
 }

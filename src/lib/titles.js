@@ -47,7 +47,7 @@ export const openingSide = (key) => (BLACK_SIDE.has(key) ? "b" : "w");
 export const TITLE_CATEGORIES = [
   { key: "opening", label: "오프닝 숙련" },
   { key: "activity", label: "활동" },
-  { key: "game", label: "대국·레이팅" },
+  { key: "game", label: "대국, 레이팅" },
   { key: "rare", label: "히든 칭호" },
 ];
 
@@ -93,13 +93,16 @@ export const TITLE_SERIES = [
   S("r_prodigy", "rare", "퍼즐 신동", "Star", "puzzleRating", [3000], ["인간을 넘어서"]),
   S("r_streak", "rare", "무패 가도", "Flame", "ccWinStreak", [30], ["무패"]),
   S("r_peak", "rare", "정점", "Crown", "ccBestRating", [2600], ["정상"]),
+  // (v0.8.1, 사용자 요청) 코치 봇을 이기면 얻는 히든 칭호 — 아이콘은 그 봇의 마스코트 그림(common.jsx TITLE_ICONS Kokoa·Milku)
+  S("r_kokoa", "rare", "깊은 숲의 안내인", "Kokoa", "botKokoaWins", [1], ["2+2=5"]),
+  S("r_milku", "rare", "체스의 정점", "Milku", "botMilkuWins", [1], ["+120"]),
   S("collect", "rare", "컬렉터", "Library", "titlesEarned", [15, 40, 90, 150, 220], ["컬렉터", "큐레이터", "감정가", "완성주의자", "명예의 전당"]),
 ];
 
 // 계열별 포인트 색(배너 바탕에 은은하게 섞임). 오프닝은 상징하는 국기·인물 색, 나머지는 계열 성격에 맞춘 색.
 const ACCENT = { italian: "#1E7A44", ruylopez: "#A8202A", scotch: "#1F5FA8", sicilian: "#C8761A", carokann: "#3A3A58", french: "#2A4F9A", vienna: "#B02A36", kingsgambit: "#8A2A3A", benoni: "#2A6A86", catalan: "#B8921A", grunfeld: "#2A7A52", london: "#B02A36", queensgambit: "#7A3E8A", evans: "#2E7A4A", english: "#2A3F7A", reti: "#2A5FA0", danish: "#B02A36", pirc: "#6A3A8A", alekhine: "#2A4A7A", scandinavian: "#2A5FA0", dutch: "#C0561F", slav: "#2A4F9A", kingsindian: "#C8761A", nimzo: "#2A6A86", queensindian: "#2A6A6A", philidor: "#4A4A6A", petrov: "#8A2A3A",
   solve: "#2E6B8A", daily: "#B8501F", dex: "#7A5A34", community: "#A33A5E", friends: "#3E7A4C", coins: "#A5821E", tier: "#5B3E8A", prating: "#2A7A7A", ccplayed: "#7A2E2E", ccwins: "#8A6B1F", ccrating: "#2E5E8A", ccstreak: "#C0561F", ccmate: "#6E1F40", ccquick: "#2A6E8A", ccmarathon: "#4A4A70", ccwhite: "#8A8672", ccblack: "#2A2A38", ccgiant: "#5E7A2E", ccdraw: "#4A6E6A", ccblitz: "#C0561F", ccrapid: "#2E6E8E", ccpromo: "#7A4A9A", r_streak: "#B8501F", r_peak: "#8A6B1F",
-  r_night: "#3A2E7A", r_explorer: "#2A6A5A", r_onetrick: "#7A2A2A", r_year: "#B8501F", r_perfect: "#2A7A8A", r_prodigy: "#6A2A7A", collect: "#5B3E8A" };
+  r_night: "#3A2E7A", r_explorer: "#2A6A5A", r_onetrick: "#7A2A2A", r_year: "#B8501F", r_perfect: "#2A7A8A", r_prodigy: "#6A2A7A", collect: "#5B3E8A", r_kokoa: "#3E6B2E", r_milku: "#5A6E8E" };
 export const seriesAccent = (key) => ACCENT[key] || "#7A5A34";
 export const TITLE_TIER_COUNT = 5;
 export const titleId = (seriesKey, tier) => seriesKey + ":" + tier;
@@ -149,6 +152,7 @@ export function ccTitleStats(games) {
 /** inp: { solved, puzzleRating, tierIndex, dailyBest, unlocked, community, friends, coins, cc(ccTitleStats 결과), openingSolved{key:n}, openingCc{key:n} } → 지표 객체. */
 export function computeTitleMetrics(inp) {
   const m = { solved: inp.solved || 0, puzzleRating: inp.puzzleRating || 0, tierIndex: inp.tierIndex || 0, dailyBest: inp.dailyBest || 0, unlocked: inp.unlocked || 0, community: inp.community || 0, friends: inp.friends || 0, coins: inp.coins || 0, ...(inp.cc || ccTitleStats(null)), titlesEarned: 0 };
+  m.botKokoaWins = (inp.botWins && inp.botWins.kokoa) || 0; m.botMilkuWins = (inp.botWins && inp.botWins.milku) || 0;   // (v0.8.1) 코치 봇 승리 수
   m.openingSolved = inp.openingSolved || {}; m.openingCc = inp.openingCc || {};
   return m;
 }

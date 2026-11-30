@@ -73,5 +73,6 @@
   "lib/lessons/curriculumMore.js",
   "app/themePuzzles.jsx",
   "lib/lessonPuzzles.js",
-  "components/communityBlock.jsx"
+  "components/communityBlock.jsx",
+  "lib/lessons/openingSubs.js"
 ]

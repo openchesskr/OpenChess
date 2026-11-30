@@ -58,8 +58,15 @@ ok(/onPlayEvent\(/.test(app) && /applyPlayEvent\(/.test(app) && /playQuest/.test
 ok(/playQuestStatus\(\)/.test(app) && /economyClaimPlayQuest\(key\)/.test(app) && /unclaimedKeys\(st\)/.test(app), "App: 서버 진행값을 받아 클리어한 퀘스트 보상을 요청하지 않음");
 // (v0.7.8, 사용자 요청) 플레이 탭 — 일반 대국과 미니게임 사이 데크메이트(출시 예정), 데스크톱 2×2 정렬, 장 단위 플레이 퀘스트 화면, 일일 퀘스트 보상 코인
 { const dq = rd("src/app/dailyQuest.jsx");
-  const i1 = play.indexOf("<PlayNormalButton "), i2 = play.indexOf("<DeckmateButton fill={gridMode} />"), i3 = play.indexOf("<PlaySpecialGames ");
+  const i1 = play.indexOf("<PlayNormalButton "), i2 = play.indexOf("<DeckmateButton fill={gridMode}"), i3 = play.indexOf("<PlaySpecialGames ");
   ok(i1 > 0 && i2 > i1 && i3 > i2, "데크메이트 블록이 일반 대국과 미니게임 사이에 없음");
+  // (v0.8.1, 사용자 요청) 휴대폰 넘김 페이지 — 데크메이트 세로 배치(tall)로 일일 퀘스트와, 플레이 퀘스트는 미니게임 블록과 아래 끝 맞춤(pagedH)
+  ok(/<DeckmateButton fill=\{gridMode\} tall=\{pagedPlay\} height=\{pagedPlay && pagedH\.deck \? pagedH\.deck : null\} \/>/.test(play) && /height: pagedH\.dq \|\| undefined/.test(play) && /height: pagedH\.pq \|\| undefined/.test(play), "휴대폰 플레이 탭: 데크메이트·일일 퀘스트·플레이 퀘스트 높이 맞춤(pagedH)이 없음");
+  // (v0.8.1, 사용자 요청) 영어는 금색 표지 = 게임 한 줄 설명, 흰 이름 = 영문 모드 이름(표지와 이름이 같은 말을 되풀이하지 않게)
+  { const mh = rd("src/components/modeHero.jsx");
+    ok(/if \(lang === "en" && MODE_TITLES_EN\[mode\]\) return \{ kicker: MODE_TAGLINES_EN\[mode\], title: MODE_TITLES_EN\[mode\] \};/.test(mh) && /\{head\.kicker\}/.test(mh) && /\{head\.title\}/.test(mh), "모드 소개 박스: 영어 머리글 규칙(modeHeading)이 없음");
+    ok((play.match(/modeHeading\(/g) || []).length >= 5, "플레이 탭 카드·매칭 화면이 영어 머리글 규칙(modeHeading)을 쓰지 않음"); }
+  ok(!/장의 퀘스트를 모두 클리어하면/.test(dq), "플레이 퀘스트 설명 문구가 다시 들어감(v0.8.1 사용자 요청으로 삭제)");
   ok(/t\("출시 예정"\)/.test(play) && /background: "linear-gradient\(90deg, rgba\(24,14,7,\.3\)[^"]*rgba\(24,14,7,\.58\)/.test(play), "데크메이트에 어두운 반투명 막(v0.8.0: 애니메이션 쪽은 옅게)·출시 예정 표시가 없음");
   ok(/gridTemplateAreas: '"hub dq" "mg pq"'/.test(play) && /alignItems: "stretch"/.test(play), "데스크톱 2×2 격자(일반 대국+데크메이트↔일일 퀘스트, 미니게임↔플레이 퀘스트)가 없음");
   ok(/position: "absolute", inset: 0 \}\}><PlayQuestCard [^>]*fill \/>/.test(play) && /<DailyQuestCard [^>]*fill \/>/.test(play), "플레이 퀘스트는 미니게임 블록 높이에, 일일 퀘스트는 1줄 높이에 맞춰야 함(fill)");
@@ -68,6 +75,6 @@ ok(/playQuestStatus\(\)/.test(app) && /economyClaimPlayQuest\(key\)/.test(app) &
   ok(!/<Gem /.test(dq) && /<CoinIcon size=\{44\} \/>/.test(dq), "일일 퀘스트 완료 보상 아이콘 자리에 큰 OC 나이트 코인"); }
 // (v0.7.8 BUG-181) 분석 탭 수 블록의 퀘스트 배지 → 플레이 탭: 하단 탭과 같은 switchTab으로(주소 /play·urlTabRef까지). setTab만 부르면 플레이 탭에 한 번 다녀온 뒤엔 주소가 안 바뀌어 탭 상태가 어긋난다.
 { const qb = (app.match(/const onQuestBadgeClick = useCallback\([\s\S]*?\}, \[\]\);/) || [""])[0];
-  ok(/switchTabRef\.current\("store"\)/.test(qb) && /switchTabRef\.current = switchTab;/.test(app), "퀘스트 배지가 switchTab(주소·탭 동기화)으로 플레이 탭에 가지 않음"); }
+  ok(/switchTabRef\.current\("store", "\/play"\)/.test(qb) && /switchTabRef\.current = switchTab;/.test(app), "퀘스트 배지가 switchTab(주소·탭 동기화)으로 플레이 탭에 가지 않음"); }
 if (fails.length) { console.error("✗ play-quest check 실패:\n" + fails.map((x) => "  " + x).join("\n")); process.exit(1); }
 console.log("✓ play-quest check: 이벤트 집계·초기화 없음·서버 진행값·보상표 일치·연결 통과");

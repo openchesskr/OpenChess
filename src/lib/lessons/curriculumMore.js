@@ -118,13 +118,13 @@ export const MORE_LESSONS = [
     { kind: "choice", say: t("기물이 공격받을 때의 대응이 아닌 것은?"), options: [t("피한다"), t("지킨다"), t("못 본 척 다른 곳에 둔다")], answer: 2 },
     { kind: "read", fen: "4k3/8/8/1r2N3/3P4/8/8/4K3 b - - 0 1", say: t("폰이 지키는 나이트를 룩으로 잡으면 손해입니다. 수비를 먼저 해 두면 공격도 안심하고 준비할 수 있습니다.") },
   ]),
-  L("g_candidate", "s_good", "ListChecks", () => t("후보 수 찾기"), () => t("체크·잡기·위협"), () => [
+  L("g_candidate", "s_good", "ListChecks", () => t("후보 수 찾기"), () => t("체크, 잡기, 위협"), () => [
     { kind: "read", fen: START, say: t("좋은 수를 고르려면 먼저 후보 수를 여러 개 떠올립니다. 강한 선수들은 체크, 잡기, 위협 순서로 살펴봅니다.") },
     { kind: "move", fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", say: t("체크부터 살펴보세요. 이 포지션에서는 체크 하나로 게임이 끝납니다."), line: [{ goal: { mate: true } }], hint: "d1d8" },
     mv("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1", t("다음은 잡기입니다. 지켜지지 않은 흑 퀸을 잡으세요."), "d1d5"),
     mv("4k3/8/8/8/2r5/8/8/3NK3 w - - 0 1", t("체크도 잡기도 없다면 위협하는 수를 찾습니다. 나이트를 옮겨 흑 룩을 공격하세요."), ["d1e3", "d1b2"]),
     { kind: "choice", say: t("후보 수를 살필 때 가장 먼저 볼 것은?"), options: [t("체크"), t("폰 전진"), t("킹 이동")], answer: 0 },
-    { kind: "read", say: t("상대의 후보 수도 똑같이 살펴야 합니다. 수를 두기 전에 상대가 체크·잡기·위협할 수 있는지 확인하세요.") },
+    { kind: "read", say: t("상대의 후보 수도 똑같이 살펴야 합니다. 수를 두기 전에 상대가 체크, 잡기, 위협할 수 있는지 확인하세요.") },
     { kind: "move", fen: "r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1", say: t("체크이면서 다른 기물까지 노리는 수가 가장 좋은 후보입니다. 나이트로 체크를 걸며 룩도 노리세요."),
       line: [{ goal: { uci: ["b5c7"] }, reply: "e8d7" }, { goal: { uci: ["c7a8"] }, say: t("킹이 비켰습니다. 룩을 잡으세요.") }], hint: "b5c7" },
     { kind: "choice", say: t("후보 수를 고르는 순서로 알맞은 것은?"), options: [t("체크 → 잡기 → 위협"), t("위협 → 폰 → 킹"), t("아무 수나 먼저")], answer: 0 },
@@ -192,13 +192,13 @@ export const MORE_LESSONS = [
     { kind: "choice", say: t("퀸을 너무 일찍 꺼내서 생기는 일이 아닌 것은?"), options: [t("상대 기물에 쫓겨 템포를 잃는다"), t("공격받아 잃을 위험이 있다"), t("다른 기물이 더 빨리 전개된다")], answer: 2 },
   ]),
   L("i_kingpawns", "s_inacc", "Lock", () => t("킹 앞 폰"), () => t("함부로 밀지 않기"), () => [
-    { kind: "read", fen: "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 w - - 0 6", marks: ["f2", "g2", "h2"], say: t("캐슬링한 킹 앞의 f·g·h 폰은 킹을 지키는 방패입니다.") },
+    { kind: "read", fen: "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 w - - 0 6", marks: ["f2", "g2", "h2"], say: t("캐슬링한 킹 앞의 f, g, h 폰은 킹을 지키는 방패입니다.") },
     { kind: "read", fen: "r1bq1rk1/pppp1pp1/2n2n1p/2b1p3/2B1P1P1/3P1N1P/PPP2P2/RNBQ1RK1 b - - 0 7", say: t("g4와 h3처럼 킹 앞 폰을 밀면 킹 주변에 구멍이 생깁니다. 상대 기물이 이 칸들로 들어오기 쉬워집니다.") },
     { kind: "choice", say: t("캐슬링한 킹 앞 폰을 밀어도 괜찮은 때는?"), options: [t("킹이 숨 쉴 칸을 만들거나 분명한 공격 계획이 있을 때"), t("심심할 때"), t("언제나")], answer: 0 },
     { kind: "move", fen: "3r2k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1", say: t("흑 룩이 백랭크 메이트를 노립니다. 킹 앞 폰 하나를 한 칸 밀어 숨 쉴 칸을 만드세요."), line: [{ goal: { safe: true } }], hint: "h2h3" },
     { kind: "read", fen: "rnbqkbnr/ppppp2p/5p2/6p1/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3", say: t("가장 짧은 체크메이트도 킹 앞 폰을 잘못 밀어서 생깁니다. f6과 g5로 h5–e8 대각선이 열렸습니다.") },
     { kind: "move", fen: "rnbqkbnr/ppppp2p/5p2/6p1/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3", say: t("열린 대각선으로 퀸을 보내 체크메이트하세요."), line: [{ goal: { mate: true } }], hint: "d1h5" },
-    { kind: "choice", say: t("f·g·h 폰을 함부로 밀면 생기는 일은?"), options: [t("킹으로 가는 대각선과 칸이 열린다"), t("킹이 더 단단해진다"), t("캐슬링이 빨라진다")], answer: 0 },
+    { kind: "choice", say: t("f, g, h 폰을 함부로 밀면 생기는 일은?"), options: [t("킹으로 가는 대각선과 칸이 열린다"), t("킹이 더 단단해진다"), t("캐슬링이 빨라진다")], answer: 0 },
     { kind: "read", say: t("킹 앞 폰은 한 번 밀면 되돌릴 수 없습니다. 꼭 필요할 때만 밀고, 미는 칸도 신중하게 고르세요.") },
   ]),
   L("i_passive", "s_inacc", "Undo2", () => t("소극적인 수"), () => t("물러나기만 하면 밀린다"), () => [
@@ -233,7 +233,7 @@ export const MORE_LESSONS = [
     { kind: "choice", say: t("f7과 f2가 약한 이유는?"), options: [t("처음에는 킹 하나만 지키기 때문"), t("폰이 없기 때문"), t("룩이 막고 있기 때문")], answer: 0 },
     { kind: "read", say: t("학자 메이트를 막기만 하면 오히려 백이 퀸을 일찍 꺼내 템포를 잃은 셈입니다. 침착하게 막고 기물을 전개하세요.") },
   ]),
-  L("x_f7", "s_mistake", "Crosshair", () => t("f7·f2 약점"), () => t("가장 약한 칸"), () => [
+  L("x_f7", "s_mistake", "Crosshair", () => t("f7, f2 약점"), () => t("가장 약한 칸"), () => [
     { kind: "read", fen: START, marks: ["f7", "f2"], say: t("처음 포지션에서 f7과 f2는 킹 하나만 지키는 가장 약한 칸입니다. 많은 초반 공격이 이 칸을 노립니다.") },
     { kind: "read", fen: F("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5"), arrows: [["g5", "f7"], ["c4", "f7"]], say: t("나이트와 비숍이 함께 f7을 노리는 모양입니다. 투 나이츠 디펜스의 Ng5가 대표적입니다.") },
     mv(F("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5"), t("흑 차례입니다. 중앙 폰을 밀어 f7을 노리는 비숍의 길을 막으세요."), "d7d5"),
@@ -269,7 +269,7 @@ export const MORE_LESSONS = [
     { kind: "read", fen: START, say: t("체스에서 가장 짧은 체크메이트는 단 두 수 만에 끝납니다. 백이 f폰과 g폰을 잘못 밀면 생깁니다.") },
     { kind: "read", fen: F("f3 e5 g4"), arrows: [["d8", "h4"]], say: t("f3과 g4로 e1–h4 대각선이 열렸습니다. 흑 퀸이 h4로 오면 끝입니다.") },
     { kind: "move", fen: F("f3 e5 g4"), say: t("흑 차례입니다. 체크메이트하세요."), line: [{ goal: { mate: true } }], hint: "d8h4" },
-    { kind: "choice", say: t("백의 결정적인 실수는?"), options: [t("킹 앞의 f·g폰을 밀어 대각선을 열었다"), t("나이트를 꺼냈다"), t("e폰을 밀었다")], answer: 0 },
+    { kind: "choice", say: t("백의 결정적인 실수는?"), options: [t("킹 앞의 f, g폰을 밀어 대각선을 열었다"), t("나이트를 꺼냈다"), t("e폰을 밀었다")], answer: 0 },
     { kind: "read", say: t("바보 메이트의 교훈은 하나입니다. 킹 앞 폰, 특히 f폰을 오프닝에서 함부로 밀지 마세요.") },
     { kind: "move", fen: F("f3 e5"), say: t("백 차례입니다. g4를 두지 말고 대각선을 안전하게 지키는 수를 두세요."), line: [{ goal: { safe: true } }], hint: "e2e4" },
     { kind: "choice", say: t("다음 중 위험한 첫 수는?"), options: ["f3", "e4", "Nf3"], answer: 0 },
@@ -347,10 +347,10 @@ export const MORE_LESSONS = [
     { kind: "choice", say: t("체크를 걸 수 있다면 언제나 좋은 수일까요?"), options: [t("아니다, 체크 뒤에 무엇을 얻는지 따져야 한다"), t("그렇다, 체크는 무조건 좋다")], answer: 0 },
     { kind: "read", say: t("의미 없는 체크는 상대 킹을 더 안전한 곳으로 보내 주기만 합니다. 체크를 건 뒤 이득이 생기는지 끝까지 계산하세요.") },
     { kind: "choice", say: t("후보 수를 살피는 올바른 순서는?"), options: [t("체크 → 잡기 → 위협"), t("위협 → 체크 → 잡기"), t("잡기만 본다")], answer: 0 },
-    { kind: "read", say: t("체크·잡기·위협 순서로 살피는 습관이 들면 상대의 실수를 놓치지 않습니다.") },
+    { kind: "read", say: t("체크, 잡기, 위협 순서로 살피는 습관이 들면 상대의 실수를 놓치지 않습니다.") },
   ]),
-  L("n_punish", "s_miss", "Sword", () => t("실수 응징"), () => t("상대 실수를 벌주기"), () => [
-    { kind: "read", say: t("상대가 실수했을 때 그것을 알아채고 벌주는 것도 실력입니다. 상대 수를 보면 '무엇이 약해졌는가'를 먼저 찾으세요.") },
+  L("n_punish", "s_miss", "Sword", () => t("실수 응징"), () => t("상대 실수를 응징하기"), () => [
+    { kind: "read", say: t("상대가 실수했을 때 그것을 알아채고 응징하는 것도 실력입니다. 상대 수를 보면 '무엇이 약해졌는가'를 먼저 찾으세요.") },
     { kind: "read", fen: F("e4 e5 Nf3 f6"), say: t("흑이 f6으로 e5 폰을 지켰지만 킹 쪽이 약해졌습니다.") },
     { kind: "move", fen: F("e4 e5 Nf3 f6"), say: t("나이트로 e5 폰을 잡아 흑의 약점을 노리세요."),
       line: [{ goal: { uci: ["f3e5"] }, reply: "f6e5" }, { goal: { check: true }, say: t("흑이 나이트를 잡았습니다. 퀸으로 체크를 거세요.") }], hint: "f3e5" },

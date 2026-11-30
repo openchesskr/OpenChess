@@ -67,7 +67,8 @@ const rd = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 // ⑤ 화면 연결
 {
   const pz = rd("src/app/puzzle.jsx"), app = rd("src/App.jsx"), pc = rd("src/app/postComposer.jsx"), sf = rd("src/app/socialFeed.jsx"), lp = rd("src/components/legacyPlayer.jsx");
-  ok(/<StreakCount count=\{dailyPuzzleStreak \? dailyPuzzleStreak\.count : 0\} \/>/.test(pz) && /<NewPostButton onClick=/.test(pz), "소셜 탭 머리줄(연속 출석 + 새 게시물)이 없음");
+  // (v0.8.1, 사용자 요청) 연속 출석은 사이트 상단 헤더(티어 여정 아이콘 자리)로 — 소셜 탭 머리줄에는 새 게시물만
+  ok(/<StreakCount count=\{dailyPuzzleStreak \? dailyPuzzleStreak\.count : 0\}/.test(app) && !/<TierBadge /.test(app) && !/<StreakCount /.test(pz) && /<NewPostButton onClick=/.test(pz), "연속 출석이 상단 헤더(티어 여정 아이콘 자리)에 없거나 소셜 탭 머리줄에 남아 있음");
   ok(!/function DailyStreakStrip/.test(pz) && !/t\("일일 퍼즐"\)/.test(pz), "옛 연속 기록 줄이나 \"일일 퍼즐\" 제목이 되살아남");
   ok(/<PostComposer [\s\S]{0,400}?>\s*\{createNode\}\s*<\/PostComposer>/.test(pz), "작성기의 퍼즐 탭이 기존 퍼즐 마법사(createNode)를 쓰지 않음");
   ok(/onPublishPost=\{saveLegacyFromReview\}/.test(app), "App이 작성기에 게시 함수(addPost)를 넘기지 않음");

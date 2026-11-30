@@ -6,8 +6,9 @@
  *   · 메이트 패턴 분석(mateShape)·OpenChess 퍼즐 분석(ocPuzzleInfo)·풀이 판정(puzzleMoveOk)·최근 레슨 목록(pushRecent)
  *  실행: node scripts/check-theme-puzzles.mjs (prebuild로 자동 실행) */
 import { Chess } from "chess.js";
-import { allLessons, lessonById } from "../src/lib/lessons/curriculum.js";
-import { lessonTheme, angleLabel, ANGLE_LABEL_KEYS, LESSON_THEME_IDS, mateShape, ocPuzzleInfo, matchOcPuzzles, recentThemeGroups, puzzleMoveOk, bankPuzzles, pushRecent, RECENT_MAX } from "../src/lib/lessonPuzzles.js";
+import { allLessons, allSubLessons, lessonById } from "../src/lib/lessons/curriculum.js";
+import { readFileSync as rfs } from "node:fs";
+import { lessonTheme, angleLabel, ANGLE_LABEL_KEYS, LESSON_THEME_IDS, mateShape, ocPuzzleInfo, matchOcPuzzles, recentThemeGroups, puzzleMoveOk, bankPuzzles, pushRecent, RECENT_MAX, lessonPositionKeys, puzzleHitsLesson } from "../src/lib/lessonPuzzles.js";
 import { LICHESS_ANGLES, parseAngles, parseLichessPuzzle, mergePuzzles } from "../api/_lib/themePuzzles.js";
 
 const fails = [];
@@ -81,6 +82,23 @@ ok(mateShape("7k/8/8/8/8/8/8/6K1 b - - 0 1") === null, "mateShape: 메이트가 
   const g = bankPuzzles(saved, "m_smothered");
   ok(g.length >= 3 && g.some((p) => p.from.startsWith("g:")), "m_smothered: 은행에 마스터 대국 스모더드 메이트가 없음");
   ok(puzzleMoveOk("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "Ra8+", ["Re1+"], 0, [["Re1+", "Ra8+"]]), "puzzleMoveOk: 은행 퍼즐의 다른 정답(oks)");
+}
+
+// (v0.8.1, 사용자 요청) 레슨에 나온 포지션의 퍼즐은 추가 학습에 다시 나오지 않는다 — 은행이 이미 거르고, 화면(themePuzzles.jsx)도 Lichess·공개 퍼즐까지 한 번 더 거른다.
+//  Lichess 퍼즐 고유번호(#id)는 화면에 보이지 않는다.
+{
+  const bank = JSON.parse(rfs(new URL("../src/data/lessonPuzzleBank.json", import.meta.url), "utf8"));
+  for (const l of lessons) {
+    const keys = lessonPositionKeys(l);
+    if (!keys.size) fails.push(l.id + ": 레슨 포지션을 하나도 못 찾음(lessonPositionKeys)");
+    for (const p of bankPuzzles(bank, l.id)) if (puzzleHitsLesson(p, keys)) { fails.push(l.id + ": 추가 학습 퍼즐이 레슨에 나온 포지션을 다시 냄 — " + p.fen); break; }
+  }
+  const l0 = lessons.find((x) => x.steps().some((s) => s.kind === "move")), s0 = l0.steps().find((s) => s.kind === "move");
+  ok(puzzleHitsLesson({ fen: s0.fen, sol: [] }, lessonPositionKeys(l0)), "puzzleHitsLesson: 레슨 시작 판을 알아보지 못함");
+  const sub = allSubLessons()[0]; ok(lessonPositionKeys(sub).size > 0, "서브 레슨 포지션 키가 비어 있음");
+  const ui = rfs(new URL("../src/app/themePuzzles.jsx", import.meta.url), "utf8");
+  ok(/puzzleHitsLesson\(p, keys\)/.test(ui), "themePuzzles.jsx: 화면에서 레슨 포지션 퍼즐을 거르지 않음");
+  ok(!/"Lichess #"/.test(ui) && !/p\.lid/.test(ui.replace(/lid: p\.id/, "")), "themePuzzles.jsx: Lichess 퍼즐 고유번호가 화면에 보임");
 }
 
 if (fails.length) { console.error("✗ check-theme-puzzles 실패 (" + fails.length + "건)\n  " + fails.join("\n  ")); process.exit(1); }

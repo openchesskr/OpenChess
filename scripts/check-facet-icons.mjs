@@ -16,13 +16,15 @@ const ZONES = [
   ["src/components/ocIcons.jsx", null, null],
   ["src/components/pieceIcons.jsx", null, null],
   ["src/components/modeHero.jsx", null, null],
+  ["src/components/modeIcons.jsx", null, null],   // (v0.8.1) 플레이 모드 아이콘(미니게임 4종 다시 디자인)
   ["src/components/botTierButton.jsx", null, null],
-  ["src/components/streakAttend.jsx", null, null],   // (v0.8.0) 연속 출석 애니메이션 — 파셋 다이아몬드 칸   // (v0.8.0) 봇 수준 버튼 — 파셋 기물·왕관·모서리 보석   // (v0.8.0) 플레이 탭 모드 소개 박스 — 모드 아이콘 5종과 장면(모두 채운 면)   // (v0.7.9) 새 파셋 기물 6종·8×8 보드 아이콘
   ["src/components/dexCardKit.jsx", "export function CardEmblem(", "\n}\n"],   // (v0.7.9) 마스터 상세 카드 엠블럼
-  ["src/app/lessons.jsx", "function GlyphChip(", "\n}\n"],   // (v0.7.9) 레슨 아이콘 배지 바탕   // (v0.7.5) 사이트 전체 UI 아이콘 세트(예전 lucide 대체)
+  ["src/app/lessons.jsx", "function GlyphChip(", "\n}\n"],
+  ["src/app/lessons.jsx", "const CALC_DIGITS = [", "export function GradeBadge("],   // (v0.8.1) 8단계 숫자 아이콘(7분할 숫자 면)   // (v0.7.9) 레슨 아이콘 배지 바탕   // (v0.7.5) 사이트 전체 UI 아이콘 세트(예전 lucide 대체)
   ["src/components/titleEmblems.jsx", "const FacetSquare", "// 그림자(검정 단색"],
   ["src/app/analysis.jsx", "function CrownIcon(", "\n}\n"],
   ["src/app/play.jsx", "function MgCrosshair(", "\n}\n"],
+  ["src/app/play.jsx", "function MatchmakingScreen(", "\n}\n"],   // (v0.8.1) 매칭 화면 — 나·VS·상대 자리 기물, 파동(채운 원)
   ["src/components/deckmateAnim.jsx", "function DeckCardFace(", "\n}\n"],   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)
   ["src/components/postBackdrops.jsx", "function FacetStar(", "export function LegacyPostBackdrop("],   // (v0.7.9) 소셜 게시물 배경 — 별·별자리 선·(v0.8.0) 전류(모두 채운 면)   // (예전 v0.7.8 퍼즐 테마별 배경 그림 puzzleThemeBackdrop.jsx는 삭제)
   ["src/app/dexMasters.jsx", "function Laurel(", "\n}\n"],
@@ -44,7 +46,7 @@ for (const [file, from, to] of ZONES) {
   // 이음매 메움(맞닿은 면 사이 실틈을 바탕색으로 덮는 것)은 윤곽선이 아니므로 뺀다: stroke={base} strokeWidth={SEAM}
   const code = body.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "").replace(/stroke=\{base\} strokeWidth=\{SEAM\}/g, "");
   if (/\bstroke(Width)?=|\bstroke:/.test(code)) fails.push(file + " (" + (from || "전체") + "): 윤곽선(stroke)으로 그린 부분이 있음 — 채운 면(fill)으로 바꿀 것");
-  const usesKit = /Facet[A-Z]\w*|facetRamp|leafHalves|taperedStem|FACET_GOLD|GOLD\.\w+|\bgem\(|\bplate\(/.test(code);
+  const usesKit = /Facet[A-Z]\w*|facetRamp|leafHalves|taperedStem|FACET_GOLD|GOLD(_FACET)?\.\w+|\bgem\(|\bplate\(/.test(code);
   const tones = new Set((code.match(/fill=\{?"(#[0-9A-Fa-f]{6})"/g) || []).map((x) => x.slice(-8, -1)));
   if (!usesKit && tones.size < 3 && file !== "src/components/facetIcons.jsx") fails.push(file + " (" + from + "): 면 분할 부품도, 3톤 이상의 면도 없음");
 }

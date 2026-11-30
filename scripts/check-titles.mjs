@@ -54,11 +54,24 @@ for (const k of used) if (!appSrc.includes("@keyframes " + k + "{")) fail("키�
 // 오프닝 5단계 이름(초급·중급·상급·마스터·그랜드마스터)은 titleNameText가 t()로 번역한다 — 빠지면 영어가 아닌 언어에서 한글이 그대로 보인다
 for (const nm of ["초급", "중급", "상급", "마스터", "그랜드마스터"]) if (!common.includes('t("' + nm + '")')) fail("titleNameText에 t(\"" + nm + "\")가 없음");
 // 오프닝 밖 계열의 이름·칭호 이름(한국어 원문)은 common.jsx 번역 표에 t("원문")으로 모두 있어야 한다 — 빠지면 다른 언어에서 한글이 그대로 보인다
-for (const s of TITLE_SERIES) { if (s.cat === "opening") continue; for (const k of [s.label, ...s.names]) if (!common.includes('t("' + k + '")')) fail("번역 표에 t(\"" + k + "\")가 없음(" + s.key + ")"); }
+for (const s of TITLE_SERIES) { if (s.cat === "opening") continue; for (const k of [s.label, ...s.names]) if (/[가-힣]/.test(k) && !common.includes('t("' + k + '")')) fail("번역 표에 t(\"" + k + "\")가 없음(" + s.key + ")"); }
+// (v0.8.1, 사용자 요청) 코치 봇 승리 히든 칭호 — KOKOA·MILKU를 이기면 열리고(다른 봇 승리·패배로는 안 열림), 아이콘은 마스코트 그림,
+//  플레이 화면이 봇 대국 승리를 bot(코치 id)과 함께 알리고 App이 횟수를 세어 저장한다.
+{
+  const k = achievableTitles(computeTitleMetrics({ botWins: { kokoa: 1 } }));
+  if (!k.has("r_kokoa:1") || k.has("r_milku:1")) fail("KOKOA 승리 칭호 판정 오류");
+  const m = achievableTitles(computeTitleMetrics({ botWins: { milku: 2 } }));
+  if (!m.has("r_milku:1") || m.has("r_kokoa:1")) fail("MILKU 승리 칭호 판정 오류");
+  if (titleDef("r_kokoa:1").label !== "깊은 숲의 안내인" || titleDef("r_kokoa:1").name !== "2+2=5" || titleDef("r_milku:1").label !== "체스의 정점" || titleDef("r_milku:1").name !== "+120") fail("코치 봇 칭호 이름이 사용자 지정과 다름");
+  if (!/mascotTitleIcon\("kokoa_/.test(common) || !/mascotTitleIcon\("milku_/.test(common)) fail("코치 봇 칭호 아이콘이 마스코트 그림이 아님");
+  const play = fs.readFileSync(new URL("../src/app/play.jsx", import.meta.url), "utf8"), app = appSrc0();
+  if (!/bot: mode === "bot" && botTier \? botTier\.coach/.test(play)) fail("봇 대국 결과 알림에 코치 봇 id가 없음");
+  if (!/ev\.won && \(ev\.bot === "kokoa" \|\| ev\.bot === "milku"\)/.test(app) || !/computeTitleMetrics\(\{\s*botWins,/.test(app)) fail("App이 코치 봇 승리를 세어 칭호 지표에 넘기지 않음");
+}
 // ③ 판정
 const zero = computeTitleMetrics({});
 if (achievableTitles(zero).size !== 0) fail("지표가 모두 0인데 칭호가 열림");
-const big = computeTitleMetrics({ solved: 1e6, puzzleRating: 3500, tierIndex: 6, dailyBest: 1e4, unlocked: 1e5, community: 1e5, friends: 1e4, coins: 1e7,
+const big = computeTitleMetrics({ botWins: { kokoa: 1, milku: 1 }, solved: 1e6, puzzleRating: 3500, tierIndex: 6, dailyBest: 1e4, unlocked: 1e5, community: 1e5, friends: 1e4, coins: 1e7,
   cc: { ccPlayed: 1e5, ccWins: 1e5, ccDraws: 1e5, ccWhiteWins: 1e5, ccBlackWins: 1e5, ccBestRating: 3500, ccWinStreak: 1e3, ccMates: 1e5, ccQuickWins: 1e5, ccLongWins: 1e5, ccGiantWins: 1e5, ccNight: 1e5, ccOpenings: 1e4, ccTopOpening: 1e5, ccBlitzWins: 1e5, ccRapidWins: 1e5, ccPromos: 1e5 },
   openingSolved: Object.fromEntries(OPENING_FAMILIES.map((f) => [f.key, 1e5])), openingCc: Object.fromEntries(OPENING_FAMILIES.map((f) => [f.key, 1e6])) });
 const all = achievableTitles(big);

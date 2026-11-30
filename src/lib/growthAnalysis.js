@@ -41,14 +41,14 @@ export const causeLabel = (k) => ({
   missedWin: t("기물 획득 놓침"), missedCheck: t("체크 전술 놓침"), opening: t("오프닝 원칙"), endgame: t("엔드게임 기술"), positional: t("포지션 판단"),
 }[k] || k);
 export const causeAdvice = (k) => ({
-  allowedMate: t("수를 두기 전에 상대의 체크·메이트 위협부터 확인하기"),
+  allowedMate: t("수를 두기 전에 상대의 체크, 메이트 위협부터 확인하기"),
   hung: t("수를 두기 전에 내 기물이 공격받고 지켜지는지 확인하기"),
-  allowedTactic: t("수를 두기 전에 상대가 포크·핀 같은 전술을 걸 수 있는지 확인하기"),
+  allowedTactic: t("수를 두기 전에 상대가 포크, 핀 같은 전술을 걸 수 있는지 확인하기"),
   missedMate: t("상대 킹 주변의 체크를 모두 세어 보기"),
-  missedTactic: t("내 쪽의 포크·핀·메이트 같은 전술이 있는지 먼저 훑어보기"),
+  missedTactic: t("내 쪽의 포크, 핀, 메이트 같은 전술이 있는지 먼저 훑어보기"),
   missedWin: t("상대 기물이 방치되어 있는지 매 수 확인하기"),
   missedCheck: t("체크로 시작하는 전술을 먼저 찾아보기"),
-  opening: t("중앙 차지·기물 전개·캐슬링 원칙 되짚기"),
+  opening: t("중앙 차지, 기물 전개, 캐슬링 원칙 되짚기"),
   endgame: t("킹 활용과 폰 전진 기본기 연습하기"),
   positional: t("기물 활동성과 폰 구조를 비교해 계획 세우기"),
 }[k] || "");
@@ -68,7 +68,7 @@ export const causeWhat = (k) => ({
 export const causeWhy = (k) => ({
   allowedMate: t("내 수의 목적에만 집중하고 상대의 체크를 끝까지 확인하지 않아서 생김. 킹 주변을 지키던 기물을 움직일 때 특히 자주 생김."),
   hung: t("내 공격에 집중하느라 상대 반격을 놓치거나, 움직인 기물이 위험한 칸에 놓였는지 확인하지 않아서 생김."),
-  allowedTactic: t("내 기물 둘이 같은 줄이나 상대 나이트·퀸의 공격 범위에 한꺼번에 걸리는 배치를 확인하지 않아서 생김."),
+  allowedTactic: t("내 기물 둘이 같은 줄이나 상대 나이트, 퀸의 공격 범위에 한꺼번에 걸리는 배치를 확인하지 않아서 생김."),
   missedMate: t("상대 킹 주변에서 가능한 체크를 끝까지 세어 보지 않아서 생김. 기물을 내주는 체크는 특히 눈에 안 띔."),
   missedTactic: t("내 기물의 공격 범위가 겹치는 칸을 찾지 않고 눈에 보이는 수만 둬서 생김."),
   missedWin: t("내 계획에만 집중하느라 상대의 마지막 수가 만든 허점을 확인하지 않아서 생김."),

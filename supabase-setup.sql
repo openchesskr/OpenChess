@@ -876,7 +876,7 @@ returns table(id uuid, username text, pub jsonb) language sql stable as $$
   select id, username, pub
   from public.profiles
   order by coalesce((pub->>'xp')::bigint, 0) desc, username asc
-  limit p_limit;
+  limit least(greatest(coalesce(p_limit, 8), 1), 1000);   -- (v0.8.1) 상한이 없던 것을 1000으로(소셜 탭 랭킹이 20명씩 더 받는다)
 $$;
 grant execute on function public.leaderboard_top(int) to anon, authenticated;
 
@@ -888,7 +888,7 @@ returns table(id uuid, username text, pub jsonb) language sql stable as $$
   select id, username, pub
   from public.profiles
   order by (case when jsonb_typeof(pub -> 'puzzleRating') = 'number' then (pub ->> 'puzzleRating')::numeric else 800 end) desc, username asc
-  limit least(greatest(coalesce(p_limit, 20), 1), 100);
+  limit least(greatest(coalesce(p_limit, 20), 1), 1000);   -- (v0.8.1) 100 → 1000(소셜 탭 랭킹 끝없이)
 $$;
 grant execute on function public.puzzle_rating_leaderboard(int) to anon, authenticated;
 
@@ -3752,7 +3752,7 @@ language sql stable security definer set search_path = public as $$
     jsonb_build_object('nickname', pr.pub -> 'nickname', 'photo', pr.pub -> 'photo', 'displayId', pr.pub -> 'displayId', 'xp', pr.pub -> 'xp'),
     r.rating, r.rated_games, r.wins, r.losses, r.draws, null::numeric, null::jsonb, r.uid = auth.uid()
   from ranked r join public.profiles pr on pr.id = r.uid and (pr.deletion_scheduled_at is null or pr.id = auth.uid())   -- (v0.7.7 BUG-136)
-  where r.rank <= least(greatest(p_limit, 1), 100) or r.uid = auth.uid()
+  where r.rank <= least(greatest(p_limit, 1), 1000) or r.uid = auth.uid()   -- (v0.8.1) 100 → 1000: 소셜 탭 랭킹을 아래로 끝없이(20명씩 더 받음)
   order by r.rank;
 $$;
 grant execute on function public.minigame_leaderboard(text, text, text, int) to anon, authenticated;

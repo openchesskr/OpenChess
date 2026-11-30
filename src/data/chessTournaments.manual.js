@@ -20,7 +20,7 @@ export const TOURNAMENTS = [
   { id: "linares", name: "Linares", ko: "리나레스", type: "historic", from: 1978, to: 2010, place: "Linares", placeKo: "리나레스", cc: "ESP" },
   { id: "worldTeam", name: "World Team Championship", ko: "세계 팀 선수권", type: "team", from: 1985, place: "various", cc: "" },
   { id: "worldCup", name: "FIDE World Cup", ko: "FIDE 월드컵", type: "cycle", from: 2005, place: "various", cc: "" },
-  { id: "rapidBlitz", name: "World Rapid & Blitz Championships", ko: "세계 래피드·블리츠 선수권", type: "speed", from: 2012, freq: "annual", place: "various", cc: "" },
+  { id: "rapidBlitz", name: "World Rapid & Blitz Championships", ko: "세계 래피드, 블리츠 선수권", type: "speed", from: 2012, freq: "annual", place: "various", cc: "" },
   { id: "norway", name: "Norway Chess", ko: "노르웨이 체스", type: "elite", from: 2013, freq: "annual", place: "Stavanger", placeKo: "스타방에르", cc: "NOR" },
   { id: "sinquefield", name: "Sinquefield Cup", ko: "싱큐필드 컵", type: "elite", from: 2013, freq: "annual", place: "St. Louis", placeKo: "세인트루이스", cc: "USA" },
   { id: "gashimov", name: "Gashimov Memorial (Shamkir)", ko: "가시모프 추모 대회(샤므키르)", type: "elite", from: 2014, place: "Shamkir", placeKo: "샤므키르", cc: "AZE" },

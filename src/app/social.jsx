@@ -581,7 +581,7 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
                     ) : null
                   )}
                   {/* 세로 점 세 개 — 항상 이 칸의 맨 오른쪽(내 페이지·다른 사람 페이지 같은 자리·같은 디자인) */}
-                  <ProfileMoreMenu label={isSelf ? t("설정") : t("신고·차단")} items={isSelf
+                  <ProfileMoreMenu label={isSelf ? t("설정") : t("신고, 차단")} items={isSelf
                     ? (onEditProfile ? [{ key: "edit", label: t("프로필 편집"), icon: User, onClick: onEditProfile }] : [])
                     : (me && pubUid ? [{ key: "report", label: t("신고하기"), icon: Flag, danger: true, onClick: () => setReportOpen(true) }, { key: "block", label: blockedByMe ? t("차단 해제") : t("차단"), icon: Ban, danger: true, onClick: () => setBlocked(!blockedByMe) }] : [])} />
                 </div>
@@ -2007,7 +2007,7 @@ function LegacyGuideModal({ typeInfo, existingEntry, onClose, onDelete }) {
           </div>
           <button onClick={onClose} aria-label={t("닫기")} className="press" style={{ width: 28, height: 28, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><X size={15} /></button>
         </div>
-        <p style={{ fontSize: 12.5, lineHeight: 1.6, margin: "12px 0 0", color: T.inkSoft }}>{tx("유산은 내 대국(OpenChess·chess.com)을 리뷰하다가 \"{0}\" 등급인 내 수에서 \"유산으로 남기기\"를 눌러 만듭니다.", QLABEL[typeInfo.kind])}</p>
+        <p style={{ fontSize: 12.5, lineHeight: 1.6, margin: "12px 0 0", color: T.inkSoft }}>{tx("유산은 내 대국(OpenChess, chess.com)을 리뷰하다가 \"{0}\" 등급인 내 수에서 \"유산으로 남기기\"를 눌러 만듭니다.", QLABEL[typeInfo.kind])}</p>
         {existingEntry && <button onClick={onDelete} className="press" style={{ marginTop: 14, padding: "10px 0", width: "100%", borderRadius: 11, border: "1px solid rgba(190,70,70,.5)", background: "rgba(190,70,70,.07)", color: "#A83B3B", fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}>{t("이 유산 삭제")}</button>}
       </div>
     </div>
@@ -2216,7 +2216,7 @@ export function SearchModal({ onClose, me, myUid, onOpenUserProfile, docked, puz
   };
   const userList = ql ? results : [];
   const anyHit = !!hits && (userList.length + hits.opening.length + hits.master.length + hits.puzzle.length + hits.title.length) > 0;
-  const placeholder = kind === "user" ? t("아이디 또는 #MID로 검색") : kind === "all" ? t("유저·오프닝·마스터·퍼즐·업적 검색") : t("{0} 검색", kindLabel(kind));
+  const placeholder = kind === "user" ? t("아이디 또는 #MID로 검색") : kind === "all" ? t("유저, 오프닝, 마스터, 퍼즐, 업적 검색") : t("{0} 검색", kindLabel(kind));
   return (
     <div className={docked ? undefined : "oc-modal-bg"} onClick={docked ? undefined : onClose} style={docked ? dockedOuter : { position: "fixed", inset: 0, background: "rgba(10,6,3,.6)", zIndex: 80, display: "flex", alignItems: narrow ? "stretch" : "flex-start", justifyContent: "center", padding: narrow ? 0 : "60px 16px" }}>
       <div onClick={(e) => e.stopPropagation()} style={docked ? dockedCard : { width: "100%", maxWidth: narrow ? "100%" : 460, height: narrow ? "100%" : undefined, maxHeight: narrow ? "100%" : "min(680px, 86vh)", display: "flex", flexDirection: "column", background: T.paper, borderRadius: narrow ? 0 : 14, border: narrow ? "none" : "1px solid #DCCBA8", boxShadow: narrow ? "none" : "0 20px 50px -10px rgba(0,0,0,.7)", overflow: "hidden" }}>
@@ -2259,7 +2259,7 @@ export function SearchModal({ onClose, me, myUid, onOpenUserProfile, docked, puz
                 <SearchBlock key={it.id} onClick={done(() => onOpenMaster && onOpenMaster(it.id))} style={{ gap: 6 }}>
                   <MasterResultInner tag={it.tag} tagLabel={it.tag === "tour" ? t("대회") : t("마스터")} flag={it.flag} title={it.title} sub={it.sub} />
                 </SearchBlock>
-              ), mastersMod ? t("일치하는 마스터·대회 없음") : t("불러오는 중…"))}
+              ), mastersMod ? t("일치하는 마스터, 대회 없음") : t("불러오는 중…"))}
               {hits && section("puzzle", hits.puzzle, ({ p, name, no }) => (
                 <SearchBlock key={p.id} onClick={done(() => onOpenPuzzle && onOpenPuzzle(p.id))} style={{ gap: 6 }}>
                   <span style={{ flexShrink: 0, fontSize: 9, fontWeight: 800, padding: "1px 5px", borderRadius: 999, color: "#8A6A2F", background: "rgba(196,154,80,.22)" }}>#{no}</span>
@@ -2274,7 +2274,7 @@ export function SearchModal({ onClose, me, myUid, onOpenUserProfile, docked, puz
                   <SeriesGlyph series={d.series} size={26} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontSize: 12.5, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titleNameText(d)}</span>
-                    <span style={{ display: "block", fontSize: 10.5, color: T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{seriesLabelText(d.series)}{d.rare ? " · " + t("희귀") : " · " + t("{0}단계", d.tier)}</span>
+                    <span style={{ display: "block", fontSize: 10.5, color: T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{seriesLabelText(d.series)}{d.rare ? ", " + t("희귀") : ", " + t("{0}단계", d.tier)}</span>
                   </span>
                   {got && <Check size={15} color="#3F7A3A" aria-label={t("획득")} />}
                 </SearchBlock>

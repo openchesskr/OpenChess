@@ -3,19 +3,19 @@
 // 이름 하나를 보려고 플레이 탭 전체(미니게임 4종 포함)를 첫 화면 번들에 끌고 왔다. 게임 컴포넌트는 play.jsx의 SPECIAL_GAME_COMPONENTS가
 // gameType으로 찾아 붙인다 — 새 미니게임은 여기에 이름표 한 줄, play.jsx에 컴포넌트 한 줄을 더한다(check-bundle-split이 둘을 맞춰 본다).
 // gameType 값은 play.jsx의 COORD_GAME_TYPE/KNIGHT_GAME_TYPE 상수와 반드시 같아야 한다(리터럴로 적어 둔다).
-import { FacetCrosshair } from "../components/facetIcons.jsx";
-import { Route, Puzzle, Swords } from "../components/ocIcons.jsx";
+import { ModeIcon } from "../components/modeIcons.jsx";
 import { T } from "../lib/theme.js";
 import { t } from "../lib/i18n.js";
 
-// (v0.7.1) 좌표 인지 게임의 얼굴 아이콘 — 허브 카드·게임 보드의 조준경(FacetCrosshair) 그대로. lucide 아이콘과 같은 규격(size·color)이라
-// Icon 자리(로비 배너·모드 행·프로필 전적)에 그대로 들어간다. 글자색(currentColor)을 따르고 그림자는 뺀다.
-function CoordCrosshairIcon({ size = 24, color = "currentColor" }) { return <FacetCrosshair size={size} color={color} />; }
+// (v0.8.1, 사용자 요청) 미니게임 아이콘 — 모드 소개 박스·매칭 화면과 같은 파셋 아이콘(components/modeIcons.jsx). lucide와 같은 규격(size)으로 Icon 자리에 들어간다.
+//  예전엔 조준경·Route·Puzzle·Swords처럼 범용 아이콘이 섞여 화면마다 달랐다. 금빛 면 그림이라 color는 쓰지 않는다.
+const modeIconOf = (mode) => function MinigameModeIcon({ size = 24 }) { return <ModeIcon mode={mode} size={size} />; };
+const CoordIcon = modeIconOf("coord"), KnightIcon = modeIconOf("knight"), RushIcon = modeIconOf("rush"), AttackIcon = modeIconOf("attack");
 
 export const PLAY_SPECIAL_GAMES = [
-  { key: "coord-race", gameType: "coord", name: t("좌표 인지 게임"), desc: t("무작위 좌표가 뜨면 상대보다 먼저 그 칸 클릭. 실시간 대전"), Icon: CoordCrosshairIcon, accent: T.brilliant },
-  { key: "knight-race", gameType: "knight", name: t("나이트 레이스"), desc: t("나이트로 목표 칸에 먼저 도달. 7전 4선승, 라운드마다 방해 칸 증가"), Icon: Route, accent: T.only },
+  { key: "coord-race", gameType: "coord", name: t("좌표 인지 게임"), desc: t("무작위 좌표가 뜨면 상대보다 먼저 그 칸 클릭. 실시간 대전"), Icon: CoordIcon, accent: T.brilliant },
+  { key: "knight-race", gameType: "knight", name: t("나이트 레이스"), desc: t("나이트로 목표 칸에 먼저 도달. 7전 4선승, 라운드마다 방해 칸 증가"), Icon: KnightIcon, accent: T.only },
   // (v0.5.3 신규, 사용자 설계) 3호·4호 — 혼자 풀기(러시아워)·봇·실시간 PvP·친구 도전 모두 지원.
-  { key: "rush-hour", gameType: "rush", name: t("백랭크 러시아워"), desc: t("엉킨 기물 사이에서 룩을 탈출시켜 백랭크 메이트. 비켜 주거나 희생으로 수비 기물 유인"), Icon: Puzzle, accent: "#B7793A", isNew: true },
-  { key: "attack-mode", gameType: "attack", name: t("무한 체크메이트 게임"), desc: t("3분 동안 강제 메이트 기회를 더 많이 성공시키는 쪽 승리. 짧은 메이트일수록 높은 등급"), Icon: Swords, accent: "#C2453A", isNew: true },
+  { key: "rush-hour", gameType: "rush", name: t("백랭크 러시아워"), desc: t("엉킨 기물 사이에서 룩을 탈출시켜 백랭크 메이트. 비켜 주거나 희생으로 수비 기물 유인"), Icon: RushIcon, accent: "#B7793A", isNew: true },
+  { key: "attack-mode", gameType: "attack", name: t("무한 체크메이트 게임"), desc: t("3분 동안 강제 메이트 기회를 더 많이 성공시키는 쪽 승리. 짧은 메이트일수록 높은 등급"), Icon: AttackIcon, accent: "#C2453A", isNew: true },
 ];

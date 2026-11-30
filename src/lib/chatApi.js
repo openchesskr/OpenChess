@@ -9,9 +9,9 @@ import { t } from "./i18n.js";
 export const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
 export const CHAT_PAGE = 300;          // 한 번에 받는 메시지 수(최신 페이지·이전 페이지 공통)
 export const REPORT_REASONS = [
-  { key: "spam", label: t("스팸·광고") },
-  { key: "abuse", label: t("욕설·괴롭힘") },
-  { key: "sexual", label: t("음란·불쾌한 내용") },
+  { key: "spam", label: t("스팸, 광고") },
+  { key: "abuse", label: t("욕설, 괴롭힘") },
+  { key: "sexual", label: t("음란, 불쾌한 내용") },
   { key: "cheating", label: t("부정행위(대국 조작 등)") },
   { key: "other", label: t("기타") },
 ];

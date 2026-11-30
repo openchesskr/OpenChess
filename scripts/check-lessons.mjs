@@ -10,16 +10,17 @@
  */
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
-import { allLessons, STAGES, LESSON_REWARD, REPERTOIRE_STAGE, orderProblems } from "../src/lib/lessons/curriculum.js";
+import { allLessons, allSubLessons, subLessonsOf, STAGES, LESSON_REWARD, REPERTOIRE_STAGE, orderProblems } from "../src/lib/lessons/curriculum.js";
 import { t } from "../src/lib/i18n.js";
 import { playUci, goalMet, tapAnswer, readMarks, legalTargets } from "../src/lib/lessons/engine.js";
-import { normalizeLessonState, markLessonDone, lessonStatus, nextLesson, lessonSummary } from "../src/lib/lessons/progress.js";
+import { normalizeLessonState, markLessonDone, lessonStatus, nextLesson, lessonSummary, isLessonDone, wasLessonDoneBefore, LESSON_STATE_VERSION } from "../src/lib/lessons/progress.js";
 
 const fails = [];
 const lessons = allLessons();
 const ids = new Set(); let steps = 0, moves = 0;
+const subs = allSubLessons();
 const fenOk = (fen, where) => { try { new Chess(fen); return true; } catch (e) { fails.push(where + ": 잘못된 FEN " + fen + " (" + e.message + ")"); return false; } };
-for (const l of lessons) {
+for (const l of [...lessons, ...subs]) {   // (v0.8.1) 오프닝 서브 레슨도 같은 규칙으로 검사
   const where = l.id;
   if (ids.has(l.id)) fails.push("레슨 id 중복: " + l.id); ids.add(l.id);
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(l.id)) fails.push(where + ": 서버 보상 규칙에 맞지 않는 id");
@@ -56,6 +57,33 @@ for (const l of lessons) {
     } else fails.push(w + ": 모르는 스텝 종류 " + s.kind);
   });
 }
+// (v0.8.1, 사용자 요청) 오프닝 서브 트리: 오프닝 레슨마다 갈래 2개 이상, 부모와 같은 진영·같은 단계, 수순이 부모와 겹치고 학습자 수로 끝나며,
+//  주요 순서(다음 레슨·코인)에 끼지 않고, 부모를 끝내면 열리고(끝내지 않아도 다음 주요 레슨은 열린다), 수 번호 표기(1.e4 · 1...e5)를 쓴다.
+{
+  for (const l of lessons.filter((x) => x.stage === REPERTOIRE_STAGE)) if (subLessonsOf(l.id).length < 2) fails.push(l.id + ": 서브 레슨이 2개 미만");
+  for (const s of subs) {
+    const P = lessons.find((x) => x.id === s.branchOf);
+    if (!P) { fails.push(s.id + ": 부모 레슨 없음"); continue; }
+    if (s.side !== P.side || s.stage !== REPERTOIRE_STAGE) fails.push(s.id + ": 부모와 진영·단계가 다름");
+    const a = s.line.split(" "), b = P.line.split(" ");
+    if (a[0] !== b[0]) fails.push(s.id + ": 부모 수순과 첫 수부터 다름");
+    if ((a.length % 2 === 1) !== (s.side === "w")) fails.push(s.id + ": 수순이 학습자의 수로 끝나지 않음");
+    if (a.join(" ") === b.join(" ")) fails.push(s.id + ": 부모와 같은 수순");
+    if (s.id.length > 40) fails.push(s.id + ": id가 40자를 넘음(진행 기록에서 잘림)");
+    if (lessons.some((x) => x.id === s.id)) fails.push(s.id + ": 주요 순서에 들어감");
+    if (!s.steps().some((x) => /\d\.\.\.|\d\.[A-Za-z]/.test(x.say || ""))) fails.push(s.id + ": 수 번호 표기가 없음");
+  }
+  if (new Set(subs.map((s) => s.title())).size !== subs.length) fails.push("서브 레슨 이름 중복");
+  const p0 = lessons.find((x) => x.stage === REPERTOIRE_STAGE), s0 = subLessonsOf(p0.id)[0];
+  let st = normalizeLessonState(null);
+  if (lessonStatus(st, s0.id) !== "locked") fails.push("진행: 부모를 끝내기 전 서브 레슨은 잠겨야 함");
+  for (const l of lessons) { if (l.id === p0.id) break; st = markLessonDone(st, l.id); }
+  st = markLessonDone(st, p0.id);
+  if (lessonStatus(st, s0.id) !== "open") fails.push("진행: 부모를 끝내면 서브 레슨이 열려야 함");
+  const nx = nextLesson(st); if (!nx || nx.id.includes("__") || nx.index !== p0.index + 1) fails.push("진행: 서브 레슨을 안 해도 다음 주요 레슨으로 넘어가야 함");
+  if (lessonSummary(markLessonDone(st, s0.id)).claimed !== lessonSummary(st).claimed) fails.push("진행: 서브 레슨은 요약(주요 레슨 수)에 세지 않음");
+  for (const l of lessons.filter((x) => x.stage === REPERTOIRE_STAGE)) if (!l.steps().some((x) => (x.say || "").includes(l.side === "w" ? "1." : "1..."))) fails.push(l.id + ": 수 번호 표기(1.e4 · 1...e5)가 없음");
+}
 // 몇 가지 판정 자체의 회귀 검사
 {
   const ok = (cond, label) => { if (!cond) fails.push("판정: " + label); };
@@ -73,7 +101,12 @@ for (const l of lessons) {
   st = markLessonDone(st, lessons[0].id);
   if (lessonStatus(st, lessons[1].id) !== "current" || nextLesson(st).id !== lessons[1].id) fails.push("진행: 첫 레슨을 끝내면 두 번째가 열려야 함");
   const sum = lessonSummary(st); if (sum.claimed !== 1 || sum.totalChapters !== lessons.length) fails.push("진행: 요약 수치 오류");
-  if (normalizeLessonState({ done: { x: 5, ["y".repeat(50)]: 1 } }).done["y".repeat(50)]) fails.push("진행: 너무 긴 id를 걸러야 함");
+  if (normalizeLessonState({ v: 2, done: { x: 5, ["y".repeat(50)]: 1 } }).done["y".repeat(50)]) fails.push("진행: 너무 긴 id를 걸러야 함");
+  // (v0.8.1, 사용자 요청) 레슨 진척도 초기화 — 버전 없는(예전) 기록은 비우고, 끝냈던 id는 prev에 남겨 코인을 다시 약속하지 않는다. 새 기록은 유지된다.
+  { const old = normalizeLessonState({ done: { b_board: 1, b_rook: 2 } });
+    if (Object.keys(old.done).length || !wasLessonDoneBefore(old, "b_board")) fails.push("진행: 예전 버전 기록은 초기화하고 prev에 남겨야 함");
+    const kept = normalizeLessonState(markLessonDone(old, "b_board"));
+    if (!isLessonDone(kept, "b_board") || !wasLessonDoneBefore(kept, "b_rook") || kept.v !== LESSON_STATE_VERSION) fails.push("진행: 초기화 뒤 새 기록·prev가 저장 왕복에서 유지되어야 함"); }
 }
 // (v0.7.5, 사용자 요청) 단계 색·아이콘은 수 등급 좋음 → 우수 → 최선 → 유일 → 탁월 순서 그대로
 //  (v0.7.5) 그 다음 6단계 오프닝 레파토리는 수 등급 "이론(책)"
@@ -158,7 +191,7 @@ for (const l of lessons.filter((x) => x.stage === REPERTOIRE_STAGE)) {
     let ctx = l.title() + " " + l.sub(), prev = null;
     for (const s of l.body()) {
       if (s.kind === "choice" && !s.review) {
-        const ws = words(s.options[s.answer]), hit = ws.filter((w) => ctx.includes(w)).length;
+        const ws = words(String(s.options[s.answer]).replace(/^\d+\.(\.\.)?(?=[A-Za-z])/, "")), hit = ws.filter((w) => ctx.includes(w)).length;
         if (!(prev && prev.kind === "read") && ws.length && hit / ws.length < 0.5) untaught.push(l.id + ": \"" + s.say + "\" (정답 \"" + s.options[s.answer] + "\")");
         ctx += " " + s.options[s.answer];
       }

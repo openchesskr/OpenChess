@@ -515,7 +515,7 @@ export function UserSafetyMenu({ blocked, onReport, onToggleBlock }) {
   const item = { ...menuBtn, color: "#F4A0A0" };
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
-      <button onClick={() => setOpen((v) => !v)} aria-label={t("신고·차단")} aria-expanded={open} title={t("신고·차단")} className="press"
+      <button onClick={() => setOpen((v) => !v)} aria-label={t("신고, 차단")} aria-expanded={open} title={t("신고, 차단")} className="press"
         style={{ width: 30, height: 30, borderRadius: 9, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><MoreVertical size={16} /></button>
       {open && (
         <>
@@ -621,7 +621,7 @@ export function BlockListSheet({ items, loading, onUnblock, onClose }) {
               ))}
             </div>
           )}
-      <p style={{ fontSize: 10.5, color: T.inkSoft, margin: "10px 0 0", lineHeight: 1.5 }}>{t("차단하면 서로 메시지·친구 요청·도전장 전송 불가. 상대에게는 알리지 않음")}</p>
+      <p style={{ fontSize: 10.5, color: T.inkSoft, margin: "10px 0 0", lineHeight: 1.5 }}>{t("차단하면 서로 메시지, 친구 요청, 도전장 전송 불가. 상대에게는 알리지 않음")}</p>
     </Sheet>
   );
 }

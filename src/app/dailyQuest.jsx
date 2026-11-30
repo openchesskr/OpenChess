@@ -120,7 +120,7 @@ export function DailyQuestCard({ dailyQuest, setDailyQuest, recentOpenings, onOp
           </div>
         </div>
         <div className="flex items-center" style={{ gap: 7, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, fontWeight: 700, fontFamily: SITE_FONT, color: allDone ? SAGE : "#8A6C2F", background: INK, border: "1px solid " + LINE, borderRadius: 999, padding: "3px 10px" }}>{doneCount}/5{allDone ? " · " + t("모두 완료") : ""}</span>
+          <span style={{ fontSize: 12, fontWeight: 700, fontFamily: SITE_FONT, color: allDone ? SAGE : "#8A6C2F", background: INK, border: "1px solid " + LINE, borderRadius: 999, padding: "3px 10px" }}>{doneCount}/5{allDone ? ", " + t("모두 완료") : ""}</span>
           {/* (UX2) 갱신은 한국 시간(KST) 자정 기준 */}
           <span className="flex items-center gap-1" style={{ fontSize: 11.5, fontWeight: 600, fontFamily: SITE_FONT, color: MUTED, background: INK, border: "1px solid " + LINE, borderRadius: 999, padding: "3px 10px" }}><Timer size={12} strokeWidth={1.9} />{fmtRemainHMS(remain)}</span>
         </div>
@@ -230,7 +230,7 @@ export function PlayQuestCard({ playQuest, loggedIn, fill = false, compact = fal
           );
         })}
       </div>
-      <p style={{ margin: 0, padding: compact ? "6px 12px 9px" : "0 14px 12px", fontSize: compact ? 10.5 : 11, borderTop: compact ? "1px solid " + LINE : undefined, lineHeight: 1.5, color: MUTED }}>{t("장의 퀘스트를 모두 클리어하면 더 어려운 다음 장이 열림. 일반 대국은 10수(양쪽 합 20수) 이상 두고 끝내야 인정됨")}{!loggedIn ? " · " + t("보상은 로그인 후 지급") : ""}</p>
+      {/* (v0.8.1, 사용자 요청) 플레이 퀘스트 아래 설명 문구 삭제 */}
     </div>
   );
 }

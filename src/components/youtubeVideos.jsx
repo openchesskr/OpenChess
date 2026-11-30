@@ -65,7 +65,7 @@ export function YoutubeVideosBlock({ sans, bare = false, first = false }) {
               <span style={{ minWidth: 0, flex: 1 }}>
                 <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 12.5, fontWeight: 700, lineHeight: 1.35, color: T.ink }}>{v.title}</span>
                 <span style={{ display: "block", marginTop: 3, fontSize: 11, color: T.inkSoft, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {v.channel}{v.publishedAt ? " · " + fmtDateOnly(v.publishedAt, { year: "numeric", month: "short", day: "numeric" }) : ""}
+                  {v.channel}{v.publishedAt ? ", " + fmtDateOnly(v.publishedAt, { year: "numeric", month: "short", day: "numeric" }) : ""}
                 </span>
               </span>
             </a>
