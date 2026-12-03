@@ -1888,7 +1888,10 @@ const QDESC = {
 };
 // (디자인) chess.com 대국의 타임클래스를 한글 표기로 통일 — 프로필/집중분석의 대국 목록에서 공용.
 export const TIME_CLASS_LABEL = { rapid: t("래피드"), blitz: t("블리츠"), bullet: t("불릿"), standard: t("스탠다드"), daily: t("일일") };
-export function fmtFull(n) { return n == null ? "-" : Number(n).toLocaleString("en-US"); }
+// (v0.8.2 렉 수정) Number.toLocaleString은 부를 때마다 숫자 형식기(Intl.NumberFormat)를 새로 만들어 느리다 — 숫자가 올라가는 연출이
+//  프레임마다 부르므로(수 블록마다 2개) 휴대폰에서 눈에 띄는 시간을 먹었다. 형식기 하나를 만들어 두고 계속 쓴다.
+const FMT_FULL = typeof Intl !== "undefined" ? new Intl.NumberFormat("en-US") : null;
+export function fmtFull(n) { return n == null ? "-" : FMT_FULL ? FMT_FULL.format(Number(n)) : Number(n).toLocaleString("en-US"); }
 export function moverEval(m, ply) {
   const sgn = ply % 2 === 0 ? 1 : -1;
   if (m.live) return (m.live.mate != null ? (mateWhiteWins(m.live.mate, m.live.win) ? 1e5 : -1e5) : m.live.cp) * sgn;
@@ -2749,12 +2752,17 @@ export function SequenceBar({ sans, future = [], onJump, drawn, startColor, font
   // 건드리지 않는다.
   const scrollRef = useRef(null);
   const curSpanRef = useRef(null);
+  // (v0.8.2 렉 수정) 위치 읽기(offsetLeft 등)를 다음 프레임 직전(requestAnimationFrame)으로 미룬다 — effect 안에서 바로 읽으면
+  //  수를 둔 직후 아직 다른 갱신이 줄 서 있는 상태에서 브라우저가 화면 배치를 한 번 더 강제로 계산했다(휴대폰에서 수십 ms).
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const span = curSpanRef.current;
-    if (span) el.scrollLeft = Math.max(0, span.offsetLeft + span.offsetWidth - el.clientWidth);
-    else el.scrollLeft = el.scrollWidth;
+    const raf = requestAnimationFrame(() => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const span = curSpanRef.current;
+      if (span) el.scrollLeft = Math.max(0, span.offsetLeft + span.offsetWidth - el.clientWidth);
+      else el.scrollLeft = el.scrollWidth;
+    });
+    return () => cancelAnimationFrame(raf);
   }, [sans.join(" ")]);
   // (v0.2.5 버그 수정) 엔진 라인과 같은 이유로 이 기보 줄도 overflow-x:auto의 브라우저 기본 스크롤에만
   // 기대고 있어 데스크톱 마우스로는 스크롤이 거의 안 됐다 — 포인터 이벤트로 직접 scrollLeft를 옮기는

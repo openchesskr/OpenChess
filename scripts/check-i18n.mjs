@@ -15,6 +15,20 @@ import { GLOSSARY, LANG_CODES, GLOSSARY_EXEMPT, CASE_EXEMPT } from "../src/lib/i
 export const CORE_FILES = JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(new URL("../src/lib/i18n/core-files.json", import.meta.url), "utf8")));
 
 const fails = [], warns = [];
+// (v0.8.2, BUG-233) 번역 파일에 같은 키가 두 번 있으면 실패 — 객체 리터럴이라 뒤 값이 조용히 앞 값을 덮어써, 어느 번역이 쓰이는지 헷갈린다.
+{
+  const fs = await import("node:fs");
+  for (const code of LANG_CODES) {
+    const u = new URL("../src/lib/i18n/" + code + ".js", import.meta.url);
+    if (!fs.existsSync(u)) continue;
+    const seen = new Map();
+    fs.readFileSync(u, "utf8").split("\n").forEach((line, i) => {
+      const m = line.match(/^\s*("(?:[^"\\]|\\.)*")\s*:/); if (!m) return;
+      if (seen.has(m[1])) fails.push(`src/lib/i18n/${code}.js:${i + 1} 키 ${m[1]}가 ${seen.get(m[1])}번째 줄에도 있음(중복 — 하나만 남길 것)`);
+      else seen.set(m[1], i + 1);
+    });
+  }
+}
 const { byFile, all, deferredAll, txKinds } = extractAll();
 // ① 바인딩
 for (const [f, r] of Object.entries(byFile)) r.badBinding.forEach((l) => fails.push(f + ":" + l + " — t()가 i18n.js의 t가 아니라 지역 변수를 가리킴(변수 이름을 바꿀 것)"));

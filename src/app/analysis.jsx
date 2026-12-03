@@ -21,7 +21,7 @@ import { tournamentOfEvent } from "../lib/eventLink.js";
 import { SB_ON, sbSelect, sbInsert, sbRpc, sbPatch, sbDelete } from "../lib/supabaseClient.js";
 import { parsePgnMoves, sansToPgnText, parsePgnSans, autoResultFromPgn, splitPgnGames, parsePgnGameForImport } from "../lib/pgn.js";
 import { mateWhiteWins, SITE_FONT, dedupeEngineLines, SEQ_FONT, EngineLines } from "../components/engineLines.jsx";
-import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect } from "react";
+import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, startTransition } from "react";
 import { T, BOARD_GLOSS } from "../lib/theme.js";
 import { ListChecks, Check, Copy, ClipboardPaste, RefreshCw, Trash2, Save, ChevronsLeft, RotateCcw, RotateCw, ChevronsRight, Play, X, ChevronLeft, ChevronRight, ThumbsUp, ThumbsDown, BookOpen, MessageSquare, ChevronUp, ChevronDown, ArrowLeft, Book, Pencil, Crown, Sparkles, Search, ArrowUpDown, Cpu, Plus, MoreVertical } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { PieceGlyph } from "../components/pieces.jsx";
@@ -726,29 +726,32 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
 }
 // (v0.4.5 기능, 사용자 요청) 수 블록의 리체스 대국 수(a/b)가 0부터 실제 값까지 빠르게 카운팅되며 올라가는
 // 연출 — b(포지션 전체 대국 수)가 먼저 끝나고 a(그 수의 대국 수)가 끝까지 이어서 세도록 duration을 다르게 둔다.
-function useCountUp(target, durationMs, decimals = 0) {
-  const [display, setDisplay] = useState(target ?? 0);
-  const rafRef = useRef(null);
+// (v0.8.2 렉·깜빡임 수정, 사용자 제보) 예전 useCountUp은 프레임마다 setState를 불렀다 — 수 블록마다 숫자 3개, 현재 수 블록은
+//  분석 탭(AnalysisTab) 자체의 상태라, 수를 둘 때마다 0.9초 동안 분석 탭 전체(보드·수 블록 목록·엔진 줄)가 매 프레임 다시 그려졌다.
+//  또 첫 그리기에서 최종값을 한 번 보여 준 뒤 0으로 돌아가 다시 올라가 숫자가 깜빡였다.
+//  이제 숫자 글자(textContent)만 직접 바꾼다(React 다시 그리기 없음). 처음부터 0에서 시작한다.
+//  자르기(내림) 규칙은 그대로: 채택률 12.347%가 12.35%로 부풀려 보이지 않게 소수 자리 아래는 버린다.
+export function CountUpText({ value, durationMs, decimals = 0, format }) {
+  const ref = useRef(null);
+  const fmtRef = useRef(format);
+  fmtRef.current = format;
+  const text = (v) => (fmtRef.current ? fmtRef.current(v) : v.toFixed(decimals));
   useEffect(() => {
-    if (target == null) return;
-    cancelAnimationFrame(rafRef.current);
-    const start = performance.now();
+    const el = ref.current;
+    if (!el || value == null) return undefined;
     const p = Math.pow(10, decimals);
+    const start = performance.now();
+    let raf = 0;
     const tick = (now) => {
-      const t = Math.min(1, (now - start) / durationMs);
-      const eased = 1 - Math.pow(1 - t, 3);
-      // (버그 수정, 사용자 제보) 채택률(%) 등 소수점 표기가 반올림된 값으로 보였다 — 애니메이션이
-      // 끝나는 마지막 프레임(eased=1)의 값이 그대로 최종 표시값이 되는데, 여기서 Math.round를 쓰면
-      // 예를 들어 12.347%가 12.35%로 반올림돼 보였다. 반올림 대신 내림(버림)으로 잘라, 실제 값의
-      // 소수점 이하를 부풀리지 않는 근삿값(항상 실제 값 이하)을 보여준다. games처럼 decimals=0인
-      // 정수 카운터는 target 자체가 정수라 최종값에는 영향이 없다.
-      setDisplay(Math.floor(target * eased * p) / p);
-      if (t < 1) rafRef.current = requestAnimationFrame(tick);
+      const k = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - k, 3);
+      el.textContent = text(Math.floor(value * eased * p) / p);
+      if (k < 1) raf = requestAnimationFrame(tick);
     };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [target, durationMs, decimals]);
-  return target == null ? null : display;
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, durationMs, decimals]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return <span ref={ref}>{value == null ? "" : text(0)}</span>;
 }
 // (v0.5.6 기능, 사용자 요청) 분석 탭 수 블록의 일일 퀘스트 표시 — 블록이 나타날 때 아이콘이 톡 튀어나오고, 오른쪽으로 두루마리
 // (원통)가 굴러가며 펴지듯 "퀘스트" 알약이 펼쳐진다(탁월/유일/최선 이펙트의 알약처럼). 움직임은 전부 합성기 값(opacity·transform
@@ -870,9 +873,6 @@ function MoveTile({ m, ply, startColor, onClick, onFocus, hideFocus, posGames, s
   const kws = blockKeywords(m);   // (v0.7.6) 포지션을 분석해 붙인 자동 키워드 하나(lib/moveKeywords.js)
   const evTxt = m.live ? fmtEvalCp(m.live.cp, m.live.mate, m.live.plies) : (m.evalCp != null || m.mate != null ? fmtEvalCp(m.evalCp, m.mate) : null);
   // (v0.8.0, 사용자 요청: 통계를 빨리) 숫자가 올라가는 연출 0.9초 → 0.35초 — 값이 와도 최종 숫자가 늦게 보이던 것을 줄인다
-  const gamesDisp = useCountUp(m.games, 350);
-  const posGamesDisp = useCountUp(posGames, 300);
-  const adoptDisp = useCountUp(m.adopt, 350, 2);
   return (
     <div style={{ minWidth: 0, borderRadius: 12, marginBottom: 9, background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.ivory + " 60%,#DFD0B2 100%)", borderLeft: "5px solid " + color, boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)", padding: "10px 12px", overflow: "visible", position: "relative" }}>
       {/* (20차 UI4) 오늘의 일일 퀘스트(오프닝 플레이) 수순에 해당하는 블록임을 알려주는 배지.
@@ -911,8 +911,8 @@ function MoveTile({ m, ply, startColor, onClick, onFocus, hideFocus, posGames, s
                 justify-content: space-between으로 %는 항상 오른쪽 끝에 고정된다. 통계가 아직 도착
                 전(statsLoading)이면 "-" 대신 3-dot bounce 인디케이터로 로딩 중임을 보여준다. */}
             <span style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flex: 1, minWidth: 0, fontSize: 11, color: T.inkSoft, fontFamily: SITE_FONT }}>
-              <span style={{ whiteSpace: "nowrap" }}>{m.games != null ? fmtFull(gamesDisp) + " / " + fmtFull(posGamesDisp) : statsLoading ? <PendingDots size={10} /> : "-"}</span>
-              <span style={{ color: T.ink, fontWeight: 700, flexShrink: 0, textAlign: "right" }}>{m.adopt != null ? adoptDisp.toFixed(2) + "%" : statsLoading ? <PendingDots size={10} /> : "-"}</span>
+              <span style={{ whiteSpace: "nowrap" }}>{m.games != null ? <><CountUpText value={m.games} durationMs={350} format={fmtFull} />{" / "}{posGames != null ? <CountUpText value={posGames} durationMs={300} format={fmtFull} /> : "-"}</> : statsLoading ? <PendingDots size={10} /> : "-"}</span>
+              <span style={{ color: T.ink, fontWeight: 700, flexShrink: 0, textAlign: "right" }}>{m.adopt != null ? <><CountUpText value={m.adopt} durationMs={350} decimals={2} />%</> : statsLoading ? <PendingDots size={10} /> : "-"}</span>
             </span>
           </div>
           {/* (UI) 도감 탭과 동일한 형식(백/무/흑 바 + %)으로 이 수의 승률 표기 */}
@@ -923,6 +923,24 @@ function MoveTile({ m, ply, startColor, onClick, onFocus, hideFocus, posGames, s
     </div>
   );
 }
+// (v0.8.2 렉 수정, 사용자 제보) 다음 수 블록 목록의 한 칸. 엔진 평가가 짧은 간격으로 들어와 분석 탭이 다시 그려질 때마다
+//  블록 수십 개(키워드·오프닝 이름·승률 바·애니메이션 틀)가 전부 다시 그려져 휴대폰에서 수를 둔 직후가 끊겼다.
+//  assignTiers가 m을 매번 새 객체로 만들어 주므로, 화면에 보이는 값(tileSig)이 같으면 이 칸은 건너뛴다.
+//  누르기 동작은 고정 객체 acts로 받아(수 이름으로 최신 값을 찾아 실행) 다시 그릴 때마다 새 함수가 생기지 않게 한다.
+//  MoveTile에 새로 보여 줄 값을 더하면 tileSig에도 넣을 것(scripts/check-render-perf.mjs가 확인).
+export function tileSig(m) {
+  const lv = m.live, w = m.wdl;
+  return [m.san, m.disp, m.kind, lv ? lv.cp + ":" + lv.mate + ":" + lv.plies : "", m.evalCp, m.mate, m.book ? 1 : 0, m.name, m.isMain ? 1 : 0, m.games, m.adopt, w ? w.w + ":" + w.d + ":" + w.b : "", blockKeywords(m).join(",")].join("|");
+}
+const TILE_PROPS = ["index", "ply", "startColor", "posGames", "statsLoading", "hideFocus", "questBadge", "questClick", "canPuzzle", "acts"];
+const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColor, posGames, statsLoading, hideFocus, questBadge, questClick, canPuzzle, acts }) {
+  return (
+    <FadeIn layout layoutDependency={index}>
+      <MoveTile m={m} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} onClick={() => acts.click(m.san)} onFocus={hideFocus ? undefined : () => acts.focus(m.san)} hideFocus={hideFocus}
+        questBadge={questBadge} onQuestBadgeClick={questClick ? () => acts.quest(m.san) : undefined} onCreatePuzzle={canPuzzle ? () => acts.puzzle(m.san) : undefined} />
+    </FadeIn>
+  );
+}, (a, b) => TILE_PROPS.every((k) => a[k] === b[k]) && (a.m === b.m || tileSig(a.m) === tileSig(b.m)));
 /* 수 품질·상황 → 마스코트 이모트 */
 const Q_MASCOT = { brilliant: ["kokoa", "celebrate"], best: ["milku", "great"], excellent: ["milku", "wink"], good: ["milku", "great"], book: ["milku", "wink"], only: ["milku", "surprise"], pending: ["milku", "think"], inaccuracy: ["kokoa", "think"], miss: ["kokoa", "surprise"], mistake: ["kokoa", "surprise"], blunder: ["kokoa", "angry"] };
 function mascotForKind(kind) { return Q_MASCOT[kind] || ["milku", "great"]; }
@@ -934,6 +952,13 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
   const ply = sans.length;
   const color = ply % 2 === 0 ? "w" : "b";
   const [moves, setMoves] = useState([]);
+  // (v0.8.2 렉·깜빡임 수정, 사용자 제보) moves가 어느 포지션의 목록인지. 수를 두면 보드·수순은 바로(급한 갱신) 바뀌고,
+  //  새 포지션의 수 블록 목록은 한 박자 늦게(startTransition, 끊어서 그리기) 들어온다. 그 사이(stale)에는 이전 목록을 그대로 두고
+  //  (다시 그리지 않음) 목록에서 나온 값(화살표·평가 대체값·등급 고정·통계 보충)은 쓰지 않는다.
+  //  예전엔 수를 둔 클릭 하나가 [새 수순으로 분석 탭 전체 그리기 → effect가 목록을 비우고 다시 그리기 → 새 블록 수십 개 만들기]를
+  //  한 작업 안에서 다 끝낸 뒤에야 화면을 그려, 휴대폰에서 보드가 0.3초 넘게 늦게 바뀌었다.
+  const [movesKey, setMovesKey] = useState(key);
+  const stale = movesKey !== key;
   const [posGames, setPosGames] = useState(node ? node.posGames : null);
   // (v0.8.0) 이 포지션의 전체 통계 목록이 빠짐없는지(fetchLichess complete) — 그렇다면 목록에 없는 수는 0판으로 바로 채운다(수마다 따로 묻지 않음)
   const posCompleteRef = useRef({ key: null, complete: false });
@@ -1062,10 +1087,14 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
       (extraSans || []).forEach((s) => { if (!seen.has(stripSuffix(s))) { list.push({ san: s, book: false, adopt: null, games: null, user: true }); seen.add(stripSuffix(s)); } });
       return list;
     };
-    setMoves(withExtra(base.map((m) => ({ ...m })))); setPosGames(node ? node.posGames : null); setPosEval(null); setEngineNote(""); setMasterEmpty(false);
     // (사용자 요청) 리체스 통계(회수/채택률) fetch가 실제로 도착하기 전까지는 각 수 블록·현재 수
     // 블록이 이 플래그를 보고 "-" 대신 3-dot bounce 인디케이터를 보여준다.
-    setStatsLoading(liveOn);
+    // (v0.8.2) 새 포지션 목록으로 바꾸는 일은 급하지 않은 갱신으로 — 보드가 먼저 그려진다(위 movesKey 참고).
+    startTransition(() => {
+      setMovesKey(key);
+      setMoves(withExtra(base.map((m) => ({ ...m })))); setPosGames(node ? node.posGames : null); setPosEval(null); setEngineNote(""); setMasterEmpty(false);
+      setStatsLoading(liveOn);
+    });
     if (!liveOn) return;
     // (사용자 요청, 성능) 일반·마스터 통계를 둘 다 기다렸다가 한꺼번에 반영하던 것을, 먼저 도착한 쪽부터
     // 곧바로 화면에 반영한다 — 일반 통계(기본 화면)는 마스터 응답을 기다리지 않고, 마스터 응답은 뒤늦게
@@ -1339,7 +1368,7 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
       // ① 메인 탐색과 동시에 — 이미 아는 후보 수를 엔진 풀에서 바로(풀이 없으면 메인 엔진을 붙잡지 않도록 아래 순서를 따른다)
       (async () => {
         const pooled0 = await getLivePool();
-        if (cancelled || !pooled0.length) return;
+        if (cancelled || !pooled0.length || stale) return;   // (v0.8.2) 목록이 아직 이전 포지션 것이면 평가하지 않는다(새 목록이 오면 다시 실행)
         await evalMoveList(moves.filter(needsEval).map((m) => m.san), pooled0, livePoolRef.current.epoch);
       })().catch(() => { });
       if (!cache.multiPromise) cache.multiPromise = engine.evaluateMulti(sansToFen(sans), MAX_SEARCH_DEPTH, 5, 700, thrP, thrS, "learn-lines");
@@ -1407,6 +1436,7 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
       if (pooled.length) startDeep();
       setLinesPending(false);
       // 비이론 수 9개 보장: 엔진 평가 상위 수로 보충.
+      if (stale) return;   // (v0.8.2) 목록이 아직 이전 포지션 것 — 새 목록이 들어오면 이 effect가 다시 돌며(캐시된 탐색 결과로) 보충한다
       let cur = moves;
       // (버그 수정) 수 블록(MoveTile) 목록의 개별 평가치는 이 아래에서 별도의 빠른 풀(depth 15,
       // movetime 700ms 상한)로 채워지는데, 그 수가 방금 구한 엔진 상위 3줄(MultiPV-3, movetime
@@ -1461,7 +1491,7 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
       if (!pooled.length && !cancelled) startDeep();
     })();
     return () => { cancelled = true; };
-  }, [key, liveOn, engine.status, moves.length, isMaster, masterEmpty, kick]);
+  }, [key, liveOn, engine.status, moves.length, isMaster, masterEmpty, kick, stale]);
 
   const statMountedRef = useRef(true);
   useEffect(() => () => { statMountedRef.current = false; }, []);
@@ -1473,19 +1503,24 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
   // 오래된 스냅샷(evalCp)과 섞어 비교하지 않는다 — 이 불일치가 "평가치 바와 1위 수 평가치가
   // 서로 다르게 보이는" 문제의 원인이었다(스냅샷과 live는 서로 다른 depth의 값이라 직접 비교 불가).
   const fallbackEval = useMemo(() => {
+    if (stale) return null;   // (v0.8.2) 이전 포지션 목록으로 지금 포지션 평가를 만들지 않는다(진영이 바뀌어 부호가 뒤집힌 값이 잠깐 보였다)
     const liveActive = liveOn && engine && engine.status === "ready";
     const cands = moves.filter((m) => !(liveActive && !m.live)).map((m) => ({ m, v: whiteEval(m) })).filter((x) => x.v != null);
     if (!cands.length) return null;
     // (20차) 숫자 비교로 최선 수를 고르되, 평가치 바에는 메이트 정보가 살아있는 객체를 넘긴다(M수 표기).
     const pick = cands.reduce((a, b) => (ply % 2 === 0 ? (b.v > a.v ? b : a) : (b.v < a.v ? b : a)));
     return whiteEvalObj(pick.m);
-  }, [moves, ply, liveOn, engine && engine.status]);
+  }, [moves, ply, liveOn, engine && engine.status, stale]);
 
   const board = useMemo(() => boardFromSans(sans), [key]);
   const sacTick = useSacConfirmTick();   // 희생 엔진 확인이 끝나면 등급을 다시 매긴다(v0.5.9 BUG-038)
   // (v0.7.8 BUG-180) 이 포지션에서 평가된 모든 수(기준 전체/마스터 목록의 합집합) — 수 키워드가 기준과 무관하게 같은 비교 묶음을 쓰게
   const kwPoolRef = useRef({ key: null, by: new Map() });
+  const tiledRef = useRef([]);
   const tiled = useMemo(() => {
+    // (v0.8.2) 목록이 아직 이전 포지션 것이면 등급·키워드를 다시 매기지 않고 직전 결과를 그대로 쓴다 — 새 수순으로 옛 수들을 채점하면
+    //  시간만 들고(휴대폰에서 수를 둘 때마다 수십 ms), 키워드 비교 묶음(kwPool)에 이전 포지션의 같은 이름 수가 섞였다.
+    if (stale) return tiledRef.current;
     const seen = new Set();
     const uniq = moves.filter((m) => { const k = stripSuffix(m.san); if (seen.has(k)) return false; seen.add(k); return true; });
     if (kwPoolRef.current.key !== key) kwPoolRef.current = { key, by: new Map() };
@@ -1516,8 +1551,9 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
     // 애니메이션으로 보여준다) — 이론 수 묶음이 비이론 수보다 항상 먼저 온다는 것만 유지한다.
     const books = t.filter((m) => m.book).sort((a, b) => rank(b) - rank(a));
     const nonbooks = t.filter((m) => !m.book).sort((a, b) => rank(b) - rank(a));
-    return [...books, ...nonbooks];
-  }, [moves, ply, board, key, contentVer, sortBy, liveOn, engine && engine.status, sacTick]);
+    tiledRef.current = [...books, ...nonbooks];
+    return tiledRef.current;
+  }, [moves, ply, board, key, contentVer, sortBy, liveOn, engine && engine.status, sacTick, stale]);
   // (표본, 사용자 요청 성능) 비이론 수 중 통계가 없는 수(엔진 보충, 보드에서 직접 둔 수 등)는 그 수를 둔 뒤
   // 위치의 Lichess 총 게임수로 채운다. 예전엔 목록 전체를 한 수씩 순서대로 가져와 수가 많을수록 맨 아래
   // 블록은 한참 뒤에야 채워졌다 — 이제 화면에 보이는 순서(위쪽 블록부터)대로 STAT_CONCURRENCY개씩 동시에
@@ -1529,7 +1565,7 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
   const statPrefetchedRef = useRef("");
   const statOrder = tiled.filter((m) => m.games == null).map((m) => m.san).join("|");
   statPumpRef.current = () => {
-    if (!liveOn || !statMountedRef.current) return;
+    if (!liveOn || !statMountedRef.current || stale) return;
     const myKey = statKeyRef.current;
     // (v0.8.0 버그 수정) 포지션이 막 바뀐 직후엔 수 목록(moves)이 아직 이전 포지션의 것이라, 새 수순 뒤에 붙이면 둘 수 없는 수순을 물어봤다(호출 한도만 소모).
     //  지금 포지션에서 실제로 둘 수 있는 수만 조회한다.
@@ -1568,12 +1604,12 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
       [...new Set([...byGames, ...byEval].map((m) => m.san))].filter(legalHere).forEach((san) => { fetchLichess([...sans, san], isMaster).catch(() => { }); });
     }
   };
-  useEffect(() => { statPumpRef.current(); }, [statOrder, key, liveOn, posGames, statsLoading]);
+  useEffect(() => { statPumpRef.current(); }, [statOrder, key, liveOn, posGames, statsLoading, stale]);
   // (v0.6.1 버그 수정) 포지션 전체 표본(posGames)이 보충 조회보다 늦게 도착하면 이미 회수가 채워진 수의 채택률이
   // 영영 null로 남았다 — posGames가 정해지면 채택률이 비어 있는 수를 다시 계산한다. 끝내 전체 표본을 못 얻으면
   // (조회 실패) 수별 회수의 합을 대신 써서 "-"가 남지 않게 한다.
   useEffect(() => {
-    if (!liveOn || statsLoading) return;
+    if (!liveOn || statsLoading || stale) return;
     setMoves((prev) => {
       let total = posGames;
       if (total == null) {
@@ -1588,7 +1624,7 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
       const sum = moves.reduce((a, m) => a + (m.games || 0), 0);
       if (sum && !moves.some((m) => m.games == null)) setPosGames(sum);
     }
-  }, [posGames, statsLoading, liveOn, moves]);
+  }, [posGames, statsLoading, liveOn, moves, stale]);
 
   // (UX1) 보드 위 평가치 바는 항상 "현재 후보 수 중 최선의 수" 평가에서 유도한다(같은 계산에서
   // 파생되므로 평가치순 1위 수의 평가치와 구조적으로 항상 일치). 엔진의 포지션 직접 평가(posEval)는
@@ -1603,7 +1639,7 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
   // 잘못 쓰지 않도록, 아직 이 포지션 결과가 아니면 지금 포지션 기준으로 실시간 갱신되는
   // posEval/fallbackEval을 대신 쓴다.
   const barEval = (!linesPending && engineLines.length) ? engineLines[0].ev : (fallbackEval != null ? fallbackEval : posEval);
-  return { moves: tiled, posGames, statsLoading, engineNote, posEval: barEval, engineLines, linesPending, curDepth, node };
+  return { moves: tiled, movesStale: stale, posGames, statsLoading, engineNote, posEval: barEval, engineLines, linesPending, curDepth, node };
 }
 // (사용자 요청) 방금 옮긴 기물이 상대의 무엇을 공격하는지 보여주던 금색(idea) 화살표를 없애고, 그
 // 기물이 상대에게 공격받는다는 빨간색(danger) 화살표만 남긴다 — 리뷰 기능과 같은 의미(위험 경고)만
@@ -3282,6 +3318,8 @@ function MoveTileWindow({ enabled, resetKey, children }) {
 
 export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engine, liveOn, onFocusActive, unlockOpening, chesscom, contentVer, canEdit, canAdd, bumpContent, sans, setSans, future, setFuture, extra, setExtra, focus, setFocus, puzzles, onOpenPuzzle, onOpenPuzzleWizard, onOpenReview, onOpenPlay, dailyQuest, uid, user, noteCap, onQuestBadgeClick, fenSeed, onConsumeFenSeed }) {
   const tileWindowOn = !useNarrow(1023);   // (v0.7.6) 데스크톱 두 칼럼 배치에서만 다음 수 블록 6개 창(MoveTileWindow)
+  const tileLatestRef = useRef(null);
+  const tileActs = useMemo(() => ({ click: (x) => tileLatestRef.current.click(x), focus: (x) => tileLatestRef.current.focus(x), quest: (x) => tileLatestRef.current.quest(x), puzzle: (x) => tileLatestRef.current.puzzle(x) }), []);
   // (20차 UI4) 오늘의 일일 퀘스트(오프닝 플레이)에 해당하는 오프닝 이름 집합 — 수 블록 배지 판정용.
   // (20차 UI4) 부분 일치로 비교 — 퀘스트는 "London System" 같은 간단한 이름을 쓰지만 실제 트리의 오프닝
   // 이름은 "Queen's Pawn Game: Accelerated London System"처럼 더 세부적일 수 있어, 정확히 같지 않아도
@@ -3501,8 +3539,8 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
     })();
     return () => { cancelled = true; sacConfirmListeners.delete(onSacConfirmed); };
   }, [fenRoot, key, liveOn, engine.status, engine.profile]);
-  const { moves, posGames, statsLoading, engineNote, posEval, engineLines, linesPending, curDepth } = fenRoot
-    ? { moves: fenMoves, posGames: null, statsLoading: false, engineNote: null, ...fenEval }
+  const { moves, movesStale, posGames, statsLoading, engineNote, posEval, engineLines, linesPending, curDepth } = fenRoot
+    ? { moves: fenMoves, movesStale: false, posGames: null, statsLoading: false, engineNote: null, ...fenEval }
     : mergedMoves;
   // (v0.8.1, 사용자 제보 "수를 둘 때마다 보드가 깜빡인다") 수를 두면 새 포지션의 평가가 도착하기 전까지 posEval이 null이 돼
   //  보드 위 평가치 막대가 0.00(가운데)으로 튀었다가 0.5초쯤 뒤 원래 값 근처로 돌아왔다 — 매 수마다 막대가 번쩍였다.
@@ -3523,12 +3561,13 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // 엔진 depth가 깊어지며 갱신되므로, 매 변경마다 최신값으로 덮어써 두면 그 수를 두는 시점의 표시가
   // 그대로 pin된다.
   useEffect(() => {
+    if (movesStale) return;   // (v0.8.2) 이전 포지션 목록의 등급을 새 포지션 이름으로 고정하지 않는다
     moves.forEach((m) => {
       if (m.kind && m.kind !== "pending") pinnedKindRef.current[key + "|" + stripSuffix(m.san)] = m.kind;
       // MoveTile과 완전히 동일한 식으로 계산해(순서·종류까지) pin — 아래 curKws가 그대로 재사용한다.
       pinnedKwRef.current[key + "|" + stripSuffix(m.san)] = blockKeywords(m);
     });
-  }, [key, moves]);
+  }, [key, moves, movesStale]);
   // (20차 UX4) 스크롤이 많이 내려간 상태(예: 깊은 수 블록 클릭)에서 집중 분석에 들어가면, 페이지
   // 스크롤 위치가 그대로 유지되어 미니 보드가 화면 아래로 밀려 하단 탭에 가려 보이는 문제가 있었다 —
   // 진입 시 맨 위로 스크롤해 보드가 항상 하단 탭 위쪽 여유 공간 안에서 시작하도록 한다.
@@ -3553,6 +3592,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // 예전엔 "live 없는 수는 제외"·"채택률 없는 수는 제외" 규칙에 전부 걸러져 화살표가 하나도 안 나왔다. FEN 모드에선 그 두 규칙을 빼고
   // 평가치로만 순위를 매긴다. 또 moverEval의 ply 짝수=백 가정은 흑 차례 FEN에서 부호가 뒤집히므로, 실제 둘 차례(color)로 넘긴다.
   const arrows = useMemo(() => {
+    if (movesStale) return [];   // (v0.8.2) 이전 포지션 후보로 새 보드에 화살표를 그리지 않는다
     const liveActive = liveOn && engine && engine.status === "ready";
     const moverPly = color === "w" ? 0 : 1;
     const byAdopt = sortBy === "adopt" && !fenRoot;
@@ -3574,7 +3614,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
       const weight = v != null ? Math.max(0, 1 - (best - v) / 200) : 0.3;
       return { from: info.from, to: info.to, weight };
     }).filter(Boolean);
-  }, [moves, board, color, sortBy, fenRoot, liveOn, engine && engine.status]);
+  }, [moves, board, color, sortBy, fenRoot, liveOn, engine && engine.status, movesStale]);
   // (사용자 요청) FEN 모드에서는 legalDests의 캐슬링 판정(기물 배치만 봄)을 그대로 쓰지 않고,
   // FEN에서 유래한 캐슬링 권리로 한 번 더 걸러낸다(fenLegalDests).
   const legalTargets = useMemo(() => {
@@ -3938,9 +3978,6 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // (사용자 요청) v0.4.5/0.4.6에서 일반 수 블록(MoveTile)에만 적용됐던 리체스 통계 개선(0에서
   // 실제 값까지 세어 올라가는 애니메이션, 채택률 소수 둘째 자리 표기, 더 진한 강조색)을 이 "현재
   // 수 블록"에도 완전히 동일하게 적용한다.
-  const curGamesCountDisp = useCountUp(curStat ? curStat.games : null, 900);
-  const curPosTotalDisp = useCountUp(curStat ? curStat.posTotal : null, 500);
-  const curAdoptDisp = useCountUp(curStat ? curStat.adopt : null, 900, 2);
 
   const focusWide = useFocusWide();
   const fa = useFocusAnalysis(focus, { chesscom, engine, canEdit, canAdd, bumpContent, puzzles, contentVer });
@@ -3951,6 +3988,41 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // 아래로 스크롤할 화면 자체가 없다). 이 JSX를 미리 변수로 뽑아 두고, focus가 꺼져 있을 때는 기존
   // 위치(오른쪽 칼럼)에 그대로 두되, focus가 켜지면 FocusPanel 안(미니보드 하단 페이지 2)으로
   // 넘겨 실제로 보이게 한다.
+  // (v0.8.2 렉 수정) 수 블록 누르기 동작 — MoveTileItem이 건너뛰어도 늘 최신 상태로 실행되게 ref로 최신 함수를 들고, 넘기는 객체(tileActs)는 고정한다.
+  const tileMoveOf = (san) => moves.find((x) => x.san === san) || { san };
+  tileLatestRef.current = {
+    click: (san) => (focus ? enterFocusAt(sans, san, { replace: true }) : fenRoot ? goFen(san) : go(san, false)),
+    focus: (san) => (focus ? enterFocusAt(sans, san, { replace: true }) : enterFocus(tileMoveOf(san))),
+    quest: (san) => onQuestBadgeClick && onQuestBadgeClick(matchedQuestOpeningName([...sans, san])),
+    puzzle: (san) => { const f = tilePuzzleSeed(tileMoveOf(san)); if (f) f(); },
+  };
+  // (v0.8.2 렉 수정) 새 포지션 목록이 들어오기 전(movesStale)에는 직전에 그린 수 블록 목록 요소를 그대로 다시 쓴다 — React가 같은 요소를
+  //  보고 그 아래를 통째로 건너뛰어, 수를 둔 직후 급한 갱신(보드)에 블록 수십 개 다시 그리기가 끼지 않는다. 그동안 블록 누르기는 막는다
+  //  (이전 포지션의 수를 지금 포지션에 두지 않게). 흐리게 하지는 않는다 — 한 박자 사이 투명도가 바뀌면 그것대로 깜빡임으로 보인다.
+  const lastTileListRef = useRef(null);
+  const lastRecCardRef = useRef(null);
+  const tileList = movesStale && lastTileListRef.current ? lastTileListRef.current : (moves.length === 0 ? null : (() => {
+    const bk = moves.filter((m) => m.book);
+    const nb = moves.filter((m) => !m.book);
+    // (v0.6.6, 사용자 요청) 더보기·접기 없이 표시할 수 있는 수 블록을 항상 전부 보여준다.
+    const shown = [...bk, ...nb];
+    return (
+      <>
+        {/* (v0.2.4 기능) 평가치가 스트리밍되며 순위가 바뀌면(tiled의 rank 정렬) key가 그대로라
+            React는 DOM을 그 자리에서 순간이동시킬 뿐이었다 — FadeIn(motion.div layout)으로
+            감싸 순위가 바뀔 때 블록이 새 위치로 부드럽게 애니메이션되게 한다. */}
+        {/* (v0.5.1 기능) FEN 모드의 수 블록은 goFen(이론/퀘스트 추적 없이 그냥 그 수를 둠)으로
+            두고, 일일 퀘스트 배지와 "분석"(집중 분석 진입) 버튼은 전부 표준 시작 위치 데이터를
+            전제하므로 숨긴다(hideFocus — 사용자 요청, MoveTile 참고). */}
+        {/* 집중 분석 하단 페이지들이 첫 수 블록과 위쪽 높이를 맞추는 기준점(FocusPages가 읽는다) */}
+        <span data-fp-anchor="" style={{ display: "block", height: 0 }} />
+        <MoveTileWindow enabled={tileWindowOn} resetKey={sans.join(" ") + "|" + (fenRoot ? "fen" : "")}>
+        {shown.map((m, i) => <MoveTileItem key={m.san} m={m} index={i} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} hideFocus={!!fenRoot} questBadge={!fenRoot && matchesQuestPath([...sans, m.san])} questClick={!fenRoot && !!onQuestBadgeClick} canPuzzle={!!tilePuzzleSeed(m)} acts={tileActs} />)}
+        </MoveTileWindow>
+      </>
+    );
+  })());
+  if (!movesStale) lastTileListRef.current = tileList;
   const nextMovesContent = (
     <>
       <div className="flex items-center justify-between flex-wrap" style={{ gap: 10, marginBottom: 10 }}>
@@ -3972,27 +4044,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
       {moves.length === 0 && legalMoveCount > 0 && (
         <CoachThinkingBox coach={sans.length === 0 && !fenRoot ? "milku" : color === "w" ? "kokoa" : "milku"} />
       )}
-      {moves.length === 0 ? null : (() => {
-        const bk = moves.filter((m) => m.book);
-        const nb = moves.filter((m) => !m.book);
-        // (v0.6.6, 사용자 요청) 더보기·접기 없이 표시할 수 있는 수 블록을 항상 전부 보여준다.
-        const shown = [...bk, ...nb];
-        return (
-          <>
-            {/* (v0.2.4 기능) 평가치가 스트리밍되며 순위가 바뀌면(tiled의 rank 정렬) key가 그대로라
-                React는 DOM을 그 자리에서 순간이동시킬 뿐이었다 — FadeIn(motion.div layout)으로
-                감싸 순위가 바뀔 때 블록이 새 위치로 부드럽게 애니메이션되게 한다. */}
-            {/* (v0.5.1 기능) FEN 모드의 수 블록은 goFen(이론/퀘스트 추적 없이 그냥 그 수를 둠)으로
-                두고, 일일 퀘스트 배지와 "분석"(집중 분석 진입) 버튼은 전부 표준 시작 위치 데이터를
-                전제하므로 숨긴다(hideFocus — 사용자 요청, MoveTile 참고). */}
-            {/* 집중 분석 하단 페이지들이 첫 수 블록과 위쪽 높이를 맞추는 기준점(FocusPages가 읽는다) */}
-            <span data-fp-anchor="" style={{ display: "block", height: 0 }} />
-            <MoveTileWindow enabled={tileWindowOn} resetKey={sans.join(" ") + "|" + (fenRoot ? "fen" : "")}>
-            {shown.map((m, i) => <FadeIn key={m.san} layout layoutDependency={i}><MoveTile m={m} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} onClick={() => (focus ? enterFocusAt(sans, m.san, { replace: true }) : fenRoot ? goFen(m.san) : go(m.san, false))} onFocus={fenRoot ? undefined : () => (focus ? enterFocusAt(sans, m.san, { replace: true }) : enterFocus(m))} hideFocus={!!fenRoot} questBadge={!fenRoot && matchesQuestPath([...sans, m.san])} onQuestBadgeClick={(!fenRoot && onQuestBadgeClick) ? () => onQuestBadgeClick(matchedQuestOpeningName([...sans, m.san])) : undefined} onCreatePuzzle={tilePuzzleSeed(m)} /></FadeIn>)}
-            </MoveTileWindow>
-          </>
-        );
-      })()}
+      <div style={{ pointerEvents: movesStale ? "none" : undefined }}>{tileList}</div>
     </>
   );
 
@@ -4120,7 +4172,8 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
                   위치와 키가 겹친다 — 그 결과 전혀 무관한 FEN 포지션에서 "1.e4·1.d4가 압도적" 같은
                   표준 오프닝 추천 문구가 그대로 노출됐다(실제 재현 확인). 이 카드 자체가 표준 시작
                   위치의 큐레이션 데이터를 전제하므로 FEN 모드에서는 통째로 숨긴다. */}
-              {!fenRoot && (() => {
+              {/* (v0.8.2) 새 포지션 목록이 들어오기 전엔 직전 추천 카드를 그대로 둔다(이전 포지션 수를 지금 추천으로 보이지 않게, 다시 그리지도 않게) */}
+              {!fenRoot && (movesStale && lastRecCardRef.current ? lastRecCardRef.current : (lastRecCardRef.current = (() => {
                 const branch = branchFor(key);
                 const rec = !branch ? (moves.find((m) => m.book && m.isMain) || moves.find((m) => m.book) || moves[0] || null) : null;
                 const recSan = rec ? (rec.disp || rec.san) : null;
@@ -4158,7 +4211,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
                     <span style={{ position: "absolute", bottom: -7, right: 30, width: 13, height: 13, background: T.paper, borderRight: "1px solid #DCCBA8", borderBottom: "1px solid #DCCBA8", transform: "rotate(45deg)" }} />
                   </div>
                 );
-              })()}
+              })()))}
               {!fenRoot && (canEdit || canAdd) && <BranchBanner sentKey={key} canEdit={canEdit} canAdd={canAdd} bumpContent={bumpContent} />}
               {/* 헤더(현재 수) 블록 — 마스코트 우상단 + 분석 버튼.
                   (17차) ply(=sans.length)는 "다음에 둘 차례"의 홀짝이므로, 직전에 두어진 수(이 블록이 보여주는 수)를
@@ -4200,8 +4253,8 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
                                 </div>
                                 {/* (사용자 요청) 채택률(%) 텍스트는 항상 블록 기준 오른쪽 정렬. */}
                                 <span style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flex: 1, minWidth: 0, fontSize: 11, color: T.inkSoft, fontFamily: SITE_FONT }}>
-                                  <span style={{ whiteSpace: "nowrap" }}>{curStat && curStat.games != null ? fmtFull(curGamesCountDisp) + (curStat.posTotal != null ? " / " + fmtFull(curPosTotalDisp) : "") : curStatLoading ? <PendingDots size={10} /> : "-"}</span>
-                                  <span style={{ color: T.ink, fontWeight: 700, flexShrink: 0, textAlign: "right" }}>{curStat && curStat.adopt != null ? curAdoptDisp.toFixed(2) + "%" : curStatLoading ? <PendingDots size={10} /> : "-"}</span>
+                                  <span style={{ whiteSpace: "nowrap" }}>{curStat && curStat.games != null ? <><CountUpText value={curStat.games} durationMs={900} format={fmtFull} />{curStat.posTotal != null ? <>{" / "}<CountUpText value={curStat.posTotal} durationMs={500} format={fmtFull} /></> : null}</> : curStatLoading ? <PendingDots size={10} /> : "-"}</span>
+                                  <span style={{ color: T.ink, fontWeight: 700, flexShrink: 0, textAlign: "right" }}>{curStat && curStat.adopt != null ? <><CountUpText value={curStat.adopt} durationMs={900} decimals={2} />%</> : curStatLoading ? <PendingDots size={10} /> : "-"}</span>
                                 </span>
                               </div>
                               {curStat && curStat.wdl && <div style={{ marginTop: 7 }}><WinBar wdl={curStat.wdl} height={6} /></div>}

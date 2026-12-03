@@ -210,6 +210,9 @@ for (const l of lessons.filter((x) => x.stage === REPERTOIRE_STAGE)) {
   lessons.forEach((l, i) => {
     if (i && !LINK[l.id]) fails.push(l.id + ": 지난 레슨과 이어지는 대사(LINK)가 없음 — scripts/lessonTalk/에 추가");
     if (i && !l.steps().some((s) => s.recap)) fails.push(l.id + ": 여는 대화에 지난 레슨 복습 문제가 없음");
+    // (v0.8.2, BUG-231) 여는 대화의 "핵심" 요약이 진영 안내 부제("백으로 두기/흑으로 두기")가 아니어야 한다 — 오프닝 레슨은 주요 수순(recapLine)
+    const prev = lessons[i - 1];
+    if (i && prev.motif && (!prev.recapLine || l.steps().some((s) => s.talk && /「(백으로 두기|흑으로 두기)」/.test(s.say || "")))) fails.push(l.id + ": 지난 오프닝 레슨 요약이 부제(진영 안내)를 핵심으로 읽음 — recapLine(주요 수순)을 쓸 것");
   });
   for (const id of [...Object.keys(LINK), ...Object.keys(TEACH)]) if (!lessons.some((l) => l.id === id)) fails.push("레슨 대화 데이터에 없는 레슨 id: " + id);
   for (const [id, qs] of Object.entries(TEACH)) { const l = lessons.find((x) => x.id === id); if (!l) continue; const n = l.body().filter((s) => s.kind === "choice" && !s.review).length; for (const k of Object.keys(qs)) if (+k >= n) fails.push(id + ": TEACH " + k + "번 질문이 없음(질문 " + n + "개)"); }

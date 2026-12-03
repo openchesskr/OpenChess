@@ -806,7 +806,9 @@ export function allLessons() {
       return [{ ...mv, review: true, mixed: b.l.id, say: t("앞에서 배운 「{0}」 문제입니다. 설명 없이 풀어 보세요.", b.l.title()), line: mv.line.map((g) => ({ ...g, say: g.say ? t("설명 없이 다음 수를 두세요.") : undefined })) }];
     });
     const body = memo(() => withTeach(l.id, l.motif ? base() : [...(isNew.has(l.id) ? withReview(base().filter((x) => !x.review)) : withReview(base())), ...mixed()]));
-    return { id: l.id, stage, icon: l.icon, motif: l.motif || null, line: l.line || null, side: l.side || null, index: i, title: l.title, sub: l.sub, body };
+    return { id: l.id, stage, icon: l.icon, motif: l.motif || null, line: l.line || null, side: l.side || null, index: i, title: l.title, sub: l.sub, body,
+      // (v0.8.2, BUG-231) 다음 레슨 맨 앞 요약에 쓰는 핵심 — 오프닝 레슨의 부제는 진영 안내("백으로 두기")라 요약이 안 되므로 주요 수순을 쓴다
+      recapLine: l.motif && l.line ? () => numberedLine(l.line.split(" ")) : null };
   });
   _cache.forEach((L, i) => {
     const prev = _cache[i - 1] || null, newStage = !prev || prev.stage !== L.stage ? stageOf(L.stage) : null;
