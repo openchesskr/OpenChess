@@ -7081,4 +7081,10 @@ export default {
   "3회 반복 판정": "Threefold repetition grading",
   "성장 분석 30판": "Growth Analysis, 30 games",
   "오프닝 34개, 갈래 레슨 68개": "34 openings, 68 branch lessons",
+  "분석 탭에서 수를 둘 때 휴대폰에서 생기던 렉을 크게 줄였습니다. 보드가 먼저 움직이고 수 블록이 바로 뒤따릅니다.": "Greatly reduced the lag on phones when making moves in the Analysis tab. The board moves first and the move blocks follow right after.",
+  "오프닝 레슨 다음 레슨의 지난 레슨 요약에 진영 안내 대신 주요 수순이 나옵니다.": "The recap of the previous lesson after an opening lesson now shows the main line instead of the side to play.",
+  "분석 탭에서 수를 둘 때마다 숫자와 화면이 깜빡이던 문제를 고쳤습니다.": "Fixed the numbers and screen flickering every time a move was made in the Analysis tab.",
+  "수를 둔 직후 평가 막대와 수 등급이 잠깐 이전 포지션 값으로 보이던 문제를 고쳤습니다.": "Fixed the evaluation bar and move grades briefly showing values from the previous position right after a move.",
+  "분석 탭에서 수를 둘 때 생기던 렉과 깜빡임을 크게 줄였습니다.": "Greatly reduced the lag and flicker when making moves in the Analysis tab.",
+  "수를 두면 보드가 먼저, 수 블록은 바로 뒤따라.": "Make a move: the board first, the move blocks right after.",
 };
