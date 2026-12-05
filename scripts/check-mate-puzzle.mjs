@@ -112,7 +112,8 @@ ok(/create index if not exists idx_puzzles_mate_key/.test(sql), "mateKey 색인�
   ok(T({ kind: "mistake", mover: "w", ply: 4, mate: null }) === "punish", "실수 → 실수 응징하기");
   ok(["best", "excellent", "good", "only", "inaccuracy", "book", "pending"].every((k) => T({ kind: k, mover: "w", ply: 4, mate: null }) === null), "그 밖의 등급에는 퍼즐 생성 버튼이 없음");
   const an = readFileSync(new URL("../src/app/analysis.jsx", import.meta.url), "utf8");
-  ok(/onCreatePuzzle=\{tilePuzzleSeed\(m\)\}/.test(an) && /tilePuzzleTheme\(\{ kind: m\.kind/.test(an), "다음 수 블록이 퍼즐 생성 조건(tilePuzzleTheme)으로 버튼을 달지 않음");
+  ok((/onCreatePuzzle=\{tilePuzzleSeed\(m\)\}/.test(an) || (/canPuzzle=\{!!tilePuzzleSeed\(m\)\}/.test(an) && /onCreatePuzzle=\{canPuzzle \? \(\) => acts\.puzzle\(m\.san\)/.test(an) && /puzzle: \(san\) => \{ const f = tilePuzzleSeed\(/.test(an))) &&   // (v0.8.2) 수 블록 memo(MoveTileItem): 버튼 여부(canPuzzle)와 실제 동작(acts.puzzle)이 둘 다 tilePuzzleSeed를 쓴다
+     /tilePuzzleTheme\(\{ kind: m\.kind/.test(an), "다음 수 블록이 퍼즐 생성 조건(tilePuzzleTheme)으로 버튼을 달지 않음");
   ok(/onOpenPuzzleWizard\(\{ pgn: sansToPgnText\(\[\.\.\.sans, m\.san\], "w"\), targetPly: sans\.length, theme \}\)/.test(an), "+ 퍼즐 생성이 그 수부터 퍼즐 마법사 seed를 넘기지 않음");
   ok(/setComposeType\("puzzle"\);[^\n]*\n\s*setPuzzleMode\("create"\);\n\s*setPcInput\(createSeed\.pgn\)/.test(puzzle), "퍼즐 마법사 seed가 작성기를 퍼즐 탭으로 열지 않음");
 }

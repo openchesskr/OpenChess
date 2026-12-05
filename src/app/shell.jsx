@@ -30,6 +30,7 @@ import { lichessForegroundBusy, whenLichessIdle } from "../lib/lichessApi.js";
 // 육각형 등을 페이지 전반(상단뿐 아니라 하단까지)에 흩뿌려 첨부 레퍼런스 이미지의 "떠있는 도형들" 느낌을 낸다.
 // (v0.0.5 성능) props 없는 순수 장식 SVG인데도 memo가 없으면 App이 리렌더될 때마다(3~30초 폴링 등)
 // 매번 다시 그려졌다 — React.memo로 최초 한 번만 계산하도록 고정.
+// (v0.8.2) 고정 배경 레이어(App.jsx의 z-index -2 상자) 안에 그린다 — 따로 고정 배치하면 합성 레이어가 줄줄이 늘어난다.
 export const GeoBackdrop = React.memo(function GeoBackdrop() {
   const g = "#C49A50";
   const dia = (x, y, sz, o) => <rect x={x} y={y} width={sz} height={sz} transform={"rotate(45 " + (x + sz / 2) + " " + (y + sz / 2) + ")"} fill="none" stroke={g} strokeWidth="1.2" opacity={o} />;
@@ -51,7 +52,7 @@ export const GeoBackdrop = React.memo(function GeoBackdrop() {
   );
   const hexOutline = (x, y, sz, o) => { const pts = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i - Math.PI / 6; return (x + sz * Math.cos(a)) + "," + (y + sz * Math.sin(a)); }).join(" "); return <polygon points={pts} fill="none" stroke={g} strokeWidth="1" opacity={o} />; };
   return (
-    <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 1200 1600" preserveAspectRatio="xMidYMin slice" style={{ position: "fixed", inset: 0, zIndex: -1, pointerEvents: "none" }}>
+    <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 1200 1600" preserveAspectRatio="xMidYMin slice" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
       <g fill="none" stroke={g}>
         <circle cx="600" cy="230" r="360" strokeWidth="1.2" opacity="0.10" />
         <circle cx="600" cy="230" r="250" strokeWidth="1" opacity="0.07" strokeDasharray="2 9" />

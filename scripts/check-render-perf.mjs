@@ -6,6 +6,13 @@
 //  ③ PieceGlyph는 React.memo — 보드가 다시 그려져도 바뀌지 않은 기물 32개를 다시 그리지 않는다.
 //  ④ 렌더마다 도는 layout effect에서 레이아웃 값(scrollHeight·offsetWidth 등)을 읽지 않는다: 의존성에 children(매번 새 JSX)을 둔
 //     useLayoutEffect는 금지. 넘침·폭 재기는 ResizeObserver 알림 안에서(ClampText·KeywordScroll·MarqueeText).
+// (v0.8.2, BUG-234·235) 수를 둘 때마다 렉·깜빡임(휴대폰) 재발 방지:
+//  ⑤ 숫자 카운트업은 CountUpText(글자만 직접 바꿈) — 프레임마다 setState하는 useCountUp은 분석 탭 전체를 초당 60번 다시 그렸다.
+//  ⑥ 수 블록은 MoveTileItem(React.memo + tileSig) — 엔진 박자마다 블록 수십 개를 통째로 다시 그리지 않는다.
+//  ⑦ fmtFull은 만들어 둔 Intl.NumberFormat을 재사용(toLocaleString은 부를 때마다 포맷터를 새로 만든다).
+//  ⑧ 새 포지션 목록은 startTransition으로 늦게 넣고(movesKey), 그 사이(stale)엔 이전 목록에서 나온 값을 쓰지 않는다.
+//  ⑨ 배경(GeoBackdrop)은 배경 div 안에 — 따로 fixed로 두면 그 위 요소들이 전부 별도 합성 레이어로 올라가 휴대폰 GPU 메모리가 넘쳐 깜빡였다.
+//  ⑩ 화면 밖 페이지(oc-paused)의 장식 애니메이션은 끈다. SequenceBar의 스크롤 위치 읽기는 requestAnimationFrame 안에서.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -23,6 +30,28 @@ ok(/const queueLive = useCallback\(/.test(hook) && /const onTick = useCallback\(
 ok(!/setMoves\(\(prev\) => prev\.map\(\(\w+\) => [^\n]*\blive: /.test(hook), "useMergedMoves에서 후보 수 평가(live)를 setMoves로 바로 반영함 — queueLive(key, {수: 값})로 모아서 반영할 것");
 ok(/const mkThr = \(fn\) => \{[^\n]*onTick\(/.test(hook), "엔진 평가·라인 스트리밍(mkThr)이 공용 박자(onTick)를 쓰지 않음");
 ok(!/\bthrottled\(/.test(an.replace(/\/\/[^\n]*/g, "")), "analysis.jsx에 각자 타이머를 쓰는 throttled()가 다시 생김 — onTick을 쓸 것");
+
+// ⑤~⑧
+ok(!/\buseCountUp\(/.test(an), "analysis.jsx에 useCountUp(프레임마다 setState)이 다시 생김 — CountUpText를 쓸 것");
+ok(/export function CountUpText\(/.test(an) && /el\.textContent = /.test(an), "CountUpText(글자를 직접 바꾸는 카운트업)가 없음");
+ok(/const MoveTileItem = React\.memo\(/.test(an) && /export function tileSig\(/.test(an) && /<MoveTileItem /.test(an), "수 블록이 MoveTileItem(React.memo + tileSig)으로 그려지지 않음");
+ok(!/shown\.map\(\(m, i\) => <FadeIn[^\n]*<MoveTile /.test(an), "수 블록을 memo 없이 바로 그림 — MoveTileItem을 쓸 것");
+const cm = read("src/app/common.jsx");
+ok(/const FMT_FULL = [^\n]*new Intl\.NumberFormat\(/.test(cm) && /export function fmtFull\([^\n]*FMT_FULL\.format\(/.test(cm), "fmtFull이 만들어 둔 Intl.NumberFormat을 재사용하지 않음");
+ok(/const \[movesKey, setMovesKey\] = useState\(key\);/.test(hook) && /const stale = movesKey !== key;/.test(hook), "useMergedMoves에 movesKey/stale(어느 포지션의 목록인지) 없음");
+ok(/startTransition\(\(\) => \{\s*setMovesKey\(key\);/.test(hook), "새 포지션 목록 넣기가 startTransition 밖에 있음(수를 둔 클릭 하나에 목록 다시 그리기까지 다 끼어 보드가 늦게 바뀜)");
+ok(/if \(stale\) return tiledRef\.current;/.test(hook), "tiled가 이전 포지션 목록을 새 수순으로 다시 채점함(stale 가드 없음)");
+ok(/const fallbackEval = useMemo\(\(\) => \{\s*if \(stale\) return null;/.test(hook), "fallbackEval이 이전 포지션 목록으로 평가를 만듦(stale 가드 없음)");
+ok(/if \(stale\) return;[^\n]*\n\s*let cur = moves;/.test(hook), "엔진 effect가 이전 포지션 목록을 새 포지션 수로 보충함(stale 가드 없음)");
+ok(/movesStale: stale/.test(hook) && /if \(movesStale\) return;[^\n]*\n\s*moves\.forEach/.test(an) && /if \(movesStale\) return \[\];/.test(an), "AnalysisTab의 등급 고정·화살표에 movesStale 가드 없음");
+// ⑨⑩
+const app = read("src/App.jsx");
+ok(/zIndex: -2[^\n]*><GeoBackdrop \/><\/div>/.test(app), "GeoBackdrop이 배경 div 밖에 따로 있음(합성 레이어 폭증)");
+const sh = read("src/app/shell.jsx");
+ok(!/position: "fixed"[^\n]*zIndex: -1/.test(sh.slice(sh.indexOf("GeoBackdrop"), sh.indexOf("GeoBackdrop") + 3000)), "GeoBackdrop svg가 다시 fixed + 음수 z-index");
+ok(/\.oc-paused :is\(\[class\^="gx-"\][^\n]*animation: none !important/.test(read("src/index.css")), "index.css에 화면 밖 페이지 장식 애니메이션 끄기(.oc-paused) 규칙 없음");
+const sbI = cm.indexOf("const curSpanRef = useRef(null);");
+ok(sbI > 0 && /useEffect\(\(\) => \{\s*const raf = requestAnimationFrame\(/.test(cm.slice(sbI, sbI + 1200)), "SequenceBar 자동 스크롤이 effect 안에서 바로 위치를 읽음(강제 레이아웃) — requestAnimationFrame 안에서 읽을 것");
 
 const pc = read("src/components/pieces.jsx");
 ok(/export const PieceGlyph = React\.memo\(/.test(pc), "PieceGlyph가 React.memo가 아님(보드가 다시 그려질 때 기물 32개를 매번 다시 그림)");
@@ -48,4 +77,4 @@ for (const [f, name] of [["src/app/analysis.jsx", "function ClampText("], ["src/
 }
 
 if (fails.length) { console.error("✘ check-render-perf:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-render-perf: 후보 수 평가 모아서 반영·공용 박자, PieceGlyph memo, 렌더마다 강제 레이아웃 없음");
+console.log("✔ check-render-perf: 후보 수 평가 모아서 반영·공용 박자, PieceGlyph memo, 렌더마다 강제 레이아웃 없음, 카운트업·수 블록 memo·목록 전환 가드·배경 레이어");

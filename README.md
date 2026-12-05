@@ -88,6 +88,27 @@
 
 ## 버전 기록
 
+### OpenChess v0.8.2 - 2026/12/05
+
+테마: 분석 탭에서 수를 둘 때 렉·깜빡임(휴대폰, 사용자 제보) 수정과 남은 버그 3건 정리. 서버 SQL 변경 없음.
+
+**성능**
+- 숫자 카운트업: `useCountUp`(매 프레임 setState → 분석 탭 전체가 0.35~0.9초 동안 초당 60번 다시 그림)을 `CountUpText`로 교체 — requestAnimationFrame에서 `textContent`만 직접 바꾼다. 매 수마다 0부터 번쩍이던 숫자 깜빡임도 함께 사라짐.
+- 수 블록: `MoveTileItem`(React.memo + `tileSig`로 보이는 값 비교, 콜백은 ref-latest 고정 객체 `tileActs`) — 엔진 박자(150ms)마다 블록 수십 개를 통째로 다시 그리지 않는다. `fmtFull`은 만들어 둔 `Intl.NumberFormat` 재사용(toLocaleString은 부를 때마다 포맷터를 새로 만듦).
+- 목록 전환: `useMergedMoves`가 `movesKey`(목록이 어느 포지션 것인지)를 두고 새 포지션 목록 넣기를 `startTransition`으로 미룸 — 수를 둔 클릭 한 작업 안에서 [탭 전체 그리기 → 목록 갈아끼우기 → 새 블록 생성]을 다 하지 않고 보드부터 그린다. 그 사이(stale)엔 직전 수 블록 목록·추천 카드 요소를 그대로 재사용(누르기는 막음).
+- `SequenceBar` 자동 스크롤의 위치 읽기(offsetLeft 등)를 requestAnimationFrame 안으로 — effect에서 바로 읽어 생기던 강제 레이아웃 제거.
+- 합성 레이어: `GeoBackdrop`을 배경 div(z-index -2, contain: strict) 안으로 합침(따로 fixed + 음수 z-index라 위의 애니메이션 요소들이 겹침 때문에 줄줄이 별도 레이어로 올라가 휴대폰 GPU 메모리가 넘치며 깜빡임). `.oc-paused` 안의 장식 애니메이션(`gx-`·`ab-`)은 `animation: none`·`will-change: auto`.
+- 측정(Playwright Pixel 7 + CPU 4배 감속, 같은 10수): 클릭→화면 반영 평균 약 250~280ms → 140~150ms, 50ms 넘는 긴 작업 합계 약 9~11초 → 4.6~5.5초.
+
+**버그 수정**
+- BUG-234: 위 렉·깜빡임. BUG-235: 수를 둔 직후 "새 key + 이전 포지션 moves"로 돌던 값들(fallbackEval 부호 뒤집힘, 등급 고정 `pinnedKindRef` 오염, 엔진 effect의 이전 후보 평가·보충, `tiled` 키워드 묶음 오염, 화살표) — stale 동안 전부 건너뜀.
+- BUG-233: 번역 파일 5개의 중복 키 3개 삭제(실제로 쓰이던 뒤 값 유지).
+- BUG-232: `scripts/check-engine-pool-fallback.mjs` 신설 — useEngine·풀 워커 매개변수 이름을 소스에서 읽어 `poolFallbackWorker` 인자 순서 검증(BUG-054 재발 방지).
+- BUG-231: 오프닝 레슨 다음 레슨의 지난 레슨 요약이 부제("백으로 두기")를 핵심으로 읽던 문제 — `allLessons`가 오프닝 레슨에 `recapLine`(번호 붙은 주요 수순)을 달고 `recapSteps`가 "핵심은 이 주요 수순이었어요."로 보여 줌.
+
+**시스템**
+- `check-render-perf`에 ⑤~⑩ 검사(CountUpText·MoveTileItem memo·fmtFull 포맷터·목록 전환 startTransition과 stale 가드·GeoBackdrop 위치·oc-paused 장식 정지·SequenceBar rAF), `check-i18n`에 번역 파일 중복 키 검사, `check-lessons`에 오프닝 요약 검사, `check-engine-pool-fallback`(prebuild·`npm run check:engine-pool-fallback`). `check-mate-puzzle`·`check-analysis-tiles`는 MoveTileItem 구조에 맞게 갱신.
+
 ### OpenChess v0.8.1 - 2026/11/29
 
 테마: 학습 탭 확장(오프닝 서브 트리 68개·수 번호 표기·레슨 분량 2배·진척도 초기화·추가 학습 중복 제거), 플레이 탭 재디자인(미니게임 아이콘·모드 장면·매칭·봇 선택·랭킹 → 소셜), 소셜 탭 랭킹 재디자인·끝없이 더 받기, 3회 동형 반복 판정, 코치 봇 히든 칭호, 빠른 리뷰 속도, 분석 탭 안정화. **서버 SQL 변경 있음**(`supabase-setup.sql`: 랭킹 RPC 상한 100 → 1000, `leaderboard_top` 상한 추가 — 통합 파일 전체를 다시 실행).

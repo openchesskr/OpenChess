@@ -22,7 +22,8 @@ export function recapSteps(lesson, prev, prevSteps, newStage) {
   const out = [];
   if (newStage) out.push(...talkSteps([["k", t("새 단계 「{0}」에 들어왔어요.", newStage.title())], ["m", t("이번 단계의 주제는 이거예요. 「{0}」", newStage.desc())]]));
   if (prev) {
-    out.push(...talkSteps([["k", t("지난 레슨 「{0}」, 기억나요?", prev.title())], ["m", t("핵심은 이 한 줄이었어요. 「{0}」", prev.sub())]]));
+    // (v0.8.2, BUG-231) 오프닝 레슨은 부제(진영 안내) 대신 주요 수순을 핵심으로 보여 준다(allLessons recapLine)
+    out.push(...talkSteps([["k", t("지난 레슨 「{0}」, 기억나요?", prev.title())], prev.recapLine ? ["m", t("핵심은 이 주요 수순이었어요. 「{0}」", prev.recapLine())] : ["m", t("핵심은 이 한 줄이었어요. 「{0}」", prev.sub())]]));
     const link = LINK[lesson.id];
     if (link) out.push(...talkSteps(link()));
     // 지난 레슨의 확인 문제 하나(보드 없는 것을 먼저) — 복습

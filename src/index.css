@@ -180,3 +180,6 @@ html[data-perf="lite"] .oc-skel.oc-skel-light { animation: none; }
 /* (v0.7.7 렉 수정) 화면 밖(스크롤로 벗어남·옆 페이지·숨은 탭)에 있는 영역의 무한 반복 애니메이션을 멈춘다 — OffscreenPause(src/components/offscreenPause.jsx)가 붙인다.
    예전엔 분석 탭 아래 성장 분석의 장식 애니메이션(격자 이동·글자 빛·스캔 줄 등)이 화면에 안 보여도 계속 돌아 메인 스레드의 절반 가까이를 썼다. */
 .oc-paused, .oc-paused *, .oc-paused *::before, .oc-paused *::after { animation-play-state: paused !important; }
+/* (v0.8.2 렉·깜빡임 수정) 멈춘 애니메이션도 브라우저는 계속 별도 합성 레이어로 들고 있고(will-change 포함), 그 위에 겹치는 큰 영역까지 레이어로 올렸다.
+   화면 밖에서는 무한 반복 장식(gx-*, ab-*)을 아예 끄고 will-change도 푼다. 다시 보이면 처음부터 돈다(장식이라 이어서 돌 필요 없음). */
+.oc-paused :is([class^="gx-"], [class*=" gx-"], [class^="ab-"], [class*=" ab-"]) { animation: none !important; will-change: auto !important; }
