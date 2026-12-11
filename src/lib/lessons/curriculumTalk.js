@@ -13,7 +13,7 @@ export const talkSteps = (lines) => lines.map(([w, say]) => ({ kind: "read", who
 
 /* LINK: 이번 레슨이 지난 레슨과 이어지는 방식 — 레슨 id → 대사
    TEACH: 질문 앞 설명 — 레슨 id → { 몇 번째 질문(0부터, 본문의 객관식 순서): 대사 }
-   데이터는 curriculumTalkData.js(대사와 5개 언어 번역을 한 묶음으로 관리해 만든 파일). */
+   데이터는 curriculumTalkData.js(대사와 6개 언어 번역을 한 묶음으로 관리해 만든 파일). */
 import { LINK, TEACH } from "./curriculumTalkData.js";
 export { LINK, TEACH };
 

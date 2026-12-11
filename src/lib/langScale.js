@@ -3,7 +3,7 @@
 // 언어별 배율만큼 일괄로 줄인다. 화면마다 고치는 대신 JSX 런타임 한 곳(src/lib/jsx/*)에서 DOM 요소의 style.fontSize를 보정하므로 새로 만드는 화면도 자동으로 적용된다.
 // 배율은 글자 폭 기준 — 라틴 문자(영어·스페인어)가 가장 길고, 힌디어는 글자 높이가 커서 비슷하게, 일본어·중국어는 한국어와 글자 폭이 비슷해 조금만 줄인다.
 // scripts/check-lang-scale.mjs가 배율·최소 크기·런타임 연결을 검사한다.
-export const LANG_FONT_SCALE = { ko: 1, en: 0.88, es: 0.85, hi: 0.86, ja: 0.92, zh: 0.92 };
+export const LANG_FONT_SCALE = { ko: 1, en: 0.88, es: 0.85, hi: 0.86, ja: 0.92, zh: 0.92, uz: 0.85 };
 export const MIN_SCALED_PX = 8;   // 줄인 결과가 이보다 작아지지 않게(원래 이보다 작은 글자는 그대로)
 export function scaleOnePx(px, scale) {
   if (!(px > MIN_SCALED_PX) || scale === 1) return px;

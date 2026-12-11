@@ -14,6 +14,7 @@ export const LANGS = [
   { code: "ja", name: "日本語", locale: "ja-JP", font: "Noto Sans JP", gf: "Noto+Sans+JP:wght@400;500;700" },
   { code: "zh", name: "简体中文", locale: "zh-CN", font: "Noto Sans SC", gf: "Noto+Sans+SC:wght@400;500;700" },
   { code: "es", name: "Español", locale: "es-ES" },
+  { code: "uz", name: "Oʻzbekcha", locale: "uz-UZ" },
 ];
 export const DEFAULT_LANG = "ko";
 export const LANG_PREF_KEY = "occ_lang";
@@ -22,7 +23,7 @@ const CODES = LANGS.map((l) => l.code);
 function readStored() { try { const v = window.localStorage.getItem(LANG_PREF_KEY); return CODES.includes(v) ? v : null; } catch { return null; } }
 function hasPriorVisit() { try { for (let i = 0; i < window.localStorage.length; i++) { const k = window.localStorage.key(i); if (k && k.startsWith("occ_")) return true; } } catch { } return false; }
 // 브라우저(OS) 언어 목록을 앞에서부터 보고, 지원하는 언어가 없으면 접속한 시간대로 짐작한 뒤, 그래도 모르면 영어.
-const TZ_LANG = { "Asia/Kolkata": "hi", "Asia/Calcutta": "hi", "Asia/Tokyo": "ja", "Asia/Seoul": "ko", "Asia/Shanghai": "zh", "Asia/Chongqing": "zh", "Asia/Harbin": "zh", "Asia/Urumqi": "zh", "Europe/Madrid": "es", "Atlantic/Canary": "es", "Africa/Ceuta": "es" };
+const TZ_LANG = { "Asia/Kolkata": "hi", "Asia/Calcutta": "hi", "Asia/Tokyo": "ja", "Asia/Seoul": "ko", "Asia/Shanghai": "zh", "Asia/Chongqing": "zh", "Asia/Harbin": "zh", "Asia/Urumqi": "zh", "Europe/Madrid": "es", "Atlantic/Canary": "es", "Africa/Ceuta": "es", "Asia/Tashkent": "uz", "Asia/Samarkand": "uz" };
 function detectFromBrowser() {
   const list = (typeof navigator !== "undefined" && (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language])) || [];
   for (const raw of list) {
@@ -63,6 +64,7 @@ async function loadCatalog(code) {
     case "ja": return (await import("./i18n/ja.js?part=core")).default;
     case "zh": return (await import("./i18n/zh.js?part=core")).default;
     case "es": return (await import("./i18n/es.js?part=core")).default;
+    case "uz": return (await import("./i18n/uz.js?part=core")).default;
     default: return {};
   }
 }
@@ -73,6 +75,7 @@ async function loadRestCatalog(code) {
     case "ja": return (await import("./i18n/ja.js?part=rest")).default;
     case "zh": return (await import("./i18n/zh.js?part=rest")).default;
     case "es": return (await import("./i18n/es.js?part=rest")).default;
+    case "uz": return (await import("./i18n/uz.js?part=rest")).default;
     default: return {};
   }
 }
@@ -113,7 +116,7 @@ function batchimOf(w) { // 0: 받침 없음, 1: 받침 있음, 2: ㄹ 받침
   const j = (ch - 0xAC00) % 28; return j === 0 ? 0 : j === 8 ? 2 : 1;
 }
 // 복수형: 번역문에서 "{0|move|moves}" — 앞 값이 하나일 때/아닐 때의 단어를 고른다(영어·스페인어: 1만 단수, 힌디어: 0과 1이 단수, 일본어·중국어는 단수 형태 하나).
-function pluralPick(n, one, other) { const x = Number(n); if (lang === "ja" || lang === "zh" || lang === "ko") return one; if (lang === "hi") return x === 0 || x === 1 ? one : other; return x === 1 ? one : other; }
+function pluralPick(n, one, other) { const x = Number(n); if (lang === "ja" || lang === "zh" || lang === "ko" || lang === "uz") return one; if (lang === "hi") return x === 0 || x === 1 ? one : other; return x === 1 ? one : other; }
 function josaAttach(v, josa) { const [a, b] = josa.split("/"); const bt = batchimOf(v); return v + (a === "으로" ? (bt === 1 ? "으로" : "로") : (bt ? a : b)); }
 function fmt(s, params) {
   if (!params.length) return s;
@@ -132,7 +135,7 @@ export function t(key, ...params) {
   return fmt(s, params);
 }
 /** 문장 중간에 끼워 쓸 때: 영어·스페인어는 첫 글자를 소문자로("Queen"→"queen", "Dama"→"dama"). 나머지 언어는 그대로. 고유명사(오프닝 이름·사용자 이름)에는 쓰지 말 것. */
-export function lcLatin(s) { return (lang === "en" || lang === "es") && typeof s === "string" && s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+export function lcLatin(s) { return (lang === "en" || lang === "es" || lang === "uz") && typeof s === "string" && s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
 /** 번역 + JSX 끼워 넣기. 자리표시자 자리에 React 노드를 그대로 넣은 Fragment를 돌려준다. */
 export function tx(key, ...params) {
   const s = lang !== DEFAULT_LANG && catalog[key] != null ? catalog[key] : key;

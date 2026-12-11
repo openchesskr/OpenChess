@@ -52,6 +52,8 @@ function styleCheck(code, k, v) {
     if (new RegExp("\\([^()]*[" + CJK_RE + "][^()]*\\)").test(v)) out.push("한자·가나가 든 괄호는 전각 （ ）로");
   }
   if (code === "hi" && /[\u0900-\u097f]\.(\s|$)/.test(v)) out.push("힌디어 문장 끝은 '।'(마침표 . 아님)");
+  // (v0.8.3) 우즈베크어(라틴 문자): 오ʻ·가ʻ는 U+02BB, 성문 기호는 U+02BC로 쓴다. 타자기 아포스트로피(')·키릴 문자가 섞이면 실패.
+  if (code === "uz") { if (/'/.test(v) && !/'/.test(k)) out.push("우즈베크어 아포스트로피는 ʻ(U+02BB)·ʼ(U+02BC)로"); if (/[\u0400-\u04ff]/.test(v)) out.push("우즈베크어는 라틴 문자로(키릴 문자 섞임)"); }
   if (code === "es") { if (/\?\s*$/.test(v) && !/¿/.test(v)) out.push("스페인어 의문문은 ¿…? 로 감쌀 것"); if (/!\s*$/.test(v) && !/¡/.test(v)) out.push("스페인어 감탄문은 ¡…! 로 감쌀 것"); }
   return out;
 }

@@ -4337,13 +4337,16 @@ end $$;
 -- ============================================================================
 create table if not exists public.text_translations (
   hash text not null,
-  target text not null check (target in ('ko','en','es','hi','ja','zh')),
+  target text not null check (target in ('ko','en','es','hi','ja','zh','uz')),
   translated text not null check (char_length(translated) <= 1300),
   same boolean not null default false,
   created_at timestamptz not null default now(),
   primary key (hash, target)
 );
 create index if not exists idx_text_translations_created on public.text_translations (created_at);
+-- (v0.8.3, 우즈베크어 추가) 대상 언어에 'uz'를 더한다. 처음 만든 표의 check 이름은 Postgres 기본값(text_translations_target_check)이라 지우고 다시 건다(여러 번 실행해도 안전).
+alter table public.text_translations drop constraint if exists text_translations_target_check;
+alter table public.text_translations add constraint text_translations_target_check check (target in ('ko','en','es','hi','ja','zh','uz'));
 alter table public.text_translations enable row level security;
 revoke all on public.text_translations from anon, authenticated;
 

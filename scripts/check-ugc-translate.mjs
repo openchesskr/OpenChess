@@ -147,5 +147,20 @@ if (/const hits = new Map\(\)/.test(api)) fails.push("api/translate.js: 인스�
   if (!/recommendReasonFor\(key\) \? <UgcText text=\{reason\} kind="content"/.test(an)) fails.push("분석 탭 수 추천 이유(편집자 글)가 자동 번역을 거치지 않음");
   if (!/<UgcText text=\{n\.body\} kind="note"/.test(an)) fails.push("분석 탭 수 설명(사용자 글)이 자동 번역을 거치지 않음");
 }
+// ⑥ (v0.8.3, 우즈베크어 추가 때) 사이트 언어(i18n.js LANGS)마다 서버 번역 대상(LANG_NAMES)과 DB 저장소 check(text_translations.target)가 있어야 한다.
+//    하나라도 빠지면 그 언어 사용자의 번역 요청이 400으로 거부되거나, 번역은 되는데 저장이 조용히 실패해 매번 Gemini를 다시 부른다.
+{
+  const siteLangs = [...rd("src/lib/i18n.js").matchAll(/\{ code: "(\w+)"/g)].map((m) => m[1]);
+  const names = /const LANG_NAMES = \{([^}]*)\}/.exec(api); const nameCodes = names ? [...names[1].matchAll(/(\w+):/g)].map((m) => m[1]) : [];
+  const sql = rd("supabase-setup.sql");
+  const tableCheck = /create table if not exists public\.text_translations \([\s\S]*?target text not null check \(target in \(([^)]*)\)\)/.exec(sql);
+  const alterCheck = [...sql.matchAll(/add constraint text_translations_target_check check \(target in \(([^)]*)\)\)/g)].pop();
+  const codesOf = (m) => (m ? m[1].split(",").map((x) => x.trim().replace(/'/g, "")) : []);
+  for (const c of siteLangs) {
+    if (!nameCodes.includes(c)) fails.push("api/translate.js LANG_NAMES에 사이트 언어 " + c + "가 없음");
+    if (!codesOf(tableCheck).includes(c)) fails.push("supabase-setup.sql text_translations 표의 target check에 " + c + "가 없음");
+    if (alterCheck && !codesOf(alterCheck).includes(c)) fails.push("supabase-setup.sql text_translations_target_check(다시 거는 제약)에 " + c + "가 없음");
+  }
+}
 if (fails.length) { console.error("✖ check-ugc-translate 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-ugc-translate: 번역은 수 설명·소개글·분석 탭 주요 분기점/추천 이유만(채팅 거부·격리), 서버 로그인·수순 표지 보호·저장 재사용, 설정 토글 연결이 유지된다");

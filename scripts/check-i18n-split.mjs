@@ -31,7 +31,7 @@ for (const f of got) if (!expected.has(f)) fails.push("예상하지 않은 게�
 
 // 3. 언어별 분할
 const rows = [];
-for (const code of ["en", "es", "hi", "ja", "zh"]) {
+for (const code of ["en", "es", "hi", "ja", "zh", "uz"]) {
   const full = (await import("../src/lib/i18n/" + code + ".js")).default;
   const { core, rest } = splitCatalog(full, split.isRest);
   const nk = Object.keys(full).length, nc = Object.keys(core).length, nr = Object.keys(rest).length;
@@ -46,7 +46,7 @@ for (const [f, re] of eagerSamples) for (const m of rd(f).matchAll(re)) if (spli
 
 // 4. i18n.js 연결
 const i18n = rd("src/lib/i18n.js");
-for (const code of ["en", "hi", "ja", "zh", "es"]) for (const part of ["core", "rest"]) if (!i18n.includes('import("./i18n/' + code + '.js?part=' + part + '")')) fails.push("i18n.js: " + code + " " + part + " 경로 없음");
+for (const code of ["en", "hi", "ja", "zh", "es", "uz"]) for (const part of ["core", "rest"]) if (!i18n.includes('import("./i18n/' + code + '.js?part=' + part + '")')) fails.push("i18n.js: " + code + " " + part + " 경로 없음");
 if (!/catalog = await loadCatalog\(lang\)/.test(i18n)) fails.push("i18n.js: core를 최상위 await로 받지 않음");
 if (!/export const afterFullCatalog = \(load\) => \(\) => loadFullCatalog\(\)\.then\(load\)/.test(i18n)) fails.push("i18n.js: afterFullCatalog 정의가 바뀜");
 if (!/i18nSplitPlugin\(/.test(rd("vite.config.js"))) fails.push("vite.config.js: i18nSplitPlugin이 없음(?part= 쿼리가 무시돼 두 조각 모두 전체 번역이 됨)");

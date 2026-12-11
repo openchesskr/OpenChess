@@ -1,12 +1,12 @@
 /**
- * (v0.7.8, 사용자 요청) /about 소개 페이지 스크린샷을 6개 언어로 새로 찍는다.
+ * (v0.7.8, 사용자 요청) /about 소개 페이지 스크린샷을 모든 사이트 언어(ABOUT_SHOT_LANGS)로 새로 찍는다.
  *  · 버전 종료 프로토콜(README)에서 매 버전마다 실행해, 소개 페이지의 화면이 늘 최신 UI를 보여 주게 한다.
  *  · 결과: public/about/v3/<언어>/<이름>.webp (540×1088, 휴대폰 360×725 화면을 1.5배로)
  *  · 게스트 상태로 찍는다(로그인 정보·개인 데이터가 들어가지 않게). 공지·오늘의 퍼즐 창은 미리 닫아 둔다.
  *
  * 실행 순서:
  *   npx vite build && npx vite preview --port 4173   (다른 터미널)
- *   npm run about:shots                 # 6개 언어 전부
+ *   npm run about:shots                 # 모든 언어
  *   npm run about:shots -- en ja        # 일부 언어만
  *   ABOUT_SHOTS_URL=http://localhost:5173 npm run about:shots   # 다른 주소
  *
