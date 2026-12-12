@@ -88,6 +88,32 @@
 
 ## 버전 기록
 
+### OpenChess v0.8.3 - 2026/12/12
+
+테마: 우즈베크어 추가(7개 언어), 퍼즐 테마 정리(기물 희생하기, 게임 끝내기), 플레이 탭 퍼즐 허브(단계별 메인 퍼즐 150문제 + 사용자 퍼즐), 분석 탭 수 넘김 렉 최적화와 엔진 멈춤 수정, 성장 분석 재디자인, 2026 세계선수권 반영. **서버 SQL 변경 있음**(두 테마 외 퍼즐 영구 삭제, 저장 규칙).
+
+**기능**
+- 우즈베크어(uz, 라틴 문자): `src/lib/i18n/uz.js` 전체 번역, 용어집(`glossary.js`)에 uz 열, 레슨 대화 uz 열, 언어 선택·소개 페이지 스크린샷 대상 추가.
+- 퍼즐 테마 정리: 클라이언트 테마 목록·생성 경로·필터·레슨 태그를 `sacrifice`·`mate` 두 가지로. `api/puzzle-share`와 `supabase-setup.sql` 저장 규칙도 두 테마만 받고, 기존 다른 테마 퍼즐은 영구 삭제(버전 종료 때 SQL 실행).
+- 플레이 탭 퍼즐 허브: `src/app/puzzlePath.jsx`(lazy). `scripts/build-puzzle-path.mjs`가 `attackPositions.json`에서 1수/2수/희생/3수/4수 메이트 5장 x 30문제를 난이도 분위로 뽑아 `src/data/puzzlePath.json`(17KB)을 만든다. 한 단계 5문제, 다 풀면 다음 단계(`levelStatus` done/current/locked), 진행은 기기 저장(`oc_puzzle_path_v1`). 사용자 퍼즐 탭은 12개씩 페이지, 누르면 기존 퍼즐 열기.
+- 플레이 탭: 데크메이트 버튼을 처음 비율(1 / 0.42)로 되돌리고, 남는 높이를 `PlayPuzzleButton`(최소 130px)이 채움. 매칭 화면 3-dot을 크림색(`T.paper`). 일일 퀘스트 제목은 `MarqueeText` 한 줄(넘칠 때만 가로 흐름).
+- 도감 마스터: 2026 세계선수권(제네바) 신다로프가 구케시를 7.5–5.5로 이겨 19대 챔피언. `worldChampions.js` CHAMPIONS·TRANSFERS 갱신, `UPCOMING`은 null 허용(상세 카드 "다음 타이틀전" 숨김, `check-masters`도 null 허용).
+- 분석 탭 수 블록의 퍼즐 생성 버튼 제거.
+
+**성능**
+- 분석 탭 수 넘김: `navQueueRef`·`navBase`·`navCommit` + `startTransition` — 클릭 핸들러 안에서 트리 전체를 동기로 다시 그리지 않고, 연타는 대기 수순에 쌓아 정확한 횟수만큼 이동. 수 블록 레이아웃 애니메이션은 `useSettledKey`로 수순이 멈춘 뒤에만, Lichess 탐색기 요청은 160ms 지연 + 신선한 캐시 즉시 사용. 기기 저장은 300ms 모아서(`LOCAL_SAVE_MS`, 떠날 때 flush), 탭 표시줄은 `layoutDependency={tab}`. CPU 4배 감속 측정: 클릭 반응 p50 160ms → 56ms, 긴 작업 합계 2.9초 → 0.27초.
+
+**UI**
+- 성장 분석(분석 탭 2페이지): `AnalysisScanner`를 흑단 패널 + "자동 리뷰" 알약 + 카운트업, 보드는 가로 승률 막대와 테두리 없는 전체 크기, 대기열은 상태색 왼쪽 띠 크림 타일, `ReportStrip`은 사이트 글꼴. 프로필·결과를 1·3페이지와 같은 크림 카드(`GROWTH_CARD`)로. Ticker·CutPanel·ScrambleText·MONO 제거.
+
+**버그 수정**
+- BUG-237(P1): 플레이 탭에 다녀오면 분석·소셜 탭 실시간 엔진이 꺼진 채 남고 풀 워커가 쌓임 — `playVisible` 게이트, 언마운트 시점 `livePoolRef.current` 정리.
+- BUG-238(P1): `puzzleMoveOk`가 정답 수순보다 이른 체크메이트를 오답 처리 — 플레이어 차례 어느 수든 체크메이트면 정답.
+- BUG-236(P3): 레슨 대화 데이터의 안 쓰는 옛 문장 삭제, `build-lesson-talk`가 소스에 없는 문장이면 실패.
+
+**시스템**
+- `check-puzzle-path`(신설, prebuild): 150문제 합법·메이트 길이·희생 첫 수·중복, 이른 메이트 판정, 데크메이트 비율과 퍼즐 허브 연결. `check-render-perf`에 수 넘김 startTransition·탭 표시 layoutDependency·LOCAL_SAVE_MS 검사, `check-engine-health` ⑤(playVisible·풀 정리), `check-facet-icons` ZONES에 ChapterBadge, `check-play-quest` 갱신.
+
 ### OpenChess v0.8.2 - 2026/12/05
 
 테마: 분석 탭에서 수를 둘 때 렉·깜빡임(휴대폰, 사용자 제보) 수정과 남은 버그 3건 정리. 서버 SQL 변경 없음.
