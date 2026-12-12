@@ -1,6 +1,6 @@
 // (v0.7.8, 사용자 요청) 학습 탭 "추가 학습" — 가장 최근에 본 레슨들의 테마에 맞는 체스 퍼즐.
 //  · 레슨 → 테마: lessonTheme(id). Lichess 퍼즐 테마(angle, api/_lib/themePuzzles.js LICHESS_ANGLES 안의 것만)와
-//    OpenChess 퍼즐 태그(oc: "mate:<패턴>" · "mate" · "sacrifice" · "advantage" · "punish" · "opening:<계열>")를 함께 정한다.
+//    OpenChess 퍼즐 태그(oc: "mate:<패턴>" · "mate" · "sacrifice" · "opening:<계열>")를 함께 정한다. (v0.8.3) 퍼즐 테마가 기물 희생하기·게임 끝내기만 남아 "advantage"·"punish" 태그는 없앴다.
 //  · OpenChess 퍼즐 분석: ocPuzzleTags(data) — 시작 포지션에서 정답을 끝까지 두어 체크메이트면 메이트 패턴(mateShape)을 붙이고,
 //    오프닝 수순(setupSans)이 지나간 레파토리 계열(mecOpenings openingOfGame)을 붙인다.
 //  · 최근 본 레슨: 레슨을 열 때 noteLessonViewed(id) — 이 기기(localStorage)에 최근 순서로 8개까지.
@@ -15,32 +15,32 @@ const T = (angles, oc) => ({ angles, oc });
 const BY_LESSON = {
   // 규칙과 기초 이론
   r_check: T(["mateIn1"], ["mate"]), r_mate: T(["mateIn1"], ["mate"]), r_stalemate: T(["defensiveMove"], []), r_draws: T(["defensiveMove"], []),
-  r_castle: T(["castling"], []), r_enpassant: T(["enPassant"], []), r_promotion: T(["promotion"], []), r_values: T(["hangingPiece"], ["advantage"]),
-  o_center: T(["opening"], ["punish"]), o_develop: T(["opening"], ["punish"]), o_safety: T(["opening", "exposedKing"], ["punish"]), o_tempo: T(["opening"], ["punish"]),
+  r_castle: T(["castling"], []), r_enpassant: T(["enPassant"], []), r_promotion: T(["promotion"], []), r_values: T(["hangingPiece"], []),
+  o_center: T(["opening"], []), o_develop: T(["opening"], []), o_safety: T(["opening", "exposedKing"], []), o_tempo: T(["opening"], []),
   // 좋은 습관
-  g_protect: T(["hangingPiece"], ["advantage"]), g_candidate: T(["advantage"], ["advantage"]), g_threat: T(["defensiveMove"], ["punish"]), t_counting: T(["hangingPiece"], ["advantage"]),
-  g_trade: T(["advantage"], ["advantage"]), g_activity: T(["middlegame"], ["advantage"]), g_rooks: T(["rookEndgame"], []),
+  g_protect: T(["hangingPiece"], []), g_candidate: T(["advantage"], []), g_threat: T(["defensiveMove"], []), t_counting: T(["hangingPiece"], []),
+  g_trade: T(["advantage"], []), g_activity: T(["middlegame"], []), g_rooks: T(["rookEndgame"], []),
   // 작은 부정확
-  i_twice: T(["opening"], ["punish"]), i_earlyqueen: T(["opening"], ["punish"]), i_kingpawns: T(["exposedKing"], ["punish"]), i_passive: T(["middlegame"], ["advantage"]),
+  i_twice: T(["opening"], []), i_earlyqueen: T(["opening"], []), i_kingpawns: T(["exposedKing"], []), i_passive: T(["middlegame"], []),
   st_badbishop: T(["bishopEndgame"], []), st_doubled: T(["pawnEndgame"], []), st_isolated: T(["middlegame"], []),
   // 흔한 실수
-  t_hanging: T(["hangingPiece"], ["advantage"]), x_ignore: T(["defensiveMove"], ["punish"]), x_scholar: T(["attackingF2F7"], ["mate"]), x_f7: T(["attackingF2F7"], ["sacrifice"]),
-  x_greedy: T(["hangingPiece", "trappedPiece"], ["punish"]), x_recapture: T(["intermezzo"], ["advantage"]), o_trap: T(["opening", "trappedPiece"], ["punish"]),
+  t_hanging: T(["hangingPiece"], []), x_ignore: T(["defensiveMove"], []), x_scholar: T(["attackingF2F7"], ["mate"]), x_f7: T(["attackingF2F7"], ["sacrifice"]),
+  x_greedy: T(["hangingPiece", "trappedPiece"], []), x_recapture: T(["intermezzo"], []), o_trap: T(["opening", "trappedPiece"], []),
   // 치명적인 실수
-  z_foolsmate: T(["mateIn1", "attackingF2F7"], ["mate"]), m_backrank: T(["backRankMate"], ["mate:backRank"]), t_trapped: T(["trappedPiece"], ["advantage"]),
-  z_queenhang: T(["hangingPiece"], ["punish"]), z_forksq: T(["fork"], ["advantage"]), z_stalemate: T(["defensiveMove"], []), z_holes: T(["exposedKing", "kingsideAttack"], ["mate"]),
+  z_foolsmate: T(["mateIn1", "attackingF2F7"], ["mate"]), m_backrank: T(["backRankMate"], ["mate:backRank"]), t_trapped: T(["trappedPiece"], []),
+  z_queenhang: T(["hangingPiece"], []), z_forksq: T(["fork"], []), z_stalemate: T(["defensiveMove"], []), z_holes: T(["exposedKing", "kingsideAttack"], ["mate"]),
   // 놓치면 안 되는 기회
-  n_free: T(["hangingPiece"], ["punish"]), n_mate1: T(["mateIn1"], ["mate"]), n_checks: T(["mateIn2"], ["mate"]), n_punish: T(["advantage", "crushing"], ["punish"]), n_promo: T(["promotion", "advancedPawn"], []),
+  n_free: T(["hangingPiece"], []), n_mate1: T(["mateIn1"], ["mate"]), n_checks: T(["mateIn2"], ["mate"]), n_punish: T(["advantage", "crushing"], []), n_promo: T(["promotion", "advancedPawn"], []),
   // 기본 전술
-  t_fork: T(["fork"], ["advantage"]), t_pin: T(["pin"], ["advantage"]), t_skewer: T(["skewer"], ["advantage"]), t_discovered: T(["discoveredAttack"], ["advantage"]),
-  t_double: T(["fork"], ["advantage"]), t_removal: T(["capturingDefender"], ["advantage"]), t_doublecheck: T(["doubleCheck"], ["mate"]), t_decoy: T(["attraction"], ["sacrifice"]),
-  t_deflection: T(["deflection"], ["sacrifice"]), t_overload: T(["deflection", "capturingDefender"], ["advantage"]), t_intermezzo: T(["intermezzo"], ["advantage"]),
-  t_xray: T(["xRayAttack"], ["advantage"]), t_interference: T(["interference"], ["sacrifice"]),
+  t_fork: T(["fork"], []), t_pin: T(["pin"], []), t_skewer: T(["skewer"], []), t_discovered: T(["discoveredAttack"], []),
+  t_double: T(["fork"], []), t_removal: T(["capturingDefender"], []), t_doublecheck: T(["doubleCheck"], ["mate"]), t_decoy: T(["attraction"], ["sacrifice"]),
+  t_deflection: T(["deflection"], ["sacrifice"]), t_overload: T(["deflection", "capturingDefender"], []), t_intermezzo: T(["intermezzo"], []),
+  t_xray: T(["xRayAttack"], []), t_interference: T(["interference"], ["sacrifice"]),
   // (v0.7.9) 계산과 조합
-  c_mate2: T(["mateIn2"], ["mate"]), c_quiet: T(["quietMove", "mateIn2"], ["mate"]), c_mate3: T(["mateIn3"], ["mate"]), c_sac: T(["sacrifice", "mateIn2"], ["sacrifice", "mate"]), c_defense: T(["defensiveMove"], ["punish"]),
+  c_mate2: T(["mateIn2"], ["mate"]), c_quiet: T(["quietMove", "mateIn2"], ["mate"]), c_mate3: T(["mateIn3"], ["mate"]), c_sac: T(["sacrifice", "mateIn2"], ["sacrifice", "mate"]), c_defense: T(["defensiveMove"], []),
   // 전략과 계획
-  st_openfile: T(["rookEndgame", "middlegame"], []), st_seventh: T(["rookEndgame"], []), st_outpost: T(["middlegame"], ["advantage"]), st_passed: T(["advancedPawn"], []),
-  st_space: T(["middlegame", "quietMove"], ["advantage"]), st_goodtrade: T(["advantage"], ["advantage"]), st_prophylaxis: T(["quietMove", "defensiveMove"], []), st_kingattack: T(["kingsideAttack"], ["mate", "sacrifice"]),
+  st_openfile: T(["rookEndgame", "middlegame"], []), st_seventh: T(["rookEndgame"], []), st_outpost: T(["middlegame"], []), st_passed: T(["advancedPawn"], []),
+  st_space: T(["middlegame", "quietMove"], []), st_goodtrade: T(["advantage"], []), st_prophylaxis: T(["quietMove", "defensiveMove"], []), st_kingattack: T(["kingsideAttack"], ["mate", "sacrifice"]),
   // 정확한 엔드게임
   m_queen: T(["queenEndgame", "mateIn2"], ["mate"]), m_ladder: T(["mateIn2"], ["mate"]), e_rookmate: T(["rookEndgame", "mateIn2"], ["mate"]),
   e_square: T(["pawnEndgame"], []), e_opposition: T(["pawnEndgame", "zugzwang"], []), e_keysquare: T(["pawnEndgame"], []), e_activeking: T(["pawnEndgame"], []),
@@ -53,8 +53,8 @@ const BY_LESSON = {
   b_legal: T(["attackingF2F7", "opening"], ["mate"]), b_queensac: T(["sacrifice", "mateIn2"], ["sacrifice", "mate"]), b_exchsac: T(["sacrifice"], ["sacrifice"]),
 };
 const STAGE_THEME = {
-  s_rules: T(["mateIn1"], ["mate"]), s_good: T(["hangingPiece"], ["advantage"]), s_inacc: T(["middlegame"], ["punish"]), s_mistake: T(["hangingPiece"], ["punish"]),
-  s_blunder: T(["hangingPiece"], ["punish"]), s_miss: T(["advantage"], ["punish"]), s_tactic: T(["fork"], ["advantage"]), s_calc: T(["mateIn2"], ["mate"]), s_plan: T(["advantage"], ["advantage"]),
+  s_rules: T(["mateIn1"], ["mate"]), s_good: T(["hangingPiece"], []), s_inacc: T(["middlegame"], []), s_mistake: T(["hangingPiece"], []),
+  s_blunder: T(["hangingPiece"], []), s_miss: T(["advantage"], []), s_tactic: T(["fork"], []), s_calc: T(["mateIn2"], ["mate"]), s_plan: T(["advantage"], []),
   s_endgame: T(["endgame"], []), s_brill: T(["sacrifice"], ["sacrifice"]), s_rep: T(["opening"], []),
 };
 export const LESSON_THEME_IDS = Object.keys(BY_LESSON);
@@ -140,7 +140,10 @@ export function ocPuzzleInfo(data) {
     if (!data.fen) for (const s of setup) { if (!c.move(s)) return null; }
     const fen = c.fen(), sol = [];
     for (const s of data.solution) { const m = c.move(s); if (!m) return null; sol.push(m.san); }
-    const tags = new Set((Array.isArray(data.themes) ? data.themes : []).filter((x) => typeof x === "string"));
+    // (v0.8.3) 지원하는 테마(기물 희생하기·게임 끝내기)가 하나도 없는 옛 퍼즐(우위 점하기·실수 응징하기만)은 쓰지 않는다.
+    const themes = (Array.isArray(data.themes) ? data.themes : []).filter((x) => x === "sacrifice" || x === "checkmate");
+    if (!themes.length) return null;
+    const tags = new Set(themes);
     const shape = mateShape(c.fen());
     if (shape) { tags.add("mate"); tags.add("mate:" + shape); }
     if (tags.has("checkmate")) tags.add("mate");

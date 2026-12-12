@@ -1765,18 +1765,17 @@ function useFocusAnalysis(focus, { chesscom, engine, canEdit, canAdd, bumpConten
   // 맡는다 — 두 경로(집중 분석에서 진입/퍼즐 탭에서 직접 만들기)가 완전히 같은 코드를 탄다.
   const wizardSeed = useMemo(() => {
     if (!active) return null;
-    // 실수/블런더 → 실수 응징하기, 부정확한 수 → 우위 점하기, 탁월한 수 → 기물 희생하기: 세 경우
-    // 모두 마법사의 2단계 후보 목록(analyzeGame의 moves[i] — ply===i, san===fullSans[i])이 이 수(san)
-    // 자신을 인덱스 sans.length에서 후보로 찾아낼 수 있도록, san까지 포함한 PGN을 넘긴다(희생 테마는
-    // 마법사가 스스로 그 직전 수를 자동 응수로 떼어 낸다 — submitPuzzleCreate 참고).
-    if (isPunishable || kind === "inaccuracy" || (kind === "brilliant" && sans.length >= 1)) {
-      const theme = isPunishable ? "punish" : kind === "inaccuracy" ? "advantage" : "sacrifice";
-      return { pgn: sansToPgnText([...sans, san], "w"), targetPly: sans.length, theme };
+    // (v0.8.3) 퍼즐 테마는 기물 희생하기·게임 끝내기 두 가지만 남았다. 집중 분석에서는 탁월한 수만
+    // 기물 희생하기 퍼즐로 넘긴다 — 마법사의 2단계 후보 목록(analyzeGame의 moves[i] — ply===i,
+    // san===fullSans[i])이 이 수(san) 자신을 인덱스 sans.length에서 후보로 찾아낼 수 있도록 san까지
+    // 포함한 PGN을 넘긴다(직전 수는 마법사가 자동 응수로 떼어 낸다 — submitPuzzleCreate 참고).
+    if (kind === "brilliant" && sans.length >= 1) {
+      return { pgn: sansToPgnText([...sans, san], "w"), targetPly: sans.length, theme: "sacrifice" };
     }
     return null;
   }, [active, sansKey, san, kind]);
   const baseId = active ? sansKey + "|" + san : "";
-  const expectedPuzzleId = active ? ((isPunishable || kind === "inaccuracy" || kind === "brilliant") ? baseId : null) : null;
+  const expectedPuzzleId = active ? (kind === "brilliant" ? baseId : null) : null;
   // (참고용) 로컬에 이미 이 퍼즐이 있는지만 가볍게 확인 — 네트워크 호출 없이 버튼 문구를 미리
   // 조금 더 정확히 보여주는 용도일 뿐, 진짜 중복 판정(서버 포함)은 마법사가 다시 한다.
   const existingPuzzle = (expectedPuzzleId && puzzles) ? puzzles.find((p) => p.id === expectedPuzzleId) : null;

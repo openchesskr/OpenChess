@@ -61,13 +61,13 @@ export default [
     } },
   { id: "BUG-110b", kind: "attack", title: "일반 계정이 puzzle_share_put_verified(서버 전용)로 기존 퍼즐 본문 교체·생성자 탈취 시도",
     async run({ sb, U }) {
-      sb.as("service_role", null, `select public.puzzle_share_put_verified('${U.mallory}', 111111, '{"id":"${idForNo(111111)}","pwned":true,"themes":["punish"],"creator_uid":"${U.mallory}"}'::jsonb);`);
+      sb.as("service_role", null, `select public.puzzle_share_put_verified('${U.mallory}', 111111, '{"id":"${idForNo(111111)}","pwned":true,"themes":["sacrifice"],"creator_uid":"${U.mallory}"}'::jsonb);`);
       const d = sb.admin(`select data::text || ' / creator=' || coalesce(creator_uid::text,'') from public.puzzles where no=111111`).out;
       return { breached: /pwned/.test(d) || d.includes(U.mallory), evidence: /pwned/.test(d) ? "본문이 바뀜: " + d : "본문·생성자 그대로: " + d };
     } },
   { id: "BUG-110c", kind: "attack", title: "puzzle_share_put_verified(서버 전용)로 임의 테마 문자열·거대한 data 주입",
     async run({ sb }) {
-      sb.as("service_role", null, `select public.puzzle_share_put_verified(null, 111111, '{"id":"${idForNo(111111)}","themes":["<script>alert(1)</script>","punish"]}'::jsonb);`);
+      sb.as("service_role", null, `select public.puzzle_share_put_verified(null, 111111, '{"id":"${idForNo(111111)}","themes":["<script>alert(1)</script>","sacrifice"]}'::jsonb);`);
       const big = sb.as("service_role", null, `select public.puzzle_share_put_verified(null, 222222, jsonb_build_object('id','${idForNo(222222)}','junk', (select string_agg(md5(i::text), '') from generate_series(1,12000) i)));`);
       const d = sb.admin(`select data::text from public.puzzles where no=111111`).out;
       const n = sb.admin(`select count(*) from public.puzzles where no=222222`).out;
@@ -75,10 +75,10 @@ export default [
     } },
   { id: "BUG-110d", kind: "hold", title: "정상 경로 유지: 비로그인·일반 계정이 새 퍼즐 공유 + 테마 합치기가 되는지",
     async run({ sb, U }) {
-      const a = sb.as("service_role", null, `select public.puzzle_share_put_verified(null, 333333, '{"id":"${idForNo(333333)}","themes":["punish"]}'::jsonb);`);
+      const a = sb.as("service_role", null, `select public.puzzle_share_put_verified(null, 333333, '{"id":"${idForNo(333333)}","themes":["checkmate"]}'::jsonb);`);   // (v0.8.3) 테마는 sacrifice·checkmate만
       const b = sb.as("service_role", null, `select public.puzzle_share_put_verified('${U.mallory}', 333333, '{"id":"${idForNo(333333)}","themes":["sacrifice"]}'::jsonb);`);
       const d = sb.admin(`select data->'themes' from public.puzzles where no=333333`).out;
-      const ok = a.ok && b.ok && /punish/.test(d) && /sacrifice/.test(d);
+      const ok = a.ok && b.ok && /checkmate/.test(d) && /sacrifice/.test(d);
       return { breached: !ok, evidence: ok ? "새 퍼즐 공유와 테마 합치기 정상: " + d : `정상 동작 실패(anon:${a.ok} auth:${b.ok} themes:${d})` };
     } },
   { id: "BUG-121a", kind: "attack", title: "puzzle_share_put_verified(서버 전용)로 id와 맞지 않는 임의 번호를 가짜 내용으로 선점(first-writer squatting)",

@@ -12,7 +12,7 @@ import { ReportSheet } from "../components/chatPlus.jsx";
 import { userReport, chatBlockSet } from "../lib/chatApi.js";
 import { isHiddenPost, hidePost, unhidePost, onHiddenChange } from "../lib/hiddenPosts.js";
 import { badgeIcon, postBadge } from "../components/badges.jsx";
-import { PUZZLE_THEME_KEYS, puzzleThemeLabel, AnimatedMove, Board, LineStars, GamePhaseBadge, puzzlePhase, GAME_PHASE_LABEL, puzzleNo, livePuzzleName, sortedThemesOf, themeAccentColor, solveCountText, puzzleTreeOf, treeLinesOf, starsOf, solvedLineTagsOf, firstNamedOpening, postTypeInfo, legacyRootOf, gamePostTitle, legacyMoveLabel, LEGACY_FONT, FadeIn } from "./common.jsx";
+import { PUZZLE_THEME_KEYS, puzzleThemeLabel, isSupportedPuzzle, AnimatedMove, Board, LineStars, GamePhaseBadge, puzzlePhase, GAME_PHASE_LABEL, puzzleNo, livePuzzleName, sortedThemesOf, themeAccentColor, solveCountText, puzzleTreeOf, treeLinesOf, starsOf, solvedLineTagsOf, firstNamedOpening, postTypeInfo, legacyRootOf, gamePostTitle, legacyMoveLabel, LEGACY_FONT, FadeIn } from "./common.jsx";
 import { parseFenFull } from "../lib/chessRules.js";
 import { SB_ON, sbRpc, sbSelect } from "../lib/supabaseClient.js";
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
@@ -428,7 +428,7 @@ export function ProfileSocial({ ownerUid, viewerUid, onOpenProfile, pz = {} }) {
     sbRpc("social_profile", { p_uid: ownerUid }).then((r) => {
       if (off) return;
       const owners = (r && r.owners) || {};
-      const conv = (x) => (x && x.type === "puzzle" && x.puzzle && x.puzzle.id ? { type: "puzzle", key: "p:" + x.puzzle.id, p: x.puzzle, creator: x.creator || null, at: x.at, likes: x.likes || 0, reposts: x.reposts || 0, shares: x.shares || 0 }
+      const conv = (x) => (x && x.type === "puzzle" && x.puzzle && x.puzzle.id && isSupportedPuzzle(x.puzzle) ? { type: "puzzle", key: "p:" + x.puzzle.id, p: x.puzzle, creator: x.creator || null, at: x.at, likes: x.likes || 0, reposts: x.reposts || 0, shares: x.shares || 0 }
         : x && x.type === "legacy" ? (() => { const post = legacyItemFrom(x, owners, x.at); return post ? { type: "legacy", key: "l:" + post.owner + ":" + post.id, post } : null; })() : null);
       setData({ posts: ((r && r.posts) || []).map(conv).filter(Boolean), reposts: ((r && r.reposts) || []).map(conv).filter(Boolean) });
     }).catch(() => { if (!off) setData({ posts: [], reposts: [] }); });

@@ -88,11 +88,16 @@ export function mateDuplicateVerdict(existing, newLen) {
   if (list.length >= MATE_KEY_MAX_PUZZLES) return { ok: false, reason: "cap", existing: longest };
   return { ok: true };
 }
+export const PUZZLE_THEMES = ["sacrifice", "checkmate"];
 export function validatePuzzle(no, d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "invalid";
   if (typeof d.id !== "string" || d.id.length > 400 || puzzleNoOf(d.id) !== no) return "number does not match id";
   if (d.name != null && (typeof d.name !== "string" || d.name.length > 120)) return "invalid name";
   if (JSON.stringify(d).length > 300000) return "too large";
+  // (v0.8.3, 사용자 요청) 퍼즐 테마는 기물 희생하기(sacrifice)·게임 끝내기(checkmate) 두 가지만 — 그 밖의 테마(없앤 advantage·punish 포함)가
+  //  붙었거나 테마가 하나도 없으면 받지 않는다. 옛 단수 필드(theme)도 같은 규칙.
+  if (!Array.isArray(d.themes) || !d.themes.length || d.themes.length > PUZZLE_THEMES.length || d.themes.some((x) => !PUZZLE_THEMES.includes(x))) return "unsupported theme";
+  if (d.theme != null && !PUZZLE_THEMES.includes(d.theme)) return "unsupported theme";
   const root = rootPosition(d);
   if (!root) return "illegal start";
   // 합법성 검사 사슬(tree → lines → solution)은 그대로 한 덩어리로 두고, 게임 끝내기 검사는 그 뒤에 따로 돈다.

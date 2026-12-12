@@ -830,7 +830,7 @@ function EvalDemo() {
 function PuzzleDemo() {
   const [step, setStep] = useState(0);   // 0 대기 · 1 정답
   useEffect(() => { const id = setInterval(() => setStep((v) => (v + 1) % 2), 2600); return () => clearInterval(id); }, []);
-  const themes = [[t("기물 희생하기"), "#D9736A"], [t("우위 점하기"), "#6FA8DC"], [t("실수 응징하기"), "#8FB55E"]];
+  const themes = [[t("기물 희생하기"), "#D9736A"], [t("게임 끝내기"), "#8FB55E"]];   // (v0.8.3) 테마 두 가지
   return (
     <div style={{ borderRadius: 2, padding: 16, background: SQ_LIGHT_BG, border: "2px solid #8A6C2F", boxShadow: "0 24px 44px -20px rgba(0,0,0,.8)", color: "#3A2516", maxWidth: 360, margin: "0 auto", position: "relative" }}>
       <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
@@ -841,7 +841,7 @@ function PuzzleDemo() {
         <span className="flex items-center" style={{ gap: 5, fontSize: 12, fontWeight: 900, background: "rgba(58,37,22,.9)", color: T.brassHi, borderRadius: 2, padding: "4px 10px" }}><img src="/oc-coin.png" alt="" style={{ width: 16, height: 16 }} />800</span>
       </div>
       <div className="flex flex-wrap" style={{ gap: 6, marginBottom: 12 }}>
-        {themes.map(([l, c], i) => <span key={l} style={{ fontSize: 11, fontWeight: 800, color: i === 2 ? "#fff" : "#3A2516", background: i === 2 ? c : "rgba(58,37,22,.08)", border: "1px solid " + c, borderRadius: 2, padding: "3px 10px" }}>{l}</span>)}
+        {themes.map(([l, c], i) => <span key={l} style={{ fontSize: 11, fontWeight: 800, color: i === 1 ? "#fff" : "#3A2516", background: i === 1 ? c : "rgba(58,37,22,.08)", border: "1px solid " + c, borderRadius: 2, padding: "3px 10px" }}>{l}</span>)}
       </div>
       <div className="flex justify-center" style={{ position: "relative" }}>
         <DecoBoard {...DECO_B} size={200} caption={null} />
@@ -1041,7 +1041,7 @@ function TabChapter({ id, no, Icon, label, title, lead, shots = [], blocks, extr
 // (v0.7.8, 사용자 요청) 최상단 소개 — OpenChess의 네 글자 O·P·E·N으로 사이트 전체를 설명한다(위쪽 상태 줄의 네 문구와 같은 순서).
 const OPEN_ROWS = [
   { ch: "O", word: "OBSERVE", title: t("내 수를 봅니다"), desc: t("두는 즉시 엔진 평가와 수 등급이 나옵니다.") },
-  { ch: "P", word: "PRACTICE", title: t("실력을 익힙니다"), desc: t("내 실수로 만든 퍼즐, 레슨, 미니게임으로 연습합니다.") },
+  { ch: "P", word: "PRACTICE", title: t("실력을 익힙니다"), desc: t("내 대국으로 만든 퍼즐, 레슨, 미니게임으로 연습합니다.") },
   { ch: "E", word: "EVALUATE", title: t("대국을 평가합니다"), desc: t("게임 리뷰와 성장 분석으로 강점과 약점을 짚습니다.") },
   { ch: "N", word: "NEXT LEVEL", title: t("다음 단계로 갑니다"), desc: t("티어, 칭호, 친구와 함께 꾸준히 올라갑니다.") },
 ];
@@ -1135,10 +1135,10 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
             [t("일일 퀘스트"), t("매일 갱신됩니다. 퍼즐 풀기, 일일 퍼즐 풀기, 외부 사이트 대국 같은 항목을 끝내면 코인을 받고, 전부 끝내면 보너스 코인이 나옵니다.")],
           ]} />
 
-        <TabChapter id="puzzle" no="03" Icon={TabSocial} label={t("소셜")} title={t("내가 틀린 수가 퍼즐이 됩니다")}
+        <TabChapter id="puzzle" no="03" Icon={TabSocial} label={t("소셜")} title={t("내 대국의 명장면이 퍼즐이 됩니다")}
           lead={t("소셜 탭에서는 매일 하나씩 나오는 일일 퍼즐, 번호로 찾는 퍼즐, 직접 만든 퍼즐을 풀고 친구들과 게시물을 나눕니다.")}
           blocks={[
-            [t("세 가지 테마"), t("기물 희생하기, 우위 점하기, 실수 응징하기. 실전에서 나온 실수에서 자동으로 만들어집니다.")],
+            [t("두 가지 테마"), t("기물 희생하기와 게임 끝내기. 실전 대국의 수로 직접 만듭니다.")],
             [t("라인 단위로 풉니다"), t("정답 한 수만 맞히는 방식이 아닙니다. 이어지는 라인을 끝까지 풀어야 경험치가 들어옵니다.")],
             [t("번호로 공유합니다"), t("퍼즐마다 번호가 있어서 번호나 날짜로 바로 찾을 수 있습니다. 친구에게 보내면 친구가 푼 만큼 경험치를 일부 받습니다.")],
             [t("직접 만듭니다"), t("로그인하면 퍼즐을 직접 만들어서 공개하거나 비공개로 둘 수 있습니다.")],
