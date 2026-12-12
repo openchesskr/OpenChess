@@ -2,7 +2,6 @@
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
 import { lichessFetchWithRetry, lichessForeground, LICHESS_API, masterGamesFor, masterGameMoves } from "../lib/lichessApi.js";
 import { autoMoveKeywords, blockKeywords } from "../lib/moveKeywords.js";
-import { tilePuzzleTheme } from "../lib/matePuzzle.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { CommunityBlock } from "../components/communityBlock.jsx";
 import { BRASS_SCROLLBAR, BrassScrollStyle, MoreBelowHint, BrassScrollArea } from "../components/brassScroll.jsx";
@@ -867,7 +866,7 @@ function CoachThinkingBox({ coach = "milku", compact = false }) {
     </div>
   );
 }
-function MoveTile({ m, ply, startColor, onClick, onFocus, hideFocus, posGames, statsLoading, questBadge, onQuestBadgeClick, onCreatePuzzle }) {
+function MoveTile({ m, ply, startColor, onClick, onFocus, hideFocus, posGames, statsLoading, questBadge, onQuestBadgeClick }) {
   const kind = m.kind || "good";
   const color = QCOLOR[kind];
   const kws = blockKeywords(m);   // (v0.7.6) 포지션을 분석해 붙인 자동 키워드 하나(lib/moveKeywords.js)
@@ -892,10 +891,7 @@ function MoveTile({ m, ply, startColor, onClick, onFocus, hideFocus, posGames, s
               </div>
               <MarqueeText height={19} style={{ marginTop: 2, fontSize: 12.5, color: m.name ? T.ink : T.inkSoft, fontWeight: 600 }}>{m.name || (m.isMain ? "Main Line" : "\u00A0")}</MarqueeText>
             </div>
-            {/* (v0.7.8, 사용자 요청) 퍼즐 생성 조건(탁월·실수·블런더·체크메이트 수순)을 만족하는 수 — 분석 버튼 왼쪽에서 곧장 그 수부터 퍼즐 마법사로 */}
-            {onCreatePuzzle && (
-              <button onClick={(e) => { e.stopPropagation(); onCreatePuzzle(); }} className="press" title={t("이 수부터 퍼즐 생성")} style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 2, padding: "5px 8px", borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontSize: 11.5, fontWeight: 800, border: "1px solid #6E5424", cursor: "pointer", whiteSpace: "nowrap" }}>{tx("{0} 퍼즐 생성", <Plus size={11} />)}</button>
-            )}
+            {/* (v0.8.3, 사용자 요청) 수 블록의 퍼즐 생성 버튼은 없앴다 — 퍼즐은 집중 분석·퍼즐 탭 마법사에서 만든다. */}
             {!hideFocus && (
               <button onClick={(e) => { e.stopPropagation(); onFocus && onFocus(); }} className="press" style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 3, padding: "5px 9px", borderRadius: 8, background: T.ebony2, color: T.brassHi, fontSize: 11.5, fontWeight: 700, border: "1px solid #000", cursor: "pointer", whiteSpace: "nowrap" }}>{tx("{0} 분석", <Play size={11} />)}</button>
             )}
@@ -932,12 +928,12 @@ export function tileSig(m) {
   const lv = m.live, w = m.wdl;
   return [m.san, m.disp, m.kind, lv ? lv.cp + ":" + lv.mate + ":" + lv.plies : "", m.evalCp, m.mate, m.book ? 1 : 0, m.name, m.isMain ? 1 : 0, m.games, m.adopt, w ? w.w + ":" + w.d + ":" + w.b : "", blockKeywords(m).join(",")].join("|");
 }
-const TILE_PROPS = ["index", "ply", "startColor", "posGames", "statsLoading", "hideFocus", "questBadge", "questClick", "canPuzzle", "acts"];
-const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColor, posGames, statsLoading, hideFocus, questBadge, questClick, canPuzzle, acts }) {
+const TILE_PROPS = ["index", "ply", "startColor", "posGames", "statsLoading", "hideFocus", "questBadge", "questClick", "acts"];
+const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColor, posGames, statsLoading, hideFocus, questBadge, questClick, acts }) {
   return (
     <FadeIn layout layoutDependency={index}>
       <MoveTile m={m} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} onClick={() => acts.click(m.san)} onFocus={hideFocus ? undefined : () => acts.focus(m.san)} hideFocus={hideFocus}
-        questBadge={questBadge} onQuestBadgeClick={questClick ? () => acts.quest(m.san) : undefined} onCreatePuzzle={canPuzzle ? () => acts.puzzle(m.san) : undefined} />
+        questBadge={questBadge} onQuestBadgeClick={questClick ? () => acts.quest(m.san) : undefined} />
     </FadeIn>
   );
 }, (a, b) => TILE_PROPS.every((k) => a[k] === b[k]) && (a.m === b.m || tileSig(a.m) === tileSig(b.m)));
@@ -1026,9 +1022,13 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
   // 같이 저장해 두고, 그 사이 세대가 넘어갔다면(=워커가 이미 terminate돼 다시는 응답이 안 옴)
   // 캐시를 버리고 새 세대 워커로 재요청한다.
   const livePoolRef = useRef({ profile: null, workers: [], booting: null, epoch: 0, failed: false });
-  useEffect(() => {
+  // (v0.8.3, BUG-237) 정리할 때 livePoolRef.current를 그 순간에 읽는다 — getLivePool이 부팅할 때마다 새 객체로 바꿔 끼우므로, 마운트 시점 객체를 붙잡아 두면
+  //  언마운트 때 빈 배열만 정리하고 실제 워커(최대 8개)는 남아, 탭을 오갈 때마다 워커가 쌓였다(메모리 부족으로 엔진·탭이 죽을 수 있음). unmounted 표시도 지금 객체에 남겨야
+  //  부팅 도중 언마운트된 풀이 스스로 정리된다.
+  useEffect(() => () => {
     const st = livePoolRef.current;
-    return () => { st.unmounted = true; st.workers.forEach((w) => w.terminate()); };
+    st.unmounted = true; st.workers.forEach((w) => w.terminate());
+    livePoolRef.current = { ...st, workers: [], unmounted: true };
   }, []);
   const getLivePool = useCallback(async () => {
     const st = livePoolRef.current;
@@ -1052,7 +1052,7 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
     // 그 사이 프로필이 또 바뀌어 더 최신 epoch가 이미 진행 중이면, 지금 막 부팅된 이 워커들은
     // 이미 낡은 세대다 — 반영하지 않고 정리한다.
     if (livePoolRef.current.epoch !== epoch) { workers.forEach((w) => w.terminate()); return livePoolRef.current.workers; }
-    livePoolRef.current = { profile: engine.profile, workers, booting: null, epoch, failed: workers.length === 0 };
+    livePoolRef.current = { profile: engine.profile, workers, booting: null, epoch, failed: workers.length === 0, unmounted: false };
     return workers;
   }, [engine.profile, engine.urls]);
   const [engineNote, setEngineNote] = useState("");
@@ -3364,15 +3364,6 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // 똑같은 패턴으로, 블록에 실제로 떴던 키워드 배열(순서까지)을 "이 위치 key + 수"로 pin해 두고
   // 현재 수 블록은 그 값을 그대로 재사용한다.
   const pinnedKwRef = useRef({});
-  // (v0.7.8, 사용자 요청) 다음 수 블록의 "+ 퍼즐 생성" — 조건(lib/matePuzzle.js tilePuzzleTheme)에 맞는 수면 그 수까지의 PGN·목표 수·테마로 퍼즐 마법사를 연다.
-  //  집중 분석의 "퍼즐 만들기"와 같은 seed 형식(onOpenPuzzleWizard → 퍼즐 탭 새 게시물 작성기의 퍼즐 마법사가 채점 후 그 수를 자동으로 고른다).
-  //  표준 시작 포지션 수순만(FEN 모드는 마법사가 PGN 목표 수를 짚을 수 없다), 로그인한 사람만(퍼즐 만들기는 로그인 필요).
-  const tilePuzzleSeed = (m) => {
-    if (fenRoot || !onOpenPuzzleWizard || !uid || !m || m.book) return undefined;
-    const theme = tilePuzzleTheme({ kind: m.kind, mover: color, ply: sans.length, mate: m.live && m.live.mate != null ? m.live : null });
-    if (!theme) return undefined;
-    return () => onOpenPuzzleWizard({ pgn: sansToPgnText([...sans, m.san], "w"), targetPly: sans.length, theme });
-  };
   // (사용자 요청) FEN 모드 — 분석 탭 메인 보드에 FEN을 붙여넣으면 표준 시작 위치 대신 그 포지션(차례·
   // 캐슬링 권리·앙파상까지)에서부터 이어서 둘 수 있다. fenRoot가 있는 동안 sans는 "표준 시작 위치부터의
   // 수순"이 아니라 "이 FEN부터 둔 수순"을 의미하도록 재해석된다 — 표준 시작을 가정하는 공용
@@ -3993,7 +3984,6 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
     click: (san) => (focus ? enterFocusAt(sans, san, { replace: true }) : fenRoot ? goFen(san) : go(san, false)),
     focus: (san) => (focus ? enterFocusAt(sans, san, { replace: true }) : enterFocus(tileMoveOf(san))),
     quest: (san) => onQuestBadgeClick && onQuestBadgeClick(matchedQuestOpeningName([...sans, san])),
-    puzzle: (san) => { const f = tilePuzzleSeed(tileMoveOf(san)); if (f) f(); },
   };
   // (v0.8.2 렉 수정) 새 포지션 목록이 들어오기 전(movesStale)에는 직전에 그린 수 블록 목록 요소를 그대로 다시 쓴다 — React가 같은 요소를
   //  보고 그 아래를 통째로 건너뛰어, 수를 둔 직후 급한 갱신(보드)에 블록 수십 개 다시 그리기가 끼지 않는다. 그동안 블록 누르기는 막는다
@@ -4016,7 +4006,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         {/* 집중 분석 하단 페이지들이 첫 수 블록과 위쪽 높이를 맞추는 기준점(FocusPages가 읽는다) */}
         <span data-fp-anchor="" style={{ display: "block", height: 0 }} />
         <MoveTileWindow enabled={tileWindowOn} resetKey={sans.join(" ") + "|" + (fenRoot ? "fen" : "")}>
-        {shown.map((m, i) => <MoveTileItem key={m.san} m={m} index={i} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} hideFocus={!!fenRoot} questBadge={!fenRoot && matchesQuestPath([...sans, m.san])} questClick={!fenRoot && !!onQuestBadgeClick} canPuzzle={!!tilePuzzleSeed(m)} acts={tileActs} />)}
+        {shown.map((m, i) => <MoveTileItem key={m.san} m={m} index={i} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} hideFocus={!!fenRoot} questBadge={!fenRoot && matchesQuestPath([...sans, m.san])} questClick={!fenRoot && !!onQuestBadgeClick} acts={tileActs} />)}
         </MoveTileWindow>
       </>
     );
