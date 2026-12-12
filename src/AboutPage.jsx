@@ -2,7 +2,9 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, Server, ShieldCheck, Scale, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Crosshair, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 
-import { t, tx, lang } from "./lib/i18n.js";
+import { t, tx, lang, LANGS } from "./lib/i18n.js";
+import { CHAMPIONS, TRANSFERS } from "./data/worldChampions.js";
+import { ordinalParam } from "./lib/ordinal.js";
 import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
@@ -482,145 +484,98 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.8.2) 이번 버전(최신)의 핵심: "수를 두면, 보드부터". 성능 버전이라 카드마다 고친 원인을 작은 데모로 보여 준다.
-//  왼쪽 큰 카드: 미니 보드에서 나이트가 먼저 움직이고 수 블록이 한 박자 뒤 차례로 들어오는 반복 장면 + 이전/지금 한 프레임 타임라인(한 덩어리 → 보드 먼저).
-//  오른쪽 위: 숫자 카운트업 비교(이전 블록은 통째로 번쩍임, 지금은 글자만 셈). 오른쪽 아래: 겹겹이 흩어진 화면 조각이 한 장으로 모임.
-//  아래 줄 전체: 측정값(반응 시간·긴 작업 합계) 막대가 줄어드는 비교와 버그 수정 칩. 장식은 모두 채운 면(CLAUDE.md 파셋 규칙).
-function BoardFirst() {
-  const sq = 22, N = 8, light = "#E9D3A7", dark = "#A8774A";
-  const cycle = { duration: 3.2, repeat: LOOP(), repeatDelay: 0.6, ease: "easeInOut" };
-  // 1.e4 e5 2.Nf3 직후(보드의 나이트가 g1에서 f3로) 흑의 후보 수
-  const tiles = [["2...Nc6", "+0.30", "#8FD3C8"], ["2...Nf6", "+0.34", "#A9C589"], ["2...d6", "+0.52", "#E0995F"]];
+// (v0.8.3) 이번 버전(최신)의 핵심: "퍼즐은 한 계단씩". 기능 버전이라 카드마다 새로 생긴 것을 작은 장면으로 보여 준다.
+//  왼쪽 큰 카드: 메인 퍼즐 5장이 아래에서 위로 지그재그 계단을 이루고, 단계가 차례로 켜지며 150문제까지 올라간다.
+//  오른쪽 위: 사이트 언어 7개, 마지막 우즈베크어가 새로 끼어든다. 오른쪽 아래: 왕관이 18대에서 19대 챔피언으로 넘어간다(2026 세계선수권).
+//  아래 줄 전체: 분석 탭 수 넘김 측정 막대와 이번 버전의 작은 변화 칩. 장식은 모두 채운 면(CLAUDE.md 파셋 규칙).
+const LADDER = [
+  { label: () => t("{0}수 메이트", 1), c: "#A9C589" }, { label: () => t("{0}수 메이트", 2), c: "#6FA8DC" }, { label: () => t("희생으로 끝내기"), c: "#E0995F" },
+  { label: () => t("{0}수 메이트", 3), c: "#B78BD6" }, { label: () => t("{0}수 메이트", 4), c: "#E06C6C" },
+];
+function PuzzleLadder() {
+  const ref = useRef(null);
+  const inView = useInView(ref, { amount: 0.4 });
+  const [lit, setLit] = useState(0);
+  useEffect(() => {
+    if (!inView) { setLit(0); return undefined; }
+    let k = 0; setLit(0);
+    const id = setInterval(() => { k = (k + 1) % (LADDER.length + 3); setLit(Math.min(k, LADDER.length)); }, 700);
+    return () => clearInterval(id);
+  }, [inView]);
+  const W = 380, H = 250, pts = LADDER.map((_, i) => [i % 2 ? W * 0.63 : W * 0.37, H - 26 - i * ((H - 52) / (LADDER.length - 1))]);
   return (
-    <div className="flex flex-wrap items-start justify-center" style={{ gap: 18, marginTop: 18 }}>
-      <div style={{ position: "relative", width: sq * N, height: sq * N, flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.8)" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(8," + sq + "px)" }}>
-          {Array.from({ length: 64 }, (_, k) => <span key={k} style={{ width: sq, height: sq, background: (Math.floor(k / 8) + k) % 2 ? dark : light }} />)}
+    <div ref={ref} className="flex flex-wrap items-center" style={{ gap: 18, marginTop: 14 }}>
+      <svg viewBox={"0 0 " + W + " " + H} overflow="visible" style={{ width: 380, maxWidth: "100%", height: "auto", flex: "0 1 380px" }} aria-hidden="true">
+        {pts.slice(1).map((p, i) => {
+          const a = pts[i], n = 5;
+          return Array.from({ length: n }, (_, j) => { const k = (j + 1) / (n + 1); return <circle key={i + "-" + j} cx={a[0] + (p[0] - a[0]) * k} cy={a[1] + (p[1] - a[1]) * k} r={2.4} fill={i < lit - 1 ? GOLD.l1 : "rgba(255,255,255,.14)"} />; });
+        })}
+        {pts.map(([x, y], i) => {
+          const on = i < lit, R = facetRamp(on ? LADDER[i].c : "#5A4636");
+          return (
+            <motion.g key={i} animate={{ scale: on && i === lit - 1 ? [1, 1.18, 1] : 1 }} transition={{ duration: 0.45 }} style={{ transformOrigin: x + "px " + y + "px" }}>
+              <FacetDiamond cx={x} cy={y} r={19} R={R} gem={on} />
+              <text x={i % 2 ? x + 26 : x - 26} y={y + 4} textAnchor={i % 2 ? "start" : "end"} fontSize="11.5" fontWeight="800" fill={on ? T.ivoryHi : T.inkSoft}>{LADDER[i].label()}</text>
+            </motion.g>
+          );
+        })}
+      </svg>
+      <div style={{ flex: "1 1 150px", minWidth: 0 }}>
+        <div style={{ fontFamily: "Georgia,serif", fontSize: 54, fontWeight: 900, color: T.brassHi, lineHeight: 1 }}>{lit * 30}</div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: T.inkSoft, marginTop: 6 }}>{t("메인 퍼즐")} / 150</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4, marginTop: 12, maxWidth: 170 }}>
+          {LADDER.map((s, i) => <span key={i} style={{ height: 6, clipPath: octagon(2), background: i < lit ? s.c : "rgba(255,255,255,.1)", transition: "background .3s" }} />)}
         </div>
-        {/* 목표 칸 표시(채운 면) */}
-        <motion.span aria-hidden="true" animate={{ opacity: [0, 0.55, 0.55, 0] }} transition={{ ...cycle, times: [0, 0.15, 0.85, 1] }}
-          style={{ position: "absolute", left: 5 * sq, top: 5 * sq, width: sq, height: sq, background: "rgba(143,211,200,.7)" }} />
-        <motion.div animate={{ left: [6 * sq, 6 * sq, 5 * sq, 5 * sq], top: [7 * sq, 7 * sq, 5 * sq, 5 * sq] }} transition={{ ...cycle, times: [0, 0.12, 0.3, 1] }}
-          style={{ position: "absolute", width: sq, height: sq }}>
-          <PieceIcon type="N" size={sq} color="w" />
-        </motion.div>
-        {[[4, 6, "P"], [4, 4, "P"], [4, 1, "P"], [4, 3, "P"]].map(([c, r, p], k) => (
-          <div key={k} style={{ position: "absolute", left: c * sq, top: r * sq }}><PieceIcon type={p} size={sq} color={r < 4 ? "b" : "w"} /></div>
-        ))}
-        <div style={{ position: "absolute", left: 1 * sq, top: 0 }}><PieceIcon type="N" size={sq} color="b" /></div>
-        <div style={{ position: "absolute", left: 6 * sq, top: 0 }}><PieceIcon type="N" size={sq} color="b" /></div>
-        <div style={{ position: "absolute", left: 4 * sq, top: 7 * sq }}><PieceIcon type="K" size={sq} color="w" /></div>
-        <div style={{ position: "absolute", left: 4 * sq, top: 0 }}><PieceIcon type="K" size={sq} color="b" /></div>
       </div>
-      <div style={{ flex: "1 1 180px", minWidth: 0, display: "grid", gap: 8 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft, letterSpacing: ".04em" }}>{t("수 블록")}</div>
-        {tiles.map(([san, ev, c], k) => (
-          <motion.div key={san} animate={{ opacity: [0, 0, 1, 1, 0], x: [14, 14, 0, 0, 0] }} transition={{ ...cycle, times: [0, 0.34 + k * 0.06, 0.44 + k * 0.06, 0.92, 1] }}
-            className="flex items-center justify-between" style={{ padding: "8px 12px", clipPath: octagon(6), background: c + "22", color: T.ivoryHi }}>
-            <span className="flex items-center" style={{ gap: 8, fontFamily: "Georgia,serif", fontSize: 14, fontWeight: 900 }}>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><FacetDiamond cx={6} cy={6} r={5} /></svg>{san}
-            </span>
-            <span style={{ fontFamily: "ui-monospace,monospace", fontSize: 12.5, fontWeight: 800, color: c }}>{ev}</span>
-          </motion.div>
-        ))}
-      </div>
-      <FrameLanes />
     </div>
   );
 }
-// 한 번의 클릭이 화면에 반영되기까지(이전: 한 덩어리로 다 그린 뒤 화면 / 지금: 보드 먼저 화면, 수 블록은 다음 순간)
-function FrameLanes() {
-  const MAX = 300;
-  const lanes = [
-    { label: t("이전"), parts: [[t("보드"), 90, "#C49A50"], [t("수 목록"), 80, "#8C6A3C"], [t("수 블록"), 95, "#6E5230"]], paint: 265 },
-    { label: t("지금"), parts: [[t("보드"), 145, "#8FD3C8"]], paint: 145, after: [t("수 블록"), 90, "rgba(143,211,200,.35)"] },
-  ];
+// 언어 7개: 기존 6개가 놓여 있고 우즈베크어가 마지막에 새로 끼어든다(언어 이름은 각 언어 원문 표기라 번역하지 않음)
+function LangJoin() {
   return (
-    <div style={{ flex: "1 1 100%", display: "grid", gap: 12, marginTop: 4 }}>
-      {lanes.map((ln, i) => {
-        let x = 0;
+    <div className="flex flex-wrap" style={{ gap: 6, marginTop: 14 }}>
+      {LANGS.map((l, i) => {
+        const fresh = l.code === "uz";
         return (
-          <div key={i} className="flex items-center" style={{ gap: 10 }}>
-            <span style={{ width: 40, fontSize: 11, fontWeight: 800, color: i ? "#8FD3C8" : T.inkSoft, flexShrink: 0 }}>{ln.label}</span>
-            <div style={{ flex: 1, position: "relative", height: 26, background: "rgba(255,255,255,.05)" }}>
-              {ln.parts.map(([name, w, c], k) => {
-                const left = x; x += w;
-                return (
-                  <motion.span key={k} initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 0.2 + i * 0.5 + k * 0.25, duration: 0.35 }}
-                    style={{ position: "absolute", top: 0, bottom: 0, left: (left / MAX) * 100 + "%", width: (w / MAX) * 100 + "%", transformOrigin: "0 50%", background: c, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
-                      fontSize: 10.5, fontWeight: 900, color: i ? "#12312C" : "#241509", whiteSpace: "nowrap" }}>{name}</motion.span>
-                );
-              })}
-              {ln.after && (
-                <motion.span initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 1.4, duration: 0.4 }}
-                  style={{ position: "absolute", top: 4, bottom: 4, left: (ln.paint / MAX) * 100 + "%", width: (ln.after[1] / MAX) * 100 + "%", background: ln.after[2], display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 800, color: T.ivoryHi, whiteSpace: "nowrap", overflow: "hidden" }}>{ln.after[0]}</motion.span>
-              )}
-              {/* 화면 반영 지점(채운 쐐기) */}
-              <motion.span aria-hidden="true" initial={{ opacity: 0, y: -4 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 0.5 + i * 0.5 + ln.parts.length * 0.25 }}
-                style={{ position: "absolute", top: -9, left: "calc(" + (ln.paint / MAX) * 100 + "% - 6px)", width: 12, height: 9, clipPath: "polygon(0 0,100% 0,50% 100%)", background: i ? "#8FD3C8" : GOLD.l2 }} />
-            </div>
-            <span style={{ width: 62, textAlign: "right", fontFamily: "Georgia,serif", fontSize: 17, fontWeight: 900, color: i ? "#8FD3C8" : T.inkSoft }}>{ln.paint}ms</span>
-          </div>
+          <motion.span key={l.code} initial={fresh ? { opacity: 0, scale: 0.5, y: 10 } : { opacity: 0 }} whileInView={{ opacity: 1, scale: 1, y: 0 }} viewport={{ once: false, amount: 0.6 }}
+            transition={{ delay: fresh ? 0.9 : i * 0.06, duration: fresh ? 0.55 : 0.3, ease: [0.22, 0.9, 0.32, 1] }}
+            style={{ padding: "6px 10px", clipPath: octagon(5), fontSize: 12, fontWeight: 800, color: fresh ? "#1B1009" : T.ivoryHi, background: fresh ? "linear-gradient(135deg,#8FD3C8,#4E9C90)" : "rgba(255,255,255,.08)" }}>
+            {l.name}
+          </motion.span>
         );
       })}
-      <div style={{ fontSize: 11, color: T.inkSoft }}>{t("쐐기: 화면에 반영되는 순간")}</div>
     </div>
   );
 }
-// 숫자 카운트업 — 지금 방식처럼 글자만 직접 바꾼다(React 다시 그리기 없음)
-function CountUpDemo({ value }) {
-  const ref = useRef(null);
-  const inView = useInView(ref, { amount: 0.6 });
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !inView) return undefined;
-    const fmt = new Intl.NumberFormat("en-US");
-    let raf = 0; const start = performance.now();
-    const tick = (now) => { const k = Math.min(1, (now - start) / 1200); el.textContent = fmt.format(Math.floor(value * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [inView, value]);
-  return <span ref={ref}>0</span>;
-}
-function FlickerCompare() {
-  const box = (now) => ({ padding: "10px 12px", clipPath: octagon(7), background: now ? "rgba(224,153,95,.2)" : "rgba(255,255,255,.07)", color: T.ivoryHi });
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10, marginTop: 14 }}>
-      <div>
-        <div style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft, marginBottom: 6 }}>{t("이전")}</div>
-        <motion.div animate={{ opacity: [1, 0.25, 1, 0.45, 1, 1] }} transition={{ duration: 1.6, repeat: LOOP(), repeatDelay: 0.8, times: [0, 0.1, 0.2, 0.3, 0.4, 1] }} style={box(false)}>
-          <div style={{ fontFamily: "Georgia,serif", fontSize: 14, fontWeight: 900 }}>3.Bb5</div>
-          <div style={{ fontFamily: "ui-monospace,monospace", fontSize: 12, color: T.inkSoft }}>0 / 268,507</div>
-        </motion.div>
-      </div>
-      <div>
-        <div style={{ fontSize: 11, fontWeight: 800, color: "#E0995F", marginBottom: 6 }}>{t("지금")}</div>
-        <div style={box(true)}>
-          <div style={{ fontFamily: "Georgia,serif", fontSize: 14, fontWeight: 900 }}>3.Bb5</div>
-          <div style={{ fontFamily: "ui-monospace,monospace", fontSize: 12, color: "#F3C9A3" }}><CountUpDemo value={41208} /> / 268,507</div>
-        </div>
-      </div>
+// 왕관이 18대 챔피언에서 19대 챔피언으로 건너간다
+function CrownPass() {
+  const byId = (id) => CHAMPIONS.find((c) => c.id === id);
+  const nm = (c) => (lang === "ko" ? c.ko : c.name);
+  const a = byId("gukesh"), b = byId("sindarov"), tr = TRANSFERS.find((x) => x.to === "sindarov");
+  const col = (c, now) => (
+    <div style={{ textAlign: "center", minWidth: 0 }}>
+      <div style={{ fontSize: 10.5, fontWeight: 800, color: now ? T.brassHi : T.inkSoft }}>{t("{0}대 챔피언", ordinalParam(c.no, lang))}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 800, color: now ? T.ivoryHi : T.inkSoft, marginTop: 3, lineHeight: 1.3 }}>{nm(c)}</div>
     </div>
   );
-}
-// 흩어져 겹친 화면 조각이 한 장으로 모인다
-function LayerMerge() {
-  const n = 6, c = facetRamp("#6FA8DC");
   return (
-    <div style={{ position: "relative", height: 112, marginTop: 14 }}>
-      {Array.from({ length: n }, (_, k) => (
-        <motion.span key={k} aria-hidden="true" initial={{ x: (k - 2.5) * 22, y: (k % 2 ? 1 : -1) * (8 + k * 3), rotate: (k - 2.5) * 5, opacity: 0.85 }}
-          whileInView={{ x: 0, y: 0, rotate: 0, opacity: k === n - 1 ? 1 : 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 0.4 + k * 0.08, duration: 0.7, ease: [0.22, 0.9, 0.32, 1] }}
-          style={{ position: "absolute", left: "50%", top: 14, width: 120, height: 80, marginLeft: -60, clipPath: octagon(8),
-            background: "linear-gradient(135deg," + c.l1 + " 0 46%," + c.l2 + " 46% 74%," + c.l4 + " 74%)" }} />
-      ))}
-      <motion.span aria-hidden="true" initial={{ opacity: 0, scale: 0.4 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: false, amount: 0.6 }} transition={{ delay: 1.3 }}
-        style={{ position: "absolute", left: "calc(50% + 38px)", top: 22, width: 8, height: 8, borderRadius: "50%", background: c.hi, boxShadow: "0 0 10px " + c.gem }} />
+    <div style={{ marginTop: 14 }}>
+      <div style={{ position: "relative", height: 46 }}>
+        <motion.svg viewBox="-0.6 -0.6 1.2 1.2" width={40} height={40} aria-hidden="true" initial={{ left: "12%" }} whileInView={{ left: ["12%", "12%", "calc(88% - 40px)"], y: [0, -10, 0] }}
+          viewport={{ once: false, amount: 0.6 }} transition={{ duration: 1.4, delay: 0.4, times: [0, 0.3, 1], ease: [0.22, 0.9, 0.32, 1] }} style={{ position: "absolute", top: 4 }}>
+          <FacetCrown x={0} y={0} s={1} />
+        </motion.svg>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 8 }}>
+        {col(a, false)}
+        <span style={{ fontFamily: "Georgia,serif", fontSize: 18, fontWeight: 900, color: T.brassHi, whiteSpace: "nowrap" }}>{tr.score.split("–").reverse().join(" : ")}</span>
+        {col(b, true)}
+      </div>
     </div>
   );
 }
 function MetricShrink() {
-  const rows = [[t("클릭 후 화면이 바뀌기까지"), 265, 145, "ms"], [t("화면을 멈추게 한 긴 작업 합계"), 10, 5.1, "s"]];
+  const rows = [[t("클릭 후 화면이 바뀌기까지"), 160, 56, "ms"], [t("화면을 멈추게 한 긴 작업 합계"), 2.9, 0.27, "s"]];
   return (
     <div style={{ display: "grid", gap: 14, marginTop: 14, maxWidth: 620 }}>
       {rows.map(([label, a, b, unit], i) => (
@@ -660,21 +615,21 @@ function WhatsNew({ version }) {
   const chip = (Icon, label, c) => <span key={label} className="inline-flex items-center" style={{ gap: 6, padding: "6px 12px", clipPath: octagon(6), background: c + "26", color: T.ivoryHi, fontSize: 12, fontWeight: 800 }}><Icon size={14} color={c} />{label}</span>;
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("수를 두면, 보드부터")} desc={t("휴대폰 분석 탭에서 수를 둘 때 생기던 렉과 깜빡임을 원인부터 고쳤습니다. 화면에 반영되는 시간이 절반 가까이 줄었습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("퍼즐은 한 계단씩")} desc={t("플레이 탭에 단계별 메인 퍼즐이 생겼습니다. 우즈베크어를 지원하고, 도감에는 새 세계 챔피언이 올라갔습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={2} rows={2} color="#8FD3C8" Icon={Zap} tag={t("렉 수정")} title={t("클릭 한 번에 몰리던 일을 나눴습니다")}
-          desc={t("예전에는 보드, 수 목록, 수 블록을 한꺼번에 다 그린 뒤에야 화면이 바뀌었습니다. 이제 보드가 먼저 움직이고 수 블록은 바로 다음 순간에 따라옵니다.")}>
-          <BoardFirst />
+        <NewPanel i={0} span={2} rows={2} color="#A9C589" Icon={Puzzle} tag={t("메인 퍼즐")} title={t("1수 메이트에서 4수 메이트까지")}
+          desc={t("5장, 30단계, 150문제. 한 단계의 5문제를 모두 풀면 다음 단계가 열리고, 오를수록 수순이 길어집니다. 사용자가 만든 퍼즐도 같은 곳에서 풉니다.")}>
+          <PuzzleLadder />
         </NewPanel>
-        <NewPanel i={1} color="#E0995F" Icon={Sparkles} tag={t("깜빡임 수정")} title={t("숫자가 번쩍이지 않습니다")} desc={t("회수와 채택률을 셀 때마다 화면 전체를 다시 그리던 것을, 숫자 글자만 바꾸도록 고쳤습니다.")}>
-          <FlickerCompare />
+        <NewPanel i={1} color="#8FD3C8" Icon={MessageCircle} tag={t("새 언어")} title={t("7번째 언어, 우즈베크어")} desc={t("화면, 레슨, 용어까지 모두 우즈베크어로 볼 수 있습니다.")}>
+          <LangJoin />
         </NewPanel>
-        <NewPanel i={2} color="#6FA8DC" Icon={Gem} tag={t("화면 정리")} title={t("겹겹이 쌓이던 화면 조각을 하나로")} desc={t("배경 무늬와 화면 밖 장식이 화면 조각을 너무 많이 만들어 휴대폰 그래픽 메모리가 넘치던 것을 정리했습니다.")}>
-          <LayerMerge />
+        <NewPanel i={2} color={T.brassHi} Icon={Crown} tag={t("마스터")} title={t("19대 세계 챔피언")} desc={t("2026 세계선수권 결과를 마스터 계보에 반영했습니다.")}>
+          <CrownPass />
         </NewPanel>
-        <NewPanel i={3} span={3} color={T.brassHi} Icon={BarChart3} tag={t("측정")} title={t("휴대폰 반응 시간 절반 가까이")} desc={t("CPU를 4배 느리게 한 휴대폰 화면에서 같은 10수를 두어 쟀습니다.")}>
+        <NewPanel i={3} span={3} color="#6FA8DC" Icon={Zap} tag={t("분석 탭")} title={t("수를 빠르게 넘겨도 그대로")} desc={t("CPU를 4배 느리게 한 화면에서 수를 연달아 넘기며 쟀습니다. 연타한 횟수만큼 정확히 이동합니다.")}>
           <MetricShrink />
-          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Check, t("평가 막대 안정"), "#8FD3C8")}{chip(BookOpen, t("레슨 요약에 주요 수순"), "#A9C589")}{chip(Wrench, t("번역 중복 정리"), "#E0995F")}{chip(Shield, t("엔진 대체 경로 검사"), "#6FA8DC")}</div>
+          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Check, t("엔진 멈춤 수정"), "#8FD3C8")}{chip(BarChart3, t("성장 분석 새 디자인"), "#E0995F")}{chip(ClipboardList, t("퀘스트 한 줄 표시"), "#A9C589")}{chip(Target, t("퍼즐 테마 2종"), "#B78BD6")}</div>
         </NewPanel>
       </div>
     </section>
