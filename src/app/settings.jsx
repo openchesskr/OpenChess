@@ -232,8 +232,8 @@ function DailyPuzzleDevPanel({ card }) {
     if (!d || pzMoves.length < 2) return;
     setPzBusy(true); setPzErr(""); setPzOk(false);
     try {
-      // (마지막 수 = 퍼즐의 시작인 "상대의 실수") sans 전체와 그 실수의 인덱스(puzzle_ply)를 저장해
-      // 두면, resolveDailyPuzzle이 그 위치부터 genPuzzleTree로 정답 라인을 직접 만들어 낸다.
+      // (v0.8.3) 마지막 수 = 풀이자가 찾을 수(희생·게임 끝내기 테마와 같은 방식). sans 전체와 그 수의
+      // 인덱스(puzzle_ply)를 저장해 두면, resolveDailyPuzzle이 그 직전 포지션부터 genPuzzleTree로 정답 라인을 만든다.
       await sbInsert("daily_puzzles_dev", { date: d, pgn: pzPgn, sans: pzMoves, puzzle_ply: pzMoves.length - 1, opening: pzOpening.trim() || null });
       setPzOk(true); setPzDate(""); setPzOpening(""); setPzPgn("");
     } catch (e) { setPzErr(t("저장 실패: {0}", e.message)); }
@@ -261,7 +261,7 @@ function DailyPuzzleDevPanel({ card }) {
         <input type="date" value={pzDate} onChange={(e) => setPzDate(e.target.value)} style={{ ...inputStyle, flex: "1 1 130px" }} />
         <input value={pzOpening} onChange={(e) => setPzOpening(e.target.value)} placeholder={t("오프닝 이름(선택)")} style={{ ...inputStyle, flex: "1 1 130px" }} />
       </div>
-      <textarea value={pzPgn} onChange={(e) => setPzPgn(e.target.value)} placeholder={t("PGN 수순 붙여넣기 (마지막 수가 상대의 실수, 퍼즐 시작)")} rows={3} style={{ ...inputStyle, width: "100%", marginBottom: 4, resize: "vertical" }} />
+      <textarea value={pzPgn} onChange={(e) => setPzPgn(e.target.value)} placeholder={t("PGN 수순 붙여넣기 (마지막 수가 풀이자가 찾을 수)")} rows={3} style={{ ...inputStyle, width: "100%", marginBottom: 4, resize: "vertical" }} />
       <p style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 4 }}>{pzPgn.trim() ? (pzMoves.length ? t("{0}수 인식됨", (pzMoves.length)) : t("인식할 수 있는 수순 없음")) : ""}</p>
       {pzErr && <p style={{ fontSize: 11, color: T.blunder, marginBottom: 4 }}>{pzErr}</p>}
       {pzOk && <p style={{ fontSize: 11, color: T.best, marginBottom: 4 }}>{t("저장됨")}</p>}

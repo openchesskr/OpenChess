@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** (v0.7.3 개발 도구) genPuzzleTree를 실제 Stockfish로 돌려 퍼즐 라인이 어디서 끝나는지 점검한다.
- *  사용법: node scripts/analyze-puzzle-gen.mjs "<FEN>" [theme=advantage|sacrifice|punish] [firstSan]
+ *  사용법: node scripts/analyze-puzzle-gen.mjs "<FEN>" [theme=sacrifice|checkmate] [firstSan]
  *  엔진은 npm stockfish18(lite single)을 노드에서 직접 쓴다(브라우저 워커 풀 대신 단일 엔진으로 폴백).
  */
 import { build } from "esbuild";
@@ -34,7 +34,7 @@ const engine = {
   evaluateMulti: (fen, d, n, mt) => eng.run(fen, d, n, mt),
   evaluate: async (fen, d, _p, mt) => { const L = await eng.run(fen, d, 1, mt); return L[0] ? { cp: L[0].cp, mate: L[0].mate, pv: L[0].pv } : null; },
 };
-const fen = process.argv[2], theme = process.argv[3] || "advantage", firstSanArg = process.argv[4] || null;
+const fen = process.argv[2], theme = process.argv[3] || "sacrifice", firstSanArg = process.argv[4] || null;
 const { parseFenFull } = await import(ROOT + "src/lib/chessRules.js"); const fenRoot = parseFenFull(fen);
 if (!fenRoot) { console.error("FEN 파싱 실패(parseFenFull)"); process.exit(1); }
 let firstSan = firstSanArg;

@@ -9,7 +9,7 @@
 1. **SQL 파일 전송(가장 먼저)**: `supabase-setup.sql` 전체를 SendUserFile로 사용자에게 첨부한다. 이번 버전에서 SQL 변경이 없어도 보낸다(사용자가 항상 최신 통합 파일을 받도록). **"버전 종료" 이외의 상황에서는 SQL 파일을 임의로 보내지 않는다** — 작업 중·세션 중간·커밋/푸시 직후에 자동으로 첨부하지 말 것(SQL을 바꿨다면 응답 본문에 "버전 종료 때 보낼 SQL 변경 있음" 정도만 알린다).
 2. **버전 기록 3곳에 남기기**: README `## 버전 기록`, `src/app/changelog.js`의 CHANGELOG 배열, `src/AboutPage.jsx`의 `VERSION_HISTORY` — 아래 "버전 기록" 규칙대로(세 곳의 버전 번호 일치, `package.json` 버전, 새 문구의 5개 언어 번역). 이미 작업 중 채워 둔 항목이 있으면 이번 버전에 실제로 들어간 변경 전체와 맞는지 대조해 빠진 것을 보충한다. 커밋하고 `npm run build`(prebuild 검사 포함)가 통과한 것을 확인한 뒤 푸시한다.
 3. **소개 페이지(/about) 새 버전 반영**: (v0.7.8 도입) 소개 페이지는 매 버전 최신 상태여야 한다.
-   - **스크린샷 전부 다시 찍기**: `npx vite build` → `npx vite preview --port 4173`을 띄운 뒤 `npm run about:shots`를 실행해 `public/about/v3/<언어>/`의 스크린샷 전체(6개 언어 × 목록 전체)를 이번 버전 UI로 새로 찍는다. 찍은 화면을 직접 열어 보고, 버튼을 못 찾았다는 경고나 빈 화면·창이 가린 화면이 있으면 고쳐서 다시 찍는다. 찍는 목록은 `scripts/about-shots.config.mjs`, 빠진 파일은 빌드 전 `check-about-shots`가 잡는다.
+   - **스크린샷 전부 다시 찍기**: `npx vite build` → `npx vite preview --port 4173`을 띄운 뒤 `npm run about:shots`를 실행해 `public/about/v3/<언어>/`의 스크린샷 전체(7개 언어 × 목록 전체)를 이번 버전 UI로 새로 찍는다. 찍은 화면을 직접 열어 보고, 버튼을 못 찾았다는 경고나 빈 화면·창이 가린 화면이 있으면 고쳐서 다시 찍는다. 찍는 목록은 `scripts/about-shots.config.mjs`, 빠진 파일은 빌드 전 `check-about-shots`가 잡는다.
    - **CH.NEW 섹션 새로 디자인**: `src/AboutPage.jsx`의 `WhatsNew`·`NEW_CARDS`를 이번 버전 내용으로 다시 쓴다. 문구만 바꾸지 말고, 이번 버전의 성격에 맞게 카드 구성·배치·강조색·아이콘·작은 데모까지 매번 새로 디자인한다(아이콘은 CLAUDE.md 파셋 규칙). 새 문구는 5개 언어로 번역한다.
    - 탭 이름·아이콘·기능 설명(챕터 본문)이 이번 버전과 달라진 곳이 있으면 함께 고친다.
 4. **PR 생성 → 머지**: 지정된 개발 브랜치에서 PR을 열고(저장소에 PR 템플릿이 있으면 그 구조를 따른다), 다음 PR 번호가 버전 번호와 맞는지 확인한 뒤(맞지 않으면 사용자에게 알린다) CI가 통과하면 머지한다. CI 실패·충돌이 있으면 머지하지 말고 원인을 고쳐 다시 푸시한 뒤 진행하고, 해결하지 못하면 이유를 사용자에게 알리고 멈춘다.
@@ -87,6 +87,32 @@
 5. 0.9.0: 앱 틀(Capacitor 등), 푸시 알림, 진동, 뒤로가기 버튼 연결
 
 ## 버전 기록
+
+### OpenChess v0.8.3 - 2026/12/12
+
+테마: 우즈베크어 추가(7개 언어), 퍼즐 테마 정리(기물 희생하기, 게임 끝내기), 플레이 탭 퍼즐 허브(단계별 메인 퍼즐 150문제 + 사용자 퍼즐), 분석 탭 수 넘김 렉 최적화와 엔진 멈춤 수정, 성장 분석 재디자인, 2026 세계선수권 반영. **서버 SQL 변경 있음**(두 테마 외 퍼즐 영구 삭제, 저장 규칙).
+
+**기능**
+- 우즈베크어(uz, 라틴 문자): `src/lib/i18n/uz.js` 전체 번역, 용어집(`glossary.js`)에 uz 열, 레슨 대화 uz 열, 언어 선택·소개 페이지 스크린샷 대상 추가.
+- 퍼즐 테마 정리: 클라이언트 테마 목록·생성 경로·필터·레슨 태그를 `sacrifice`·`mate` 두 가지로. `api/puzzle-share`와 `supabase-setup.sql` 저장 규칙도 두 테마만 받고, 기존 다른 테마 퍼즐은 영구 삭제(버전 종료 때 SQL 실행).
+- 플레이 탭 퍼즐 허브: `src/app/puzzlePath.jsx`(lazy). `scripts/build-puzzle-path.mjs`가 `attackPositions.json`에서 1수/2수/희생/3수/4수 메이트 5장 x 30문제를 난이도 분위로 뽑아 `src/data/puzzlePath.json`(17KB)을 만든다. 한 단계 5문제, 다 풀면 다음 단계(`levelStatus` done/current/locked), 진행은 기기 저장(`oc_puzzle_path_v1`). 사용자 퍼즐 탭은 12개씩 페이지, 누르면 기존 퍼즐 열기.
+- 플레이 탭: 데크메이트 버튼을 처음 비율(1 / 0.42)로 되돌리고, 남는 높이를 `PlayPuzzleButton`(최소 130px)이 채움. 매칭 화면 3-dot을 크림색(`T.paper`). 일일 퀘스트 제목은 `MarqueeText` 한 줄(넘칠 때만 가로 흐름).
+- 도감 마스터: 2026 세계선수권(제네바) 신다로프가 구케시를 7.5–5.5로 이겨 19대 챔피언. `worldChampions.js` CHAMPIONS·TRANSFERS 갱신, `UPCOMING`은 null 허용(상세 카드 "다음 타이틀전" 숨김, `check-masters`도 null 허용).
+- 분석 탭 수 블록의 퍼즐 생성 버튼 제거.
+
+**성능**
+- 분석 탭 수 넘김: `navQueueRef`·`navBase`·`navCommit` + `startTransition` — 클릭 핸들러 안에서 트리 전체를 동기로 다시 그리지 않고, 연타는 대기 수순에 쌓아 정확한 횟수만큼 이동. 수 블록 레이아웃 애니메이션은 `useSettledKey`로 수순이 멈춘 뒤에만, Lichess 탐색기 요청은 160ms 지연 + 신선한 캐시 즉시 사용. 기기 저장은 300ms 모아서(`LOCAL_SAVE_MS`, 떠날 때 flush), 탭 표시줄은 `layoutDependency={tab}`. CPU 4배 감속 측정: 클릭 반응 p50 160ms → 56ms, 긴 작업 합계 2.9초 → 0.27초.
+
+**UI**
+- 성장 분석(분석 탭 2페이지): `AnalysisScanner`를 흑단 패널 + "자동 리뷰" 알약 + 카운트업, 보드는 가로 승률 막대와 테두리 없는 전체 크기, 대기열은 상태색 왼쪽 띠 크림 타일, `ReportStrip`은 사이트 글꼴. 프로필·결과를 1·3페이지와 같은 크림 카드(`GROWTH_CARD`)로. Ticker·CutPanel·ScrambleText·MONO 제거.
+
+**버그 수정**
+- BUG-237(P1): 플레이 탭에 다녀오면 분석·소셜 탭 실시간 엔진이 꺼진 채 남고 풀 워커가 쌓임 — `playVisible` 게이트, 언마운트 시점 `livePoolRef.current` 정리.
+- BUG-238(P1): `puzzleMoveOk`가 정답 수순보다 이른 체크메이트를 오답 처리 — 플레이어 차례 어느 수든 체크메이트면 정답.
+- BUG-236(P3): 레슨 대화 데이터의 안 쓰는 옛 문장 삭제, `build-lesson-talk`가 소스에 없는 문장이면 실패.
+
+**시스템**
+- `check-puzzle-path`(신설, prebuild): 150문제 합법·메이트 길이·희생 첫 수·중복, 이른 메이트 판정, 데크메이트 비율과 퍼즐 허브 연결. `check-render-perf`에 수 넘김 startTransition·탭 표시 layoutDependency·LOCAL_SAVE_MS 검사, `check-engine-health` ⑤(playVisible·풀 정리), `check-facet-icons` ZONES에 ChapterBadge, `check-play-quest` 갱신.
 
 ### OpenChess v0.8.2 - 2026/12/05
 

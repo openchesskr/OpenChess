@@ -2357,12 +2357,13 @@ begin
   elsif p_actor is not null and public.is_content_editor(p_actor) then
     update public.puzzles set data = p_data where no = p_no;
   else
-    -- (v0.7.7 보안) 이미 저장된 테마는 그대로 두고(서버가 확인한 'checkmate' 포함), 새로 들어온 테마는 합칠 수 있는 세 가지만 받는다.
+    -- (v0.7.7 보안) 이미 저장된 테마는 그대로 두고(서버가 확인한 'checkmate' 포함), 새로 들어온 테마는 합칠 수 있는 것만 받는다.
     --  'checkmate'는 합치기로 새로 붙일 수 없다 — 서버가 체크메이트를 확인한 첫 저장(새 행)에서만 붙는다.
+    --  (v0.8.3) 퍼즐 테마는 'sacrifice'·'checkmate' 두 가지만 남았다 — 없앤 'punish'·'advantage'는 남기지도 받지도 않는다.
     select coalesce(jsonb_agg(distinct t), '[]'::jsonb) into v_themes from (
-      select t from jsonb_array_elements_text(coalesce(v_old -> 'themes', '[]'::jsonb)) as t where t in ('punish', 'advantage', 'sacrifice', 'checkmate')
+      select t from jsonb_array_elements_text(coalesce(v_old -> 'themes', '[]'::jsonb)) as t where t in ('sacrifice', 'checkmate')
       union
-      select t from jsonb_array_elements_text(coalesce(p_data -> 'themes', '[]'::jsonb)) as t where t in ('punish', 'advantage', 'sacrifice')
+      select t from jsonb_array_elements_text(coalesce(p_data -> 'themes', '[]'::jsonb)) as t where t in ('sacrifice')
     ) x;
     if jsonb_array_length(v_themes) > 0 then
       update public.puzzles set data = data || jsonb_build_object('themes', v_themes) where no = p_no;
@@ -4337,13 +4338,16 @@ end $$;
 -- ============================================================================
 create table if not exists public.text_translations (
   hash text not null,
-  target text not null check (target in ('ko','en','es','hi','ja','zh')),
+  target text not null check (target in ('ko','en','es','hi','ja','zh','uz')),
   translated text not null check (char_length(translated) <= 1300),
   same boolean not null default false,
   created_at timestamptz not null default now(),
   primary key (hash, target)
 );
 create index if not exists idx_text_translations_created on public.text_translations (created_at);
+-- (v0.8.3, 우즈베크어 추가) 대상 언어에 'uz'를 더한다. 처음 만든 표의 check 이름은 Postgres 기본값(text_translations_target_check)이라 지우고 다시 건다(여러 번 실행해도 안전).
+alter table public.text_translations drop constraint if exists text_translations_target_check;
+alter table public.text_translations add constraint text_translations_target_check check (target in ('ko','en','es','hi','ja','zh','uz'));
 alter table public.text_translations enable row level security;
 revoke all on public.text_translations from anon, authenticated;
 
@@ -5184,6 +5188,50 @@ begin
     end if;
   end loop;
 end $acl$;
+
+-- ============================================================================
+-- (v0.8.3, 사용자 요청) 퍼즐 테마 정리 — 기물 희생하기(sacrifice)·게임 끝내기(checkmate)만 남긴다
+-- ============================================================================
+-- 없앤 테마(우위 점하기 advantage·실수 응징하기 punish)만 붙은 퍼즐은 영구 삭제하고(사용자 결정),
+-- 그 퍼즐 번호에 딸린 풀이 기록·좋아요·리포스트(게시물)·라인 풀이 시간·채팅 공유 카드도 함께 지운다.
+-- 기준은 클라이언트 isSupportedPuzzle과 같다: 퍼즐 본문(id)이 있는데 지원 테마가 하나도 없으면 삭제(테마가 없던
+-- 옛 퍼즐은 예전 화면이 실수 응징하기로 보여 줬으므로 포함). 카운터만 먼저 생긴 빈 행('{}')은 건드리지 않는다.
+-- 두 테마가 섞인 퍼즐은 남기고 없앤 테마 태그만 떼어 낸다. 몇 번 실행해도 결과가 같다(멱등).
+do $puzzle_theme_cleanup$
+declare
+  v_nos bigint[];
+begin
+  -- 주의: themes가 없거나 배열이 아니면 비교 결과가 NULL이 되어 조건 전체가 NULL(=거짓)로 빠지므로 모두 coalesce(…, false)로 감싼다.
+  select coalesce(array_agg(no), '{}') into v_nos from public.puzzles p
+  where p.data ? 'id'   -- 퍼즐 본문이 있는 행만(카운터만 먼저 생긴 빈 행 '{}'은 제외). 테마가 아예 없는 옛 퍼즐은 예전 화면이 실수 응징하기로 취급했다.
+    and not coalesce(jsonb_typeof(p.data -> 'themes') = 'array' and (p.data -> 'themes') ?| array['sacrifice', 'checkmate'], false)
+    and coalesce(p.data ->> 'theme', '') not in ('sacrifice', 'checkmate');
+
+  if cardinality(v_nos) > 0 then
+    delete from public.puzzle_solvers          where no = any(v_nos);
+    delete from public.puzzle_solve_events     where no = any(v_nos);
+    delete from public.puzzle_likes            where no = any(v_nos);
+    delete from public.puzzle_reposts          where no = any(v_nos);
+    delete from public.puzzle_line_solve_times where no = any(v_nos);
+    delete from public.chat_messages           where puzzle_no = any(v_nos);
+    delete from public.puzzles                 where no = any(v_nos);   -- daily_puzzle_picks.puzzle_no는 on delete set null
+  end if;
+
+  -- 두 테마가 섞인 퍼즐: 없앤 테마 태그만 뗀다(옛 단수 theme 필드도).
+  update public.puzzles p set data = jsonb_set(p.data, '{themes}', coalesce((
+      select jsonb_agg(t) from jsonb_array_elements_text(p.data -> 'themes') as t where t not in ('advantage', 'punish')
+    ), '[]'::jsonb))
+  where coalesce(jsonb_typeof(p.data -> 'themes') = 'array' and (p.data -> 'themes') ?| array['advantage', 'punish'], false);
+  update public.puzzles p set data = p.data - 'theme' where coalesce(p.data ->> 'theme', '') in ('advantage', 'punish');
+
+  -- 오늘의 퍼즐 캐시: 없앤 테마로 만들어진 날짜는 지운다(클라이언트가 지원 테마로 다시 만든다).
+  delete from public.daily_puzzle_cache c
+  where not coalesce(jsonb_typeof(c.data -> 'themes') = 'array' and (c.data -> 'themes') ?| array['sacrifice', 'checkmate'], false);
+
+  -- 개발자 지정 오늘의 퍼즐: 예전 행은 "마지막 수 = 상대의 실수(실수 응징하기)" 뜻으로 저장돼 있어, 새 뜻
+  -- ("마지막 수 = 풀이자가 찾을 수")으로 읽으면 다른 퍼즐이 된다 — v0.8.3 이전에 만든 행은 지운다.
+  delete from public.daily_puzzles_dev where created_at < timestamptz '2026-12-12 00:00:00+09';
+end $puzzle_theme_cleanup$;
 
 -- ============================================================================
 -- pg_cron 스케줄 등록 — 반드시 아래 순서를 지킬 것:

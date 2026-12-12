@@ -1,9 +1,9 @@
 // (v0.6.3) 도감 "마스터" 모식도 데이터 — 역대 세계 체스 챔피언과, 그 챔피언에게 도전했다가 탈락한 마스터.
-//  · 가운데 줄(lane "C")은 정통 계보(lineal): 1886 슈타이니츠 → … → 구케시. 1993~2006 분열기에는 왼쪽(L, PCA→클래식)·오른쪽(R, FIDE) 두 줄로 갈라졌다가 2006년 통합전에서 합쳐진다.
+//  · 가운데 줄(lane "C")은 정통 계보(lineal): 1886 슈타이니츠 → … → 구케시 → 신다로프. 1993~2006 분열기에는 왼쪽(L, PCA→클래식)·오른쪽(R, FIDE) 두 줄로 갈라졌다가 2006년 통합전에서 합쳐진다.
 //  · no = 정통 계보 기준 몇 대 챔피언인지(분열기 FIDE 계보는 번호 없음 — null/없음), reign = 같은 사람의 몇 번째 재위인지(재위가 여러 번인 사람만).
 //  · 챔피언 한 번의 재위 = 노드 하나(같은 사람이 여러 번이면 노드도 여러 개). defenses = 그 재위 중 치른 타이틀전. sat: true인 상대는 "한 번도 정통 챔피언이 되지 못한 도전자"라 챔피언 옆 위성 노드로 그린다.
 //  · 이름: name = 로마자(한국어 외 언어), ko = 한국어 표기(AI 초안 — 검수 필요). 점수는 "챔피언–도전자", 괄호는 타이브레이크. 확실하지 않은 점수는 null로 둔다(화면에서 생략).
-//  · 기준 시점: 2026-10. 2026 세계선수권(구케시 vs 신다로프, 2026.11.24~12.12 제네바 예정)은 UPCOMING에 있고, 끝나면 CHAMPIONS·TRANSFERS를 갱신한다.
+//  · 기준 시점: 2026-12. 2026 세계선수권(구케시 vs 신다로프) 결과 반영 완료. 다음 타이틀전이 정해지면 UPCOMING에 넣는다.
 //  · 구조 검증: scripts/check-masters.mjs(prebuild).
 export const CHAMPIONS = [
   { id: "steinitz", name: "Wilhelm Steinitz", ko: "빌헬름 슈타이니츠", cc: "AUT", no: 1, from: 1886, to: 1894, lane: "C", defenses: [
@@ -93,7 +93,8 @@ export const CHAMPIONS = [
   { id: "ding", name: "Ding Liren", ko: "딩 리런", cc: "CHN", no: 17, from: 2023, to: 2024, lane: "C", defenses: [
     { y: 2023, opp: "Ian Nepomniachtchi", ko: "이안 네포므냐시", cc: "RUS", score: "7–7 (2.5–1.5)", sat: true, won: true },
   ] },
-  { id: "gukesh", name: "Gukesh Dommaraju", ko: "구케시 돔마라주", cc: "IND", no: 18, from: 2024, to: null, lane: "C", defenses: [] },
+  { id: "gukesh", name: "Gukesh Dommaraju", ko: "구케시 돔마라주", cc: "IND", no: 18, from: 2024, to: 2026, lane: "C", defenses: [] },
+  { id: "sindarov", name: "Javokhir Sindarov", ko: "자보히르 신다로프", cc: "UZB", no: 19, from: 2026, to: null, lane: "C", defenses: [] },
 ];
 
 // 챔피언 사이 타이틀 이동 — from/to는 CHAMPIONS의 id. kind: match(맞대결) | tournament(토너먼트) | forfeit(몰수승) | split(분열) | unify(통합 합류) | knockout(녹아웃)
@@ -127,6 +128,7 @@ export const TRANSFERS = [
   { from: "anand2", to: "carlsen", y: 2013, score: "6.5–3.5", kind: "match" },
   { from: "carlsen", to: "ding", y: 2023, score: null, kind: "vacated" },
   { from: "ding", to: "gukesh", y: 2024, score: "7.5–6.5", kind: "match" },
+  { from: "gukesh", to: "sindarov", y: 2026, score: "7.5–5.5", kind: "match" },
 ];
 
 // 분열기를 가로로 맞춘 행(위→아래). 한 행에 왼쪽(L)·오른쪽(R) 칸이 함께 놓이고, 나머지 챔피언은 한 줄(C)로 한 행씩 쌓인다.
@@ -134,5 +136,6 @@ export const SPLIT_ROWS = [
   ["kasparov2", "karpov2"], [null, "khalifman"], ["kramnik1", "anand1"], [null, "ponomariov"], [null, "kasimdzhanov"], [null, "topalov"],
 ];
 
-// 곧 열리는 타이틀전(데이터는 끝나면 위 표로 옮긴다).
-export const UPCOMING = { champ: "gukesh", name: "Javokhir Sindarov", opp: "Javokhir Sindarov", ko: "자보히르 신다로프", cc: "UZB", date: "2026.11.24–12.12" };
+// 곧 열리는 타이틀전(데이터는 끝나면 위 표로 옮긴다). 정해진 타이틀전이 없으면 null(상세 카드에서 "다음 타이틀전" 칸을 숨김).
+//  (v0.8.3) 2026 세계선수권(제네바, 2026.11.24~12.10): 신다로프가 구케시를 7.5–5.5로 이겨 19대 챔피언. 13국 무승부로 1국을 남기고 확정.
+export const UPCOMING = null;

@@ -1,4 +1,4 @@
-// (v0.7.9) 자동 생성 — node scripts/build-lesson-talk.mjs (원본: scripts/lessonTalk/*.json, 대사 + 5개 언어 번역). 직접 고치지 말 것.
+// (v0.7.9) 자동 생성 — node scripts/build-lesson-talk.mjs (원본: scripts/lessonTalk/*.json, 대사 + 6개 언어 번역). 직접 고치지 말 것.
 import { t } from "../i18n.js";
 
 export const LINK = {

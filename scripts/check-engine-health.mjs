@@ -53,7 +53,7 @@ ok(/crashed[\s\S]{0,400}setBootNonce\(\(n\) => n \+ 1\)/.test(shell), "부팅 �
 
 // ④ 렌더링 비용
 ok(/export const FadeIn = React\.forwardRef\(function FadeIn\(\{[^}]*layout = false/.test(common), "FadeIn의 layout 기본값이 켜짐(다시 그릴 때마다 강제 레이아웃)");
-ok(/<motion\.div layout layoutDependency=\{slotIdx\}/.test(rd("src/components/engineLines.jsx")), "엔진 라인 줄이 평가치 갱신마다 위치를 다시 잼(layoutDependency 없음)");
+ok(/<motion\.div layout(?:=\{layoutOn\})? layoutDependency=\{slotIdx\}/.test(rd("src/components/engineLines.jsx")), "엔진 라인 줄이 평가치 갱신마다 위치를 다시 잼(layoutDependency 없음)");
 ok(/<OffscreenPause visible=\{i === idx\}[ >]/.test(rd("src/components/swipePager.jsx")), "모바일 옆 페이지가 보이지 않을 때도 애니메이션이 돎");
 ok(/<OffscreenPause style=/.test(rd("src/app/growthHome.jsx")), "분석 탭 아래 성장 분석이 화면 밖에서도 애니메이션이 돎");
 ok(/\.oc-paused[^{]*\{ animation-play-state: paused !important; \}/.test(rd("src/index.css")), "oc-paused CSS 규칙이 없음");
@@ -63,5 +63,17 @@ ok(/if \(!demo \|\| !onScreen\) return undefined;/.test(gm), "성장 분석 데�
 // ⑤ 모바일 + 대형 신경망: 자동 리뷰(성장 분석)는 Lite 풀로
 ok(/const reviewEngine = useMemo\([\s\S]{0,400}isConstrainedDevice\(\)[\s\S]{0,200}QUICK_REVIEW_ENGINE[\s\S]{0,200}useAutoReview\(\{[^}]*engine: reviewEngine/.test(rd("src/app/growth.jsx")), "휴대폰에서 대형 신경망을 고르면 성장 분석 자동 리뷰가 메인 엔진 하나로만 돌아 판마다 몇 분씩 걸림");
 ok(/if \(size > 0 && isConstrainedDevice\(\)\)/.test(common), "휴대폰에서 풀 없는 프로필을 부를 때 다른 풀(자동 리뷰 Lite 풀)을 죽임");
+// ⑤ (v0.8.3, BUG-237) 다른 탭에 다녀와도 분석 탭 엔진이 꺼지지 않는다.
+//  PlayPage는 플레이 탭을 떠나도 playGame을 그대로 둔 채 숨긴다 — "플레이 화면이 보이는가"는 playVisible(= playGame && tab === "store")로만 판단한다.
+//  분석 탭 실시간 엔진 풀은 언마운트될 때 그 순간의 풀(livePoolRef.current)을 정리한다(마운트 시점 객체를 붙잡으면 워커가 쌓인다).
+{
+  const app = rd("src/App.jsx"), an = rd("src/app/analysis.jsx");
+  ok(/const playVisible = !!playGame && tab === "store";/.test(app), "App.jsx에 playVisible(플레이 화면이 실제로 보이는지)이 없음");
+  const gates = [...app.matchAll(/liveOn=\{([^}]*)\}/g)].map((m) => m[1]);
+  ok(gates.length > 0 && gates.every((g) => !/!playGame\b/.test(g)), "탭 liveOn을 !playGame으로 막음(플레이 탭에 다녀오면 엔진이 꺼진 채 남는다): " + gates.join(" / "));
+  ok(!/!reviewGame && !playGame\b/.test(app), "!playGame으로 화면 요소를 막는 곳이 남음(playVisible을 쓸 것)");
+  ok(/useEffect\(\(\) => \(\) => \{\s*const st = livePoolRef\.current;\s*st\.unmounted = true; st\.workers\.forEach\(\(w\) => w\.terminate\(\)\);/.test(an), "분석 탭 실시간 풀을 언마운트 때 그 순간의 풀로 정리하지 않음(워커 누수)");
+}
+
 if (fails.length) { console.error("✖ check-engine-health 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-engine-health: 분석 풀 크기가 기기에 맞고(휴대폰 Lite 2·대형 0), 죽은 워커 교체·엔진 감시 오탐 방지·화면 밖 애니메이션 정지·layout 측정 절감이 유지된다");

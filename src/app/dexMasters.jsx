@@ -344,7 +344,7 @@ function DetailCard({ pick, onClose, onOpenGame, onOpenGameAnalyze, onOpenTour }
     if (ins.length) sections.push({ head: t("타이틀 획득"), body: rows(ins.map((x) => edgeLabel(x) + ", " + personName(BY_ID.get(x.from)))) });
     if (c.defenses.length) sections.push({ head: t("타이틀전 기록"), aside: c.defenses.length, body: rows(c.defenses.map((d) => d.y + ", " + personName(d) + ", " + d.score + (d.won ? ", " + t("등극") : d.draw ? ", " + t("무승부") : d.tourney ? ", " + t("토너먼트") : "")), (j) => (c.defenses[j].won ? "win" : c.defenses[j].draw ? "draw" : undefined)) });
     if (outs.length) sections.push({ head: t("타이틀 상실"), body: rows(outs.map((x) => edgeLabel(x) + ", " + personName(BY_ID.get(x.to))), () => "lose") });
-    if (c.to == null) sections.push({ head: t("다음 타이틀전"), body: <TimeRow when={UPCOMING.date.slice(0, 4)}>{UPCOMING.date + ", " + personName(UPCOMING)}</TimeRow> });
+    if (c.to == null && UPCOMING) sections.push({ head: t("다음 타이틀전"), body: <TimeRow when={UPCOMING.date.slice(0, 4)}>{UPCOMING.date + ", " + personName(UPCOMING)}</TimeRow> });
   } else if (pick.type === "tour") {
     const r = TOURNAMENTS.find((x) => x.id === pick.id), at = championAt(CHAMPIONS, r.from);
     title = personName(r); cc = r.cc; eyebrow = TOUR_LABEL()[r.type];

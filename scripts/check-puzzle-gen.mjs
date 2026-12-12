@@ -3,7 +3,7 @@
  *  ① 라인이 미해결 위치(상대가 바로 이득을 보는 잡기·체크·되찾지 못한 희생)에서 끊기지 않도록 정리(settle) 로직이 있다 — 상한에 닿아도, 이득 기준을 채워도 미해결이면 이어 간다.
  *  ② 상대 차례 노드는 사용자 응수가 상한을 넘으면 만들지 않는다(버려질 노드를 평가하느라 라인이 사용자 수 직후에서 끊기던 문제).
  *  ③ 희생 첫 수 후보는 보드 순서가 아니라 유망한 순서(체크·큰 기물)로 정렬해 평가한다 — 앞 N개만 자르는 구조에서 진짜 탁월한 수가 버려지지 않게.
- *  실제 엔진으로 라인 끝의 미해결 비율을 재려면: node scripts/analyze-puzzle-gen.mjs "<FEN>" punish|advantage|sacrifice  (개발용, 느림)
+ *  실제 엔진으로 라인 끝의 미해결 비율을 재려면: node scripts/analyze-puzzle-gen.mjs "<FEN>" sacrifice|checkmate  (개발용, 느림)
  *  실행: node scripts/check-puzzle-gen.mjs (npm run build 전에 prebuild로 자동 실행)
  */
 import fs from "node:fs";

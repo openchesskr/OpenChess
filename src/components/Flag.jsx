@@ -42,6 +42,12 @@ const FLAGS = {
     {[[8.4, 1.8], [10, 3.8], [10, 6.4], [8.4, 8.2]].map(([x, y], i) => <polygon key={i} points={star(x, y, .85, -90 + i * 20)} fill="#FFDE00" />)}
   </>),
   es: (<><rect width="24" height="16" fill="#AA151B" /><rect y="4" width="24" height="8" fill="#F1BF00" /></>),
+  // (v0.8.3) 우즈베키스탄: 하늘·흰·초록 가로 띠 사이에 가는 빨간 줄, 하늘 띠 왼쪽에 초승달과 별 12개(위 3·가운데 4·아래 5).
+  uz: (<>
+    <rect width="24" height="16" fill="#1EB53A" /><rect width="24" height="10.88" fill="#CE1126" /><rect y="5.44" width="24" height="5.12" fill="#fff" /><rect width="24" height="5.12" fill="#0099B5" />
+    <circle cx="3.3" cy="2.56" r="1.85" fill="#fff" /><circle cx="3.95" cy="2.56" r="1.6" fill="#0099B5" />
+    {[[3, 1.05], [4, 2.45], [5, 3.85]].flatMap(([n, y]) => Array.from({ length: n }, (_, i) => <polygon key={n + "-" + i} points={star(10.6 - (n - 1 - i) * 1.15, y, .46)} fill="#fff" />))}
+  </>),
 };
 
 export default function Flag({ code, width = 24, style }) {

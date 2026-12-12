@@ -8,12 +8,12 @@ import { fileURLToPath } from "node:url";
 const which = process.argv[2];
 if (!which) {
   let fail = 0;
-  for (const code of ["ko", "en", "es", "hi", "ja", "zh"]) {
+  for (const code of ["ko", "en", "es", "hi", "ja", "zh", "uz"]) {
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), code], { encoding: "utf8" });
     if (r.status !== 0) { fail++; console.error("✗ i18n 런타임(" + code + ")\n" + (r.stdout + r.stderr).trim()); }
   }
   if (fail) process.exit(1);
-  console.log("✔ test-i18n-runtime: ko·en·es·hi·ja·zh — 복수형·조사·소문자화 정상");
+  console.log("✔ test-i18n-runtime: ko·en·es·hi·ja·zh·uz — 복수형·조사·소문자화 정상");
 } else {
   const store = { occ_lang: which, occ_lang_auto: "0" };
   globalThis.window = { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }, key: (i) => Object.keys(store)[i], get length() { return Object.keys(store).length; } }, location: { reload() {} } };
@@ -34,14 +34,14 @@ if (!which) {
     eq("ko 소문자화 없음", lcLatin("Queen"), "Queen");
   } else {
     // 같은 키로: t(숫자)·tx(요소 안의 숫자)·tx(아이콘) 세 경로가 모두 복수형을 해석해야 한다
-    const want = { en: ["1 move", "2 moves", "Suggested move"], es: ["1 jugada", "2 jugadas", "Jugada sugerida"], hi: ["1 चाल", "2 चालें", "सुझाई गई चाल"], ja: ["1手", "2手", "推奨手"], zh: ["1 步", "2 步", "推荐着法"] }[which];
+    const want = { en: ["1 move", "2 moves", "Suggested move"], es: ["1 jugada", "2 jugadas", "Jugada sugerida"], hi: ["1 चाल", "2 चालें", "सुझाई गई चाल"], ja: ["1手", "2手", "推奨手"], zh: ["1 步", "2 步", "推荐着法"], uz: ["1 yurish", "2 yurish", "Tavsiya etilgan yurish"] }[which];
     eq(which + " t 단수", t("{0}수", 1), want[0]);
     eq(which + " t 복수", t("{0}수", 2), want[1]);
     eq(which + " tx 단수", html(tx("{0}수", num(1))).replace(/<\/?b>/g, ""), want[0]);
     eq(which + " tx 복수(요소 안 숫자)", html(tx("{0}수", num(2))).replace(/<\/?b>/g, ""), want[1]);
     eq(which + " tx 아이콘 라벨", html(tx("{0} 수 추천", icon)).replace('<i class="ic"></i>', "").trim(), want[2]);
     if (which === "hi") eq("hi 0은 단수", t("{0}수", 0), "0 चाल");
-    if (which === "en" || which === "es") { eq(which + " lcLatin", lcLatin("Queen"), "queen"); eq(which + " lcLatin 한 글자", lcLatin("X"), "x"); }
+    if (which === "en" || which === "es" || which === "uz") { eq(which + " lcLatin", lcLatin("Queen"), "queen"); eq(which + " lcLatin 한 글자", lcLatin("X"), "x"); }
     else eq(which + " lcLatin 그대로", lcLatin("Queen"), "Queen");
     if (which === "en") { eq("en 분석 버튼 대문자", html(tx("{0} 분석", icon)).replace('<i class="ic"></i>', "").trim(), "Analyze"); eq("en 이름 자리 문구", t("{0} 수 계산 중", "MILKU"), "MILKU is calculating a move"); }
   }

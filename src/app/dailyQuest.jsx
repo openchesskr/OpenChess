@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { CoinIcon, DEFAULT_QUEST_OPENINGS, questLabelNode, questOpeningMovesText } from "./common.jsx";
 import { t, tx } from "../lib/i18n.js";
+import { MarqueeText } from "../components/keywordScroll.jsx";
 // 다음 KST 자정까지 남은 밀리초
 function msUntilKstMidnight(now) {
   now = now || new Date();
@@ -93,7 +94,8 @@ export function DailyQuestCard({ dailyQuest, setDailyQuest, recentOpenings, onOp
           {flash && <Sparkles size={15} color={BRASS} className="dq-spark" style={{ position: "absolute", top: -7, right: -7 }} />}
         </span>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: compact ? 13 : 13.5, fontWeight: 700, color: done ? "#3F7A3A" : "#3A2516", lineHeight: 1.3 }}>{title}</div>
+          {/* (v0.8.3) 퀘스트 내용은 한 줄. 넘치면 분석 탭 오프닝 이름처럼 가로로 흐름 */}
+          <MarqueeText height={compact ? 17 : 18} style={{ fontSize: compact ? 13 : 13.5, fontWeight: 700, color: done ? "#3F7A3A" : "#3A2516" }}>{title}</MarqueeText>
           {sub && <div style={{ fontSize: 11.5, color: done ? "#5E8A52" : MUTED, marginTop: 2, lineHeight: 1.35 }}>{sub}</div>}
           {progress != null && !done && (
             <div style={{ height: 5, borderRadius: 3, background: INK, marginTop: compact ? 5 : 8, overflow: "hidden" }}>

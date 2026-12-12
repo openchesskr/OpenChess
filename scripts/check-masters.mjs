@@ -47,7 +47,7 @@ for (const c of CHAMPIONS) if (c.to != null && !TRANSFERS.some((t) => t.from ===
 for (const id of SPLIT_ROWS.flat().filter(Boolean)) if (!byId.has(id)) fails.push("분열기 행 id 없음: " + id);
 const splitSet = new Set(SPLIT_ROWS.flat().filter(Boolean));
 for (const c of CHAMPIONS) if ((c.lane !== "C") !== splitSet.has(c.id)) fails.push(c.id + ": lane(" + c.lane + ")과 분열기 행 소속이 다름");
-if (!byId.has(UPCOMING.champ) || byId.get(UPCOMING.champ).to != null) fails.push("UPCOMING.champ은 현 챔피언(to=null)이어야 함");
+if (UPCOMING && (!byId.has(UPCOMING.champ) || byId.get(UPCOMING.champ).to != null)) fails.push("UPCOMING.champ은 현 챔피언(to=null)이어야 함");
 eq(CHAMPIONS.filter((c) => c.to == null).length, 1, "현 챔피언은 정확히 1명");
 
 // 대수(no): 정통 계보(C·L 줄)는 번호가 있고 같은 사람은 같은 번호, 새 사람마다 1씩 증가, FIDE 계보(R)는 번호 없음. 현 챔피언 번호 = 정통 챔피언 수.

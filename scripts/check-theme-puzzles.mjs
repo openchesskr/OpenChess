@@ -19,7 +19,7 @@ for (const l of lessons) {
   const th = lessonTheme(l);
   if (!th || !th.angles.length) { fails.push(l.id + ": 테마 없음"); continue; }
   for (const a of th.angles) { ok(LICHESS_ANGLES.has(a), l.id + ": Lichess 테마 " + a + "가 서버 허용 목록에 없음"); ok(ANGLE_LABEL_KEYS.includes(a) && angleLabel(a) !== a, l.id + ": 테마 " + a + "의 화면 이름 없음"); }
-  for (const tag of th.oc) ok(/^(mate(:\w+)?|sacrifice|advantage|punish|checkmate|opening:\w+)$/.test(tag), l.id + ": 모르는 OpenChess 태그 " + tag);
+  for (const tag of th.oc) ok(/^(mate(:\w+)?|sacrifice|checkmate|opening:\w+)$/.test(tag), l.id + ": 모르는 OpenChess 태그 " + tag);
 }
 for (const a of LICHESS_ANGLES) ok(ANGLE_LABEL_KEYS.includes(a), "허용 테마 " + a + "의 화면 이름 없음");
 ok(parseAngles("fork,pin")?.join() === "fork,pin", "parseAngles: 정상 목록");
@@ -49,7 +49,7 @@ ok(mateShape("7k/8/8/8/8/8/8/6K1 b - - 0 1") === null, "mateShape: 메이트가 
   ok(ocPuzzleInfo({ setupSans: ["e4"], solution: ["Qxf7#"] }) === null, "ocPuzzleInfo: 불법 정답 버림");
   const br = ocPuzzleInfo({ fen: "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", solution: ["Ra8#"], themes: ["checkmate"] });
   ok(br && br.tags.has("mate:backRank"), "ocPuzzleInfo: FEN 퍼즐의 백랭크 메이트 태그");
-  const rows = [{ no: 1, data: { fen: "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", solution: ["Ra8#"], themes: ["checkmate"] } }, { no: 2, data: { setupSans: ["e4"], solution: ["e5"], themes: ["advantage"] } }];
+  const rows = [{ no: 1, data: { fen: "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", solution: ["Ra8#"], themes: ["checkmate"] } }, { no: 2, data: { setupSans: ["e4"], solution: ["e5"], themes: ["sacrifice"] } }];
   const got = matchOcPuzzles(rows, lessonTheme(lessonById("m_backrank")), 4);
   ok(got.length === 1 && got[0].no === 1, "matchOcPuzzles: 백랭크 레슨은 백랭크 퍼즐만");
 }

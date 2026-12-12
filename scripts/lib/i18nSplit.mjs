@@ -107,7 +107,7 @@ export function splitCatalog(catalog, isRest) {
  *  ?part= 쿼리가 무시돼 두 쪽 모두 전체 카탈로그다(test-i18n-runtime 등). */
 export function i18nSplitPlugin(root) {
   let isBuild = false, split = null;
-  const ID_RE = /[\\/]src[\\/]lib[\\/]i18n[\\/](en|hi|ja|zh|es)\.js\?part=(core|rest)$/;
+  const ID_RE = /[\\/]src[\\/]lib[\\/]i18n[\\/](en|hi|ja|zh|es|uz)\.js\?part=(core|rest)$/;
   return {
     name: "oc-i18n-split",
     enforce: "pre",

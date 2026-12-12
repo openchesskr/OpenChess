@@ -1683,7 +1683,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   // (UX2) 마스코트 캐릭터는 둘 차례(백=MILKU, 흑=KOKOA), 표정은 풀이 상태에 따름
   const fullyComplete = solvedNow.size >= totalLines;
   const pmEmotion = intro ? "think" : done ? "celebrate" : wrong ? "angry" : reply ? "wink" : hintLevel > 0 ? "wink"
-    : theme === "sacrifice" || theme === "checkmate" ? "great" : theme === "advantage" ? "think" : "surprise";
+    : theme === "sacrifice" || theme === "checkmate" ? "great" : "surprise";
   const pm = [color === "w" ? "milku" : "kokoa", pmEmotion];
   // (기능) 퍼즐 코치도 게임 리뷰와 같은 MEC(mecFacts) 설명을 쓴다 — "직전 수를 살펴보는 중이에요…"
   // 같은 막연한 안내 대신, 방금 두어진 수가 실제로 뭘 위협·방어·예방·전개했는지 구체적으로 짚어준다.
@@ -2581,7 +2581,7 @@ function DailyPuzzleCarousel({ engine, solved, solveCounts, onOpen }) {
 export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, onSavePuzzle, onDeletePuzzle, onPuzzleRenamed, solveCounts, puzzleSolvers, friendUids, solverNames, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, popularityScores, myUid, myUsername, puzzleRating, chesscom, chesscomUsername, active, setActive, engine, liveOn, canEdit, bumpContent, totalXp, onOpenTierMap, targetLineNo, onLineChange, onOpenAnalysis, creatorUsernames, lineClearOn, puzzleClearOn, coachBubbleOn, contentVer, createSeed, onConsumeCreateSeed, onOpenProfile, onOpenAnalysisFen, dailyPuzzleStreak, puzzleMomentum, onPublishPost }) {
   // (사용자 요청) "빠른 필터"를 제외한 나머지 필터 구획(테마·시작 포지션·좋아요/리포스트)은 모두
   // 중복 선택(다중 선택)이 가능해야 한다 — 단일 값 대신 배열로 관리한다. 빈 배열은 "전체"(필터 없음).
-  const [selectedThemes, setSelectedThemes] = useState([]); // 예: ["sacrifice","punish"]
+  const [selectedThemes, setSelectedThemes] = useState([]); // 예: ["sacrifice","checkmate"]
   const toggleTheme = (k) => setSelectedThemes((s) => (k === "all" ? [] : s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
   // (v0.4.1 기능, item 3) 사용자 요청 — "내가 만든 퍼즐"·"풀고 있는 중"을 직관적으로 찾을 수 있게
   // 테마 칩과 별개의 빠른 접근 칩을 둔다. quickFilter는 테마 필터와 AND로 함께 적용된다(다중 선택
@@ -2614,12 +2614,12 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   // (v0.8.0) 대국 목록은 PostGamePicker가 플랫폼(OpenChess·chess.com)별로 그린다 — chess.com 연동 여부도 거기서 본다.
   const [pcParsed, setPcParsed] = useState(null); // { kind:"fen", fenRoot, raw } | { kind:"pgn", sans, raw }
   const [pcErr, setPcErr] = useState("");
-  const [pcTheme, setPcTheme] = useState(null); // "checkmate" | "sacrifice" | "advantage" | "punish"
+  const [pcTheme, setPcTheme] = useState(null); // "checkmate" | "sacrifice"
   // (사용자 요청) PGN 마지막 수를 무조건 "다루는 수"로 삼던 것 대신, 유산 만들기처럼 그 유형(등급)에
   // 실제로 해당하는 수들을 나열해 직접 고르게 한다. 유형 버튼을 먼저 눌러야만 후보가 뜨던 것도
   // 없애고, PGN이 확인되는 즉시 analyzeGame으로 전체 기보를 한 번 채점해(진행률을 %로 보여준다)
   // 세 유형의 후보를 한꺼번에 미리 불러와 각 유형 아래에 나열한다.
-  const PC_THEME_KINDS = { checkmate: ["best"], sacrifice: ["brilliant"], advantage: ["inaccuracy"], punish: ["mistake", "blunder"] };
+  const PC_THEME_KINDS = { checkmate: ["best"], sacrifice: ["brilliant"] };   // (v0.8.3) 테마는 두 가지만
   // (v0.7.7, 사용자 요청) 게임 끝내기 — "선택한 수 자체를 풀이자가 찾는" 테마(희생과 같은 방식: 시작 포지션은 그 수 직전)
   const firstMoveTheme = (th) => th === "sacrifice" || th === "checkmate";
   const [pcAnalyzing, setPcAnalyzing] = useState(false);
@@ -2790,13 +2790,11 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
           if (!firstSan) { setPcGenErr(t("퍼즐 생성 실패. 잠시 후 다시 시도")); return; }
         }
         gen = await genPuzzleTree(engine, [], { ...puzzleThemeOpts(theme), firstSan }, onProgress, fenRoot);
-      } else if (firstMoveTheme(theme)) {
+      } else {
         // (기존 자동 생성 규칙과 동일) 희생·게임 끝내기 테마는 "그 수 자체"가 첫 수로 고정되며, 그 직전
         // 위치부터 트리를 만든다 — 풀이자는 이 수를 스스로 찾아내야 한다.
+        // (v0.8.3) 실수 다음 포지션부터 만들던 실수 응징하기·우위 점하기 갈래는 테마와 함께 삭제했다.
         gen = await genPuzzleTree(engine, setupSans, { ...puzzleThemeOpts(theme), firstSan: mistakeSan }, onProgress);
-      } else {
-        // 실수 응징하기/우위 점하기는 "그 수(실수)가 이미 두어진 뒤" 포지션부터 트리를 만든다.
-        gen = await genPuzzleTree(engine, [...setupSans, mistakeSan], puzzleThemeOpts(theme), onProgress);
       }
       if (!gen || !gen.lines || !gen.lines.length) { setPcGenErr(theme === "checkmate" ? t("체크메이트까지 이어지는 수순을 만들지 못함. 다른 수로 시도") : t("뚜렷한 전술 라인 없음. 다른 PGN, FEN이나 유형으로 시도")); return; }
       if (theme === "checkmate") {

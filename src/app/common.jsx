@@ -298,15 +298,14 @@ export const PUZZLE_PASS_KINDS = ["brilliant", "best", "only", "excellent"];   /
 // (target)을 기준으로 종료한다. "material"(기물 우위)은 "수비자 제거"처럼 최선의 수만 이어지지만
 // 명확한 기물 이득을 보는 전술 전용 — cp 기준 없이, 기물 점수가 실제로 유리해지는 순간(matGain > 0)
 // 바로 라인을 끝낸다(그 전술이 끝난 뒤 바로 퍼즐을 종료해야 한다는 요청).
+// (v0.8.3, 사용자 요청) 퍼즐 테마는 기물 희생하기·게임 끝내기 두 가지만 — 우위 점하기(advantage)·실수 응징하기(punish)는 없앴다.
 const PUZZLE_THEME_OPTS = {
-  punish: { target: 170, maxPlies: 8, requireCapture: true, puzzleType: "positional" },
-  advantage: { target: 220, maxPlies: 8, puzzleType: "positional" },
   sacrifice: { target: 110, maxPlies: 8, requireMaterialRecovery: true, puzzleType: "positional" },
   // (v0.7.7, 사용자 요청) 게임 끝내기 — 체크메이트 수순의 한 수(firstSan)부터 실제 체크메이트(#)까지. 모든 정답 라인이 체크메이트로 끝나야 한다(lib/matePuzzle.js).
   checkmate: { target: 0, maxPlies: 16, requireMate: true, maxNodes: 60, puzzleType: "mate" },
 };
 export function puzzleThemeOpts(theme, overrideTarget, overridePuzzleType) {
-  const base = PUZZLE_THEME_OPTS[theme] || PUZZLE_THEME_OPTS.punish;
+  const base = PUZZLE_THEME_OPTS[theme] || PUZZLE_THEME_OPTS.sacrifice;
   return {
     ...base,
     ...(overrideTarget != null ? { target: overrideTarget } : null),
@@ -697,11 +696,17 @@ export function lichessFetchJson(url) {
   _lichessInflight.set(url, p);
   return p;
 }
-export async function fetchLichess(sans, master) {
+// (v0.8.3) 주소 만들기를 따로 — 분석 탭이 캐시에 이미 있는지 먼저 확인할 수 있게(lichessCachedFresh).
+export function lichessUrl(sans, master) {
   const uci = sansToUci(sans).join(",");
   const url = master
     ? LICHESS_API + "?master=1&play=" + uci + "&moves=14&topGames=0"
     : LICHESS_API + "?play=" + uci + "&moves=20&topGames=0&recentGames=0&speeds=bullet,blitz,rapid,classical&ratings=1000,1200,1400,1600,1800,2000,2200,2500&since=" + lichessSinceParam(LICHESS_STATS_WINDOW_MONTHS);
+  return url;
+}
+export function lichessCachedFresh(sans, master) { const hit = _lichessCache.get(lichessUrl(sans, master)); return !!hit && Date.now() - hit.t < 10 * 60 * 1000; }
+export async function fetchLichess(sans, master) {
+  const url = lichessUrl(sans, master);
   const j = await lichessFetchJson(url);
   const posTotal = (j.white || 0) + (j.draws || 0) + (j.black || 0);
   const moves = (j.moves || []).map((m) => {
@@ -5042,24 +5047,23 @@ export const PIECE_KOR = { K: lcLatin(t("킹")), Q: lcLatin(t("퀸")), R: lcLati
 // 포지션+수 하나로만 정해지고(useFocusAnalysis 참고), 같은 포지션에 여러 테마가 동시에 해당하면
 // 퍼즐 하나에 themes 배열로 전부 태그를 얹는다. 구버전 데이터(단일 theme 문자열)도 안전하게 읽도록
 // themesOf가 두 형태를 모두 흡수한다.
-const THEME_PRIORITY = ["checkmate", "sacrifice", "advantage", "punish"]; // 표시 우선순위 — 더 구체적인 테마가 먼저 (v0.7.7 게임 끝내기 추가)
 // (v0.7.7) 퍼즐 테마 목록·이름을 한 곳에 — 필터 칩·만들기 화면·소셜 피드가 같은 목록을 쓴다(테마를 더하면 여기만 고친다).
-export const PUZZLE_THEME_KEYS = ["checkmate", "sacrifice", "advantage", "punish"];
-export function puzzleThemeLabel(k) { return k === "checkmate" ? t("게임 끝내기") : k === "sacrifice" ? t("기물 희생하기") : k === "advantage" ? t("우위 점하기") : k === "punish" ? t("실수 응징하기") : k; }
+// 순서가 곧 표시 우선순위(더 구체적인 테마가 먼저). (v0.8.3, 사용자 요청) 기물 희생하기·게임 끝내기 두 가지만 남겼다.
+export const PUZZLE_THEME_KEYS = ["checkmate", "sacrifice"];
+export function puzzleThemeLabel(k) { return k === "checkmate" ? t("게임 끝내기") : k === "sacrifice" ? t("기물 희생하기") : k; }
+// 없앤 테마(옛 데이터의 advantage·punish)는 읽을 때 걸러 낸다 — 남는 테마가 없으면 빈 배열(그런 퍼즐은 목록에 내지 않는다, isSupportedPuzzle).
 export function themesOf(p) {
-  if (Array.isArray(p.themes) && p.themes.length) return p.themes;
-  if (p.theme) return [p.theme];
-  return ["punish"];
+  const raw = Array.isArray(p.themes) && p.themes.length ? p.themes : p.theme ? [p.theme] : [];
+  return raw.filter((x) => PUZZLE_THEME_KEYS.includes(x));
 }
-export function sortedThemesOf(p) { const set = new Set(themesOf(p)); return THEME_PRIORITY.filter((t) => set.has(t)); }
-export function primaryTheme(p) { return sortedThemesOf(p)[0] || "punish"; }
+export function isSupportedPuzzle(p) { return !!p && themesOf(p).length > 0; }
+export function sortedThemesOf(p) { const set = new Set(themesOf(p)); return PUZZLE_THEME_KEYS.filter((t) => set.has(t)); }
+export function primaryTheme(p) { return sortedThemesOf(p)[0] || "sacrifice"; }
 // (사용자 요청) 퍼즐 테마별 카드 색감 — 예전엔 이 색과 함께 테마마다 다른 SVG "수 아이콘 기호"
 // (기물 희생하기="!!", 우위 점하기="?!", 실수 응징하기="?"·"??")를 카드 배경 장식으로도 그렸는데,
 // 그 장식(PuzzleThemePattern 등)을 완전히 없앴다 — 이제 이 색은 카드 상단 얇은 띠에만 쓰인다.
 const PUZZLE_THEME_STYLE = {
   sacrifice: { accent: T.brilliant },
-  advantage: { accent: T.inaccuracy },
-  punish: { accent: T.blunder },
   checkmate: { accent: T.only },   // (v0.7.7) 게임 끝내기
 };
 // (v0.1.1) 태그 2개짜리 퍼즐(예: 실수 응징하기 + 기물 희생하기)의 색을 "반씩 섞어" 표현하기 위한
@@ -5070,7 +5074,7 @@ function blendHex(a, b) {
   const mix = (shift) => Math.round((((pa >> shift) & 255) + ((pb >> shift) & 255)) / 2);
   return "#" + [16, 8, 0].map((s) => mix(s).toString(16).padStart(2, "0")).join("");
 }
-function themeAccentsOf(themes) { return (themes && themes.length ? themes : ["punish"]).slice(0, 2).map((t) => (PUZZLE_THEME_STYLE[t] || PUZZLE_THEME_STYLE.punish).accent); }
+function themeAccentsOf(themes) { const ks = (themes || []).filter((x) => PUZZLE_THEME_STYLE[x]); return (ks.length ? ks : ["sacrifice"]).slice(0, 2).map((x) => PUZZLE_THEME_STYLE[x].accent); }
 export function themeAccentColor(themes) { const c = themeAccentsOf(themes); return c.length > 1 ? blendHex(c[0], c[1]) : c[0]; }
 export function themeAccentBg(themes) { const c = themeAccentsOf(themes); return c.length > 1 ? "linear-gradient(90deg, " + c[0] + " 50%, " + c[1] + " 50%)" : c[0]; }
 // (UI4) 퍼즐 이름 규칙: 직전 수들 중 '가장 마지막으로 이름이 있는 수'의 오프닝 이름을 기준으로 짓는다.
@@ -5394,7 +5398,11 @@ export async function puzzleShare(p) {
     // 실제 최신 이름)이 있는데도 `{...p}`가 그 뒤에 덮어써 매번 옛 이름으로 되돌리고 있었다.
     // 이름은 puzzle_set_name RPC로만 바뀌고 이 함수(puzzleShare)를 거치지 않으므로, server에 이미
     // 이름이 있으면 그걸 그대로 지킨다(새로 생성되는 행이라 server가 없을 때만 p.name을 쓴다).
-    const merged = server ? { ...p, name: server.name || p.name, themes: [...new Set([...themesOf(server), ...themesOf(p)])] } : p;
+    // (v0.8.3) 올리는 데이터의 테마는 지원하는 두 가지(기물 희생하기·게임 끝내기)로만 — 옛 로컬 퍼즐에 남은 advantage·punish나
+    //  단수 theme 필드가 섞여 있으면 서버(api/puzzle-share.js)가 "unsupported theme"으로 거부한다.
+    const { theme: _legacyTheme, ...pBody } = p;   // eslint-disable-line no-unused-vars
+    const merged = { ...pBody, name: (server && server.name) || p.name, themes: [...new Set([...(server ? themesOf(server) : []), ...themesOf(p)])] };
+    if (!merged.themes.length) return;
     const row = { no, data: merged };
     // (신규 기능) 사용자 요청 — 퍼즐 만들기 마법사 4단계의 공개/비공개 설정. is_public은 별도
     // 보호 컬럼(아래 puzzleSetVisibility 참고)이라 REST로 직접 update할 grant가 없으므로, 이미 있는
@@ -5418,7 +5426,8 @@ export async function puzzleFetch(no) {
   try {
     const rows = await sbSelect("puzzles?no=eq." + no + "&select=data,is_public&limit=1");
     const r = rows && rows[0];
-    return r ? { ...r.data, public: r.is_public !== false } : null;
+    // (v0.8.3) 없앤 테마(우위 점하기·실수 응징하기)만 붙은 옛 퍼즐은 없는 퍼즐로 취급한다.
+    return r && isSupportedPuzzle(r.data || {}) ? { ...r.data, public: r.is_public !== false } : null;
   } catch { return null; }
 }
 // (버그 수정, v0.4.2) 사용자 제보 — "퍼즐 삭제 기능이 제대로 동작하지 않는다". 예전 onDeletePuzzle은
@@ -5641,20 +5650,25 @@ async function resolveDailyPuzzle(dateStr, engine) {
   // 동시에 쏴서 왕복 하나만큼 줄인다 — 오버라이드가 있으면 그걸 우선한다(비상/예약용).
   const [override, pickNo] = await Promise.all([fetchDailyPuzzleOverride(dateStr), fetchDailyPuzzlePick(dateStr)]);
   if (override) {
+    // (v0.8.3) 실수 응징하기를 없애면서 개발자 지정 퍼즐도 희생·게임 끝내기처럼 "마지막 수 자체를 찾는" 퍼즐이 됐다 —
+    //  시작 포지션은 그 수 직전(setupSans), 정답 첫 수는 지정한 마지막 수. 게임 끝내기(메이트까지)로 먼저 만들어 보고, 안 되면 기물 희생하기.
     const setupSans = (override.sans || []).slice(0, override.puzzle_ply);
     const mistakeSan = (override.sans || [])[override.puzzle_ply];
     const opening = override.opening || t("개발자 지정 퍼즐");
     if (!mistakeSan || !engine || engine.status !== "ready") return null;
-    let gen = null;
-    try { gen = await genPuzzleTree(engine, [...setupSans, mistakeSan], puzzleThemeOpts("punish")); } catch { gen = null; }
-    if (!gen || !gen.lines || !gen.lines.length) return null;
+    let gen = null, theme = null;
+    for (const th of ["checkmate", "sacrifice"]) {
+      try { gen = await genPuzzleTree(engine, setupSans, { ...puzzleThemeOpts(th), firstSan: mistakeSan }); } catch { gen = null; }
+      if (gen && gen.lines && gen.lines.length) { theme = th; break; }
+    }
+    if (!theme) return null;
     const rnd2 = seedRand("daily-line:" + dateStr);
     const lineIdx = Math.floor(rnd2() * gen.lines.length);
     const id = dailyLineId(setupSans, lineIdx);
     // (v0.2.7) 다른 퍼즐과 똑같이 "<오프닝 이름>, <수 이름>" 형식의 이름을 쓴다 — 예전엔 "<오프닝> —
     // 오늘의 퍼즐"이라는 별도 이름을 붙였으나, 목록·풀이 화면에서 일반 퍼즐과 구분 없이 보이도록 통일한다.
-    const name = puzzleName("punish", setupSans, mistakeSan);
-    return { id, themes: ["punish"], name, opening, setupSans, mistakeSan, solution: gen.lines[lineIdx].solution, lines: gen.lines, tree: gen.tree, steps: [], isDaily: true, date: dateStr };
+    const name = puzzleName(theme, setupSans, mistakeSan);
+    return { id, themes: [theme], name, opening, setupSans, mistakeSan, solution: gen.lines[lineIdx].solution, lines: gen.lines, tree: gen.tree, steps: [], isDaily: true, date: dateStr };
   }
   // (v0.5.4 버그 수정, 사용자 제보 "일일 퍼즐이 안 뜬다") 오늘 몫이 비어 있으면(pg_cron 미실행·밤 실행 실패·
   // 후보 소진 등) 기다리기만 하지 않고 서버에 오늘 몫 확정을 요청한다 — 이미 확정돼 있으면 그 값만 돌려준다.
@@ -5668,11 +5682,11 @@ async function resolveDailyPuzzle(dateStr, engine) {
   catch (e) { throw new DailyPuzzleFetchError("puzzle", e); }   // (v0.8.0, BUG-200) puzzleFetch는 오류를 null로 삼키므로 여기선 직접 조회
   // (성능) 창작 시점에 이미 genPuzzleTree로 여러 응수 라인이 만들어져 puzzles.data에 그대로 저장돼
   // 있으므로, 로컬 엔진을 다시 돌릴 필요가 없다 — 날짜를 시드로 그 라인 중 하나만 결정적으로 고른다.
-  if (!p || !p.lines || !p.lines.length) return null;
+  if (!p || !p.lines || !p.lines.length || !isSupportedPuzzle(p)) return null;   // (v0.8.3) 없앤 테마만 붙은 옛 퍼즐은 쓰지 않는다
   const rnd2 = seedRand("daily-line:" + dateStr);
   const lineIdx = Math.floor(rnd2() * p.lines.length);
   const id = dailyLineId(p.setupSans, lineIdx);
-  return { id, themes: p.themes || ["punish"], name: p.name, opening: p.opening, setupSans: p.setupSans, mistakeSan: p.mistakeSan, solution: p.lines[lineIdx].solution, lines: p.lines, tree: p.tree, steps: [], isDaily: true, date: dateStr };
+  return { id, themes: themesOf(p), name: p.name, opening: p.opening, setupSans: p.setupSans, mistakeSan: p.mistakeSan, solution: p.lines[lineIdx].solution, lines: p.lines, tree: p.tree, steps: [], isDaily: true, date: dateStr };
 }
 // (v0.3.1 성능) 캐러셀이 느렸던 원인 — resolveDailyPuzzle은 로컬 체스 엔진으로 genPuzzleTree를
 // 실제로 돌리는(수백 ms~수 초) 무거운 계산인데, 날짜별 결과는 시드가 고정돼 있어 전 세계 모든

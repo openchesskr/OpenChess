@@ -1,5 +1,5 @@
 // (v0.7.5, 사용자 요청) 학습 탭 첫 페이지 — 자동 분석 진행 화면과 분석 통계의 등장·반복 연출.
-//  · /about의 시각 언어(모서리를 자른 어두운 패널·모노스페이스 `// 라벨`·스캔 라인·노이즈에서 풀려 나오는 글자·이퀄라이저)를 그대로 쓴다(components/AboutKit.jsx).
+//  · (v0.8.3) 분석 탭(1페이지)·대국 목록(3페이지)과 같은 재료 — 흑단 패널, 크림색 카드, 사이트 글꼴(예전 /about식 터미널 연출은 걷어냄).
 //  · 분석 중에는 실제로 엔진이 채점하고 있는 판의 포지션을 수 단위로 보여 준다(autoReview.js의 진행 스트림). 아직 5판이 안 됐으면 데모 수순을 반복 재생한다.
 //  · 기기의 "애니메이션 줄이기" 설정은 보지 않는다(check-reduced-motion). 가벼운 모드(isLite)면 무한 반복을 끄고 한 번만 재생한다(index.css가 CSS 무한 애니메이션을 끈다).
 //  · 아이콘·장식은 파셋 부품(FacetDiamond)만 쓴다 — 선으로 그린 장식 없음(scripts/check-facet-icons.mjs ZONES 등록).
@@ -9,8 +9,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { T } from "../lib/theme.js";
 import { t } from "../lib/i18n.js";
 import { isLite } from "../lib/perfMode.js";
-import { K, KIT_CSS, CutPanel, Sys, EqBars, cut } from "../components/AboutKit.jsx";
-import { ScrambleText, useScramble, MONO } from "../components/OpenTextArt.jsx";
+import { K, KIT_CSS } from "../components/AboutKit.jsx";
+import { SITE_FONT } from "../components/engineLines.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "../components/facetIcons.jsx";
 import { OC_EASE, CountUp } from "../components/motionKit.jsx";
 import { badgeIcon, QLABEL } from "../components/badges.jsx";
@@ -116,17 +116,16 @@ function BoardStage({ game, live }) {
   const kind = mv ? mv.kind : null;
   const win = !demo && live.evalWin ? live.evalWin[ply] : null;
   const whiteWin = win == null ? 50 : Math.max(3, Math.min(97, win));
+  // (v0.8.3, 사용자 요청: 2페이지를 1·3페이지와 한 몸처럼) 분석 탭 보드와 같은 꾸밈 — 위쪽 가로 승률 막대(백 기준, 흰 채움) + 보드 자체의 금빛 테두리.
   return (
     <div ref={ref} style={{ position: "relative", width: "100%", maxWidth: 300, margin: "0 auto" }}>
       {w > 0 && (
-        <div style={{ position: "relative", display: "flex", gap: 6 }}>
-          {/* 승률 막대(백 기준) */}
-          <div aria-hidden style={{ width: 8, height: size - 14, borderRadius: 4, overflow: "hidden", background: "#0E0907", alignSelf: "center", flexShrink: 0, display: "flex", flexDirection: "column-reverse" }}>
-            <motion.div animate={{ height: whiteWin + "%" }} transition={{ duration: 0.5, ease: OC_EASE }} style={{ background: "linear-gradient(180deg,#FFF7DC,#EBDDC4)" }} />
+        <>
+          <div aria-hidden style={{ height: 10, borderRadius: 5, overflow: "hidden", background: "#0E0907", border: "1px solid #000", marginBottom: 7 }}>
+            <motion.div animate={{ width: whiteWin + "%" }} transition={{ duration: 0.5, ease: OC_EASE }} style={{ height: "100%", background: "linear-gradient(180deg,#FFFFFF,#EBDDC4)" }} />
           </div>
-          <div style={{ position: "relative", width: size - 14, height: size - 14, borderRadius: 6, overflow: "hidden", boxShadow: "0 0 0 1px rgba(236,203,134,.35), 0 10px 30px -10px rgba(0,0,0,.8)" }}>
-            {board && <Board board={board} flip={!demo && game.color === "b"} size={size - 14} interactive={false} showCoords={false} showEval={false} />}
-            <span aria-hidden className="gx-scan" />
+          <div style={{ position: "relative", width: size, margin: "0 auto" }}>
+            {board && <Board board={board} flip={!demo && game.color === "b"} size={size} interactive={false} showCoords={false} showEval={false} />}
             <AnimatePresence>
               {kind && badgeIcon(kind, 22) && (
                 <motion.div key={ply} initial={{ opacity: 0, scale: 0.4, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ duration: 0.28, ease: OC_EASE }}
@@ -136,24 +135,18 @@ function BoardStage({ game, live }) {
               )}
             </AnimatePresence>
           </div>
-        </div>
+        </>
       )}
       {!w && <div style={{ width: "100%", aspectRatio: "1 / 1" }} />}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 7, fontFamily: MONO, fontSize: 10.5, fontWeight: 800, letterSpacing: ".12em", color: K.soft }}>
-        <span>{demo ? "DEMO" : "PLY"} {String(ply).padStart(2, "0")}/{String(sans.length).padStart(2, "0")}</span>
-        <span style={{ color: K.brassHi }}>{ply > 0 ? sans[ply - 1] : "-"}</span>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8, fontFamily: SITE_FONT, fontSize: 12, fontWeight: 700, color: T.ivory }}>
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{demo ? t("예시 대국") : "vs " + oppOf(game)}</span>
+        <span style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <span style={{ color: "rgba(235,221,196,.55)", fontVariantNumeric: "tabular-nums" }}>{ply}/{sans.length}</span>
+          <span style={{ padding: "2px 8px", borderRadius: 6, background: T.ebony3, color: T.brassHi, fontWeight: 800 }}>{ply > 0 ? sans[ply - 1] : "-"}</span>
+        </span>
       </div>
     </div>
   );
-}
-
-/* 상태 줄 — 노이즈에서 풀려 나오며 순환하는 시스템 문구(장식, 고정 영문 표기) */
-function Ticker({ lines }) {
-  const [i, setI] = useState(0);
-  const onScreen = useOnScreen();
-  useEffect(() => { if (isLite() || !onScreen) return undefined; const id = setInterval(() => setI((v) => (v + 1) % lines.length), 2600); return () => clearInterval(id); }, [lines.length, onScreen]);
-  const txt = useScramble(lines[i % lines.length], true, 22);
-  return <span aria-hidden style={{ fontFamily: MONO, fontSize: 10.5, fontWeight: 800, letterSpacing: ".14em", color: K.brass, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{txt}</span>;
 }
 
 /* (v0.7.8, 사용자 요청) 보여 주기 연출 — 이미 분석이 끝난 최근 대국을 SHOWCASE_MS 동안 한 판씩 "다시 분석하는 것처럼" 재생한다(엔진은 쓰지 않는다).
@@ -200,82 +193,74 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
     : phase === "off" || engineStatus === "off" ? t("분석 엔진을 쓸 수 없어 자동 분석을 할 수 없음")
     : showcase ? t("최근 {0}판 분석 완료. 성장 리포트 정리 중", need)
     : engineStatus !== "ready" && !live ? t("분석 엔진 준비 중…") : t("리뷰하지 않아도 최근 {0}판을 자동으로 분석하는 중", need);
-  const lines = phase === "analyze"
-    ? ["AUTO REVIEW ▸ " + doneN + "/" + need + " GAMES", "ENGINE ▸ " + (engineStatus === "ready" ? "ONLINE" : "BOOTING"), live ? "GRADING ▸ MOVE " + live.done + "/" + live.total : "QUEUE ▸ STANDBY", "GROWTH MAP ▸ BUILDING"]
-    : ["COLLECTING ▸ " + doneN + "/" + need + " GAMES", "ENGINE ▸ STANDBY", "NEXT ▸ PLAY A GAME", "GROWTH MAP ▸ LOCKED"];
   const slots = Array.from({ length: need }, (_, i) => games[i] || null);
   const running = phase === "analyze" && (engineStatus === "ready" || !!live);
+  // (v0.8.3, 사용자 요청: 성장 분석(2페이지)을 분석(1페이지)·대국 목록(3페이지)과 일체감 있게) 예전의 터미널 연출
+  //  (모서리 자른 패널·바둑판 무늬·스캔 라인·글자 깨짐·모노스페이스 영문)을 걷어내고, 분석 탭과 같은 재료로 다시 짠다:
+  //  어두운 흑단 패널(보드 패널) 안에 금빛 테두리 보드, 대국 대기열은 다음 수 블록과 같은 크림색 카드(왼쪽 상태색 띠), 글꼴은 사이트 글꼴.
   return (
-    <div style={{ padding: "4px 12px 14px" }}>
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: OC_EASE }}>
-        <CutPanel cutSize={16} chase={running} accent={running ? K.brassHi : undefined} bodyStyle={{ overflow: "hidden" }}>
-          <div aria-hidden className="gx-grid" />
-          <div aria-hidden className="ab-sweep" />
-          <div style={{ position: "relative", zIndex: 1, padding: "14px 14px 14px" }}>
-            {/* 머리 줄 */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-              <span aria-hidden className="ab-caret" style={{ width: 7, height: 7, borderRadius: "50%", flexShrink: 0, background: running ? "#8FB55E" : K.brass, boxShadow: "0 0 8px " + (running ? "#8FB55E" : K.brass) }} />
-              <Sys style={{ whiteSpace: "nowrap" }}>// <ScrambleText text="AUTO REVIEW" loopMs={9000} /></Sys>
-              <span style={{ flex: 1 }} />
-              <EqBars n={5} />
-            </div>
-            <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: 10 }}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="ab-textglow" style={{ fontSize: 17, fontWeight: 900, color: K.ivoryHi, lineHeight: 1.35, letterSpacing: "-.01em", wordBreak: "keep-all" }}>{msg}</div>
-                <div style={{ marginTop: 4, display: "flex", minWidth: 0 }}><Ticker lines={lines} /></div>
-              </div>
-              <div aria-hidden style={{ fontFamily: MONO, fontWeight: 900, fontStyle: "italic", color: K.brassHi, lineHeight: 1, whiteSpace: "nowrap", flexShrink: 0 }}>
-                <span style={{ fontSize: 38 }}><CountUp value={doneN} /></span><span style={{ fontSize: 16, color: K.soft }}>/{need}</span>
-              </div>
-            </div>
-
-            {/* 본문: 보드 무대 + 대국 대기열(넓으면 나란히, 좁으면 위아래) */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 14 }}>
-              <div style={{ flex: "1 1 200px", minWidth: 0, maxWidth: 320, margin: "0 auto" }}>
-                <BoardStage game={activeGame} live={phase === "analyze" ? live : null} />
-              </div>
-              <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-                {slots.map((g, i) => {
-                  const key = g ? reviewKeyOf(g) : null;
-                  const st = !g ? "wait" : phase !== "analyze" ? "done" : states[key] === "done" ? "done" : states[key] === "fail" ? "fail" : key === activeKey ? "active" : "wait";
-                  const pctRow = st === "done" ? 1 : st === "active" ? activePct : 0;
-                  const label = !g ? t("대기") : phase !== "analyze" ? t("수집됨") : st === "done" ? t("완료") : st === "fail" ? t("실패") : st === "active" ? t("분석 중") : t("대기");
-                  return (
-                    <motion.div key={i} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, delay: 0.15 + i * 0.08, ease: OC_EASE }}
-                      className={st === "active" ? "gx-glow" : undefined}
-                      style={{ position: "relative", overflow: "hidden", clipPath: cut(8), background: st === "active" ? "rgba(22,181,166,.10)" : "rgba(255,255,255,.04)", padding: "8px 10px", display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-                      {/* 진행 채움 */}
-                      <motion.span aria-hidden initial={{ width: 0 }} animate={{ width: (pctRow * 100).toFixed(1) + "%" }} transition={{ duration: 0.5, ease: OC_EASE }}
-                        className={st === "active" ? "gx-stripe" : undefined}
-                        style={{ position: "absolute", left: 0, top: 0, bottom: 0, background: st === "done" ? "linear-gradient(90deg,rgba(236,203,134,.20),rgba(236,203,134,.06))" : "linear-gradient(90deg,rgba(22,181,166,.35),rgba(22,181,166,.12))", pointerEvents: "none" }} />
-                      <StateNode state={st} />
-                      <div style={{ position: "relative", minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 800, color: g ? K.ivoryHi : K.soft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g ? "vs " + oppOf(g) : t("다음 대국을 기다리는 중")}</div>
-                        <div style={{ fontFamily: MONO, fontSize: 10, fontWeight: 700, color: K.soft, letterSpacing: ".06em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g ? "#" + String(i + 1).padStart(2, "0") + ", " + t("{0}수", Math.ceil(g.sans.length / 2)) + (g.opening ? ", " + g.opening : "") : "#" + String(i + 1).padStart(2, "0") + ", ---"}</div>
-                      </div>
-                      <span style={{ position: "relative", fontFamily: MONO, fontSize: 10.5, fontWeight: 900, letterSpacing: ".06em", color: st === "active" ? "#5FE0D2" : st === "done" ? K.brassHi : st === "fail" ? "#FF8A7A" : K.soft, whiteSpace: "nowrap" }}>{st === "active" ? Math.round(activePct * 100) + "%" : label}</span>
-                    </motion.div>
-                  );
-                })}
-                {phase === "analyze" && (
-                  <div style={{ marginTop: 2, borderRadius: 6, background: "rgba(0,0,0,.25)", padding: "4px 6px 2px" }}>
-                    <EvalWave evalWin={live ? live.evalWin : []} total={live ? live.total : 40} />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 전체 진행 막대 */}
-            <div role="progressbar" aria-label={t("성장 분석")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(totalPct * 100)} style={{ marginTop: 14, height: 8, borderRadius: 4, background: "rgba(0,0,0,.35)", overflow: "hidden", position: "relative" }}>
-              <motion.div initial={{ width: 0 }} animate={{ width: (totalPct * 100).toFixed(1) + "%" }} transition={{ duration: 0.6, ease: OC_EASE }}
-                className={running ? "gx-stripe" : undefined} style={{ height: "100%", background: "linear-gradient(90deg,#8A6C2F,#ECCB86)", borderRadius: 4 }} />
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontFamily: MONO, fontSize: 10, fontWeight: 800, letterSpacing: ".14em", color: K.soft }}>
-              <span>{phase === "analyze" ? t("분석이 끝나면 여기에 결과가 나타남") : " "}</span>
-              <span style={{ color: K.brassHi }}>{Math.round(totalPct * 100)}%</span>
-            </div>
+    <div style={{ padding: "0 0 12px" }}>
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: OC_EASE }}
+        style={{ borderRadius: 16, border: "1px solid #000", background: "linear-gradient(180deg," + T.ebony2 + ",#24150C)", boxShadow: "inset 0 1px 0 rgba(236,203,134,.08), 0 10px 24px -14px rgba(0,0,0,.8)", padding: "14px 14px 14px", fontFamily: SITE_FONT }}>
+        {/* 머리 줄 — 분석 탭 '수 추천' 말풍선 표지와 같은 흑단 알약 + 진행 수 */}
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px 4px 7px", borderRadius: 8, background: T.ebony, border: "1px solid rgba(236,203,134,.18)", color: T.brassHi, fontSize: 11.5, fontWeight: 800 }}>
+              <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><g className={running ? "gx-pulse" : undefined}><FacetDiamond cx={12} cy={12} r={10} R={running ? facetRamp("#16B5A6") : GOLD} /></g></svg>
+              {t("자동 리뷰")}
+            </span>
+            <div style={{ marginTop: 9, fontSize: 15.5, fontWeight: 800, color: T.ivoryHi, lineHeight: 1.4, wordBreak: "keep-all" }}>{msg}</div>
           </div>
-        </CutPanel>
+          <div aria-hidden style={{ fontWeight: 900, color: T.brassHi, lineHeight: 1, whiteSpace: "nowrap", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ fontSize: 34 }}><CountUp value={doneN} /></span><span style={{ fontSize: 15, color: "rgba(235,221,196,.55)" }}>/{need}</span>
+          </div>
+        </div>
+
+        {/* 본문: 보드 + 대국 대기열(넓으면 나란히, 좁으면 위아래) */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 14 }}>
+          <div style={{ flex: "1 1 200px", minWidth: 0, maxWidth: 320, margin: "0 auto" }}>
+            <BoardStage game={activeGame} live={phase === "analyze" ? live : null} />
+          </div>
+          <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+            {slots.map((g, i) => {
+              const key = g ? reviewKeyOf(g) : null;
+              const st = !g ? "wait" : phase !== "analyze" ? "done" : states[key] === "done" ? "done" : states[key] === "fail" ? "fail" : key === activeKey ? "active" : "wait";
+              const pctRow = st === "done" ? 1 : st === "active" ? activePct : 0;
+              const label = !g ? t("대기") : phase !== "analyze" ? t("수집됨") : st === "done" ? t("완료") : st === "fail" ? t("실패") : st === "active" ? t("분석 중") : t("대기");
+              const tint = st === "done" ? T.brass : st === "active" ? T.brilliant : st === "fail" ? T.blunder : "#B59A6E";
+              return (
+                <motion.div key={i} initial={{ opacity: 0, x: 18 }} animate={{ opacity: g ? 1 : 0.62, x: 0 }} transition={{ duration: 0.4, delay: 0.15 + i * 0.08, ease: OC_EASE }}
+                  style={{ position: "relative", overflow: "hidden", borderRadius: 10, background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.ivory + " 60%,#DFD0B2 100%)", borderLeft: "5px solid " + tint, boxShadow: "0 3px 0 #B59A6E, 0 8px 14px -9px rgba(0,0,0,.55)", padding: "8px 10px", display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+                  {/* 진행 채움(카드 아래쪽 얇은 띠) */}
+                  <motion.span aria-hidden initial={{ width: 0 }} animate={{ width: (pctRow * 100).toFixed(1) + "%" }} transition={{ duration: 0.5, ease: OC_EASE }}
+                    className={st === "active" ? "gx-stripe" : undefined}
+                    style={{ position: "absolute", left: 0, bottom: 0, height: 3, background: tint, pointerEvents: "none" }} />
+                  <StateNode state={st} size={20} />
+                  <div style={{ position: "relative", minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: g ? T.ink : T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g ? "vs " + oppOf(g) : t("다음 대국을 기다리는 중")}</div>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g ? t("{0}수", Math.ceil(g.sans.length / 2)) + (g.opening ? ", " + g.opening : "") : "\u00A0"}</div>
+                  </div>
+                  <span style={{ position: "relative", flexShrink: 0, padding: "2px 7px", borderRadius: 6, fontSize: 10.5, fontWeight: 800, whiteSpace: "nowrap", color: st === "wait" ? T.inkSoft : "#FFF", background: st === "wait" ? "rgba(90,58,34,.1)" : tint, fontVariantNumeric: "tabular-nums" }}>{st === "active" ? Math.round(activePct * 100) + "%" : label}</span>
+                </motion.div>
+              );
+            })}
+            {phase === "analyze" && (
+              <div style={{ marginTop: 2, borderRadius: 8, background: "rgba(0,0,0,.28)", border: "1px solid #000", padding: "4px 6px 2px" }}>
+                <EvalWave evalWin={live ? live.evalWin : []} total={live ? live.total : 40} />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 전체 진행 막대 */}
+        <div role="progressbar" aria-label={t("성장 분석")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(totalPct * 100)} style={{ marginTop: 14, height: 8, borderRadius: 4, background: "rgba(0,0,0,.4)", border: "1px solid #000", overflow: "hidden", position: "relative" }}>
+          <motion.div initial={{ width: 0 }} animate={{ width: (totalPct * 100).toFixed(1) + "%" }} transition={{ duration: 0.6, ease: OC_EASE }}
+            className={running ? "gx-stripe" : undefined} style={{ height: "100%", background: "linear-gradient(90deg,#8A6C2F,#ECCB86)", borderRadius: 4 }} />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6, fontSize: 11.5, fontWeight: 700, color: "rgba(235,221,196,.6)" }}>
+          <span>{phase === "analyze" ? t("분석이 끝나면 여기에 결과가 나타남") : "\u00A0"}</span>
+          <span style={{ color: T.brassHi, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{Math.round(totalPct * 100)}%</span>
+        </div>
       </motion.div>
     </div>
   );
@@ -316,15 +301,14 @@ export function CountUpFrom0({ value, format, duration = 900 }) {
 /* 결과 머리 띠 — "// GROWTH REPORT" 라벨과 분석한 판 수, 이퀄라이저(반복) */
 // (v0.8.1, 사용자 요청) more: 첫 5판 뒤로 더 지난 대국을 이어서 분석하는 중 — 판 수 옆에 "+ 분석 중"을 깜빡이며 보여 준다(한 판이 끝나면 n과 통계가 늘어난다).
 export function ReportStrip({ n, more = false }) {
+  // (v0.8.3, 사용자 요청: 1·3페이지와 일체감) 터미널풍 띠(// GROWTH REPORT, 모노스페이스, 바둑판 무늬)를 사이트 글꼴의 머리말로.
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} style={{ margin: "2px 12px 12px", position: "relative", clipPath: cut(10), background: "linear-gradient(90deg,#2E1B10,#3A2516 60%,#2E1B10)", padding: "8px 12px", display: "flex", alignItems: "center", gap: 8, overflow: "hidden" }}>
-      <div aria-hidden className="gx-grid" style={{ opacity: 0.06 }} />
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden style={{ flexShrink: 0, position: "relative" }}><g className="gx-pulse"><FacetDiamond cx={12} cy={12} r={10} R={GOLD} /></g></svg>
-      <Sys style={{ position: "relative", whiteSpace: "nowrap" }}>// <ScrambleText text="GROWTH REPORT" loopMs={10000} /></Sys>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} style={{ margin: "14px 16px 12px", display: "flex", alignItems: "center", gap: 8, fontFamily: SITE_FONT }}>
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden style={{ flexShrink: 0 }}><FacetDiamond cx={12} cy={12} r={10} R={GOLD} /></svg>
+      <span style={{ fontSize: 15, fontWeight: 900, color: T.ink, whiteSpace: "nowrap" }}>{t("성장 리포트")}</span>
       <span style={{ flex: 1 }} />
-      <span style={{ position: "relative", fontFamily: MONO, fontSize: 10.5, fontWeight: 800, letterSpacing: ".12em", color: K.soft, whiteSpace: "nowrap" }}>{n} GAMES</span>
-      {more && <span className="gx-pulse" title={t("지난 대국을 이어서 분석하는 중")} style={{ position: "relative", fontFamily: MONO, fontSize: 9.5, fontWeight: 800, letterSpacing: ".1em", color: GOLD[1] || "#ECCB86", whiteSpace: "nowrap" }}>+ SCAN</span>}
-      <EqBars n={4} style={{ position: "relative" }} />
+      {more && <span className="gx-pulse" title={t("지난 대국을 이어서 분석하는 중")} style={{ fontSize: 11, fontWeight: 800, color: T.brilliant, whiteSpace: "nowrap" }}>{t("분석 중")}</span>}
+      <span style={{ padding: "3px 9px", borderRadius: 999, background: T.ebony2, color: T.brassHi, fontSize: 11.5, fontWeight: 800, whiteSpace: "nowrap" }}>{t("{0}판 분석", n)}</span>
     </motion.div>
   );
 }

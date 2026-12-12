@@ -310,7 +310,7 @@ export const authAttacks = [
         return new Response("{}", { status: 404 });
       };
       // 표준 시작 위치: 1.e4 e5 2.Nf3 (설정) → 흑의 실수 2...Nc6 아님; 여기선 mistakeSan = "Nc6", 정답 트리는 3.Bb5 / 3.d4
-      const mk = (id, over = {}) => ({ id, name: "테스트 퍼즐", setupSans: ["e4", "e5", "Nf3"], mistakeSan: "Nc6", themes: ["punish"],
+      const mk = (id, over = {}) => ({ id, name: "테스트 퍼즐", setupSans: ["e4", "e5", "Nf3"], mistakeSan: "Nc6", themes: ["sacrifice"],
         tree: { children: [{ san: "Bb5", children: [{ san: "a6", children: [{ san: "Ba4" }] }] }, { san: "d4", children: [{ san: "exd4", children: [{ san: "Nxd4" }] }] }] }, ...over });
       const id1 = "testpuzzle-1", no1 = fnvNo(id1);
       const post = (no, data, token = "", ip = "3.3.3.3") => ({ method: "POST", headers: { authorization: token ? "Bearer " + token : "", "x-vercel-forwarded-for": ip }, body: { no, data, public: true } });
@@ -323,20 +323,22 @@ export const authAttacks = [
       R.lines = await run(post(no1, mk(id1, { tree: undefined, lines: [{ tag: "a", solution: ["Bb5", "a6", "Ba4"] }] })));
       R.badLines = await run(post(no1, mk(id1, { tree: undefined, lines: [{ tag: "a", solution: ["Bb5", "Qe2"] }] })));
       const idF = "fen:4k3/8/8/8/8/8/8/4K2R w K - 0 1", noF = fnvNo(idF);
-      R.fen = await run(post(noF, { id: idF, name: "FEN", fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", setupSans: [], tree: { children: [{ san: "Rh8+", children: [{ san: "Kd7" }] }] } }));
-      R.badFen = await run(post(noF, { id: idF, fen: "not a fen", setupSans: [] }));
-      R.fenMistake = await run(post(noF, { id: idF, fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", mistakeSan: "Rh8+", tree: { children: [{ san: "Kd7" }] } }));
-      R.fenJunk = await run(post(noF, { id: idF, fen: "x".repeat(500), setupSans: ["e4"], tree: { children: [] } }));
-      R.setupEmpty = await run(post(noF, { id: idF, setupSans: ["e4", "", null], tree: { children: [] } }));
-      R.fenNonStr = await run(post(noF, { id: idF, fen: { a: 1 }, tree: { children: [] } }));
-      R.mistakeNonStr = await run(post(noF, { id: idF, fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", mistakeSan: ["Rh8+"], tree: { children: [] } }));
+      R.fen = await run(post(noF, { id: idF, themes: ["sacrifice"], name: "FEN", fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", setupSans: [], tree: { children: [{ san: "Rh8+", children: [{ san: "Kd7" }] }] } }));
+      R.badFen = await run(post(noF, { id: idF, themes: ["sacrifice"], fen: "not a fen", setupSans: [] }));
+      R.fenMistake = await run(post(noF, { id: idF, themes: ["sacrifice"], fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", mistakeSan: "Rh8+", tree: { children: [{ san: "Kd7" }] } }));
+      R.fenJunk = await run(post(noF, { id: idF, themes: ["sacrifice"], fen: "x".repeat(500), setupSans: ["e4"], tree: { children: [] } }));
+      R.setupEmpty = await run(post(noF, { id: idF, themes: ["sacrifice"], setupSans: ["e4", "", null], tree: { children: [] } }));
+      R.fenNonStr = await run(post(noF, { id: idF, themes: ["sacrifice"], fen: { a: 1 }, tree: { children: [] } }));
+      R.mistakeNonStr = await run(post(noF, { id: idF, themes: ["sacrifice"], fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", mistakeSan: ["Rh8+"], tree: { children: [] } }));
       const deep = (n) => (n ? { children: [{ san: n % 2 ? "Nf3" : "Ng1", children: deep(n - 1).children }] } : { children: [] });
       R.tooDeep = await run(post(no1, mk(id1, { tree: deep(100) })));
       R.hugeName = await run(post(no1, mk(id1, { name: "x".repeat(500) })));
+      R.oldTheme = await run(post(no1, mk(id1, { themes: ["punish"] })));   // (v0.8.3) 없앤 테마(실수 응징하기·우위 점하기)는 거부
+      R.noTheme = await run(post(no1, mk(id1, { themes: [] })));
       collide = true; R.collision = await run(post(no1, mk(id1))); collide = false;
       let blocked = 0; for (let i = 0; i < 40; i++) if (await run(post(no1, mk(id1), "", "9.9.9.9")) === 429) blocked++;
-      const bad = R.good !== 200 || R.badNo !== 400 || R.illegalMove !== 400 || R.fakeStart !== 400 || R.lines !== 200 || R.badLines !== 400 || R.fen !== 200 || R.badFen !== 400 || R.fenMistake !== 200 || R.fenNonStr !== 400 || R.fenJunk !== 400 || R.setupEmpty !== 400 || R.mistakeNonStr !== 400 || R.tooDeep !== 400 || R.hugeName !== 400 || R.collision !== 409 || blocked < 5;
-      return { breached: bad, evidence: `정상(표준 ${R.good}·옛 lines ${R.lines}·FEN ${R.fen}) 저장 · 번호-id 불일치 ${R.badNo} · 불법 수 ${R.illegalMove} · 불법 시작 ${R.fakeStart} · 불법 lines ${R.badLines} · 가짜 FEN ${R.badFen} · FEN+mistake ${R.fenMistake} · 비문자열 fen ${R.fenNonStr}/mistake ${R.mistakeNonStr} · 너무 깊은 트리 ${R.tooDeep} · 긴 이름 ${R.hugeName} · 번호 충돌 ${R.collision} · 게스트 40회 중 제한 ${blocked}건` };
+      const bad = R.oldTheme !== 400 || R.noTheme !== 400 || R.good !== 200 || R.badNo !== 400 || R.illegalMove !== 400 || R.fakeStart !== 400 || R.lines !== 200 || R.badLines !== 400 || R.fen !== 200 || R.badFen !== 400 || R.fenMistake !== 200 || R.fenNonStr !== 400 || R.fenJunk !== 400 || R.setupEmpty !== 400 || R.mistakeNonStr !== 400 || R.tooDeep !== 400 || R.hugeName !== 400 || R.collision !== 409 || blocked < 5;
+      return { breached: bad, evidence: `없앤 테마 ${R.oldTheme}·테마 없음 ${R.noTheme} · 정상(표준 ${R.good}·옛 lines ${R.lines}·FEN ${R.fen}) 저장 · 번호-id 불일치 ${R.badNo} · 불법 수 ${R.illegalMove} · 불법 시작 ${R.fakeStart} · 불법 lines ${R.badLines} · 가짜 FEN ${R.badFen} · FEN+mistake ${R.fenMistake} · 비문자열 fen ${R.fenNonStr}/mistake ${R.mistakeNonStr} · 너무 깊은 트리 ${R.tooDeep} · 긴 이름 ${R.hugeName} · 번호 충돌 ${R.collision} · 게스트 40회 중 제한 ${blocked}건` };
     } },
 ];
 

@@ -301,16 +301,19 @@ function useMyMid(uid) {
   }, [uid]);
   return mid;
 }
+/* (v0.8.3) 성장 분석의 크림색 카드 — 분석 탭 다음 수 블록(MoveTile)과 같은 종이색·아래 두께 그림자 */
+const GROWTH_CARD = { background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.paper + " 40%)", border: "1px solid #DCCBA8", borderRadius: 16, marginBottom: 12, overflow: "hidden", position: "relative", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)" };
 function ProfileBlock({ uid, me, onOpenTitle, children }) {
   const mid = useMyMid(uid);
   const name = me ? me.nickname || me.displayId || me.username || "" : "";
   const isGM = me ? tierFromXp(me.xp || 0).tier.key === "grandmaster" : false;
   const photo = 72;
   return (
-    <div style={{ background: T.paper, border: "1px solid #DCCBA8", borderRadius: 16, marginBottom: 12, overflow: "hidden", position: "relative", boxShadow: "0 1px 0 rgba(255,255,255,.55) inset, 0 6px 18px -12px rgba(0,0,0,.55)" }}>
-      <div aria-hidden style={{ height: 6, background: "linear-gradient(90deg,#8A6C2F,#ECCB86 50%,#8A6C2F)" }} />
+    // (v0.8.3, 사용자 요청: 2페이지를 1·3페이지와 일체감 있게) 예전엔 크림색 큰 틀 하나가 프로필·진행 화면·리포트를 전부 감싸
+    //  어두운 진행 패널이 크림색 액자 안에 끼어 보였다. 이제 프로필은 분석 탭 수 블록과 같은 크림색 카드 하나로, 그 아래 내용(진행 패널·리포트 카드)은 각자 카드로 선다.
+    <>
       {me && (
-        <div style={{ padding: "14px 16px 12px" }}>
+        <div style={{ ...GROWTH_CARD, padding: "14px 16px 12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
               <span style={{ position: "relative", display: "inline-flex" }}>
@@ -329,7 +332,7 @@ function ProfileBlock({ uid, me, onOpenTitle, children }) {
         </div>
       )}
       {children}
-    </div>
+    </>
   );
 }
 
@@ -914,7 +917,7 @@ export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], gamesLoa
         ) : showcase !== "done" ? (
           <AnalysisScanner phase="analyze" showcase games={recent.slice(0, need)} states={replay.states} activeKey={replay.activeKey} liveOverride={replay.live} need={need} engineStatus="ready" />
         ) : (
-          <>
+          <div style={{ ...GROWTH_CARD, paddingBottom: 6 }}>
             {g ? (
               <>
                 <ReportStrip n={auto.done} more={!!auto.activeKey} />
@@ -932,11 +935,11 @@ export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], gamesLoa
                   </ThemeSection>
                 )}
               </>
-            ) : <AnalysisScanner phase="analyze" games={recent.slice(0, need)} states={auto.states} activeKey={null} need={need} engineStatus={engine ? engine.status : "off"} />}
+            ) : <div style={{ padding: "12px 12px 0" }}><AnalysisScanner phase="analyze" games={recent.slice(0, need)} states={auto.states} activeKey={null} need={need} engineStatus={engine ? engine.status : "off"} /></div>}
             <ThemeSection id="gp-style" no="4" title={t("마스터 스타일")} desc={t("내 플레이를 마스터들과 비교")}>
               <MasterStyle games={games} bare />
             </ThemeSection>
-          </>
+          </div>
         )}
       </ProfileBlock>
       </OpenGameCtx.Provider>
