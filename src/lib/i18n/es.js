@@ -7110,4 +7110,7 @@ export default {
   "레슨 요약에 주요 수순": "Línea principal en los resúmenes",
   "번역 중복 정리": "Traducciones duplicadas eliminadas",
   "엔진 대체 경로 검사": "Comprobación del motor de respaldo",
+  "자동 리뷰": "Revisión automática",
+  "성장 리포트": "Informe de crecimiento",
+  "예시 대국": "Partida de ejemplo",
 };

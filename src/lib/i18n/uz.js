@@ -6540,4 +6540,7 @@ export default {
   "레슨 요약에 주요 수순": "Dars xulosalarida asosiy variant",
   "번역 중복 정리": "Tarjima takrorlari olib tashlandi",
   "엔진 대체 경로 검사": "Dvigatel zaxira yoʻlini tekshirish",
+  "자동 리뷰": "Avtomatik sharh",
+  "성장 리포트": "Oʻsish hisoboti",
+  "예시 대국": "Namuna oʻyin",
 };

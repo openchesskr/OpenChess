@@ -7110,4 +7110,7 @@ export default {
   "레슨 요약에 주요 수순": "Main line in lesson recaps",
   "번역 중복 정리": "Translation duplicates removed",
   "엔진 대체 경로 검사": "Engine fallback check",
+  "자동 리뷰": "Auto review",
+  "성장 리포트": "Growth report",
+  "예시 대국": "Sample game",
 };
