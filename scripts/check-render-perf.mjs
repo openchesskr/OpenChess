@@ -53,6 +53,17 @@ ok(/\.oc-paused :is\(\[class\^="gx-"\][^\n]*animation: none !important/.test(rea
 const sbI = cm.indexOf("const curSpanRef = useRef(null);");
 ok(sbI > 0 && /useEffect\(\(\) => \{\s*const raf = requestAnimationFrame\(/.test(cm.slice(sbI, sbI + 1200)), "SequenceBar 자동 스크롤이 effect 안에서 바로 위치를 읽음(강제 레이아웃) — requestAnimationFrame 안에서 읽을 것");
 
+// (v0.8.3, 사용자 요청: 분석 탭에서 수를 빠르게 넘겨도 렉 없이) 이전/다음/기보 점프는 startTransition으로 그리고(연타 시 낡은 그리기는 버림),
+//  다음 클릭은 아직 화면에 안 나온 대기 수순(navQueueRef) 기준으로 계산해야 연타 횟수가 정확히 반영된다.
+{
+  const jI = an.indexOf("const navCommit = ("); const navBody = an.slice(jI, an.indexOf("const reset = () =>", jI));
+  ok(jI > 0 && /startTransition\(\(\) => \{ setSans\(nSans\)/.test(navBody), "분석 탭 수 넘김(navCommit)이 startTransition 없이 바로 그림 — 연타하면 클릭이 밀림");
+  ok(/const jumpTo = \(ply\) => \{\s*const \{ sans: bSans, future: bFuture \} = navBase\(\);/.test(navBody) && /const back = \(\) => jumpTo\(navBase\(\)\.sans\.length - 1\)/.test(navBody) && /const fwd = \(\) => \{\s*const \{ sans: bSans, future: bFuture \} = navBase\(\);/.test(navBody), "이전/다음/점프가 대기 수순(navBase) 대신 화면의 sans 기준 — 연타 횟수가 사라짐");
+  ok(!/\bsetSans\(\[\.\.\.sans|setSans\(sans\.slice/.test(navBody), "수 넘김 함수 안에서 화면의 sans로 직접 setSans");
+}
+ok(/layoutId="oc-tab-ind" layoutDependency=\{tab\}/.test(app), "하단 탭 표시(oc-tab-ind)에 layoutDependency 없음 — 수 하나 넘길 때마다 framer-motion이 레이아웃을 다시 잼");
+ok(/const LOCAL_SAVE_MS = \d+;/.test(app) && /setTimeout\(flushLocalSave, LOCAL_SAVE_MS\)/.test(app), "기기 저장이 수 하나마다 바로 JSON 직렬화(모아서 저장 안 함)");
+
 const pc = read("src/components/pieces.jsx");
 ok(/export const PieceGlyph = React\.memo\(/.test(pc), "PieceGlyph가 React.memo가 아님(보드가 다시 그려질 때 기물 32개를 매번 다시 그림)");
 

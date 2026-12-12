@@ -6,6 +6,7 @@ import { matePliesOf, fmtEvalCp } from "../lib/moveQuality.js";
 import { moveNumber, plyIsWhite } from "../lib/chessRules.js";
 
 import { t, tx } from "../lib/i18n.js";
+import { useSettledKey } from "../lib/useSettledKey.js";
 // (18차 UI6 → 사용자 요청으로 v0.3.3에 유산 기보 폰트로 통일) 기보 표기 전반에 쓰는 폰트 —
 // 원래 Playfair Display였으나, 유산(Legacy) 재생 화면의 기보에 쓰던 폰트(LEGACY_FONT)로 맞췄다.
 export const SEQ_FONT = "'Merriweather', 'Noto Sans KR', serif";
@@ -254,7 +255,7 @@ export function dedupeEngineLines(list) {
 // maxPlies=15까지, MultiPV 탐색이 도달한 depth만큼 수를 이미 다 갖고 있고(TypedMoveLine이 그걸
 // 전부 타이핑해 준다) 화면에 한 번에 안 보일 뿐이었다 — 네이티브 스크롤은 어떤 모바일 브라우저에서도
 // 항상 동작이 보장되므로, 이제 실제로 밀면 반드시 나머지가 나온다.
-export function EngineLineRow({ l, startPly, slotIdx, posKeyBase, pending, onPlayFirst, large, font, startColor }) {
+export function EngineLineRow({ l, startPly, slotIdx, posKeyBase, pending, onPlayFirst, large, font, startColor, layoutOn = true }) {
   const outerRef = useRef(null);
   const innerRef = useRef(null);
   const [showFade, setShowFade] = useState(false);
@@ -287,7 +288,7 @@ export function EngineLineRow({ l, startPly, slotIdx, posKeyBase, pending, onPla
     // 수(수의 정체성)로 잡아야, 순위가 바뀌어도 같은 컴포넌트 인스턴스가 유지되며 framer-motion이
     // 옛 위치→새 위치로의 이동을 자동으로(FLIP) 애니메이션할 수 있다.
     // (v0.7.7 렉 수정) layoutDependency — 평가치가 갱신될 때마다(초당 10번) 위치를 다시 재지 않고, 이 줄의 순위(slotIdx)가 바뀔 때만 잰다.
-    <motion.div layout layoutDependency={slotIdx} transition={{ duration: 0.32, ease: MOTION_EASE }} className="no-pan" onPointerDown={onPointerDownCap} onPointerMove={onPointerMoveCap}
+    <motion.div layout={layoutOn} layoutDependency={slotIdx} transition={{ duration: 0.32, ease: MOTION_EASE }} className="no-pan" onPointerDown={onPointerDownCap} onPointerMove={onPointerMoveCap}
       style={{ height: large ? ENGINE_LINE_ROW_H.large : ENGINE_LINE_ROW_H.small, boxSizing: "border-box", display: "flex", alignItems: "center", gap: large ? 6 : 5, minWidth: 0, padding: large ? "4px 6px" : "1.5px 4px", borderRadius: 6, background: "rgba(0,0,0,.28)", border: "1px solid #3A2516", opacity: pending ? 0.5 : 1, transition: "opacity .25s ease", position: "relative" }}>
       <EvalBadge ev={l.ev} small={!large} font={font} />
       <div ref={outerRef} onScroll={recompute} onClick={onClick} className="press"
@@ -303,6 +304,7 @@ export function EngineLineRow({ l, startPly, slotIdx, posKeyBase, pending, onPla
 export function EngineLines({ lines, pending, sans, width, onPlayFirst, forced, large, font, maxLines, startColor }) {
   const hasLines = lines && lines.length;
   const posKey = sans.join(" ");
+  const settled = useSettledKey(posKey);   // (v0.8.3) 수를 빠르게 넘기는 동안에는 순위 이동 애니메이션(layout 측정)을 끈다
   // (사용자 요청) 예전엔 lines도 없고 pending도 아니면(liveOn이 꺼졌거나 아직 첫 fetch 전) 이
   // 컴포넌트가 통째로 null을 반환해 이 자리가 0 높이가 됐고, 그 아래 보드 그리드가 위로 들썩이는
   // 원인 중 하나였다 — 이제는 그 경우에도 반환하지 않고, 아래에서 항상 3줄 높이를 반환한다(내용만
@@ -357,7 +359,7 @@ export function EngineLines({ lines, pending, sans, width, onPlayFirst, forced, 
             // (다른 후보로 완전히 교체) 자연스럽게 새 컴포넌트로 마운트/언마운트된다.
             const rowKey = (l.sans && l.sans[0]) || ("slot" + i);
             return (
-              <EngineLineRow key={rowKey} l={l} startPly={sans.length} slotIdx={i} posKeyBase={posKey} pending={pending} onPlayFirst={onPlayFirst} large={large} font={font} startColor={startColor} />
+              <EngineLineRow key={rowKey} l={l} startPly={sans.length} slotIdx={i} posKeyBase={posKey} pending={pending} onPlayFirst={onPlayFirst} large={large} font={font} startColor={startColor} layoutOn={settled} />
             );
           })}
           {Array.from({ length: missing }, (_, i) => (forced || !pending) ? <EngineLineBlank key={"pad" + i} large={large} /> : <EngineLineSkeleton key={"pad" + i} large={large} />)}

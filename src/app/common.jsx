@@ -696,11 +696,17 @@ export function lichessFetchJson(url) {
   _lichessInflight.set(url, p);
   return p;
 }
-export async function fetchLichess(sans, master) {
+// (v0.8.3) 주소 만들기를 따로 — 분석 탭이 캐시에 이미 있는지 먼저 확인할 수 있게(lichessCachedFresh).
+export function lichessUrl(sans, master) {
   const uci = sansToUci(sans).join(",");
   const url = master
     ? LICHESS_API + "?master=1&play=" + uci + "&moves=14&topGames=0"
     : LICHESS_API + "?play=" + uci + "&moves=20&topGames=0&recentGames=0&speeds=bullet,blitz,rapid,classical&ratings=1000,1200,1400,1600,1800,2000,2200,2500&since=" + lichessSinceParam(LICHESS_STATS_WINDOW_MONTHS);
+  return url;
+}
+export function lichessCachedFresh(sans, master) { const hit = _lichessCache.get(lichessUrl(sans, master)); return !!hit && Date.now() - hit.t < 10 * 60 * 1000; }
+export async function fetchLichess(sans, master) {
+  const url = lichessUrl(sans, master);
   const j = await lichessFetchJson(url);
   const posTotal = (j.white || 0) + (j.draws || 0) + (j.black || 0);
   const moves = (j.moves || []).map((m) => {

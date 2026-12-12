@@ -18,6 +18,7 @@ import { masterFlag } from "../data/masterNames.js";
 import { SearchResultRow, searchDropStyle } from "../components/searchResultRow.jsx";
 import { tournamentOfEvent } from "../lib/eventLink.js";
 import { SB_ON, sbSelect, sbInsert, sbRpc, sbPatch, sbDelete } from "../lib/supabaseClient.js";
+import { useSettledKey } from "../lib/useSettledKey.js";
 import { parsePgnMoves, sansToPgnText, parsePgnSans, autoResultFromPgn, splitPgnGames, parsePgnGameForImport } from "../lib/pgn.js";
 import { mateWhiteWins, SITE_FONT, dedupeEngineLines, SEQ_FONT, EngineLines } from "../components/engineLines.jsx";
 import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, startTransition } from "react";
@@ -32,7 +33,7 @@ import { PendingDots, QLABEL } from "../components/badges.jsx";
 import { computeRatingChanges } from "../lib/chesscom.js";
 import { BestMoveJumpButton, ListPager, NavBtn } from "../components/uiPrimitives.jsx";
 import { playMoveSfx } from "../lib/prefs.js";
-import { kwSettled, AnimatedMove, BoardWithMaterial, CONTENT, ChesscomLogo, CircleBadge, FadeIn, ImageSourceMenu, Mascot, MaterialIcon, ReviewPromoPrompt, SNAP, SequenceBar, WinBar, _lichessCache, addsFor, analyzePoolSize, assignTiers, bootAnalysisWorker, callEvaluateMulti, containsBannedWord, devAddEntry, fetchLichess, findOpeningPathByFuzzyName, fmtFull, forceKindFor, getAnalysisPool, gradeMoveKindConfirmed, isBookMoveAt, isUnbooked, lichessFetchJson, moverEval, nameOverride, poolWorker, relTime, sacCheckSync, sacConfirmListeners, sacVerdict, scanImageFile, singleRecaptureCheck, snapNode, useBoardSize, useNarrow, useSacConfirmTick, usersProfiles } from "./common.jsx";
+import { kwSettled, AnimatedMove, BoardWithMaterial, CONTENT, ChesscomLogo, CircleBadge, FadeIn, ImageSourceMenu, Mascot, MaterialIcon, ReviewPromoPrompt, SNAP, SequenceBar, WinBar, _lichessCache, addsFor, analyzePoolSize, assignTiers, bootAnalysisWorker, callEvaluateMulti, containsBannedWord, devAddEntry, fetchLichess, lichessCachedFresh, findOpeningPathByFuzzyName, fmtFull, forceKindFor, getAnalysisPool, gradeMoveKindConfirmed, isBookMoveAt, isUnbooked, lichessFetchJson, moverEval, nameOverride, poolWorker, relTime, sacCheckSync, sacConfirmListeners, sacVerdict, scanImageFile, singleRecaptureCheck, snapNode, useBoardSize, useNarrow, useSacConfirmTick, usersProfiles } from "./common.jsx";
 
 import { t, tx } from "../lib/i18n.js";
 import { LoadingRows } from "../components/motionKit.jsx";
@@ -928,10 +929,10 @@ export function tileSig(m) {
   const lv = m.live, w = m.wdl;
   return [m.san, m.disp, m.kind, lv ? lv.cp + ":" + lv.mate + ":" + lv.plies : "", m.evalCp, m.mate, m.book ? 1 : 0, m.name, m.isMain ? 1 : 0, m.games, m.adopt, w ? w.w + ":" + w.d + ":" + w.b : "", blockKeywords(m).join(",")].join("|");
 }
-const TILE_PROPS = ["index", "ply", "startColor", "posGames", "statsLoading", "hideFocus", "questBadge", "questClick", "acts"];
-const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColor, posGames, statsLoading, hideFocus, questBadge, questClick, acts }) {
+const TILE_PROPS = ["index", "ply", "startColor", "posGames", "statsLoading", "hideFocus", "questBadge", "questClick", "reorder", "acts"];
+const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColor, posGames, statsLoading, hideFocus, questBadge, questClick, reorder, acts }) {
   return (
-    <FadeIn layout layoutDependency={index}>
+    <FadeIn layout={reorder} layoutDependency={index}>
       <MoveTile m={m} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} onClick={() => acts.click(m.san)} onFocus={hideFocus ? undefined : () => acts.focus(m.san)} hideFocus={hideFocus}
         questBadge={questBadge} onQuestBadgeClick={questClick ? () => acts.quest(m.san) : undefined} />
     </FadeIn>
@@ -1196,8 +1197,15 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
         }
       }
     };
-    lichessForeground(fetchWithRetry(false)).then((v) => { normal = v; }, () => { }).finally(() => { nDone = true; onArrive(); });
-    lichessForeground(fetchWithRetry(true)).then((v) => { master = v; }, () => { }).finally(() => { mDone = true; onArrive(); });
+    const startFetch = () => {
+      if (cancelled) return;
+      lichessForeground(fetchWithRetry(false)).then((v) => { normal = v; }, () => { }).finally(() => { nDone = true; onArrive(); });
+      lichessForeground(fetchWithRetry(true)).then((v) => { master = v; }, () => { }).finally(() => { mDone = true; onArrive(); });
+    };
+    // (v0.8.3, 사용자 요청: 빠르게 넘겨도 렉 없이) 캐시에 없는 포지션은 잠깐(LICHESS_NAV_DELAY_MS) 머물렀을 때만 조회한다 — 수를 빠르게 넘기면
+    //  지나가는 포지션마다 요청 두 개씩 쏘아 메인 스레드를 쓰고 Lichess 레이트리밋(429 → 수 초 대기)에 걸려, 정작 멈춘 포지션의 통계가 늦게 왔다.
+    if (lichessCachedFresh(sans, false) && lichessCachedFresh(sans, true)) startFetch();
+    else setTimeout(startFetch, LICHESS_NAV_DELAY_MS);
     return () => { cancelled = true; };
   }, [key, liveOn, extraKey, contentVer, isMaster]);
 
@@ -3271,6 +3279,7 @@ function BranchBanner({ sentKey, canEdit, canAdd, bumpContent }) {
 // 같은 종류일 뿐 정확도 손실이 아니다). 분석 탭(evalMoveKind)·리뷰 페이지(자유 탐색 판정) 양쪽이 같은
 // 값을 공유해야 같은 위치·같은 수에 항상 같은 등급이 나온다 — 모듈 스코프 상수로 둔다.
 const MOVETIME_MS = 260;
+const LICHESS_NAV_DELAY_MS = 160;   // (v0.8.3) 수를 넘긴 뒤 이만큼 머물러야 캐시에 없는 Lichess 통계를 조회한다
 // (v0.7.6, 사용자 요청) 데스크톱(두 칼럼, 1024px 이상)에서는 다음 수 블록을 위에서 6개만 보이는 높이로 자르고, 나머지는 그 영역 안에서만 도는 세로 스크롤로 본다.
 // 높이는 7번째 블록의 위치(= 블록 6개 + 사이 간격)를 재서 정한다 — 블록 높이가 바뀌어도(평가치·키워드 로딩) ResizeObserver가 다시 잰다. 6개 이하면 자르지 않는다.
 // 포지션이 바뀌면(resetKey) 맨 위로 되돌린다. 안쪽 스크롤이 끝나도 페이지가 대신 스크롤되지 않게 overscroll-behavior: contain. scripts/check-analysis-tiles.mjs가 검사한다.
@@ -3793,36 +3802,47 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
 
   // (UI4) 기보의 특정 수(ply)로 바로 이동 — 지나쳐 되돌린 수들은 지우지 않고 future 앞쪽에 보존한다.
   // <(뒤로) 버튼도 결국 "한 수만큼 되돌리기"이므로 이 함수로 통일한다.
+  // (v0.8.3, 사용자 요청: 수를 빠르게 넘겨도 렉 없이) 이전/다음/기보 점프는 화면 갱신을 startTransition으로 —
+  //  예전엔 클릭 한 번마다 앱 전체(분석 탭·수 블록·엔진 라인·통계)를 그 자리에서 다 그린 뒤에야 다음 클릭을 받아, 연타하면 클릭이 밀렸다.
+  //  이제 클릭은 바로 받고 그리기는 끊어서 하며, 더 새 클릭이 오면 낡은 그리기는 버리고 마지막 포지션만 그린다.
+  //  아직 화면에 반영 안 된 이동이 줄 서 있을 수 있으므로, 다음 클릭은 그 '대기 중인 수순'(navQueueRef)을 기준으로 계산한다(연타한 횟수만큼 정확히 이동).
+  const navQueueRef = useRef([]);
+  useEffect(() => {
+    const q = navQueueRef.current; const k = q.findIndex((e) => e.sans === sans);
+    navQueueRef.current = k >= 0 ? q.slice(k + 1) : [];   // 다른 경로(보드에서 수 두기 등)로 수순이 바뀌었으면 대기열을 비운다
+  }, [sans]);
+  const navBase = () => { const q = navQueueRef.current; return q.length ? q[q.length - 1] : { sans, future }; };
+  const navCommit = (nSans, nFuture) => {
+    navQueueRef.current = [...navQueueRef.current, { sans: nSans, future: nFuture }];
+    startTransition(() => { setSans(nSans); setFuture(nFuture); setSel(null); setLastQ(null); });
+  };
   const jumpTo = (ply) => {
-    if (ply < 0 || ply === sans.length) return;
+    const { sans: bSans, future: bFuture } = navBase();
+    if (ply < 0 || ply === bSans.length) return;
     // (18차 UX3) 앞으로 점프 — 기보에 계속 표시되는 future(되돌린 수들)를 클릭하면 그 수까지 다시 둔다.
-    if (ply > sans.length) {
-      const take = ply - sans.length;
-      if (take > future.length) return;
-      setSans([...sans, ...future.slice(0, take)]);
-      setFuture(future.slice(take));
-      setSel(null); setLastQ(null);
+    if (ply > bSans.length) {
+      const take = ply - bSans.length;
+      if (take > bFuture.length) return;
+      navCommit([...bSans, ...bFuture.slice(0, take)], bFuture.slice(take));
       return;
     }
-    const dropped = sans.slice(ply);
-    setExtra((prev) => {
+    const dropped = bSans.slice(ply);
+    startTransition(() => setExtra((prev) => {
       let changed = false; const n = { ...prev };
-      for (let i = sans.length - 1; i >= ply; i--) {
-        const mv = sans[i]; const pkey = sans.slice(0, i).join(" ");
+      for (let i = bSans.length - 1; i >= ply; i--) {
+        const mv = bSans[i]; const pkey = bSans.slice(0, i).join(" ");
         if (n[pkey] && n[pkey].includes(mv)) { const arr = n[pkey].filter((x) => x !== mv); if (arr.length) n[pkey] = arr; else delete n[pkey]; changed = true; }
       }
       return changed ? n : prev;
-    });
-    setFuture((f) => [...dropped, ...f]);
-    setSans(sans.slice(0, ply)); setSel(null); setLastQ(null);
+    }));
+    navCommit(bSans.slice(0, ply), [...dropped, ...bFuture]);
   };
-  const back = () => jumpTo(sans.length - 1);
+  const back = () => jumpTo(navBase().sans.length - 1);
+  // 앞으로 한 수 — 도착칸 수 아이콘(lastQ)은 아래 '마지막 수 재평가' effect가 새 포지션에서 다시 매긴다.
   const fwd = () => {
-    if (!future.length) return; const h = future[0];
-    if (fenRoot) { setSans([...sans, h]); setFuture(future.slice(1)); setSel(null); return; }
-    const mm = moves.find((x) => stripSuffix(x.san) === stripSuffix(h));
-    stampQ(sans, board, color, h, mm);
-    setSans([...sans, h]); setFuture(future.slice(1)); setSel(null);
+    const { sans: bSans, future: bFuture } = navBase();
+    if (!bFuture.length) return;
+    navCommit([...bSans, bFuture[0]], bFuture.slice(1));
   };
   const reset = () => { setSans([]); setFuture([]); setSel(null); setLastQ(null); };
   // (v0.1.3 기능) 컴퓨터 환경에서 A/D키나 </>키로 보드 하단의 이전/다음 버튼과 동일하게 수를 되돌리고
@@ -3990,6 +4010,8 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   //  (이전 포지션의 수를 지금 포지션에 두지 않게). 흐리게 하지는 않는다 — 한 박자 사이 투명도가 바뀌면 그것대로 깜빡임으로 보인다.
   const lastTileListRef = useRef(null);
   const lastRecCardRef = useRef(null);
+  // (v0.8.3, 사용자 요청) 수를 빠르게 넘기는 동안은 수 블록 순위 이동 애니메이션(layout 측정)을 끄고, 한 포지션에 머물면(SETTLE_MS) 다시 켠다 — lib/useSettledKey.js
+  const tilesSettled = useSettledKey(sans.join(" ") + "|" + (fenRoot ? "fen" : ""));
   const tileList = movesStale && lastTileListRef.current ? lastTileListRef.current : (moves.length === 0 ? null : (() => {
     const bk = moves.filter((m) => m.book);
     const nb = moves.filter((m) => !m.book);
@@ -4006,7 +4028,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         {/* 집중 분석 하단 페이지들이 첫 수 블록과 위쪽 높이를 맞추는 기준점(FocusPages가 읽는다) */}
         <span data-fp-anchor="" style={{ display: "block", height: 0 }} />
         <MoveTileWindow enabled={tileWindowOn} resetKey={sans.join(" ") + "|" + (fenRoot ? "fen" : "")}>
-        {shown.map((m, i) => <MoveTileItem key={m.san} m={m} index={i} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} hideFocus={!!fenRoot} questBadge={!fenRoot && matchesQuestPath([...sans, m.san])} questClick={!fenRoot && !!onQuestBadgeClick} acts={tileActs} />)}
+        {shown.map((m, i) => <MoveTileItem key={m.san} m={m} index={i} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} hideFocus={!!fenRoot} questBadge={!fenRoot && matchesQuestPath([...sans, m.san])} questClick={!fenRoot && !!onQuestBadgeClick} reorder={tilesSettled} acts={tileActs} />)}
         </MoveTileWindow>
       </>
     );
