@@ -506,7 +506,8 @@ function MatchmakingScreen({ active, variant, opponent, timeControlLabel, onCanc
             {isInvite ? t("@{0}님의 응답을 기다리는 중", oppName) : t("상대를 찾는 중")}
           </div>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 16px", borderRadius: 999, background: "rgba(0,0,0,.28)", border: "1px solid rgba(236,203,134,.3)", marginBottom: 16 }}>
-            <PendingDots size={6} />
+            {/* (v0.8.3, 사용자 요청) 점 세 개는 크림색 — PendingDots는 currentColor라 예전엔 부모 글자색(검정)으로 보였다 */}
+            <span style={{ display: "inline-flex", color: T.paper }}><PendingDots size={6} /></span>
             <span style={{ fontSize: 19, fontWeight: 800, color: T.brassHi, fontFamily: "ui-monospace,monospace", letterSpacing: ".04em", fontVariantNumeric: "tabular-nums" }}>{fmtClock(elapsed * 1000)}</span>
           </div>
           <button onClick={onCancel} className="press" style={{ padding: "10px 34px", borderRadius: 999, border: "1px solid rgba(236,203,134,.5)", background: "transparent", color: T.brassHi, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("취소")}</button>
