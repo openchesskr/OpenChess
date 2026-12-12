@@ -93,8 +93,8 @@ const sourceLabel = (p) => (p.source === "lichess" ? "Lichess"   // (v0.8.1, 사
   : p.source === "theme" ? (p.from && p.from.startsWith("g:") ? t("마스터 대국") + ", " + p.from.slice(2) : t("OpenChess 테마 퍼즐"))
     : "OpenChess #" + p.no);
 
-/* ── 퍼즐 하나 풀기 ── */
-function PuzzleSolver({ p, onSolved, onNext }) {
+/* ── 퍼즐 하나 풀기 ── (v0.8.3) 플레이 탭 메인 퍼즐 트리(puzzlePath.jsx)도 같은 풀이 화면을 쓴다 */
+export function PuzzleSolver({ p, onSolved, onNext }) {
   const [fen, setFen] = useState(p.fen), [i, setI] = useState(0), [sel, setSel] = useState(null), [state, setState] = useState("idle"), [wrongAt, setWrongAt] = useState(null), [lastTo, setLastTo] = useState(null);
   const timer = useRef(null);
   useEffect(() => { setFen(p.fen); setI(0); setSel(null); setState("idle"); setWrongAt(null); setLastTo(null); return () => clearTimeout(timer.current); }, [p.id, p.fen]);

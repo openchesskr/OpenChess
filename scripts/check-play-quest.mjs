@@ -58,10 +58,11 @@ ok(/onPlayEvent\(/.test(app) && /applyPlayEvent\(/.test(app) && /playQuest/.test
 ok(/playQuestStatus\(\)/.test(app) && /economyClaimPlayQuest\(key\)/.test(app) && /unclaimedKeys\(st\)/.test(app), "App: 서버 진행값을 받아 클리어한 퀘스트 보상을 요청하지 않음");
 // (v0.7.8, 사용자 요청) 플레이 탭 — 일반 대국과 미니게임 사이 데크메이트(출시 예정), 데스크톱 2×2 정렬, 장 단위 플레이 퀘스트 화면, 일일 퀘스트 보상 코인
 { const dq = rd("src/app/dailyQuest.jsx");
-  const i1 = play.indexOf("<PlayNormalButton "), i2 = play.indexOf("<DeckmateButton fill={gridMode}"), i3 = play.indexOf("<PlaySpecialGames ");
+  const i1 = play.indexOf("<PlayNormalButton "), i2 = play.indexOf("<DeckmateButton />"), i3 = play.indexOf("<PlaySpecialGames ");
   ok(i1 > 0 && i2 > i1 && i3 > i2, "데크메이트 블록이 일반 대국과 미니게임 사이에 없음");
-  // (v0.8.1, 사용자 요청) 휴대폰 넘김 페이지 — 데크메이트 세로 배치(tall)로 일일 퀘스트와, 플레이 퀘스트는 미니게임 블록과 아래 끝 맞춤(pagedH)
-  ok(/<DeckmateButton fill=\{gridMode\} tall=\{pagedPlay\} height=\{pagedPlay && pagedH\.deck \? pagedH\.deck : null\} \/>/.test(play) && /height: pagedH\.dq \|\| undefined/.test(play) && /height: pagedH\.pq \|\| undefined/.test(play), "휴대폰 플레이 탭: 데크메이트·일일 퀘스트·플레이 퀘스트 높이 맞춤(pagedH)이 없음");
+  // (v0.8.1, 사용자 요청) 휴대폰 넘김 페이지 — 일일 퀘스트와, 플레이 퀘스트는 미니게임 블록과 아래 끝 맞춤(pagedH).
+  //  (v0.8.3, 사용자 요청) 데크메이트는 처음 크기 그대로, 남는 높이는 그 아래 퍼즐 버튼이 채운다(pagedH.puzzle).
+  ok(/<PlayPuzzleButton onClick=\{\(\) => setPuzzleOpen\(true\)\} fill=\{gridMode\} height=\{pagedPlay && pagedH\.puzzle \? pagedH\.puzzle : null\} \/>/.test(play) && /height: pagedH\.dq \|\| undefined/.test(play) && /height: pagedH\.pq \|\| undefined/.test(play), "휴대폰 플레이 탭: 퍼즐 버튼·일일 퀘스트·플레이 퀘스트 높이 맞춤(pagedH)이 없음");
   // (v0.8.1, 사용자 요청) 영어는 금색 표지 = 게임 한 줄 설명, 흰 이름 = 영문 모드 이름(표지와 이름이 같은 말을 되풀이하지 않게)
   { const mh = rd("src/components/modeHero.jsx");
     ok(/if \(lang === "en" && MODE_TITLES_EN\[mode\]\) return \{ kicker: MODE_TAGLINES_EN\[mode\], title: MODE_TITLES_EN\[mode\] \};/.test(mh) && /\{head\.kicker\}/.test(mh) && /\{head\.title\}/.test(mh), "모드 소개 박스: 영어 머리글 규칙(modeHeading)이 없음");

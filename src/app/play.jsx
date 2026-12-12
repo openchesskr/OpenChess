@@ -9,7 +9,7 @@ import { SwipePager } from "../components/swipePager.jsx";
 import { emitPlayEvent } from "../lib/playQuest.js";
 import { ownPriorMoveWasSacrifice, isSacrifice } from "../lib/moveQuality.js";
 import { CHESS_RATING_CATS, TC_CAT_KEY, TC_KEY_CAT, chessRatingGame, isChessRatingGame } from "../lib/chessRating.js";
-import { Fragment, useMemo, useRef, useEffect, useState, useCallback, useContext, createContext } from "react";
+import { Fragment, useMemo, useRef, useEffect, useState, useCallback, useContext, createContext, lazy, Suspense } from "react";
 import { loadLastGameQuality, playSfx, saveLastGameQuality, playMoveSfx } from "../lib/prefs.js";
 import { T, MOTION_EASE, BOARD_SKINS, boardSquareBg, BOARD_GLOSS } from "../lib/theme.js";
 import { badgeIcon, PendingDots } from "../components/badges.jsx";
@@ -40,6 +40,8 @@ import { BotTierButton, SideSwatch } from "../components/botTierButton.jsx";
 import { openLeaderboard, leaderboardTarget } from "../lib/leaderboardNav.js";   // (v0.8.1) 랭킹 → 소셜 탭 리더보드   // (v0.8.0) 봇 수준 버튼
 import { DeckmateAnim } from "../components/deckmateAnim.jsx";   // (v0.8.0) 데크메이트 블록 애니메이션
 import { OffscreenPause } from "../components/offscreenPause.jsx";
+// (v0.8.3, 사용자 요청) 플레이 탭 "퍼즐" — 메인 퍼즐 트리 + 사용자 퍼즐(처음 열 때만 불러온다)
+const PuzzleHub = lazy(() => import("./puzzlePath.jsx"));
 // (v0.5.5, 사용자 요청) 무한 체크메이트 게임의 수 등급 이펙트용 — 분석 탭 자유 탐색 채점(아래 AnalysisTab/리뷰의 grade)과 같은
 // 규칙으로 탁월·유일·최선까지 가린다(MultiPV 2로 2순위와의 차이를 봐야 "유일한 수"를 알 수 있다). 빠른 게임이라 movetime을
 // 짧게 잡고, 둔 수가 체크메이트면 둔 뒤 평가는 생략한다(엔진은 메이트 포지션에 수를 내지 못한다).
@@ -1386,33 +1388,10 @@ function MgMasterReplay({ cellPx, onGameChange }) {
   );
 }
 // (v0.7.8, 사용자 요청) "데크메이트" — 체스 기보 표기를 한 글자씩 잘라 카드 덱으로 만들고, 카드를 뽑아 조합한 기보로 수를 두는 체스 + 카드 게임(출시 예정).
-// 일반 대국 버튼과 같은 크림색 카드에, 왼쪽은 반복 애니메이션(덱 카드 → Bxf7+ → 체스판 → 희생, v0.8.0), 오른쪽은 오른쪽 정렬한 이름.
-// 아직 플레이할 수 없어 어두운 반투명 막과 "출시 예정" 표시를 덮고 누를 수 없게 둔다. fill이면 칸 높이를 채운다(데스크톱에서 일일 퀘스트 블록과 아래 끝을 맞춤).
-// 카드는 아이콘 규칙대로 윤곽선 없이 면으로만 — 두께 면(가장 어두움) 위에 앞면을 왼쪽 위 밝은 면 / 오른쪽 아래 어두운 면으로 나누고, 맨 앞 카드에만 금빛 보석 하이라이트.
-// (v0.8.1, 사용자 요청) tall: 휴대폰 넘김 페이지 — 위쪽에 큰 애니메이션(체스판), 아래쪽에 이름·설명·출시 예정 배지. height로 높이를 받아
-//  옆 페이지 일일 퀘스트 블록과 아래 끝을 맞춘다(PlayPage가 잰다). 가로 배치에서 설명과 배지가 겹치던 것도 이 배치로 사라진다.
-function DeckmateButton({ fill = false, tall = false, height = null }) {
-  if (tall) {
-    return (
-      <div role="img" data-deckmate="" aria-label={t("데크메이트, 출시 예정")} style={{ containerType: "inline-size", position: "relative", display: "flex", flexDirection: "column", width: "100%", marginTop: 14, height: height || undefined, minHeight: 300, boxSizing: "border-box", border: "1px solid #DCCBA8", borderRadius: 14, overflow: "hidden", background: T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)" }}>
-        <OffscreenPause as="span" style={{ position: "relative", flex: "1 1 auto", minHeight: 0, display: "flex", background: "radial-gradient(120% 90% at 30% 20%, #F7EEDC 0%, #E7D6B2 70%, #D8C399 100%)" }}>
-          <DeckmateAnim />
-        </OffscreenPause>
-        <span style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "12px 16px 14px", fontFamily: SITE_FONT, color: T.ink, textAlign: "left" }}>
-          <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F" }}>{modeHeading("deckmate", "").kicker}</span>
-          <span style={{ fontSize: 26, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{modeHeading("deckmate", t("데크메이트")).title}</span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.4, wordBreak: "keep-all", paddingRight: 120 }}>{t("기보 카드를 뽑아 조합해 수를 두는 체스 카드 게임")}</span>
-        </span>
-        <span style={{ position: "absolute", inset: 0, zIndex: 3, background: "linear-gradient(180deg, rgba(24,14,7,.28) 0%, rgba(24,14,7,.28) 60%, rgba(24,14,7,.5) 72%)", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", padding: "0 14px 16px 0" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 16px", borderRadius: 999, background: "rgba(20,12,6,.72)", border: "1px solid rgba(236,203,134,.55)", color: T.brassHi, fontSize: 14, fontWeight: 900, letterSpacing: ".04em", boxShadow: "0 6px 18px -6px rgba(0,0,0,.6)" }}>
-            <Lock size={14} color={T.brassHi} />{t("출시 예정")}
-          </span>
-        </span>
-      </div>
-    );
-  }
+// (v0.8.3, 사용자 요청) 크기는 처음 디자인(v0.7.8)대로 — 가로 배치·고정 비율(1 : 0.42). 남는 칸은 아래 "퍼즐" 버튼(PlayPuzzleButton)이 채운다.
+function DeckmateButton() {
   return (
-    <div role="img" data-deckmate="" aria-label={t("데크메이트, 출시 예정")} style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", marginTop: 14, ...(fill ? { flex: 1, minHeight: 150 } : { aspectRatio: "1 / 0.42" }), border: "1px solid #DCCBA8", borderRadius: 14, overflow: "hidden", background: T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)" }}>
+    <div role="img" data-deckmate="" aria-label={t("데크메이트, 출시 예정")} style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", marginTop: 14, aspectRatio: "1 / 0.42", flexShrink: 0, border: "1px solid #DCCBA8", borderRadius: 14, overflow: "hidden", background: T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)" }}>
       {/* (v0.8.0, 사용자 요청) 덱 카드 → Bxf7+ → 암전 → 체스판 깔기 → Bxf7+ 희생이 계속 반복되는 애니메이션(components/deckmateAnim.jsx) */}
       <OffscreenPause as="span" style={{ position: "relative", width: "48%", flexShrink: 0, display: "flex", background: "radial-gradient(120% 90% at 30% 20%, #F7EEDC 0%, #E7D6B2 70%, #D8C399 100%)" }}>
         <DeckmateAnim />
@@ -1422,13 +1401,54 @@ function DeckmateButton({ fill = false, tall = false, height = null }) {
         <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{modeHeading("deckmate", t("데크메이트")).title}</span>
         <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{t("기보 카드를 뽑아 조합해 수를 두는 체스 카드 게임")}</span>
       </span>
-      {/* 출시 예정 — 어두운 반투명 막(왼쪽 애니메이션 쪽은 옅게). (v0.8.0) 배지는 오른쪽 아래 구석 — 가운데면 제목·설명(BUG-203)이나 애니메이션을 덮는다. */}
-      <span style={{ position: "absolute", inset: 0, zIndex: 3, background: "linear-gradient(90deg, rgba(24,14,7,.3) 0%, rgba(24,14,7,.3) 46%, rgba(24,14,7,.58) 52%)", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", padding: "0 4.5cqw 4.5cqw 0" }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 18px", borderRadius: 999, background: "rgba(20,12,6,.72)", border: "1px solid rgba(236,203,134,.55)", color: T.brassHi, fontSize: "clamp(13px, 3.4cqw, 20px)", fontWeight: 900, letterSpacing: ".04em", boxShadow: "0 6px 18px -6px rgba(0,0,0,.7)" }}>
+      {/* 출시 예정 — 어두운 반투명 막(왼쪽 애니메이션 쪽은 옅게). (v0.8.0) 배지가 가운데면 제목·설명을 덮는다(BUG-203).
+          (v0.8.3) 처음 크기(가로 배치)로 돌아오며 오른쪽 아래 구석이면 설명 줄을 덮어, 애니메이션 쪽 아래 가운데로 옮긴다. */}
+      {/*  애니메이션 안쪽 층(zIndex 최대 9)보다 위에 놓는다(OffscreenPause는 새 쌓임 맥락을 만들지 않는다). */}
+      <span style={{ position: "absolute", inset: 0, zIndex: 12, background: "linear-gradient(90deg, rgba(24,14,7,.3) 0%, rgba(24,14,7,.3) 46%, rgba(24,14,7,.58) 52%)", display: "flex", alignItems: "flex-end", justifyContent: "flex-start", padding: "0 0 4cqw 0" }}>
+        <span style={{ width: "48%", display: "flex", justifyContent: "center" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "0.5em 1.1em", borderRadius: 999, background: "rgba(20,12,6,.78)", border: "1px solid rgba(236,203,134,.55)", color: T.brassHi, fontSize: "clamp(12px, 3cqw, 18px)", whiteSpace: "nowrap", fontWeight: 900, letterSpacing: ".04em", boxShadow: "0 6px 18px -6px rgba(0,0,0,.7)" }}>
           <Lock size={15} color={T.brassHi} />{t("출시 예정")}
+        </span>
         </span>
       </span>
     </div>
+  );
+}
+// (v0.8.3, 사용자 요청) "퍼즐" — 데크메이트 아래 남는 칸을 채우는 버튼. 누르면 메인 퍼즐 트리(단계별로 어려워짐)와 사용자 퍼즐을 보여 준다(puzzlePath.jsx).
+//  왼쪽은 실제 마스터 대국의 희생 메이트 포지션(메인 퍼즐 희생 장의 문제), 오른쪽은 일반 대국·데크메이트와 같은 오른쪽 정렬 이름.
+//  fill: 칸 높이를 채운다(데스크톱 격자 — 일일 퀘스트와 아래 끝 맞춤). height: 휴대폰 넘김 페이지에서 PlayPage가 잰 높이.
+const PUZZLE_PREVIEW = parseFenFull("5r2/pp4k1/2p5/4Pq2/3P1np1/8/PPPQ2PP/6K1 b - - 7 32");
+const PUZZLE_BTN_MIN = 130;
+function PlayPuzzleButton({ onClick, fill = false, height = null }) {
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const roRef = useRef(null);
+  const measureRef = useCallback((el) => {
+    if (roRef.current) { roRef.current.disconnect(); roRef.current = null; }
+    if (!el || typeof ResizeObserver === "undefined") return;
+    roRef.current = new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; setBox((p) => (Math.abs(p.w - w) > 1 || Math.abs(p.h - h) > 1 ? { w, h } : p)); });
+    roRef.current.observe(el);
+  }, []);
+  useEffect(() => () => { if (roRef.current) roRef.current.disconnect(); }, []);
+  const [hover, setHover] = useState(false);
+  // 왼쪽 칸을 가득 채우는 납작한 보드 창(일반 대국·데크메이트 카드와 같은 모양) — 칸 크기는 짧은 쪽이 8칸이 되게, 남는 쪽은 잘라 낸다.
+  //  흑 차례 포지션이라 뒤집어 보여 주고, 메이트가 일어나는 백 킹 쪽(왼쪽 위)부터 보이게 한다.
+  const cell = box.w && box.h ? Math.max(box.w, box.h) / 8 : 0;
+  const cols = cell ? Math.min(8, Math.max(1, Math.round(box.w / cell))) : 8, rows = cell ? Math.min(8, Math.max(1, Math.round(box.h / cell))) : 8;
+  const pieceAt = (gr, gc) => { const pc = PUZZLE_PREVIEW.board[7 - gr][7 - gc]; return pc ? [pc.c, pc.t] : null; };
+  const sizing = height ? { height } : fill ? { flex: 1, minHeight: PUZZLE_BTN_MIN } : { aspectRatio: "1 / 0.42" };
+  return (
+    <button type="button" onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} className="press" aria-label={t("퍼즐")}
+      style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", marginTop: 14, padding: 0, ...sizing, boxSizing: "border-box", border: "1px solid " + (hover ? T.brass : "#DCCBA8"), borderRadius: 14, overflow: "hidden", background: hover ? "#F7EEDC" : T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)", cursor: "pointer", textAlign: "right" }}>
+      <span ref={measureRef} style={{ position: "relative", width: "48%", flexShrink: 0 }}>
+        {cell > 0 && <MgBoardPiece rows={rows} cols={cols} cellPx={cell} pieceAt={pieceAt} />}
+      </span>
+      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "1.6cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink }}>
+        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F" }}>PUZZLES</span>
+        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{t("퍼즐")}</span>
+        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{t("단계별 메인 퍼즐과 사용자 퍼즐")}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: "1cqw", padding: "0.5em 1em", borderRadius: 999, background: T.ebony2, color: T.brassHi, fontSize: "clamp(11px, 2.6cqw, 15px)", fontWeight: 900, whiteSpace: "nowrap" }}><Puzzle size={13} />{t("퍼즐 풀기")}</span>
+      </span>
+    </button>
   );
 }
 function PlayNormalButton({ onClick, ratings }) {
@@ -4960,7 +4980,7 @@ function AttackModeGame({ myUid, onExit, onOpenProfile, initialGame, myRating, c
       renderSolo={(p) => <AttackBotBoard key={p.runKey} bot={null} myRating={myRating || 800} onExit={p.onExit} onStatusChange={p.onStatusChange} onRematch={p.onRematch} />} />
   );
 }
-export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenReview, profile, username, myUid, onOpenProfile, onPvpActiveChange, specialResume, onConsumeSpecialResume, onResumeSpecial, myPuzzleRating, canEditContent, questActive, dailyQuest, setDailyQuest, recentOpenings, onOpenOpening, hasChesscom, questHighlight }) {
+export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenReview, profile, username, myUid, onOpenProfile, onPvpActiveChange, specialResume, onConsumeSpecialResume, onResumeSpecial, myPuzzleRating, canEditContent, questActive, dailyQuest, setDailyQuest, recentOpenings, onOpenOpening, hasChesscom, questHighlight, puzzles, puzzleSolved, onOpenPuzzle }) {
   const fenRoot = (seed && seed.fenRoot) || null;
   const seedSans = (seed && seed.sans) || [];
   // (v0.5.0 기능, 사용자 요청) 플레이 페이지 최상단 "일반/스페셜" 토글 — "일반"은 지금까지의 봇/실시간
@@ -5673,9 +5693,10 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   // (v0.8.1, 사용자 요청) 휴대폰 넘김 페이지 — 블록 아래 끝 맞추기: [일반 대국 + 데크메이트] ↔ 일일 퀘스트, [미니게임 4종] ↔ 플레이 퀘스트.
   //  데크메이트를 세로로 키워(위 체스판·아래 글자) 일일 퀘스트의 제 높이(D)에 맞추고, 데크메이트 최소 높이가 더 크면 일일 퀘스트를 늘린다(fill — 줄 사이 고르게).
   //  플레이 퀘스트는 미니게임 블록 높이에 맞춘다(넘치면 블록 안에서 스크롤). 재기는 ResizeObserver 알림 안에서만(check-render-perf).
-  const DECK_TALL_MIN = 300;
-  const [pagedH, setPagedH] = useState({ deck: 0, dq: 0, pq: 0 });
-  const stdWrapRef = useRef(null), specialWrapRef = useRef(null), dqWrapRef = useRef(null);
+  // (v0.8.3, 사용자 요청) 데크메이트는 처음 크기(고정 비율) 그대로 두고, 남는 높이는 그 아래 "퍼즐" 버튼이 채운다(최소 PUZZLE_BTN_MIN).
+  const [pagedH, setPagedH] = useState({ puzzle: 0, dq: 0, pq: 0 });
+  const stdWrapRef = useRef(null), specialWrapRef = useRef(null), dqWrapRef = useRef(null), deckWrapRef = useRef(null);
+  const [puzzleOpen, setPuzzleOpen] = useState(false);
   useEffect(() => {
     if (!pagedPlay || typeof ResizeObserver === "undefined") return undefined;
     // 일일 퀘스트 카드의 제 높이 — fill로 늘어나 있어도 줄(자식) 높이를 더해 계산한다(늘어난 칸 = flex-grow인 목록은 안쪽 줄의 합)
@@ -5692,15 +5713,15 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
       return Math.ceil(h);
     };
     const ro = new ResizeObserver(() => {
-      const std = stdWrapRef.current, sp = specialWrapRef.current, dw = dqWrapRef.current;
-      if (!std || !sp || !dw) return;
-      const hs = Math.round(std.getBoundingClientRect().height), h2 = Math.round(sp.getBoundingClientRect().height);
+      const std = stdWrapRef.current, sp = specialWrapRef.current, dw = dqWrapRef.current, dk = deckWrapRef.current;
+      if (!std || !sp || !dw || !dk) return;
+      const hs = Math.round(std.getBoundingClientRect().height), h2 = Math.round(sp.getBoundingClientRect().height), hd = Math.round(dk.getBoundingClientRect().height);
       const D = naturalOf(dw.firstElementChild);
-      const deck = Math.max(DECK_TALL_MIN, D - hs - 14);
-      const next = { deck, dq: hs + 14 + deck, pq: h2 };
-      setPagedH((p) => (Math.abs(p.deck - next.deck) > 1 || Math.abs(p.dq - next.dq) > 1 || Math.abs(p.pq - next.pq) > 1 ? next : p));
+      const puzzle = Math.max(PUZZLE_BTN_MIN, D - hs - hd - 28);
+      const next = { puzzle, dq: hs + hd + 28 + puzzle, pq: h2 };
+      setPagedH((p) => (Math.abs(p.puzzle - next.puzzle) > 1 || Math.abs(p.dq - next.dq) > 1 || Math.abs(p.pq - next.pq) > 1 ? next : p));
     });
-    const els = [stdWrapRef.current, specialWrapRef.current, dqWrapRef.current, dqWrapRef.current && dqWrapRef.current.firstElementChild].filter(Boolean);
+    const els = [stdWrapRef.current, specialWrapRef.current, dqWrapRef.current, deckWrapRef.current, dqWrapRef.current && dqWrapRef.current.firstElementChild].filter(Boolean);
     els.forEach((el) => ro.observe(el));
     // 일일 퀘스트 줄(내용이 바뀌면 줄 높이가 바뀐다)도 지켜본다
     const card = dqWrapRef.current && dqWrapRef.current.firstElementChild;
@@ -5716,8 +5737,16 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
           <>
             {/* (v0.5.5, 사용자 요청) 일반 대국도 미니게임처럼 체스보드 버튼을 먼저 누르고, 별도 창에서 타임 컨트롤·상대를 고른다. */}
             <div ref={stdWrapRef}><PlayNormalButton onClick={() => setSetupOpen(true)} ratings={chessAll} /></div>
-            {/* (v0.7.8, 사용자 요청) 일반 대국과 미니게임 사이 — 데크메이트(출시 예정). (v0.8.1) 휴대폰 넘김 페이지에서는 세로로 키운 배치(tall) */}
-            <DeckmateButton fill={gridMode} tall={pagedPlay} height={pagedPlay && pagedH.deck ? pagedH.deck : null} />
+            {/* (v0.7.8, 사용자 요청) 일반 대국과 미니게임 사이 — 데크메이트(출시 예정). (v0.8.3) 처음 크기 그대로 + 남는 칸은 퍼즐 버튼 */}
+            <div ref={deckWrapRef}><DeckmateButton /></div>
+            <PlayPuzzleButton onClick={() => setPuzzleOpen(true)} fill={gridMode} height={pagedPlay && pagedH.puzzle ? pagedH.puzzle : null} />
+            {puzzleOpen && (
+              <MinigameScreen title={t("퍼즐")} onBack={() => setPuzzleOpen(false)}>
+                <Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: T.ivory, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>}>
+                  <PuzzleHub puzzles={puzzles} solved={puzzleSolved} onOpenPuzzle={(id) => { setPuzzleOpen(false); if (onOpenPuzzle) onOpenPuzzle(id); }} />
+                </Suspense>
+              </MinigameScreen>
+            )}
             {setupOpen && (
               <MinigameScreen title={t("일반 대국")} onBack={closeSetup} headerRight={<MinigameHelpButton title={t("일반 대국")}>
                 <div>{t("실시간 상대나 봇과 한 판을 둡니다. 타임 컨트롤을 고른 뒤 대국 상대 찾기, 봇과 플레이하기, 친구와 플레이하기 중 하나를 누릅니다")}</div>

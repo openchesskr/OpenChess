@@ -230,6 +230,7 @@ export function puzzleMoveOk(fen, played, sol, i, oks) {
   if (strip(played) === strip(sol[i])) return true;
   const alt = oks && oks[Math.floor(i / 2)];
   if (Array.isArray(alt) && alt.some((x) => strip(x) === strip(played))) return true;
-  if (i === sol.length - 1) { try { const c = new Chess(fen); return !!c.move(played) && c.isCheckmate(); } catch { return false; } }
+  // (v0.8.3) 체크메이트는 몇 번째 수든 언제나 정답 — 예전엔 마지막 수에서만 다른 메이트를 받아, 2수 메이트 퍼즐에서 곧바로 메이트를 둬도 오답이었다.
+  if (i % 2 === 0) { try { const c = new Chess(fen); return !!c.move(played) && c.isCheckmate(); } catch { return false; } }
   return false;
 }
