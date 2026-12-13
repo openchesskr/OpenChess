@@ -13,6 +13,9 @@
 //  ⑧ 새 포지션 목록은 startTransition으로 늦게 넣고(movesKey), 그 사이(stale)엔 이전 목록에서 나온 값을 쓰지 않는다.
 //  ⑨ 배경(GeoBackdrop)은 배경 div 안에 — 따로 fixed로 두면 그 위 요소들이 전부 별도 합성 레이어로 올라가 휴대폰 GPU 메모리가 넘쳐 깜빡였다.
 //  ⑩ 화면 밖 페이지(oc-paused)의 장식 애니메이션은 끈다. SequenceBar의 스크롤 위치 읽기는 requestAnimationFrame 안에서.
+// (v0.8.4, 사용자 제보: 휴대폰 분석 탭에서 수를 둘수록 렉) 휴대폰(좁은 화면, 수 블록 창 꺼짐)에서는
+//  ⑪ 수 블록을 framer-motion FadeIn(등장 트윈 + layout 측정) 대신 CSS 등장(.oc-tile-in)으로 그린다 — 블록 수십 개가 각자 레이아웃을 잰다.
+//  ⑫ 터치 기기(pointer: coarse)는 엔진 라인 갱신 간격을 넓힌다(엔진과 그리기가 같은 CPU를 나눠 쓴다).
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -64,6 +67,17 @@ ok(sbI > 0 && /useEffect\(\(\) => \{\s*const raf = requestAnimationFrame\(/.test
 ok(/layoutId="oc-tab-ind" layoutDependency=\{tab\}/.test(app), "하단 탭 표시(oc-tab-ind)에 layoutDependency 없음 — 수 하나 넘길 때마다 framer-motion이 레이아웃을 다시 잼");
 ok(/const LOCAL_SAVE_MS = \d+;/.test(app) && /setTimeout\(flushLocalSave, LOCAL_SAVE_MS\)/.test(app), "기기 저장이 수 하나마다 바로 JSON 직렬화(모아서 저장 안 함)");
 
+// ⑪⑫
+{
+  const ti = an.indexOf("const MoveTileItem = React.memo("); const tBody = an.slice(ti, an.indexOf("\n}, (a, b) =>", ti));
+  ok(/if \(narrow\) return <div className="oc-tile-in"/.test(tBody), "좁은 화면 수 블록이 CSS 등장(.oc-tile-in) 대신 FadeIn(framer layout)으로 그려짐");
+  ok(/<MoveTileItem [^\n]*narrow=\{!tileWindowOn\}/.test(an) && /TILE_PROPS = \[[^\]]*"narrow"/.test(an), "MoveTileItem에 narrow(=!tileWindowOn)가 전달·비교되지 않음");
+  const css = read("src/index.css");
+  ok(/@keyframes ocTileIn\b/.test(css) && /\.oc-tile-in \{ animation: ocTileIn/.test(css), "index.css에 .oc-tile-in 등장 애니메이션 없음");
+  const pm = read("src/lib/perfMode.js");
+  ok(/matchMedia\("\(pointer: coarse\)"\)/.test(pm) && /export const engineLineGapMs = \(\) => \(coarse \?/.test(pm), "perfMode.engineLineGapMs가 터치 기기에서 간격을 넓히지 않음");
+}
+
 const pc = read("src/components/pieces.jsx");
 ok(/export const PieceGlyph = React\.memo\(/.test(pc), "PieceGlyph가 React.memo가 아님(보드가 다시 그려질 때 기물 32개를 매번 다시 그림)");
 
@@ -88,4 +102,4 @@ for (const [f, name] of [["src/app/analysis.jsx", "function ClampText("], ["src/
 }
 
 if (fails.length) { console.error("✘ check-render-perf:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-render-perf: 후보 수 평가 모아서 반영·공용 박자, PieceGlyph memo, 렌더마다 강제 레이아웃 없음, 카운트업·수 블록 memo·목록 전환 가드·배경 레이어");
+console.log("✔ check-render-perf: 후보 수 평가 모아서 반영·공용 박자, PieceGlyph memo, 렌더마다 강제 레이아웃 없음, 카운트업·수 블록 memo·좁은 화면 CSS 등장·터치 기기 엔진 간격·목록 전환 가드·배경 레이어");
