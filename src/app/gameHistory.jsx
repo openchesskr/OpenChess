@@ -7,10 +7,12 @@ import { drawKindLabel, boardFromSans } from "../lib/chessRules.js";
 import { chessTcCategory } from "../lib/chessRating.js";
 import { SB_ON, sbRpc } from "../lib/supabaseClient.js";
 import { BestMoveJumpButton, ListPager } from "../components/uiPrimitives.jsx";
-import { TIME_CLASS_LABEL, timeControlFromKey, fmtFull, openingNameOf, Board, cachedReviewSummary, useReviewSummaryVersion, reviewStorageKey, useNarrow } from "./common.jsx";
+import { TIME_CLASS_LABEL, timeControlFromKey, fmtFull, openingNameOf, Board, cachedReviewSummary, useReviewSummaryVersion, reviewStorageKey, useNarrow, CircleBadge } from "./common.jsx";
 import { recordAround } from "../lib/ccGameToast.js";
 import { CC_TOAST_LABEL_FONT, ccWrColor } from "../lib/ccToastStyle.js";
-import { badgeIcon, QLABEL } from "../components/badges.jsx";
+import { badgeIcon } from "../components/badges.jsx";
+// (v0.8.4, 사용자 요청) 레이팅 변동은 0이어도 부호를 붙인다(+0). 음수는 − 대신 원래 "-" 그대로.
+export const fmtRatingDelta = (d) => (d >= 0 ? "+" + d : String(d));
 import { t, tx } from "../lib/i18n.js";
 
 // (v0.6.2) chess.com 대국 통계(AccountChessStats)의 필터·전적·"최근 대국" UI를 공용으로 뺀 것 — chess.com 통계와 OpenChess 일반 대국 기록이 같은 컴포넌트를 쓴다.
@@ -348,7 +350,7 @@ export function RecentGamesList({ games, ratingChanges, username, resetKey, onOp
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: 12.5, color: T.ink }}><b style={{ color: won ? T.best : lost ? T.blunder : T.inkSoft }}>{won ? t("승리") : lost ? t("패배") : t("무승부")}</b>
                 {!won && !lost && <span style={{ marginLeft: 4, fontSize: 10, fontWeight: 700, color: T.inkSoft }}>({drawKindLabel(g.moves)})</span>}
-                {rc != null && <span style={{ fontWeight: 800, fontFamily: SITE_FONT, color: rc > 0 ? T.best : rc < 0 ? T.blunder : T.inkSoft }}>({rc > 0 ? "+" + rc : rc})</span>}
+                {rc != null && <span style={{ fontWeight: 800, fontFamily: SITE_FONT, color: rc > 0 ? T.best : rc < 0 ? T.blunder : T.inkSoft }}>({fmtRatingDelta(rc)})</span>}
                 {g.timeClass && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: T.inkSoft }}>{TIME_CLASS_LABEL[g.timeClass] || g.timeClass}{g.endTime ? " (" + fmtD(g.endTime) + ")" : ""}</span>}
               </div>
               {oppSide && oppSide.username && <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 2 }}>vs <b style={{ color: T.ink }}>{oppSide.username}</b>{oppSide.rating != null && <span style={{ fontFamily: SITE_FONT }}>({oppSide.rating})</span>}</div>}
@@ -408,7 +410,7 @@ function GameBox({ g, rc, username, allGames, noBoard, onOpenGame, onOpenGameAna
       <div className="flex items-center justify-between" style={{ padding: "11px 14px 0 18px", gap: 8 }}>
         <div className="flex items-center" style={{ gap: 7, minWidth: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 900, color: "#fff", background: accent, borderRadius: 8, padding: "3px 10px" }}>{won ? t("승리") : lost ? t("패배") : t("무승부")}</span>
-          {rc != null && <span style={{ fontSize: 13, fontWeight: 900, fontFamily: SITE_FONT, color: rc > 0 ? T.best : rc < 0 ? T.blunder : T.inkSoft }}>{rc > 0 ? "+" + rc : rc}</span>}
+          {rc != null && <span style={{ fontSize: 13, fontWeight: 900, fontFamily: SITE_FONT, color: rc > 0 ? T.best : rc < 0 ? T.blunder : T.inkSoft }}>{fmtRatingDelta(rc)}</span>}
         </div>
         <span style={{ fontSize: 11, fontWeight: 700, color: T.inkSoft, whiteSpace: "nowrap" }}>{date}</span>
       </div>
@@ -452,8 +454,9 @@ function GameBox({ g, rc, username, allGames, noBoard, onOpenGame, onOpenGameAna
         <div className="flex items-center" style={{ gap: 12, minWidth: 0, flex: 1 }}>
           {cnt ? (
             <>
-              <span title={QLABEL.brilliant} className="flex items-center" style={{ gap: 4, fontSize: 13, fontWeight: 900, color: T.ink }}>{badgeIcon("brilliant", 17)}{cnt.brilliant || 0}</span>
-              <span title={QLABEL.only} className="flex items-center" style={{ gap: 4, fontSize: 13, fontWeight: 900, color: T.ink }}>{badgeIcon("only", 17)}{cnt.only || 0}</span>
+              {/* (v0.8.4, 사용자 요청) 누르면 그 수 아이콘 설명 말풍선(분석 탭 수 블록 배지와 같은 CircleBadge) */}
+              <CircleBadge kind="brilliant"><span className="flex items-center" style={{ gap: 4, fontSize: 13, fontWeight: 900, color: T.ink }}>{badgeIcon("brilliant", 17)}{cnt.brilliant || 0}</span></CircleBadge>
+              <CircleBadge kind="only"><span className="flex items-center" style={{ gap: 4, fontSize: 13, fontWeight: 900, color: T.ink }}>{badgeIcon("only", 17)}{cnt.only || 0}</span></CircleBadge>
             </>
           ) : <span style={{ fontSize: 11.5, fontWeight: 700, color: T.inkSoft }}>{t("아직 리뷰하지 않은 대국")}</span>}
         </div>

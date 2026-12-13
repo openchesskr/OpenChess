@@ -2,7 +2,7 @@
 //  · (v0.8.3) 분석 탭(1페이지)·대국 목록(3페이지)과 같은 재료 — 흑단 패널, 크림색 카드, 사이트 글꼴(예전 /about식 터미널 연출은 걷어냄).
 //  · 분석 중에는 실제로 엔진이 채점하고 있는 판의 포지션을 수 단위로 보여 준다(autoReview.js의 진행 스트림). 아직 5판이 안 됐으면 데모 수순을 반복 재생한다.
 //  · 기기의 "애니메이션 줄이기" 설정은 보지 않는다(check-reduced-motion). 가벼운 모드(isLite)면 무한 반복을 끄고 한 번만 재생한다(index.css가 CSS 무한 애니메이션을 끈다).
-//  · 아이콘·장식은 파셋 부품(FacetDiamond)만 쓴다 — 선으로 그린 장식 없음(scripts/check-facet-icons.mjs ZONES 등록).
+//  · 아이콘·장식은 파셋 기물 그림(FacetPieceShape)만 쓴다(v0.8.4 사용자 요청: 마름모 아이콘 쓰지 않음) — 선으로 그린 장식 없음(scripts/check-facet-icons.mjs ZONES 등록).
 import { useOnScreen } from "../components/offscreenPause.jsx";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -11,7 +11,8 @@ import { t } from "../lib/i18n.js";
 import { isLite } from "../lib/perfMode.js";
 import { K, KIT_CSS } from "../components/AboutKit.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { FacetDiamond, GOLD, facetRamp } from "../components/facetIcons.jsx";
+import { GOLD, facetRamp } from "../components/facetIcons.jsx";
+import { FacetPieceShape } from "../components/pieceIcons.jsx";
 import { OC_EASE, CountUp } from "../components/motionKit.jsx";
 import { badgeIcon, QLABEL } from "../components/badges.jsx";
 import { boardFromSans } from "../lib/chessRules.js";
@@ -68,14 +69,14 @@ const DEMO = "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5
 const KIND_TINT = { brilliant: T.brilliant, only: T.only, best: T.best, excellent: T.excellent, good: T.good, book: T.book, inaccuracy: T.inaccuracy, miss: T.mistake, mistake: T.mistake, blunder: T.blunder };
 const oppOf = (g) => { const w = g.white && g.white.username, b = g.black && g.black.username; return (g.color === "w" ? b : w) || "?"; };
 
-/* 상태 노드 — 완료(금빛)·분석 중(맥동)·대기(어두운 면) 마름모 */
+/* 상태 노드 — 완료(금빛)·분석 중(맥동)·대기(어두운 면) 나이트 (v0.8.4 마름모 → 기물) */
 function StateNode({ state, size = 22 }) {
   const R = state === "done" ? GOLD : state === "active" ? facetRamp("#16B5A6") : state === "fail" ? facetRamp("#C8453B") : facetRamp("#6B5A45");
   return (
     <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-flex" }}>
       {state === "active" && <span aria-hidden className="gx-ring" />}
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ position: "relative" }}>
-        <g className={state === "active" ? "gx-pulse" : undefined}><FacetDiamond cx={12} cy={12} r={state === "wait" ? 7.5 : 10} R={R} gem={state !== "wait"} /></g>
+        <g className={state === "active" ? "gx-pulse" : undefined} opacity={state === "wait" ? 0.7 : 1}><FacetPieceShape type="N" R={R} /></g>
       </svg>
     </span>
   );
@@ -206,7 +207,7 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px 4px 7px", borderRadius: 8, background: T.ebony, border: "1px solid rgba(236,203,134,.18)", color: T.brassHi, fontSize: 11.5, fontWeight: 800 }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><g className={running ? "gx-pulse" : undefined}><FacetDiamond cx={12} cy={12} r={10} R={running ? facetRamp("#16B5A6") : GOLD} /></g></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><g className={running ? "gx-pulse" : undefined}><FacetPieceShape type="N" R={running ? facetRamp("#16B5A6") : GOLD} /></g></svg>
               {t("자동 리뷰")}
             </span>
             <div style={{ marginTop: 9, fontSize: 15.5, fontWeight: 800, color: T.ivoryHi, lineHeight: 1.4, wordBreak: "keep-all" }}>{msg}</div>
@@ -300,14 +301,13 @@ export function CountUpFrom0({ value, format, duration = 900 }) {
 }
 /* 결과 머리 띠 — "// GROWTH REPORT" 라벨과 분석한 판 수, 이퀄라이저(반복) */
 // (v0.8.1, 사용자 요청) more: 첫 5판 뒤로 더 지난 대국을 이어서 분석하는 중 — 판 수 옆에 "+ 분석 중"을 깜빡이며 보여 준다(한 판이 끝나면 n과 통계가 늘어난다).
-export function ReportStrip({ n, more = false }) {
+export function ReportStrip({ n }) {
   // (v0.8.3, 사용자 요청: 1·3페이지와 일체감) 터미널풍 띠(// GROWTH REPORT, 모노스페이스, 바둑판 무늬)를 사이트 글꼴의 머리말로.
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} style={{ margin: "14px 16px 12px", display: "flex", alignItems: "center", gap: 8, fontFamily: SITE_FONT }}>
-      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden style={{ flexShrink: 0 }}><FacetDiamond cx={12} cy={12} r={10} R={GOLD} /></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden style={{ flexShrink: 0 }}><FacetPieceShape type="N" R={GOLD} /></svg>
       <span style={{ fontSize: 15, fontWeight: 900, color: T.ink, whiteSpace: "nowrap" }}>{t("성장 분석")}</span>
       <span style={{ flex: 1 }} />
-      {more && <span className="gx-pulse" title={t("지난 대국을 이어서 분석하는 중")} style={{ fontSize: 11, fontWeight: 800, color: T.brilliant, whiteSpace: "nowrap" }}>{t("분석 중")}</span>}
       <span style={{ padding: "3px 9px", borderRadius: 999, background: T.ebony2, color: T.brassHi, fontSize: 11.5, fontWeight: 800, whiteSpace: "nowrap" }}>{t("{0}판 분석", n)}</span>
     </motion.div>
   );

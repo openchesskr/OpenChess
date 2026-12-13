@@ -2822,7 +2822,8 @@ export function SequenceBar({ sans, future = [], onJump, drawn, startColor, font
 }
 function editorEmptyBoard() { return Array.from({ length: 8 }, () => Array(8).fill(null)); }
 const CIRCLE_BADGE_DESC_W = 220;
-export function CircleBadge({ kind, big, descOnClick }) {
+// (v0.8.4, 사용자 요청) children을 주면 원형 배지 대신 그 내용(아이콘 + 숫자 등)을 눌러 같은 설명 말풍선을 연다(분석 탭 3페이지 탁월·유일 수 개수).
+export function CircleBadge({ kind, big, descOnClick, children }) {
   const [descOpen, setDescOpen] = useState(false);
   // (사용자 요청, 버그 수정) 예전엔 position:absolute + safeAreaDx 가로 보정만 썼는데, 이 아이콘이
   // overflow:hidden인 조상(가로 스크롤 카드 등) 안에 있으면 보정 계산이 맞아도 말풍선 자체가 그
@@ -2863,8 +2864,9 @@ export function CircleBadge({ kind, big, descOnClick }) {
   }, [descOpen]);
   return (
     <span style={{ position: "relative", flexShrink: 0, lineHeight: 0 }}>
-      <span ref={anchorRef} onClick={descOnClick ? toggleDesc : undefined} style={{ width: sz, height: sz, borderRadius: "50%", background: QCOLOR[kind], color: "#fff", border: "2px solid rgba(255,255,255,.55)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 4px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4)", cursor: descOnClick ? "pointer" : "default" }}>{badgeIcon(kind, sz - 4)}</span>
-      {descOpen && descOnClick && descPos && (
+      {children ? <span ref={anchorRef} role="button" tabIndex={0} onClick={toggleDesc} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") toggleDesc(e); }} style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer", lineHeight: "normal" }}>{children}</span>
+        : <span ref={anchorRef} onClick={descOnClick ? toggleDesc : undefined} style={{ width: sz, height: sz, borderRadius: "50%", background: QCOLOR[kind], color: "#fff", border: "2px solid rgba(255,255,255,.55)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 4px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4)", cursor: descOnClick ? "pointer" : "default" }}>{badgeIcon(kind, sz - 4)}</span>}
+      {descOpen && (descOnClick || children) && descPos && (
         <>
           <span onClick={(e) => { e.stopPropagation(); setDescOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
           <span style={{ position: "fixed", left: descPos.left, top: descPos.top, bottom: descPos.bottom, width: CIRCLE_BADGE_DESC_W, padding: "10px 12px", borderRadius: 10, background: T.ivoryHi, border: "1px solid " + QCOLOR[kind], boxShadow: "0 8px 20px -6px rgba(0,0,0,.55)", zIndex: 41, display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>

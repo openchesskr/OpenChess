@@ -1147,7 +1147,7 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
           <div style={{ fontSize: 14, lineHeight: 1.2 }}>
             <b style={{ color: resColor }}>{won ? t("승리") : lost ? t("패배") : t("무승부")}</b>
             {!won && !lost && <span style={{ marginLeft: 4, fontSize: 10, fontWeight: 700, color: T.inkSoft }}>({drawKindLabel(game.moves)})</span>}
-            {ratingDelta != null && <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 800, fontFamily: SITE_FONT, color: ratingDelta > 0 ? T.best : ratingDelta < 0 ? T.blunder : T.inkSoft }}>({ratingDelta > 0 ? "+" + ratingDelta : ratingDelta})</span>}
+            {ratingDelta != null && <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 800, fontFamily: SITE_FONT, color: ratingDelta > 0 ? T.best : ratingDelta < 0 ? T.blunder : T.inkSoft }}>({ratingDelta >= 0 ? "+" + ratingDelta : ratingDelta})</span>}
           </div>
           {opp && opp.username && <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>vs <b style={{ color: T.ink }}>{opp.username}</b>{opp.rating != null && <span style={{ fontFamily: SITE_FONT }}>({opp.rating})</span>}</div>}
         </div>

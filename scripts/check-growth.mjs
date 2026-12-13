@@ -278,11 +278,27 @@ ok(/levelLabel\(byKey\[k\]\.level\)/.test(growth) && /LEVEL_COLOR\[lv\]/.test(gr
   ok(!/lib\/weakness\.js|growthStore|openingMistakes|recordReviewMistakes|WeaknessMap|ReviewCards|OpeningMistakes|occ-growth/.test(all.replace(/occ_growth_v1/g, "")), "삭제한 성장 분석 코드(약점 지도·복습 카드·오프닝 실수·실수 기록) 참조가 다시 생김"); }
 // (v0.7.6, 사용자 요청) 퍼포먼스 레이팅은 성장 분석 맨 위 섹션(성장 요약)에서 최근 5판 기준으로만 보여 준다 — /user 프로필로 되돌아가거나 기준이 어긋나지 않게.
 { ok(/export const RECENT_PERF_N = GROWTH_RECENT_GAMES;/.test(rd("src/lib/recentPerformance.js")), "퍼포먼스 레이팅 합산 판 수가 성장 분석 판 수(GROWTH_RECENT_GAMES, 5판)와 다름");
-  ok(/<PerfHero\b/.test(growth) && /recentPerformance\(items, GROWTH_RECENT_GAMES\)/.test(growth) && /<Overview g=\{g\}[^>]*perf=\{perf\}/.test(growth), "성장 요약 섹션에 퍼포먼스 레이팅(PerfHero, 최근 5판)이 없음");
+  ok(/<PerfHero\b/.test(growth) && /<Overview g=\{g\}[^>]*perf=\{perf\}/.test(growth), "성장 요약 섹션에 퍼포먼스 레이팅(PerfHero)이 없음");
+  // (v0.8.4, 사용자 요청) 리뷰 깊이와 무관하게 자동 리뷰가 끝난 판 전부로 계산(분석한 판이 늘면 갱신), 설명 문구 없음
+  ok(/recentPerformance\(items, Math\.max\(items\.length, RECENT_PERF_MIN_GAMES\)\)/.test(growth) && !/REVIEW_DEPTH/.test(growth) && /\[\.\.\.\(pool \|\| \[\]\), \.\.\.recent\]/.test(growth), "퍼포먼스 레이팅이 자동 리뷰가 끝난 판 전부(지난 판 포함, 깊이 무관)로 계산되지 않음");
+  { const ph = (growth.match(/function PerfHero\([\s\S]*?\n}\n/) || [""])[0];
+    ok(ph && !/t\("(\{0\}판 이상 분석 시 표시|상대 레이팅과 무관하게|보정 전 임시 수치)/.test(ph), "퍼포먼스 레이팅 설명 문구가 다시 생김"); }
   ok(!/RecentPerformanceRow|recentPerf\.jsx|recentPerformance\(/.test(rd("src/app/profile.jsx") + rd("src/app/gameHistory.jsx")), "/user 프로필에 퍼포먼스 레이팅이 다시 들어감"); }
 // (v0.7.7 BUG-161) 성장 곡선의 축 숫자는 SVG 밖 HTML(고정 px) — SVG <text>는 viewBox 확대 비율을 따라 넓은 화면에서 커진다
 { const m = growth.match(/function GrowthCurve\([\s\S]*?\n}\n/); const body = m ? m[0] : "";
-  ok(body && !/<text\b/.test(body), "GrowthCurve SVG 안에 <text>가 있음(BUG-161) — 축 숫자는 SVG 밖 HTML로 그릴 것"); }
+  ok(body && !/<text\b/.test(body), "GrowthCurve SVG 안에 <text>가 있음(BUG-161) — 축 숫자는 SVG 밖 HTML로 그릴 것");
+  // (v0.8.4, 사용자 요청) 평균 점선·안내 문구 없음, 최근 구간 위 "최근 n판", 역삼각형 마커
+  ok(body && !/점을 눌러/.test(body) && /t\("최근 \{0\}판"/.test(body) && /borderTop: "8px solid/.test(body), "성장 곡선: 안내 문구 제거·\"최근 n판\" 라벨·역삼각형 마커 중 빠진 것이 있음"); }
+// (v0.8.4 BUG-243) 성장 곡선·최근 변화는 오래된 판 → 최근 판 순서여야 함(대국 목록은 최신순으로 들어온다)
+ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|\| 0\)\)\.map\(\(r\) => analyzeGame/.test(growth), "useGrowthData가 기록을 오래된 순으로 정렬하지 않음(BUG-243: 그래프가 뒤집히고 최근 변화가 가장 오래된 판으로 계산됨)");
+// (v0.8.4, 사용자 요청) 성장 분석에 마름모 아이콘 금지(체스 기물 아이콘으로), 주요 실수는 확대 보드
+{ const all = growth + rd("src/app/growthMotion.jsx") + rd("src/app/growthHome.jsx");
+  ok(!/FacetDiamond/.test(all), "성장 분석(2페이지)에 마름모 아이콘(FacetDiamond)이 다시 쓰임");
+  ok(/t\("주요 실수"\)/.test(growth) && /<ZoomBoard /.test(growth) && !/분석 중/.test(rd("src/app/growthMotion.jsx").match(/function ReportStrip\([\s\S]*?\n}\n/)?.[0] || ""), "지금 고칠 한 가지: 주요 실수 라벨·확대 보드, 또는 리포트 줄의 \"분석 중\" 제거가 빠짐"); }
+// (v0.8.4, 사용자 요청) 대국 기록: 탁월·유일 수 개수를 누르면 수 아이콘 설명 말풍선, 레이팅 변동 0도 +0
+{ const gh = rd("src/app/gameHistory.jsx");
+  ok(/<CircleBadge kind="brilliant"[^>]*>/.test(gh) && /<CircleBadge kind="only"[^>]*>/.test(gh), "대국 기록의 탁월·유일 수 개수가 설명 말풍선(CircleBadge)을 열지 않음");
+  ok(/export const fmtRatingDelta = \(d\) => \(d >= 0 \? "\+" \+ d : String\(d\)\);/.test(gh), "레이팅 변동 0이 +0으로 표시되지 않음"); }
 // (v0.7.8, 사용자 요청) 스크롤하지 않아도 백그라운드 자동 수집·분석, 다 끝난 상태로 처음 보이면 약 5초 보여 주기 연출 뒤 결과
 { const gh = rd("src/app/growthHome.jsx"), gm = rd("src/app/growthMotion.jsx");
   ok(/const auto = useGrowthAutoReview\(\{[^}]*active: bgOn \|\| visible \}\)/.test(gh) && /setTimeout\(\(\) => setBgOn\(true\), GROWTH_BG_DELAY_MS\)/.test(gh), "분석 탭이 화면에 보이지 않아도 백그라운드 자동 리뷰를 시작해야 함(bgOn)");

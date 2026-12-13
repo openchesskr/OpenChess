@@ -18,7 +18,8 @@ import { pickRecentGames, GROWTH_RECENT_GAMES, GROWTH_MAX_GAMES } from "../lib/r
 import { t } from "../lib/i18n.js";
 import { SwipePager } from "../components/swipePager.jsx";
 import { OffscreenPause } from "../components/offscreenPause.jsx";
-import { FacetDiamond } from "../components/facetIcons.jsx";
+import { GOLD } from "../components/facetIcons.jsx";
+import { FacetPieceShape } from "../components/pieceIcons.jsx";
 import { BrassScrollArea } from "../components/brassScroll.jsx";
 
 export function useRecentSources({ user, uid, chesscom, ccName }) {
@@ -103,9 +104,10 @@ function GoldDivider() {
     <div role="separator" aria-hidden="true" style={{ display: "flex", alignItems: "center", gap: 10, margin: "0 auto", maxWidth: 980, padding: "0 24px" }}>
       <span style={line("90deg")} />
       <svg width="64" height="16" viewBox="0 0 64 16" style={{ flexShrink: 0, display: "block" }}>
-        <FacetDiamond cx={10} cy={8} r={3} gem={false} />
-        <FacetDiamond cx={32} cy={8} r={7} />
-        <FacetDiamond cx={54} cy={8} r={3} gem={false} />
+        {/* (v0.8.4, 사용자 요청) 마름모 대신 기물 — 가운데 나이트, 양옆 폰 */}
+        <g transform="translate(5 3) scale(.42)" opacity=".8"><FacetPieceShape type="P" R={GOLD} /></g>
+        <g transform="translate(24.5 -.5) scale(.7)"><FacetPieceShape type="N" R={GOLD} /></g>
+        <g transform="translate(49 3) scale(.42)" opacity=".8"><FacetPieceShape type="P" R={GOLD} /></g>
       </svg>
       <span style={line("270deg")} />
     </div>
@@ -130,7 +132,7 @@ export function AnalysisWithGrowth({ analysisNode, focusActive, ...p }) {
   const [bgOn, setBgOn] = useState(false);
   useEffect(() => { const id = setTimeout(() => setBgOn(true), GROWTH_BG_DELAY_MS); return () => clearTimeout(id); }, []);
   const auto = useGrowthAutoReview({ recent: src.recent, pool: src.pool, engine: p.engine, reviewSpeed: p.reviewSpeed, quick: p.quickReview, active: bgOn || visible });
-  const growthNode = <GrowthPanel uid={p.growthUid || null} games={p.growthGames} me={p.me} onOpenTitle={p.onOpenTitle} recent={src.recent} gamesLoading={src.loading} engine={p.engine} auto={auto} visible={visible} onOpenGameAnalyze={p.onOpenGameAnalyze} onOpenGame={p.onOpenGame} />;
+  const growthNode = <GrowthPanel uid={p.growthUid || null} games={p.growthGames} me={p.me} onOpenTitle={p.onOpenTitle} recent={src.recent} pool={src.pool} gamesLoading={src.loading} engine={p.engine} auto={auto} visible={visible} onOpenGameAnalyze={p.onOpenGameAnalyze} onOpenGame={p.onOpenGame} />;
   const gamesNode = <GrowthGamesColumn view={view} setView={setView} user={p.user} ccName={p.ccName} src={src} onOpenGame={p.onOpenGame} onOpenGameAnalyze={p.onOpenGameAnalyze} loginCard={<LoginCard openAuth={p.openAuth} />} />;
   if (mobile) {
     const pages = [{ key: "analysis", node: analysisNode }];

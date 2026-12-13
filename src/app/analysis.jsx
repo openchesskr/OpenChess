@@ -2453,7 +2453,7 @@ function MasterPlayerLine({ side, name, rating, winner, plain, delta, noRating }
       <SideSquare side={side} />
       <b style={{ color: T.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{plain ? (name || "?") : <MasterNameLink name={name}>{fullPlayerName(name)}</MasterNameLink>}</b>
       {/* (v0.7.9) noRating: 전체 통계는 레이팅을 보이지 않는다(사용자 요청) */}
-      {!noRating && <span style={{ flexShrink: 0, color: T.inkSoft, fontFamily: SITE_FONT }}>{rating ?? "-"}{delta != null && <span style={{ fontWeight: 800, color: delta > 0 ? T.best : delta < 0 ? T.blunder : T.inkSoft }}>({delta > 0 ? "+" + delta : delta})</span>}</span>}
+      {!noRating && <span style={{ flexShrink: 0, color: T.inkSoft, fontFamily: SITE_FONT }}>{rating ?? "-"}{delta != null && <span style={{ fontWeight: 800, color: delta > 0 ? T.best : delta < 0 ? T.blunder : T.inkSoft }}>({delta >= 0 ? "+" + delta : delta})</span>}</span>}
       {winner && <CrownIcon />}
     </div>
   );
