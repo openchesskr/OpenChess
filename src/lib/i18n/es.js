@@ -7157,4 +7157,7 @@ export default {
   "성장 분석 새 디자인": "Nuevo diseño del análisis de crecimiento",
   "퀘스트 한 줄 표시": "Misiones en una línea",
   "퍼즐 테마 2종": "2 temas de puzles",
+  "기록이 끊겨 오늘부터 다시 시작": "Racha reiniciada. Empieza de nuevo hoy",
+  "오늘부터 연속 출석 시작": "Tu racha empieza hoy",
+  "내일 접속 시 {0}일 연속": "Vuelve mañana para {0} {0|día|días} seguidos",
 };

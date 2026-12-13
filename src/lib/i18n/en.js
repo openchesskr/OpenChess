@@ -7157,4 +7157,7 @@ export default {
   "성장 분석 새 디자인": "New growth analysis design",
   "퀘스트 한 줄 표시": "Quests on one line",
   "퍼즐 테마 2종": "2 puzzle themes",
+  "기록이 끊겨 오늘부터 다시 시작": "Streak reset. Starting again today",
+  "오늘부터 연속 출석 시작": "Your streak starts today",
+  "내일 접속 시 {0}일 연속": "Come back tomorrow for {0} days",
 };

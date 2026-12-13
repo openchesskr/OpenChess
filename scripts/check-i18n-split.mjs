@@ -9,6 +9,7 @@
  *  실행: node scripts/check-i18n-split.mjs
  */
 import { readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { computeI18nSplit, splitCatalog } from "./lib/i18nSplit.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -17,12 +18,13 @@ const fails = [];
 
 // 1·2. 게이트 시작점
 const lazySrc = rd("src/app/lazyScreens.jsx"), mainSrc = rd("src/main.jsx");
-const loaderLines = [...lazySrc.matchAll(/^\s*(\w+): (.*import\("\.\/[\w.]+"\).*),?$/gm)];
-for (const [, key, body] of loaderLines) if (!/^afterFullCatalog\(\(\) => import\("\.\/[\w.]+"\)\),?$/.test(body.trim())) fails.push("lazyScreens.jsx " + key + ": afterFullCatalog(() => import(\"…\"))로 감싸지 않음");
+// (v0.8.4) app/ 밖의 지연 화면(../components/attendCelebration.jsx, 하루 첫 접속 출석 애니메이션)도 같은 규칙으로 읽는다.
+const loaderLines = [...lazySrc.matchAll(/^\s*(\w+): (.*import\("\.\.?\/[\w./]+"\).*?),?(?:\s*\/\/.*)?$/gm)];
+for (const [, key, body] of loaderLines) if (!/^afterFullCatalog\(\(\) => import\("\.\.?\/[\w./]+"\)\),?$/.test(body.trim())) fails.push("lazyScreens.jsx " + key + ": afterFullCatalog(() => import(\"…\"))로 감싸지 않음");
 for (const m of mainSrc.matchAll(/lazy\((.*?import\("\.\/(\w+)\.jsx"\).*?)\);/g)) if (!/^afterFullCatalog\(\(\) => import\(/.test(m[1])) fails.push("main.jsx " + m[2] + ": afterFullCatalog로 감싸지 않음");
 const split = computeI18nSplit(ROOT);
 const expected = new Set([
-  ...[...lazySrc.matchAll(/import\("\.\/([\w.]+)"\)/g)].map((m) => "src/app/" + m[1]),
+  ...[...lazySrc.matchAll(/import\("(\.\.?\/[\w./]+)"\)/g)].map((m) => posix.join("src/app", m[1])),
   ...[...mainSrc.matchAll(/import\("\.\/([\w.]+)"\)/g)].map((m) => "src/" + m[1]),
 ]);
 const got = new Set(split.gatedStarts);

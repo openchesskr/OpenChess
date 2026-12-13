@@ -18,6 +18,7 @@ const LOADERS = {
   social: afterFullCatalog(() => import("./social.jsx")),
   profileEdit: afterFullCatalog(() => import("./profileEdit.jsx")),
   legacy: afterFullCatalog(() => import("./legacyFeed.jsx")),
+  attend: afterFullCatalog(() => import("../components/attendCelebration.jsx")),   // (v0.8.4) 하루 첫 접속 출석 애니메이션
 };
 
 // 같은 파일을 두 번 요청하지 않도록 Promise를 기억한다(미리 받기와 실제 열기가 겹쳐도 한 번).
@@ -53,6 +54,7 @@ export const FriendsModal = lazyScreen("social", "FriendsModal");
 export const UserProfilePage = lazyScreen("social", "UserProfilePage");
 export const UserSearchModal = lazyScreen("social", "UserSearchModal");
 export const ProfileEditSheet = lazyScreen("profileEdit", "ProfileEditSheet");
+export const AttendCelebration = lazyScreen("attend", "AttendCelebration");
 
 /** 첫 화면이 그려진 뒤 쉬는 시간에 나머지 화면 파일을 하나씩 미리 받는다. first: 지금 탭에 해당하는 key를 먼저. */
 export function prefetchScreens(first) {

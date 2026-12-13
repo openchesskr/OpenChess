@@ -6587,4 +6587,8 @@ export default {
   "성장 분석 새 디자인": "Oʻsish tahlilining yangi dizayni",
   "퀘스트 한 줄 표시": "Topshiriqlar bir qatorda",
   "퍼즐 테마 2종": "2 ta masala mavzusi",
+  "기록이 끊겨 오늘부터 다시 시작": "Ketma-ketlik uzildi, bugundan qayta boshlanadi",
+  "오늘부터 연속 출석 시작": "Ketma-ket tashrif bugundan boshlanadi",
+  "내일 접속 시 {0}일 연속": "Ertaga kirsangiz {0} kun ketma-ket",
+  "연속 출석": "Ketma-ket tashrif",
 };

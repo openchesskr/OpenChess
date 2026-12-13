@@ -1068,7 +1068,9 @@ function CcFlipNum({ value, hot, color }) {
     </CcShake>
   );
 }
-export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onReview, onClose, onOpen }) {
+// (v0.8.4, 사용자 요청) onSwipeAway: 좌우로 쓸어 넘겨 닫으면 쌓인 대국 수와 상관없이 알림 표시를 그 자리에서 멈춘다(App이 대기열 전체를 비움).
+//  × 버튼·자동 닫힘은 예전처럼 이 한 장만 닫고 다음 대국으로 넘어간다.
+export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onReview, onClose, onOpen, onSwipeAway }) {
   const won = game.result === "win", lost = game.result === "loss";
   const resColor = won ? T.best : lost ? T.blunder : T.inkSoft;
   const opp = game.color === "w" ? game.black : game.white;
@@ -1085,6 +1087,8 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
   const ctlRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const swipeRef = useRef(onSwipeAway || onClose);
+  swipeRef.current = onSwipeAway || onClose;
   const [hover, setHover] = useState(false);
   useEffect(() => {
     const c = animateMv(left, 0, { duration: CC_TOAST_MS / 1000, ease: "linear", onComplete: () => closeRef.current() });
@@ -1124,7 +1128,7 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
       onClick={onOpen ? () => { if (!draggedRef.current) onOpen(); } : undefined}
       onDragEnd={(_, info) => {
         const far = Math.abs(info.offset.x) > CC_SWIPE_DIST || Math.abs(info.velocity.x) > CC_SWIPE_VEL;
-        if (far) animateMv(dragX, (info.offset.x < 0 ? -1 : 1) * CC_SWIPE_OUT, { duration: 0.18, ease: "easeIn", onComplete: () => closeRef.current() });
+        if (far) animateMv(dragX, (info.offset.x < 0 ? -1 : 1) * CC_SWIPE_OUT, { duration: 0.18, ease: "easeIn", onComplete: () => swipeRef.current() });
         else { setDragging(false); animateMv(dragX, 0, { type: "spring", stiffness: 520, damping: 34 }); }
       }}
       style={{ x: dragX, opacity: dragFade, touchAction: "pan-y", position: "relative", overflow: "hidden", cursor: onOpen ? "pointer" : undefined, background: "linear-gradient(160deg,#F3E6CC,#E2C89A)", color: T.ink, padding: "9px 12px 12px", borderRadius: 12, border: "2px solid " + T.book, boxShadow: "inset 0 0 0 1px rgba(138,90,43,.35), 0 12px 30px -8px rgba(0,0,0,.6)" }}>
