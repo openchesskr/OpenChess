@@ -23,7 +23,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
-import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus } from "./app/shell.jsx";
+import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
 import { PLAY_SPECIAL_GAMES } from "./app/playSpecialGames.jsx";
 import { DockHost, useDockWindows } from "./components/DockWindows.jsx";
@@ -1687,17 +1687,37 @@ export default function App() {
     document.addEventListener("visibilitychange", sync);
     return () => { clearInterval(iv); document.removeEventListener("visibilitychange", sync); };
   }, []);
-  useEffect(() => {
-    if (!loaded || attendStreak.lastDate === attendDay) return;
-    const r = attendTick(attendStreak, attendDay, dailyPuzzleStreak);
-    setAttendStreak(r.next);
-    if (!r.ticked) return;
+  //  (v0.8.4) 로그인했으면 서버(attend_check_in)가 출석한 날을 기록하고 연속 일수를 세며, 7일째마다 OC 나이트 코인을 지급한다(금액·날짜를 클라이언트가 정하지 않음).
+  //  서버를 못 쓰면(오프라인·SQL 반영 전) 이 기기 기록으로 센다(보상 없음). 게스트는 늘 이 기기 기록.
+  const attendInflightRef = useRef("");
+  const celebrateOnce = (day, v) => {
     let seen = null;
     try { seen = window.localStorage.getItem(ATTEND_CELEBRATE_KEY); } catch { }
-    if (seen === attendDay) return;
-    try { window.localStorage.setItem(ATTEND_CELEBRATE_KEY, attendDay); } catch { }
-    setAttendCelebrate({ from: r.from, to: r.next.count, broken: r.broken, attend: r.next, today: attendDay });
-  }, [loaded, attendDay, attendStreak, dailyPuzzleStreak]);
+    if (seen === day) return;
+    try { window.localStorage.setItem(ATTEND_CELEBRATE_KEY, day); } catch { }
+    setAttendCelebrate({ ...v, today: day, loggedIn: !!uid });
+  };
+  useEffect(() => {
+    if (!loaded || attendStreak.lastDate === attendDay) return;
+    const local = () => {
+      const r = attendTick(attendStreak, attendDay, dailyPuzzleStreak);
+      setAttendStreak(r.next);
+      if (r.ticked) celebrateOnce(attendDay, { from: r.from, to: r.next.count, broken: r.broken, gainCoins: 0 });
+    };
+    if (!uid) { local(); return; }
+    const key = uid + ":" + attendDay;
+    if (attendInflightRef.current === key) return;
+    attendInflightRef.current = key;
+    const prev = attendStreak;
+    attendCheckIn().then((e) => {
+      if (!e || typeof e.streak !== "number" || !e.day) { local(); return; }
+      applyEconomyRef.current(e);
+      const to = Math.max(1, e.streak | 0);
+      setAttendStreak(normalizeAttend({ count: to, best: Math.max(e.best | 0, to), lastDate: e.day }));
+      const shownPrev = attendShown(prev, e.day);
+      if (e.first) celebrateOnce(e.day, { from: to - 1, to, broken: to === 1 && shownPrev > 1, gainCoins: Number(e.gainCoins) || 0 });
+    }).catch(() => local());
+  }, [loaded, attendDay, attendStreak, dailyPuzzleStreak, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
   const closeAttendCelebrate = useCallback(() => { setAttendCelebrate(null); setAttendIgnite((n) => n + 1); }, []);
   // (v0.1.0) 채팅의 퍼즐 공유 카드 "풀러 가기" — 그 번호의 퍼즐을 서버에서 불러와 곧장 퍼즐 풀이
   // 화면으로 이동하고, 이 퍼즐을 푸는 동안 얻는 XP의 10%가 공유해 준 친구에게 돌아가도록 출처를 기록한다.

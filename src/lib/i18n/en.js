@@ -7158,6 +7158,7 @@ export default {
   "퀘스트 한 줄 표시": "Quests on one line",
   "퍼즐 테마 2종": "2 puzzle themes",
   "기록이 끊겨 오늘부터 다시 시작": "Streak reset. Starting again today",
-  "오늘부터 연속 출석 시작": "Your streak starts today",
-  "내일 접속 시 {0}일 연속": "Come back tomorrow for {0} days",
+  "로그인 시 7일째마다 OC 나이트 코인 {0}개": "Log in to get {0} OC Knight Coins every 7th day",
+  "{0}일 더 출석 시 OC 나이트 코인 {1}개": "{0} more {0|day|days} for {1} OC Knight Coins",
+  "7일 출석 보상": "7-day streak reward",
 };

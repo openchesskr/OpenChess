@@ -40,9 +40,11 @@ export function attendShown(attend, today) {
   return s.lastDate === today || s.lastDate === prevDay(today) ? s.count : 0;
 }
 
-/** (v0.8.4) 출석 계단 7칸: 7일을 한 주기로 폰 → 나이트 → 비숍 → 룩 → 퀸 → 킹 → 왕관(7일째, 한 주기 완성)을 차례로 쌓는다.
+/** 7일째(연속 일수가 7의 배수인 날) OC 나이트 코인 보상. 서버 economy_params().attendWeekCoins와 같아야 한다(check-attendance). */
+export const ATTEND_WEEK_COINS = 100;
+/** (v0.8.4) 출석 계단 7칸: 7일을 한 주기로 폰 → 나이트 → 비숍 → 룩 → 퀸 → 킹 → OC 나이트 코인(7일째 보상)을 차례로 쌓는다.
  *  count: 오늘까지 연속 일수(1 이상). 반환 { start(이번 주기 첫날 번호), steps: [{ n(일수), type, lit(쌓은 칸), today }] } */
-export const LADDER_TYPES = ["P", "N", "B", "R", "Q", "K", "CROWN"];
+export const LADDER_TYPES = ["P", "N", "B", "R", "Q", "K", "COIN"];
 export function attendLadder(count) {
   const c = Math.max(1, count | 0);
   const start = Math.floor((c - 1) / 7) * 7 + 1;

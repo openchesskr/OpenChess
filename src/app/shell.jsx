@@ -522,6 +522,7 @@ const ecoCall = async (fn, args) => { if (!SB_ON || !SB_TOKEN) return null; retu
 export const economyGet = () => ecoCall("economy_get");
 export const economyLineSolved = (no, tag, shareMsgId) => ecoCall("economy_line_solved", { p_no: no, p_tag: String(tag), p_share_msg: shareMsgId == null ? null : shareMsgId });
 export const economyClaimQuest = (slot) => ecoCall("economy_claim_quest", { p_slot: slot });
+export const attendCheckIn = () => ecoCall("attend_check_in");   // (v0.8.4) 하루 첫 접속 출석(서버가 날짜·연속 일수·7일째 코인 보상을 정함)
 export const economyClaimChapter = (key) => ecoCall("economy_claim_chapter", { p_key: key });
 export const economyClaimPlayQuest = (key) => ecoCall("economy_claim_play_quest", { p_key: key });   // (v0.7.6) 플레이 퀘스트 보상(서버가 진행을 다시 확인)
 export const playQuestStatus = () => ecoCall("play_quest_status");

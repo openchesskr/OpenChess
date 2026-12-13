@@ -6588,7 +6588,8 @@ export default {
   "퀘스트 한 줄 표시": "Topshiriqlar bir qatorda",
   "퍼즐 테마 2종": "2 ta masala mavzusi",
   "기록이 끊겨 오늘부터 다시 시작": "Ketma-ketlik uzildi, bugundan qayta boshlanadi",
-  "오늘부터 연속 출석 시작": "Ketma-ket tashrif bugundan boshlanadi",
-  "내일 접속 시 {0}일 연속": "Ertaga kirsangiz {0} kun ketma-ket",
   "연속 출석": "Ketma-ket tashrif",
+  "로그인 시 7일째마다 OC 나이트 코인 {0}개": "Kirsangiz, har 7-kuni {0} ta OC Knight Coin",
+  "{0}일 더 출석 시 OC 나이트 코인 {1}개": "Yana {0} kun kirsangiz {1} ta OC Knight Coin",
+  "7일 출석 보상": "7 kunlik tashrif mukofoti",
 };

@@ -7158,6 +7158,7 @@ export default {
   "퀘스트 한 줄 표시": "Misiones en una línea",
   "퍼즐 테마 2종": "2 temas de puzles",
   "기록이 끊겨 오늘부터 다시 시작": "Racha reiniciada. Empieza de nuevo hoy",
-  "오늘부터 연속 출석 시작": "Tu racha empieza hoy",
-  "내일 접속 시 {0}일 연속": "Vuelve mañana para {0} {0|día|días} seguidos",
+  "로그인 시 7일째마다 OC 나이트 코인 {0}개": "Inicia sesión para recibir {0} Monedas OC Caballo cada 7 días",
+  "{0}일 더 출석 시 OC 나이트 코인 {1}개": "{0} {0|día|días} más para {1} Monedas OC Caballo",
+  "7일 출석 보상": "Recompensa de 7 días",
 };
