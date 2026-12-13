@@ -97,6 +97,27 @@ export function pawnDefendsSquare(board, r, c, color) {
    이런 흔하고 중요한 교환 희생이 전부 걸러지지 않고 탁월한 수 판정에서 빠졌었다. */
 // (16차) SEE(seeSquare)는 순수 기하학적 공격 가능 여부만 보고 "체크로 인해 그 수를 둘 수 없는" 상황(더블체크 등)은
 // 반영하지 못한다. 그 칸을 실제로 둘 차례가 된 쪽이 "합법적으로" 잡을 수 있는지(exposesKing으로 체크 해소 여부까지) 확인한다.
+// (v0.8.4) 방금 (tr, tc)로 온 내 기물(나이트·비숍·룩·퀸)이 새로 공격하는 상대 기물(킹 제외) 목록 — 코치 MEC "잠재 위협"(common.jsx latentThreatFact)과
+//  수 키워드 RELOCATE(lib/moveKeywords.js)가 같은 판정을 쓴다. 미는 기물은 각 방향 첫 기물만(가려진 뒤 기물은 실제로 공격받지 않음).
+//  real: SEE상 지금 바로 이득 있게 잡을 수 있음(진짜 위협), 아니면 잠재 위협.
+const ATK_KNIGHT = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+const ATK_SLIDE = { B: [[1, 1], [1, -1], [-1, 1], [-1, -1]], R: [[1, 0], [-1, 0], [0, 1], [0, -1]], Q: [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]] };
+export function moverAttackTargets(after, tr, tc, color) {
+  const mover = after && after[tr] && after[tr][tc];
+  if (!mover || mover.c !== color) return [];
+  const enemy = color === "w" ? "b" : "w";
+  const out = [];
+  const hit = (r, c) => { const q = after[r][c]; if (q && q.c === enemy && q.t !== "K") out.push({ sq: [r, c], piece: q.t, real: seeSquare(after, r, c, color) > 0 }); };
+  if (mover.t === "N") {
+    for (const [dr, dc] of ATK_KNIGHT) { const r = tr + dr, c = tc + dc; if (r >= 0 && r < 8 && c >= 0 && c < 8) hit(r, c); }
+  } else if (ATK_SLIDE[mover.t]) {
+    for (const [dr, dc] of ATK_SLIDE[mover.t]) {
+      let r = tr + dr, c = tc + dc;
+      while (r >= 0 && r < 8 && c >= 0 && c < 8) { if (after[r][c]) { hit(r, c); break; } r += dr; c += dc; }
+    }
+  }
+  return out;
+}
 export function canCaptureSquareLegally(board, tr, tc, side) {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const p = board[r][c]; if (!p || p.c !== side) continue;

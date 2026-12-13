@@ -36,6 +36,7 @@ import { AnalysisTab } from "./app/analysis.jsx";
 // (v0.7.9 성능) 분석 탭(기본 첫 화면) 밖의 탭·창은 처음 열 때 받는다 — src/app/lazyScreens.jsx
 import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
 import { ATTEND_EMPTY, ATTEND_CELEBRATE_KEY, attendShown, attendTick, normalizeAttend } from "./lib/attendance.js";
+import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos } from "./lib/analysisPos.js";
 
 import { t, tx } from "./lib/i18n.js";
 import { dexEntryPath } from "./lib/dexRoutes.js";
@@ -633,7 +634,7 @@ export default function App() {
     try { if (!_rec && !_oauth) acc = await authRestore(); } catch { }
     const activeUid = acc ? acc.uid : null;
     const raw = await store.get(localKeyFor(activeUid));
-    if (raw) { try { const d = JSON.parse(raw); setUnlocked(new Set(d.unlocked || [])); setProfile(d.profile || { nickname: "", chesscom: "" }); setSavedLegacies(normalizeSaved(d.savedLegacies)); setPlayQuest(normalizePlayQuest(d.playQuest)); setPuzzles(supportedPuzzleList(d.puzzles)); setSolved(new Set(d.solved || [])); setLikedPuzzles(new Set(d.likedPuzzles || [])); setRepostedPuzzles(new Set(d.repostedPuzzles || [])); setLineSolves(d.lineSolves || {}); setPuzzleRating(d.puzzleRating || 800); if (d.puzzleMomentum != null) setPuzzleMomentum(d.puzzleMomentum); setReviewUnlocked(new Set(d.reviewUnlocked || [])); setDeletedPuzzles(new Set(d.deleted || [])); if (d.archivedPuzzles) setArchivedPuzzles(supportedPuzzleMap(d.archivedPuzzles)); setEarnedTitles(sanitizeTitleSet(d.titles)); setSeenTitles(d.seenTitles ? sanitizeTitleSet(d.seenTitles) : sanitizeTitleSet(d.titles)); if (d.currentTitle) setCurrentTitle(validTitleId(d.currentTitle) ? d.currentTitle : null); if (d.boardSkin) setBoardSkin(d.boardSkin); if (d.pieceSkin) setPieceSkin(d.pieceSkin); if (d.dailyQuest) setDailyQuest(d.dailyQuest); if (d.lessons) setLessonState(normalizeLessonState(d.lessons)); setBotWins(normalizeBotWins(d.botWins)); if (Array.isArray(d.recentOpenings)) setRecentOpenings(d.recentOpenings); if (Array.isArray(d.analysisSans)) setAnalysisSans(d.analysisSans); if (d.analysisFenRoot && typeof d.analysisFenRoot === "object") setAnalysisFenRoot(d.analysisFenRoot); if (d.analysisExtra) setAnalysisExtra(d.analysisExtra); if (d.dismissedAnnounceVersion) setDismissedAnnounceVersion(d.dismissedAnnounceVersion); if (d.dailyPuzzleLastShownAt) setDailyPuzzleLastShownAt(d.dailyPuzzleLastShownAt); if (d.dailyPuzzleHideDate) setDailyPuzzleHideDate(d.dailyPuzzleHideDate); if (d.dailyPuzzleStreak) setDailyPuzzleStreak(d.dailyPuzzleStreak); if (d.attendStreak) setAttendStreak(normalizeAttend(d.attendStreak)); if (d.lineClearOn === false) setLineClearOn(false); if (d.puzzleClearOn === false) setPuzzleClearOn(false); if (d.coachBubbleOn === true) setCoachBubbleOn(true); if (d.mgDangerOn === true) setMgDangerOn(true); { const _fx = moveFxModeFromSaved(d); if (_fx) setMoveFxMode(_fx); }
+    if (raw) { try { const d = JSON.parse(raw); setUnlocked(new Set(d.unlocked || [])); setProfile(d.profile || { nickname: "", chesscom: "" }); setSavedLegacies(normalizeSaved(d.savedLegacies)); setPlayQuest(normalizePlayQuest(d.playQuest)); setPuzzles(supportedPuzzleList(d.puzzles)); setSolved(new Set(d.solved || [])); setLikedPuzzles(new Set(d.likedPuzzles || [])); setRepostedPuzzles(new Set(d.repostedPuzzles || [])); setLineSolves(d.lineSolves || {}); setPuzzleRating(d.puzzleRating || 800); if (d.puzzleMomentum != null) setPuzzleMomentum(d.puzzleMomentum); setReviewUnlocked(new Set(d.reviewUnlocked || [])); setDeletedPuzzles(new Set(d.deleted || [])); if (d.archivedPuzzles) setArchivedPuzzles(supportedPuzzleMap(d.archivedPuzzles)); setEarnedTitles(sanitizeTitleSet(d.titles)); setSeenTitles(d.seenTitles ? sanitizeTitleSet(d.seenTitles) : sanitizeTitleSet(d.titles)); if (d.currentTitle) setCurrentTitle(validTitleId(d.currentTitle) ? d.currentTitle : null); if (d.boardSkin) setBoardSkin(d.boardSkin); if (d.pieceSkin) setPieceSkin(d.pieceSkin); if (d.dailyQuest) setDailyQuest(d.dailyQuest); if (d.lessons) setLessonState(normalizeLessonState(d.lessons)); setBotWins(normalizeBotWins(d.botWins)); if (Array.isArray(d.recentOpenings)) setRecentOpenings(d.recentOpenings); if (d.dismissedAnnounceVersion) setDismissedAnnounceVersion(d.dismissedAnnounceVersion); if (d.dailyPuzzleLastShownAt) setDailyPuzzleLastShownAt(d.dailyPuzzleLastShownAt); if (d.dailyPuzzleHideDate) setDailyPuzzleHideDate(d.dailyPuzzleHideDate); if (d.dailyPuzzleStreak) setDailyPuzzleStreak(d.dailyPuzzleStreak); if (d.attendStreak) setAttendStreak(normalizeAttend(d.attendStreak)); if (d.lineClearOn === false) setLineClearOn(false); if (d.puzzleClearOn === false) setPuzzleClearOn(false); if (d.coachBubbleOn === true) setCoachBubbleOn(true); if (d.mgDangerOn === true) setMgDangerOn(true); { const _fx = moveFxModeFromSaved(d); if (_fx) setMoveFxMode(_fx); }
       // (UX1) 새로고침해도 현재 탭·집중 분석·퍼즐 진행 상황이 유지되도록 복원
       // (v0.2.3 버그 수정) 복원 대상이 "어제 이전"의 오늘의 퍼즐(id: "daily_YYYY-MM-DD", 그 문자열
       // 자체가 날짜를 담고 있음)이면 복원하지 않는다 — 예전엔 이 값이 그대로 복원돼, 어제 오늘의
@@ -646,8 +647,16 @@ export default function App() {
       // 이 필드가 없는 배포 전 저장값(구버전 "daily_" id)은 접두사 검사로 그대로 폴백한다.
       const isStaleDaily = (pz) => !pz ? false : (pz.isDaily && pz.date) ? pz.date !== todayStr() : (/^daily_/.test(pz.id) ? pz.id !== "daily_" + todayStr() : false);
       const restoredPuzzleActive = d.puzzleActive && !isStaleDaily(d.puzzleActive) ? d.puzzleActive : null;
-      if (d.tab && !urlTabRef.current && !lastTabKnownRef.current) setTab(d.tab); if (Array.isArray(d.analysisFuture)) setAnalysisFuture(d.analysisFuture); if (d.analysisFocus) setAnalysisFocus(d.analysisFocus); if (restoredPuzzleActive) setPuzzleActive(restoredPuzzleActive); if (Array.isArray(d.treeFocus)) setTreeFocus(d.treeFocus);
+      if (d.tab && !urlTabRef.current && !lastTabKnownRef.current) setTab(d.tab); if (restoredPuzzleActive) setPuzzleActive(restoredPuzzleActive); if (Array.isArray(d.treeFocus)) setTreeFocus(d.treeFocus);
     } catch { } }
+    // (v0.8.4, BUG-241) 분석 포지션은 전용 작은 키에서 따로 복원한다(lib/analysisPos.js) — 큰 JSON 저장이 한도 초과로 실패했거나
+    //  위 복원 중 다른 값이 예외를 내도 보드 포지션은 살아남는다. 전용 키가 없으면(옛 저장값) 큰 JSON의 분석 값을 따로 읽는다.
+    {
+      let pos = null;
+      try { pos = parseAnalysisPos(await store.get(analysisPosKey(activeUid))); } catch { }
+      if (!pos && raw) { try { const d = JSON.parse(raw); pos = parseAnalysisPos(serializeAnalysisPos({ sans: d.analysisSans, future: d.analysisFuture, fenRoot: d.analysisFenRoot, extra: d.analysisExtra, focus: d.analysisFocus })); } catch { } }
+      if (pos) { setAnalysisSans(pos.sans); setAnalysisFuture(pos.future); setAnalysisFenRoot(pos.fenRoot); setAnalysisExtra(pos.extra); setAnalysisFocus(pos.focus); }
+    }
     // (버그 수정 시도 → 되돌림) 개발자 모드에서 XP를 바꾼 직후 곧바로 새로고침하면, 아직 서버에
     // 반영되지 못한(더 오래된) pr.xp가 방금 바꾼 로컬 값을 되돌려버려 "개발자 모드에서 조작한 XP가
     // 반영되지 않는다"는 증상으로 보인 적이 있다. 이를 고치려 "로컬·서버 중 더 큰 값을 신뢰"하거나
@@ -724,15 +733,18 @@ export default function App() {
   // (v0.8.3, 사용자 요청: 분석 탭에서 수를 빠르게 넘겨도 렉 없이) 기기 저장 — 예전엔 수를 하나 넘길 때마다(analysisSans) 앱 상태 전체를 JSON으로 만들어
   //  localStorage에 동기 저장했다(휴대폰에서 한 번에 수~수십 ms, 메인 스레드를 막음). 마지막 변경 뒤 LOCAL_SAVE_MS 동안 조용하면 한 번만 저장하고,
   //  페이지가 숨겨지거나 닫힐 때·저장 키(로그인 계정)가 바뀔 때는 기다리지 않고 바로 저장한다(scripts/check-render-perf.mjs가 확인).
-  const localSaveRef = useRef({ key: null, build: null, timer: 0 });
+  const localSaveRef = useRef({ key: null, build: null, posKey: null, posBuild: null, timer: 0 });
   const flushLocalSave = useCallback(() => {
     const st = localSaveRef.current; clearTimeout(st.timer); st.timer = 0;
+    // (v0.8.4, BUG-241) 작은 분석 포지션 키를 먼저 — 큰 JSON이 저장 한도에 걸려 실패해도 포지션은 저장된다
+    if (st.posBuild) { const pb = st.posBuild; st.posBuild = null; try { store.set(st.posKey, pb()); } catch { } }
     if (st.build) { const b = st.build; st.build = null; try { store.set(st.key, b()); } catch { } }
   }, []);
   useEffect(() => {
     if (!loaded) return;
     const st = localSaveRef.current, key = localKeyFor(uid);
     if (st.build && st.key !== key) flushLocalSave();
+    st.posKey = analysisPosKey(uid); st.posBuild = () => serializeAnalysisPos({ sans: analysisSans, future: analysisFuture, fenRoot: analysisFenRoot, extra: analysisExtra, focus: analysisFocus });
     st.key = key; st.build = () => JSON.stringify({ savedLegacies, playQuest, unlocked: [...unlocked], profile, puzzles, solved: [...solved], likedPuzzles: [...likedPuzzles], repostedPuzzles: [...repostedPuzzles], lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked: [...reviewUnlocked], deleted: [...deletedPuzzles], archivedPuzzles, titles: [...earnedTitles], seenTitles: [...seenTitles], currentTitle, boardSkin, pieceSkin, dailyQuest, lessons: lessonState, botWins, recentOpenings, liveOn, analysisSans, analysisFenRoot, analysisExtra, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode });
     clearTimeout(st.timer); st.timer = setTimeout(flushLocalSave, LOCAL_SAVE_MS);
   }, [savedLegacies, playQuest, unlocked, profile, puzzles, solved, likedPuzzles, repostedPuzzles, lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked, deletedPuzzles, archivedPuzzles, earnedTitles, seenTitles, currentTitle, boardSkin, pieceSkin, dailyQuest, lessonState, botWins, recentOpenings, liveOn, loaded, analysisSans, analysisFenRoot, analysisExtra, uid, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode]);   // eslint-disable-line react-hooks/exhaustive-deps

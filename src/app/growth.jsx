@@ -15,7 +15,7 @@ import { loadCachedReviewDepth } from "./reviewCache.js";
 import { explainMistake } from "../lib/mistakeWhy.js";
 import { GROWTH_RECENT_GAMES, RECENT_PERF_MIN_GAMES, recordOf } from "../lib/recentGames.js";   // (v0.7.9) 퍼포먼스 계산 모듈(recentPerformance.js)은 useRecentPerformanceModule이 따로 받는다
 import { ensureReview, cachedReviewOf, reviewKeyOf } from "./autoReview.js";
-import { analyzeGame, buildGrowth, classifyPending, loadCauseCache, saveCauseCache, betterMoves, phaseLabel, causeLabel, causeAdvice, causeWhat, causeWhy, causeFix, splitSteps, pieceLabel, actionLabel, PHASES, MIN_PHASE_GAMES, MIN_TYPE_MOVES } from "../lib/growthAnalysis.js";
+import { analyzeGame, buildGrowth, classifyPending, loadCauseCache, saveCauseCache, betterMoves, phaseLabel, causeLabel, causeAdvice, causeWhat, causeFix, splitSteps, pieceLabel, actionLabel, PHASES, MIN_PHASE_GAMES, MIN_TYPE_MOVES } from "../lib/growthAnalysis.js";
 import { boardFromSans, moveNumber } from "../lib/chessRules.js";
 import { BestMoveJumpButton } from "../components/uiPrimitives.jsx";
 import { badgeIcon, QLABEL } from "../components/badges.jsx";
@@ -55,17 +55,15 @@ function SectionHead({ Icon, title, right }) {
 
 /* ── 테마 묶음 (v0.7.4, 사용자 요청: 중구난방 나열 → 합칠 수 있는 건 한 테마로, 정보를 체계적으로 구분) ──
    성장 분석은 네 테마로 나뉜다: ① 성장 요약(평균·변화·곡선) ② 약점 진단(구간·원인·유형 탭 + 지금 고칠 한 가지) ③ 실수 기록 ④ 마스터 스타일. 각 테마는 번호·제목·한 줄 설명 머리말 하나만 갖는다. */
-function ThemeSection({ id, no, title, desc, right, children }) {
+function ThemeSection({ id, no, title, right, children }) {
   // (v0.7.5, 사용자 요청) 테마마다 화면에 들어올 때 한 번 떠오르고(Reveal), 번호 표지는 계속 은은하게 빛난다(ab-textglow).
+  // (v0.8.4, 사용자 요청: 가독성, 부가 설명 줄이기) 번호·제목을 한 줄로, 제목 아래 한 줄 설명은 없앴다.
   return (
     <div id={id} style={{ borderTop: "1px solid #E4D5B6", padding: "16px 0 4px", scrollMarginTop: 8 }}>
       <Reveal>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 10, padding: "0 16px 12px" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="ab-textglow" style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: ".14em", color: "#A8842F", fontFamily: SITE_FONT, animationDelay: (no * 0.7) + "s" }}>{"0" + no}</div>
-          <h3 style={{ ...h3, fontSize: 17, marginTop: 1 }}>{title}</h3>
-          <div style={{ ...sub, fontSize: 11.5, marginTop: 2 }}>{desc}</div>
-        </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 16px 12px" }}>
+        <span className="ab-textglow" style={{ flexShrink: 0, minWidth: 26, padding: "2px 0", borderRadius: 7, textAlign: "center", background: T.ebony2, fontSize: 10.5, fontWeight: 900, color: T.brassHi, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums", animationDelay: (no * 0.7) + "s" }}>{"0" + no}</span>
+        <h3 style={{ ...h3, fontSize: 17, flex: 1, minWidth: 0 }}>{title}</h3>
         {right}
       </div>
       </Reveal>
@@ -303,36 +301,29 @@ function useMyMid(uid) {
 }
 /* (v0.8.3) 성장 분석의 크림색 카드 — 분석 탭 다음 수 블록(MoveTile)과 같은 종이색·아래 두께 그림자 */
 const GROWTH_CARD = { background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.paper + " 40%)", border: "1px solid #DCCBA8", borderRadius: 16, marginBottom: 12, overflow: "hidden", position: "relative", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)" };
-function ProfileBlock({ uid, me, onOpenTitle, children }) {
+// (v0.8.4, 사용자 요청) 프로필 머리(사진·닉네임·소개)는 분석이 끝난 뒤에만, 성장 분석 결과와 같은 카드 하나의 맨 위에 둔다.
+//  분석 중(자동 리뷰 진행 화면)에는 보이지 않는다. 예전엔 프로필이 따로 카드 하나로 늘 떠 있었다.
+function ProfileHead({ uid, me }) {
   const mid = useMyMid(uid);
   const name = me ? me.nickname || me.displayId || me.username || "" : "";
   const isGM = me ? tierFromXp(me.xp || 0).tier.key === "grandmaster" : false;
-  const photo = 72;
+  const photo = 52;
   return (
-    // (v0.8.3, 사용자 요청: 2페이지를 1·3페이지와 일체감 있게) 예전엔 크림색 큰 틀 하나가 프로필·진행 화면·리포트를 전부 감싸
-    //  어두운 진행 패널이 크림색 액자 안에 끼어 보였다. 이제 프로필은 분석 탭 수 블록과 같은 크림색 카드 하나로, 그 아래 내용(진행 패널·리포트 카드)은 각자 카드로 선다.
-    <>
-      {me && (
-        <div style={{ ...GROWTH_CARD, padding: "14px 16px 12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
-              <span style={{ position: "relative", display: "inline-flex" }}>
-                {me.photo
-                  ? <img src={me.photo} alt="" style={{ width: photo, height: photo, borderRadius: 20, objectFit: "cover", border: "1px solid #C9B58C", ...(gmPhotoRingStyle(isGM) || {}) }} />
-                  : <span style={{ width: photo, height: photo, borderRadius: 20, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 30 }}>{(name || "?")[0].toUpperCase()}</span>}
-                <OnlineDot lastSeenMs={Date.now()} overlay size={13} />
-              </span>
-              {!!mid && <div style={{ fontSize: 9.5, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace", marginTop: 4 }}>#{mid}</div>}
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 19, fontWeight: 800, color: T.ink, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-              <div style={{ fontSize: 12, color: T.ink, marginTop: 3, minHeight: 15, lineHeight: 1.4, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{me.bio ? <UgcText text={me.bio} kind="bio" inline render={(shown, tg) => <>{tg}{shown}</>} /> : ""}</div>
-            </div>
-          </div>
+    <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, padding: "14px 16px 12px", borderBottom: "1px solid #E4D5B6" }}>
+      <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+        {me.photo
+          ? <img src={me.photo} alt="" style={{ width: photo, height: photo, borderRadius: 15, objectFit: "cover", border: "1px solid #C9B58C", ...(gmPhotoRingStyle(isGM) || {}) }} />
+          : <span style={{ width: photo, height: photo, borderRadius: 15, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 22 }}>{(name || "?")[0].toUpperCase()}</span>}
+        <OnlineDot lastSeenMs={Date.now()} overlay size={11} />
+      </span>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
+          <span style={{ fontSize: 17, fontWeight: 800, color: T.ink, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{name}</span>
+          {!!mid && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace" }}>#{mid}</span>}
         </div>
-      )}
-      {children}
-    </>
+        {me.bio ? <div style={{ fontSize: 12, color: T.inkSoft, marginTop: 2, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><UgcText text={me.bio} kind="bio" inline render={(shown, tg) => <>{tg}{shown}</>} /></div> : null}
+      </div>
+    </div>
   );
 }
 
@@ -439,10 +430,9 @@ function PerfHero({ perf, games }) {
     <StatPop i={0} style={{ borderRadius: 14, background: "linear-gradient(100deg,rgba(236,203,134,.14),rgba(236,203,134,.04) 70%)", border: "1px solid rgba(236,203,134,.28)", padding: "12px 13px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={lab}>{t("퍼포먼스 레이팅")}</div>
-        <div style={note}>
-          {perf ? <>{t("최근 {0}판 기준", perf.games)}{perf.provisional ? ", " + t("보정 전 임시 수치") : ""}</> : t("리뷰한 대국이 {0}판 이상 쌓이면 표시 (현재 {1}판)", RECENT_PERF_MIN_GAMES, games)}
+        <div style={note} title={t("상대 레이팅과 무관하게 둔 수의 질만으로 계산")}>
+          {perf ? <>{t("최근 {0}판 기준", perf.games)}{perf.provisional ? ", " + t("보정 전 임시 수치") : ""}</> : t("{0}판 이상 분석 시 표시", RECENT_PERF_MIN_GAMES)}
         </div>
-        <div style={{ ...note, marginTop: 2 }}>{t("상대 레이팅과 무관하게 둔 수의 질만으로 계산")}</div>
       </div>
       <div style={{ flexShrink: 0, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums", fontSize: 32, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1, color: perf ? T.brassHi : "#A8987C" }}>
         {perf ? <CountUpFrom0 value={Math.round(perf.rating)} format={(n) => fmtFull(Math.round(n))} /> : "–"}
@@ -457,7 +447,7 @@ function Overview({ g, onReview, perf }) {
   const wk = g.weakPhase ? g.phases.find((p) => p.key === g.weakPhase.key) : null;
   // (v0.7.4, 사용자 요청: UI·폰트 정리) 세 타일 모두 같은 구조 — 한 줄 라벨 · 숫자(굵은 기본 글꼴, 같은 높이·밑줄 정렬) · 보조 문구. 숫자 글꼴은 세리프를 버리고 사이트 기본 글꼴의 고정폭 숫자.
   const tile = { borderRadius: 14, background: "rgba(255,255,255,.05)", border: "1px solid rgba(236,203,134,.16)", padding: "11px 11px 10px", minWidth: 0, minHeight: 116, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 6 };
-  const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, minHeight: 27, letterSpacing: "-.01em" };
+  const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, minHeight: 27, letterSpacing: "-.01em", wordBreak: "keep-all" };
   const row = { display: "flex", alignItems: "baseline", gap: 2, minHeight: 30, whiteSpace: "nowrap", fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums" };
   const big = { fontSize: 25, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1 };
   const unit = { fontSize: 12, fontWeight: 800, opacity: 0.85 };
@@ -536,7 +526,6 @@ function GrowthCurve({ g, onReview, bare, dark }) {
         </div>
         <GameActions g={cur.game} onReview={onReview} />
       </div>
-      <p style={{ ...sub, color: ink, margin: "8px 0 0", fontSize: 11 }}>{t("점을 눌러 그 대국의 정확도와 리뷰 보기")}</p>
     </div>
   );
 }
@@ -555,7 +544,6 @@ function FocusCard({ g, onReview }) {
   const narrow = useNarrow(720);
   const f = g.focus;
   const text = { fontSize: 12.5, color: T.ink, lineHeight: 1.65, margin: 0 };
-  const w = f && f.worst;
   return (
     <div style={{ margin: "6px 16px 14px", padding: "14px 14px 4px", borderRadius: 14, background: "rgba(196,154,80,.1)", border: "1px solid rgba(196,154,80,.4)", borderLeft: "4px solid #C49A50" }}>
       <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: ".04em", color: "#8A6C2F", marginBottom: 4 }}>{t("지금 고칠 한 가지")}</div>
@@ -569,16 +557,8 @@ function FocusCard({ g, onReview }) {
             <span style={{ ...chipStyle }}>{t("전체 승률 손실의 {0}%", pct(f.share))}</span>
             {f.detail && <span style={{ ...chipStyle }}>{t("가장 자주 나온 전술: {0}", tacLabel(f.detail))}</span>}
           </div>
-          <FocusPart title={t("무엇이 문제인가")}>
-            <p style={text}>{causeWhat(f.cause)}</p>
-            <ul style={{ margin: "6px 0 0", padding: "8px 10px 8px 26px", borderRadius: 10, background: "rgba(0,0,0,.04)", fontSize: 12, color: T.ink, lineHeight: 1.65 }}>
-              {f.avgDrop != null && <li>{t("최근 {0}판에서 {1}번 나왔고 한 번 나올 때마다 평균 승률이 {2}%p 하락", g.n, f.n, f.avgDrop.toFixed(1))}</li>}
-              {f.pctOfMoves != null && <li>{t("내가 둔 수 {0}개 중 {1}개({2}%)가 이 유형", f.movesTotal, f.n, f.pctOfMoves)}</li>}
-              {f.topPhase && <li>{t("가장 많이 나온 구간: {0}", phaseLabel(f.topPhase))}</li>}
-              {w && w.winBefore != null && w.winAfter != null && <li>{t("가장 큰 실수: {0}의 {1}, 승률 {2}%에서 {3}%로 하락", w.game.opening || t("오프닝 정보 없음"), moveNumber(w.ply) + w.san, Math.round(w.winBefore), Math.round(w.winAfter))}</li>}
-            </ul>
-          </FocusPart>
-          <FocusPart title={t("왜 생기나")}><p style={text}>{causeWhy(f.cause)}</p></FocusPart>
+          {/* (v0.8.4, 사용자 요청: 부가 설명 줄이기) 수치 목록(칩과 겹침)·"왜 생기나"는 뺐다 — 무엇이 문제인지 한 줄과 고치는 방법만 */}
+          <FocusPart title={t("무엇이 문제인가")}><p style={text}>{causeWhat(f.cause)}</p></FocusPart>
           <FocusPart title={t("이렇게 고쳐 보기")}>
             <ol style={{ margin: 0, padding: "0 0 0 20px", ...text }}>{splitSteps(causeFix(f.cause)).map((x, i) => <li key={i} style={{ marginBottom: 2 }}>{x}</li>)}</ol>
           </FocusPart>
@@ -587,7 +567,7 @@ function FocusCard({ g, onReview }) {
               <div style={{ fontSize: 12.5, fontWeight: 800, color: T.best }}>{t("이 실수를 모두 없애면 평균 정확도 최대 약 +{0}%p", f.gain.toFixed(1))}</div>
             </div>
           )}
-          {f.examples.map((m) => <MoveCard key={m.game.key + ":" + m.ply} m={m} onReview={onReview} noBoard={narrow} />)}
+          {f.examples.slice(0, 1).map((m) => <MoveCard key={m.game.key + ":" + m.ply} m={m} onReview={onReview} noBoard={narrow} />)}
         </>
       )}
     </div>
@@ -755,11 +735,10 @@ function MistakeBlock({ m, onReview, noBoard }) {
         </div>
       </div>
       {why === null ? <p style={{ ...sub, margin: "8px 0 0" }}>{t("설명 분석 중…")}</p>
-        : (why.reasons.length > 0 || why.motive) && (
+        : why.reasons.length > 0 && (
           <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "rgba(200,69,59,.07)", border: "1px solid rgba(200,69,59,.22)" }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: T.blunder, marginBottom: 3 }}>{t("승률이 떨어진 이유")}</div>
             {why.reasons.map((r) => <p key={r.id} style={{ fontSize: 12, color: T.ink, lineHeight: 1.6, margin: "0 0 3px" }}>{r.text}</p>)}
-            {why.motive && <p style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6, margin: "3px 0 0" }}>{why.motive}</p>}
           </div>
         )}
       {better.length > 0 && (
@@ -911,37 +890,36 @@ export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], gamesLoa
     <section aria-label={t("성장 분석")} style={{ marginBottom: 8 }}>
       <GrowthFxStyle />
       <OpenGameCtx.Provider value={onOpenGame || null}>
-      <ProfileBlock uid={uid} me={me} onOpenTitle={onOpenTitle}>
-        {!showResults ? (
+      {!showResults ? (
           <AnalysisScanner phase={gamesLoading && !enough ? "loading" : !enough ? "need" : "analyze"} games={recent.slice(0, need)} states={auto.states} activeKey={auto.activeKey} need={need} engineStatus={engine ? engine.status : "off"} />
         ) : showcase !== "done" ? (
           <AnalysisScanner phase="analyze" showcase games={recent.slice(0, need)} states={replay.states} activeKey={replay.activeKey} liveOverride={replay.live} need={need} engineStatus="ready" />
         ) : (
           <div style={{ ...GROWTH_CARD, paddingBottom: 6 }}>
+            {me && <ProfileHead uid={uid} me={me} />}
             {g ? (
               <>
                 <ReportStrip n={auto.done} more={!!auto.activeKey} />
                 <SectionNav items={[["gp-sum", t("성장 요약")], ["gp-diag", t("약점 진단")], ...(g.badMoves.length ? [["gp-log", t("실수 기록")]] : []), ["gp-style", t("마스터 스타일")]]} />
-                <ThemeSection id="gp-sum" no="1" title={t("성장 요약")} desc={t("최근 대국의 정확도와 변화 흐름")}>
+                <ThemeSection id="gp-sum" no="1" title={t("성장 요약")}>
                   <Overview g={g} onReview={onOpenGameAnalyze} perf={perf} />
                 </ThemeSection>
-                <ThemeSection id="gp-diag" no="2" title={t("약점 진단")} desc={t("어느 구간에서, 어떤 원인으로, 어떤 수에서 승률을 잃는지")}>
+                <ThemeSection id="gp-diag" no="2" title={t("약점 진단")}>
                   <DiagnosisTabs g={g} />
                   <FocusCard g={g} onReview={onOpenGameAnalyze} />
                 </ThemeSection>
                 {g.badMoves.length > 0 && (
-                  <ThemeSection id="gp-log" no="3" title={t("실수 기록")} desc={t("승률이 크게 떨어진 수를 한 수씩 모아 보기")} right={<span style={{ ...sub, fontSize: 11, whiteSpace: "nowrap" }}>{t("실수, 블런더 {0}개", g.badMoves.length)}</span>}>
+                  <ThemeSection id="gp-log" no="3" title={t("실수 기록")} right={<span style={{ ...sub, fontSize: 11, whiteSpace: "nowrap" }}>{t("실수, 블런더 {0}개", g.badMoves.length)}</span>}>
                     <MistakeLog g={g} onReview={onOpenGameAnalyze} bare />
                   </ThemeSection>
                 )}
               </>
             ) : <div style={{ padding: "12px 12px 0" }}><AnalysisScanner phase="analyze" games={recent.slice(0, need)} states={auto.states} activeKey={null} need={need} engineStatus={engine ? engine.status : "off"} /></div>}
-            <ThemeSection id="gp-style" no="4" title={t("마스터 스타일")} desc={t("내 플레이를 마스터들과 비교")}>
+            <ThemeSection id="gp-style" no="4" title={t("마스터 스타일")}>
               <MasterStyle games={games} bare />
             </ThemeSection>
           </div>
         )}
-      </ProfileBlock>
       </OpenGameCtx.Provider>
     </section>
   );

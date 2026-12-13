@@ -47,15 +47,18 @@ if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 
   const gp = (gr.match(/export function GrowthPanel[\s\S]*$/) || [""])[0];
   if (!gp) fails.push("GrowthPanel을 찾지 못함");
   else {
-    if (!/<ProfileBlock /.test(gp)) fails.push("GrowthPanel: 프로필 크림 블록(ProfileBlock) 안에 모든 구획이 들어가야 함");
+    // (v0.8.4, 사용자 요청) 프로필 머리(ProfileHead)는 분석 중(AnalysisScanner)에는 안 보이고, 분석이 끝나면 결과 카드(GROWTH_CARD) 맨 위에 함께 묶인다.
+    const resI = gp.indexOf("<div style={{ ...GROWTH_CARD");
+    if (!(resI > 0 && /^\s*\{me && <ProfileHead /.test(gp.slice(gp.indexOf("\n", resI) + 1)))) fails.push("GrowthPanel: 프로필 머리(ProfileHead)가 결과 카드 맨 위에 없음(프로필과 성장 분석을 한 블록으로)");
+    if (/<ProfileBlock|function ProfileBlock/.test(gr)) fails.push("growth.jsx: 분석 중에도 떠 있던 따로 된 프로필 카드(ProfileBlock)가 되살아남");
+    if ((gp.match(/<ProfileHead /g) || []).length !== 1) fails.push("GrowthPanel: 프로필 머리는 결과 카드 한 곳에만(분석 중 화면에는 없음)");
     // (v0.7.5, 사용자 요청) 자동 분석 게이지는 /about 수준의 진행 애니메이션(app/growthMotion.jsx AnalysisScanner)으로 바뀌었다
     if (!/<AnalysisScanner /.test(gp) || !/<MasterStyle /.test(gp)) fails.push("GrowthPanel: 자동 분석 진행 화면(AnalysisScanner)과 마스터 스타일(MasterStyle)이 필요함");
-    if (!/<ProfileBlock[\s\S]*<AnalysisScanner[\s\S]*<\/ProfileBlock>/.test(gp)) fails.push("GrowthPanel: 분석 구획이 ProfileBlock 안에 있어야 함");
     if (/function AutoReviewGate|<AutoReviewGate /.test(gr)) fails.push("growth.jsx: 예전 게이지(AutoReviewGate)는 삭제됨(v0.7.5 사용자 요청) — AnalysisScanner를 쓸 것");
   }
-  const gh = (gr.match(/function ProfileBlock[\s\S]*?\n}\n/) || [""])[0];
-  if (/EquippedTitleFit/.test(gh)) fails.push("ProfileBlock: 학습 탭에는 칭호를 표시하지 않음(v0.7.4 사용자 요청)");
-  for (const [re, what] of [[/me\.photo/, "프로필 사진"], [/me\.nickname/, "이름"], [/me\.bio/, "소개"], [/#\{mid\}/, "MID"]]) if (!re.test(gh)) fails.push("ProfileBlock: " + what + " 표시가 없음(/user 상단 정보)");
+  const gh = (gr.match(/function ProfileHead[\s\S]*?\n}\n/) || [""])[0];
+  if (/EquippedTitleFit/.test(gh)) fails.push("ProfileHead: 성장 분석에는 칭호를 표시하지 않음(v0.7.4 사용자 요청)");
+  for (const [re, what] of [[/me\.photo/, "프로필 사진"], [/me\.nickname/, "이름"], [/me\.bio/, "소개"], [/#\{mid\}/, "MID"]]) if (!re.test(gh)) fails.push("ProfileHead: " + what + " 표시가 없음(/user 상단 정보)");
   if (/TierRatingRow|puzzleRating|TierStatPill/.test(gr)) fails.push("growth.jsx: 성장 분석에는 퍼즐 티어·레이팅을 표시하지 않음");
   if (!/me=\{p\.me\}/.test(home)) fails.push("AnalysisWithGrowth: GrowthPanel에 내 프로필(me)을 넘기지 않음");
   if (!/recent=\{src\.recent\}/.test(home) || !/engine=\{p\.engine\}/.test(home)) fails.push("AnalysisWithGrowth: GrowthPanel에 최근 대국(recent)과 엔진(engine)을 넘기지 않음 — 자동 리뷰를 못 함");

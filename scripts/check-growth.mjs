@@ -238,7 +238,8 @@ ok(/pickRecentGames\(/.test(ghome) && /recent=\{src\.recent\}/.test(ghome), "분
 { const gh2 = rd("src/app/gameHistory.jsx");
   ok(/noBoard=\{narrow\}/.test(gh2) && /\{!noBoard && \(/.test(gh2), "최근 대국 박스: 모바일에서는 체스보드 미리보기를 없애야 함");
   ok(/noBoard=\{narrow\}/.test(growth) && /\{!noBoard && <MiniBoard /.test(growth), "실수 기록·고칠 한 가지 예시: 모바일에서는 체스보드 미리보기를 없애야 함");
-  ok(/causeWhat\(f\.cause\)/.test(growth) && /causeWhy\(f\.cause\)/.test(growth) && /splitSteps\(causeFix\(f\.cause\)\)/.test(growth), "지금 고칠 한 가지: 무엇이 문제인가·왜 생기나·이렇게 고쳐 보기를 모두 설명해야 함");
+  // (v0.8.4, 사용자 요청: 성장 분석의 부가 설명 줄이기) "왜 생기나"·수치 목록은 뺐다 — 무엇이 문제인가 + 이렇게 고쳐 보기만
+  ok(/causeWhat\(f\.cause\)/.test(growth) && /splitSteps\(causeFix\(f\.cause\)\)/.test(growth), "지금 고칠 한 가지: 무엇이 문제인가·이렇게 고쳐 보기를 설명해야 함");
   ok(/const card = \{ padding: "14px 16px", borderTop/.test(growth) && !/borderRadius: 16, padding: 16/.test(growth.slice(growth.indexOf("const card ="), growth.indexOf("const card =") + 200)), "성장 분석 구획은 프로필 크림 블록 안의 얇은 선 구획이어야 함(구획마다 카드를 두지 않음)"); }
 ok(!/GROWTH_MIN_REVIEWS|collectMyReviews|countMyReviewedGames|touchReviewMeta/.test(growth + review + rd("src/app/common.jsx")), "내가 직접 리뷰한 판 수로 여는 옛 방식(수집·메타)이 되살아남");
 { const common = rd("src/app/common.jsx"), api = rd("api/review-put.js");

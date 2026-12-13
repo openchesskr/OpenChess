@@ -191,7 +191,7 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
   const msg = phase === "loading" ? t("불러오는 중…")
     : phase === "need" ? t("최근 대국이 {0}판 이상 쌓이면 성장 분석이 자동으로 시작됨", need)
     : phase === "off" || engineStatus === "off" ? t("분석 엔진을 쓸 수 없어 자동 분석을 할 수 없음")
-    : showcase ? t("최근 {0}판 분석 완료. 성장 리포트 정리 중", need)
+    : showcase ? t("최근 {0}판 분석 완료. 성장 분석 정리 중", need)
     : engineStatus !== "ready" && !live ? t("분석 엔진 준비 중…") : t("리뷰하지 않아도 최근 {0}판을 자동으로 분석하는 중", need);
   const slots = Array.from({ length: need }, (_, i) => games[i] || null);
   const running = phase === "analyze" && (engineStatus === "ready" || !!live);
@@ -258,7 +258,7 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
             className={running ? "gx-stripe" : undefined} style={{ height: "100%", background: "linear-gradient(90deg,#8A6C2F,#ECCB86)", borderRadius: 4 }} />
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6, fontSize: 11.5, fontWeight: 700, color: "rgba(235,221,196,.6)" }}>
-          <span>{phase === "analyze" ? t("분석이 끝나면 여기에 결과가 나타남") : "\u00A0"}</span>
+          <span />
           <span style={{ color: T.brassHi, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{Math.round(totalPct * 100)}%</span>
         </div>
       </motion.div>
@@ -305,7 +305,7 @@ export function ReportStrip({ n, more = false }) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} style={{ margin: "14px 16px 12px", display: "flex", alignItems: "center", gap: 8, fontFamily: SITE_FONT }}>
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden style={{ flexShrink: 0 }}><FacetDiamond cx={12} cy={12} r={10} R={GOLD} /></svg>
-      <span style={{ fontSize: 15, fontWeight: 900, color: T.ink, whiteSpace: "nowrap" }}>{t("성장 리포트")}</span>
+      <span style={{ fontSize: 15, fontWeight: 900, color: T.ink, whiteSpace: "nowrap" }}>{t("성장 분석")}</span>
       <span style={{ flex: 1 }} />
       {more && <span className="gx-pulse" title={t("지난 대국을 이어서 분석하는 중")} style={{ fontSize: 11, fontWeight: 800, color: T.brilliant, whiteSpace: "nowrap" }}>{t("분석 중")}</span>}
       <span style={{ padding: "3px 9px", borderRadius: 999, background: T.ebony2, color: T.brassHi, fontSize: 11.5, fontWeight: 800, whiteSpace: "nowrap" }}>{t("{0}판 분석", n)}</span>

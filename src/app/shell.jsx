@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할) App 껍데기: 헤더·알림·모달 등 App만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { setItemRoomy } from "../lib/storageRoom.js";
 import { CC_TOAST_LABEL_FONT, ccWrColor } from "../lib/ccToastStyle.js";
 import React, { useRef, useState, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
 import { SB_ON, sbUpsert, sbRpc, sbSelect, sbInsert, SB_URL, SB_KEY, setSbToken, SB_TOKEN, sbHeaders, sbPatch } from "../lib/supabaseClient.js";
@@ -1191,7 +1192,8 @@ export const store = {
   async set(k, v) {
     mem[k] = v;
     try { if (typeof window !== "undefined" && window.storage) { await window.storage.set(k, v); return; } } catch { }
-    try { window.localStorage.setItem(k, v); } catch { }
+    // (v0.8.4, BUG-241) 공간이 모자라면 오래된 리뷰 결과 캐시를 비우고 다시 저장(예전엔 조용히 실패해 새로고침하면 예전 상태로 돌아감)
+    try { setItemRoomy(window.localStorage, k, v); } catch { }
   },
 };
 // (v0.4.0 UI) 사용자 요청 — 탭 이름 개편: 기존 "학습" 탭은 "분석"으로, 기존 "퀘스트" 탭은
