@@ -1,11 +1,11 @@
 /**
  * (v0.8.4) 연속 출석·최근 대국 알림 검사 — npm run build 전에 prebuild로 실행. 실행: node scripts/check-attendance.mjs
- *  ① lib/attendance.js: 하루 1회 집계(같은 날 다시 와도 그대로), 어제에 이어 +1, 하루 이상 건너뛰면 1, 일일 퍼즐 연속 이어받기, 월요일 시작 주간 칸
+ *  ① lib/attendance.js: 하루 1회 집계(같은 날 다시 와도 그대로), 어제에 이어 +1, 하루 이상 건너뛰면 1, 일일 퍼즐 연속 이어받기, 7일 출석 계단(기물)
  *  ② App.jsx: 헤더 숫자가 출석 기록(attendShown)이고, 로그아웃 때 연속 기록을 비우며(BUG-239), 출석 기록이 진행 저장(로컬·서버) 양쪽에 들어감
  *  ③ 최근 대국 알림: 쓸어 넘기면(onSwipeAway) 대기열 전체를 비움, ×·자동 닫힘은 한 장만
  */
 import { readFileSync } from "node:fs";
-import { attendTick, attendShown, attendWeek, normalizeAttend, prevDay } from "../src/lib/attendance.js";
+import { attendTick, attendShown, attendLadder, normalizeAttend, prevDay } from "../src/lib/attendance.js";
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const fails = [];
 const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) fails.push(name + ": " + JSON.stringify(a) + " ≠ " + JSON.stringify(b)); };
@@ -29,13 +29,15 @@ eq("출석 기록이 있으면 이어받지 않음", r.next.count, 3);
 eq("이상한 저장값", normalizeAttend({ count: "x", lastDate: "어제" }), { count: 0, best: 0, lastDate: null });
 eq("끊긴 기록 표시 0", attendShown({ count: 5, best: 5, lastDate: "2026-12-10" }, "2026-12-13"), 0);
 eq("어제 기록 표시", attendShown({ count: 5, best: 5, lastDate: "2026-12-12" }, "2026-12-13"), 5);
-// 2026-12-13은 일요일 → 그 주 월요일 12-07부터
-const wk = attendWeek({ count: 3, best: 3, lastDate: "2026-12-13" }, "2026-12-13");
-eq("주간 시작 월요일", wk[0].d, "2026-12-07");
-eq("주간 불 붙은 칸", wk.map((w) => w.lit), [false, false, false, false, true, true, true]);
-eq("주간 오늘 칸", wk.findIndex((w) => w.today), 6);
-const wk2 = attendWeek({ count: 1, best: 1, lastDate: "2026-12-14" }, "2026-12-14");
-eq("월요일이면 첫 칸이 오늘", [wk2[0].today, wk2[0].lit, wk2[1].future], [true, true, true]);
+// 출석 계단: 7일 한 주기(폰·나이트·비숍·룩·퀸·킹·왕관)
+const l5 = attendLadder(5);
+eq("계단 5일", [l5.start, l5.steps.map((w) => w.lit), l5.steps.findIndex((w) => w.today)], [1, [true, true, true, true, true, false, false], 4]);
+eq("계단 종류", l5.steps.map((w) => w.type), ["P", "N", "B", "R", "Q", "K", "CROWN"]);
+const l7 = attendLadder(7), l8 = attendLadder(8);
+eq("7일째는 왕관", [l7.steps[6].today, l7.steps[6].lit], [true, true]);
+eq("8일째 새 주기 폰부터", [l8.start, l8.steps[0].today, l8.steps[1].lit], [8, true, false]);
+const cel = read("src/components/attendCelebration.jsx");
+if (/FacetDiamond/.test(cel)) fails.push("attendCelebration.jsx: 마름모(FacetDiamond) 대신 출석 계단 기물을 쓸 것(사용자 요청)");
 
 // ② App 연결
 const app = read("src/App.jsx");
@@ -57,4 +59,4 @@ if (!/onDragEnd[\s\S]{0,400}swipeRef\.current\(\)/.test(toast)) fails.push("Ches
 if (!/onSwipeAway=\{stopCcToasts\}/.test(app) || !/setCcQueue\(\[\]\)/.test(app.slice(app.indexOf("const stopCcToasts")))) fails.push("App.jsx: 쓸어 넘기면 대기열 전체를 비우지 않음");
 
 if (fails.length) { console.error("✘ check-attendance:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-attendance: 출석 집계·주간 칸·헤더 연결·로그아웃 초기화·알림 쓸어 넘기기 통과");
+console.log("✔ check-attendance: 출석 집계·출석 계단·헤더 연결·로그아웃 초기화·알림 쓸어 넘기기 통과");

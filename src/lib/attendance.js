@@ -40,15 +40,11 @@ export function attendShown(attend, today) {
   return s.lastDate === today || s.lastDate === prevDay(today) ? s.count : 0;
 }
 
-/** 오늘이 든 주(월요일 시작) 7칸: { d, lit(연속 기록에 든 날), today, future } */
-export function attendWeek(attend, today) {
-  const s = normalizeAttend(attend);
-  const t = dayNum(today);
-  const mon = t - ((new Date(t * DAY).getUTCDay() + 6) % 7);
-  const last = s.lastDate ? dayNum(s.lastDate) : null;
-  return Array.from({ length: 7 }, (_, i) => {
-    const n = mon + i;
-    const lit = last != null && n <= last && n > last - s.count;
-    return { d: numDay(n), lit, today: n === t, future: n > t };
-  });
+/** (v0.8.4) 출석 계단 7칸: 7일을 한 주기로 폰 → 나이트 → 비숍 → 룩 → 퀸 → 킹 → 왕관(7일째, 한 주기 완성)을 차례로 쌓는다.
+ *  count: 오늘까지 연속 일수(1 이상). 반환 { start(이번 주기 첫날 번호), steps: [{ n(일수), type, lit(쌓은 칸), today }] } */
+export const LADDER_TYPES = ["P", "N", "B", "R", "Q", "K", "CROWN"];
+export function attendLadder(count) {
+  const c = Math.max(1, count | 0);
+  const start = Math.floor((c - 1) / 7) * 7 + 1;
+  return { start, steps: LADDER_TYPES.map((type, i) => ({ n: start + i, type, lit: start + i <= c, today: start + i === c })) };
 }
