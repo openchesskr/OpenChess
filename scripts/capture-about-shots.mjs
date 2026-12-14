@@ -95,6 +95,7 @@ for (const lang of LANGS) {
         localStorage.setItem("oc_recent_lessons_v1", JSON.stringify(["m_backrank", "t_fork", "m_smothered"]));   // (v0.7.8) 학습 탭 테마 퍼즐 블록이 비지 않게
         const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
         localStorage.setItem("chess_state_v5:guest", JSON.stringify({ dismissedAnnounceVersion: version, dailyPuzzleHideDate: today, analysisSans: sans }));
+        localStorage.setItem("oc_attend_celebrate_date", today);   // (v0.8.4) 하루 첫 접속 출석 애니메이션(전체 화면)이 화면을 가리지 않게 오늘은 이미 본 것으로
       } catch { /* 무시 */ }
     }, { lang, version, sans: ANALYSIS_SANS });
     // (v0.7.8) 테마 퍼즐: 캡처 환경은 Lichess에 닿지 않으므로 같은 모양의 예시 응답(백랭크 메이트 1수)을 돌려준다

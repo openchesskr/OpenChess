@@ -1,16 +1,14 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, Server, ShieldCheck, Scale, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Crosshair, Flame, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, Server, ShieldCheck, Scale, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Crosshair, Flame, TrendingUp, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 
 import { t, tx, lang, LANGS } from "./lib/i18n.js";
-import { CHAMPIONS, TRANSFERS } from "./data/worldChampions.js";
-import { ordinalParam } from "./lib/ordinal.js";
 import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
-import { FacetDiamond, FacetCrown, GOLD, facetRamp } from "./components/facetIcons.jsx";
+import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
 import { QCOLOR } from "./lib/moveKinds.js";
-import { PieceIcon, PIECE_TYPES } from "./components/pieceIcons.jsx";
+import { PieceIcon, PIECE_TYPES, FacetPieceShape } from "./components/pieceIcons.jsx";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
 import { usePageTitle } from "./lib/pageTitle.js";
 // (v0.1.2 기능) 사이트를 소개하는 별도 페이지(/about) — App.jsx의 무거운 초기화(엔진 워커, Supabase
@@ -488,108 +486,108 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 //  왼쪽 큰 카드: 메인 퍼즐 5장이 아래에서 위로 지그재그 계단을 이루고, 단계가 차례로 켜지며 150문제까지 올라간다.
 //  오른쪽 위: 사이트 언어 7개, 마지막 우즈베크어가 새로 끼어든다. 오른쪽 아래: 왕관이 18대에서 19대 챔피언으로 넘어간다(2026 세계선수권).
 //  아래 줄 전체: 분석 탭 수 넘김 측정 막대와 이번 버전의 작은 변화 칩. 장식은 모두 채운 면(CLAUDE.md 파셋 규칙).
-const LADDER = [
-  { label: () => t("{0}수 메이트", 1), c: "#A9C589" }, { label: () => t("{0}수 메이트", 2), c: "#6FA8DC" }, { label: () => t("희생으로 끝내기"), c: "#E0995F" },
-  { label: () => t("{0}수 메이트", 3), c: "#B78BD6" }, { label: () => t("{0}수 메이트", 4), c: "#E06C6C" },
-];
-function PuzzleLadder() {
+// (v0.8.4) 새 소식 데모 — 7일 출석 계단: 하루에 한 칸씩 불이 켜지며 오르고, 7일째 칸은 OC 나이트 코인
+const STAIR_PIECES = ["P", "N", "B", "R", "Q", "K"];
+function StreakStairs() {
   const ref = useRef(null);
   const inView = useInView(ref, { amount: 0.4 });
   const [lit, setLit] = useState(0);
   useEffect(() => {
     if (!inView) { setLit(0); return undefined; }
     let k = 0; setLit(0);
-    const id = setInterval(() => { k = (k + 1) % (LADDER.length + 3); setLit(Math.min(k, LADDER.length)); }, 700);
+    const id = setInterval(() => { k = (k + 1) % 10; setLit(Math.min(k, 7)); }, 650);
     return () => clearInterval(id);
   }, [inView]);
-  const W = 380, H = 250, pts = LADDER.map((_, i) => [i % 2 ? W * 0.63 : W * 0.37, H - 26 - i * ((H - 52) / (LADDER.length - 1))]);
+  const W = 420, H = 210, n = 7, sw = W / n;
   return (
-    <div ref={ref} className="flex flex-wrap items-center" style={{ gap: 18, marginTop: 14 }}>
-      <svg viewBox={"0 0 " + W + " " + H} overflow="visible" style={{ width: 380, maxWidth: "100%", height: "auto", flex: "0 1 380px" }} aria-hidden="true">
-        {pts.slice(1).map((p, i) => {
-          const a = pts[i], n = 5;
-          return Array.from({ length: n }, (_, j) => { const k = (j + 1) / (n + 1); return <circle key={i + "-" + j} cx={a[0] + (p[0] - a[0]) * k} cy={a[1] + (p[1] - a[1]) * k} r={2.4} fill={i < lit - 1 ? GOLD.l1 : "rgba(255,255,255,.14)"} />; });
-        })}
-        {pts.map(([x, y], i) => {
-          const on = i < lit, R = facetRamp(on ? LADDER[i].c : "#5A4636");
+    <div ref={ref} className="flex flex-wrap items-end" style={{ gap: 20, marginTop: 16 }}>
+      <svg viewBox={"0 -40 " + W + " " + (H + 40)} style={{ width: 420, maxWidth: "100%", height: "auto", flex: "0 1 420px" }} aria-hidden="true">
+        {Array.from({ length: n }, (_, i) => {
+          const on = i < lit, h = 46 + i * 22, x = i * sw, y = H - h;
+          const R = on ? (i === 6 ? GOLD : facetRamp("#E0884A")) : facetRamp("#5A4636");
           return (
-            <motion.g key={i} animate={{ scale: on && i === lit - 1 ? [1, 1.18, 1] : 1 }} transition={{ duration: 0.45 }} style={{ transformOrigin: x + "px " + y + "px" }}>
-              <FacetDiamond cx={x} cy={y} r={19} R={R} gem={on} />
-              <text x={i % 2 ? x + 26 : x - 26} y={y + 4} textAnchor={i % 2 ? "start" : "end"} fontSize="11.5" fontWeight="800" fill={on ? T.ivoryHi : T.inkSoft}>{LADDER[i].label()}</text>
-            </motion.g>
+            <g key={i}>
+              {/* 계단 한 칸: 윗면(밝음) · 앞면 · 오른쪽 면(어두움) — 빛은 왼쪽 위 */}
+              <path d={`M${x + 2} ${y + 8} L${x + 8} ${y} H${x + sw - 2} L${x + sw - 8} ${y + 8}Z`} fill={R.l1} />
+              <path d={`M${x + 2} ${y + 8} H${x + sw - 8} V${H} H${x + 2}Z`} fill={R.l3} />
+              <path d={`M${x + sw - 8} ${y + 8} L${x + sw - 2} ${y} V${H} H${x + sw - 8}Z`} fill={R.base} />
+              {on && i === lit - 1 && <path d={`M${x + 8} ${y + 14} h6 v${Math.min(28, h - 22)} h-6Z`} fill={R.hi} opacity=".55" />}
+              <motion.g animate={{ y: on && i === lit - 1 ? [0, -10, 0] : 0 }} transition={{ duration: 0.45 }}>
+                {i < 6
+                  ? <g transform={`translate(${x + sw / 2 - 16} ${y - 34}) scale(1.33)`} opacity={on ? 1 : 0.35}><FacetPieceShape type={STAIR_PIECES[i]} R={on ? GOLD : facetRamp("#8A7A66")} /></g>
+                  : <image href="/oc-coin.png" x={x + sw / 2 - 17} y={y - 38} width="34" height="34" opacity={on ? 1 : 0.3} style={{ filter: on ? "none" : "grayscale(1)" }} />}
+              </motion.g>
+              <text x={x + sw / 2 - 3} y={H - 8} textAnchor="middle" fontSize="12" fontWeight="900" fill={on ? "#2A1709" : "rgba(255,255,255,.35)"}>{i + 1}</text>
+            </g>
           );
         })}
       </svg>
-      <div style={{ flex: "1 1 150px", minWidth: 0 }}>
-        <div style={{ fontFamily: "Georgia,serif", fontSize: 54, fontWeight: 900, color: T.brassHi, lineHeight: 1 }}>{lit * 30}</div>
-        <div style={{ fontSize: 12, fontWeight: 800, color: T.inkSoft, marginTop: 6 }}>{t("메인 퍼즐")} / 150</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4, marginTop: 12, maxWidth: 170 }}>
-          {LADDER.map((s, i) => <span key={i} style={{ height: 6, clipPath: octagon(2), background: i < lit ? s.c : "rgba(255,255,255,.1)", transition: "background .3s" }} />)}
-        </div>
+      <div style={{ flex: "1 1 140px", minWidth: 0 }}>
+        <div style={{ fontFamily: "Georgia,serif", fontSize: 58, fontWeight: 900, color: lit >= 7 ? T.brassHi : "#F0A35E", lineHeight: 1 }}>{lit}</div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: T.inkSoft, marginTop: 6 }}>{t("연속 출석")}</div>
+        <motion.div animate={{ opacity: lit >= 7 ? 1 : 0.25, scale: lit >= 7 ? [1, 1.12, 1] : 1 }} transition={{ duration: 0.5 }}
+          className="inline-flex items-center" style={{ gap: 6, marginTop: 12, padding: "6px 12px", clipPath: octagon(6), background: "rgba(236,203,134,.16)", color: T.brassHi, fontSize: 14, fontWeight: 900 }}>
+          <img src="/oc-coin.png" alt="" style={{ width: 18, height: 18 }} />+100
+        </motion.div>
       </div>
     </div>
   );
 }
-// 언어 7개: 기존 6개가 놓여 있고 우즈베크어가 마지막에 새로 끼어든다(언어 이름은 각 언어 원문 표기라 번역하지 않음)
-function LangJoin() {
+// 정확도 그래프 — 최근 대국이 오른쪽, 역삼각형 마커가 점을 옮겨 다닌다(차트 선은 아이콘 규칙 예외, 마커는 두 면 삼각형)
+const GROWTH_DEMO = [62, 68, 64, 71, 66, 74, 72, 79];
+function GrowthMarker() {
+  const [sel, cycRef] = useAutoCycle(GROWTH_DEMO.length, 1100);
+  const W = 300, H = 120, P = 14, k = 3;
+  const xs = (i) => P + (i * (W - 2 * P)) / (GROWTH_DEMO.length - 1), ys = (v) => H - 14 - ((v - 58) / 24) * (H - 40);
+  const d = GROWTH_DEMO.map((v, i) => (i ? "L" : "M") + xs(i).toFixed(1) + " " + ys(v).toFixed(1)).join(" ");
+  const sx = xs(sel);
   return (
-    <div className="flex flex-wrap" style={{ gap: 6, marginTop: 14 }}>
-      {LANGS.map((l, i) => {
-        const fresh = l.code === "uz";
-        return (
-          <motion.span key={l.code} initial={fresh ? { opacity: 0, scale: 0.5, y: 10 } : { opacity: 0 }} whileInView={{ opacity: 1, scale: 1, y: 0 }} viewport={{ once: false, amount: 0.6 }}
-            transition={{ delay: fresh ? 0.9 : i * 0.06, duration: fresh ? 0.55 : 0.3, ease: [0.22, 0.9, 0.32, 1] }}
-            style={{ padding: "6px 10px", clipPath: octagon(5), fontSize: 12, fontWeight: 800, color: fresh ? "#1B1009" : T.ivoryHi, background: fresh ? "linear-gradient(135deg,#8FD3C8,#4E9C90)" : "rgba(255,255,255,.08)" }}>
-            {l.name}
-          </motion.span>
-        );
-      })}
-    </div>
-  );
-}
-// 왕관이 18대 챔피언에서 19대 챔피언으로 건너간다
-function CrownPass() {
-  const byId = (id) => CHAMPIONS.find((c) => c.id === id);
-  const nm = (c) => (lang === "ko" ? c.ko : c.name);
-  const a = byId("gukesh"), b = byId("sindarov"), tr = TRANSFERS.find((x) => x.to === "sindarov");
-  const col = (c, now) => (
-    <div style={{ textAlign: "center", minWidth: 0 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 800, color: now ? T.brassHi : T.inkSoft }}>{t("{0}대 챔피언", ordinalParam(c.no, lang))}</div>
-      <div style={{ fontSize: 12.5, fontWeight: 800, color: now ? T.ivoryHi : T.inkSoft, marginTop: 3, lineHeight: 1.3 }}>{nm(c)}</div>
-    </div>
-  );
-  return (
-    <div style={{ marginTop: 14 }}>
-      <div style={{ position: "relative", height: 46 }}>
-        <motion.svg viewBox="-0.6 -0.6 1.2 1.2" width={40} height={40} aria-hidden="true" initial={{ left: "12%" }} whileInView={{ left: ["12%", "12%", "calc(88% - 40px)"], y: [0, -10, 0] }}
-          viewport={{ once: false, amount: 0.6 }} transition={{ duration: 1.4, delay: 0.4, times: [0, 0.3, 1], ease: [0.22, 0.9, 0.32, 1] }} style={{ position: "absolute", top: 4 }}>
-          <FacetCrown x={0} y={0} s={1} />
-        </motion.svg>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 8 }}>
-        {col(a, false)}
-        <span style={{ fontFamily: "Georgia,serif", fontSize: 18, fontWeight: 900, color: T.brassHi, whiteSpace: "nowrap" }}>{tr.score.split("–").reverse().join(" : ")}</span>
-        {col(b, true)}
+    <div ref={cycRef} style={{ marginTop: 14 }}>
+      <svg viewBox={"0 0 " + W + " " + H} style={{ width: "100%", height: "auto", display: "block" }} aria-hidden="true">
+        <rect x={xs(GROWTH_DEMO.length - k) - 9} y={18} width={W - P + 9 - (xs(GROWTH_DEMO.length - k) - 9)} height={H - 26} fill="rgba(236,203,134,.08)" />
+        <text x={W - P} y={13} textAnchor="end" fontSize="10.5" fontWeight="800" fill={T.brassHi}>{t("최근 {0}판", k)}</text>
+        <path d={d} fill="none" stroke="#E0995F" strokeWidth="2.2" strokeLinejoin="round" />
+        {GROWTH_DEMO.map((v, i) => <circle key={i} cx={xs(i)} cy={ys(v)} r={i === sel ? 5 : 3.2} fill={i === sel ? T.brassHi : "#E0995F"} />)}
+        <motion.g animate={{ x: sx }} transition={{ duration: 0.35, ease: [0.22, 0.9, 0.32, 1] }}>
+          <path d="M-7 18 H0 V27Z" fill={GOLD.l1} /><path d="M0 18 H7 L0 27Z" fill={GOLD.l3} />
+        </motion.g>
+      </svg>
+      <div className="flex items-baseline justify-between" style={{ marginTop: 6, fontSize: 12, fontWeight: 800, color: T.inkSoft }}>
+        <span>{t("정확도")}</span><span style={{ fontFamily: "Georgia,serif", fontSize: 20, fontWeight: 900, color: T.brassHi }}>{GROWTH_DEMO[sel]}%</span>
       </div>
     </div>
   );
 }
-function MetricShrink() {
-  const rows = [[t("클릭 후 화면이 바뀌기까지"), 160, 56, "ms"], [t("화면을 멈추게 한 긴 작업 합계"), 2.9, 0.27, "s"]];
+// 수 키워드 — 오프닝 단계에선 TEMPO LOSS, 그 뒤 위협 없는 기물 이동은 RELOCATE
+function KeywordPhases() {
+  const row = (phase, kw, c, i) => (
+    <motion.div initial={{ opacity: 0, x: -14 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 0.4, delay: 0.3 + i * 0.2 }}
+      className="flex items-center justify-between" style={{ gap: 10, padding: "9px 12px", background: "rgba(255,255,255,.05)", clipPath: octagon(6) }}>
+      <span style={{ fontSize: 12, fontWeight: 800, color: T.inkSoft }}>{phase}</span>
+      <span style={{ fontSize: 11.5, fontWeight: 900, letterSpacing: ".06em", color: "#1B1009", background: c, padding: "3px 9px", clipPath: octagon(4) }}>{kw}</span>
+    </motion.div>
+  );
+  return <div style={{ display: "grid", gap: 8, marginTop: 14 }}>{row(t("오프닝"), "TEMPO LOSS", "#E0995F", 0)}{row(t("미들게임"), "RELOCATE", "#8FD3C8", 1)}</div>;
+}
+// 플레이 탭 — 같은 폭 두 열이 화면 가운데 기준 대칭, 왼쪽 세 블록은 같은 크기
+function PlaySymmetry() {
+  const blocks = [t("일반 대국"), t("퍼즐"), t("데크메이트")];
+  const box = { background: "rgba(255,255,255,.06)", clipPath: octagon(6), display: "flex", alignItems: "center", padding: "0 12px", fontSize: 12, fontWeight: 800, color: T.ivoryHi };
   return (
-    <div style={{ display: "grid", gap: 14, marginTop: 14, maxWidth: 620 }}>
-      {rows.map(([label, a, b, unit], i) => (
-        <div key={i}>
-          <div className="flex items-baseline justify-between" style={{ gap: 10, fontSize: 11.5, fontWeight: 800, color: T.inkSoft }}>
-            <span>{label}</span>
-            <span style={{ fontFamily: "Georgia,serif", fontSize: 18, fontWeight: 900, color: T.brassHi, whiteSpace: "nowrap" }}>{a}{unit} <span style={{ color: T.inkSoft, fontSize: 12 }}>{"→"}</span> {b}{unit}</span>
-          </div>
-          <div style={{ position: "relative", height: 10, background: "rgba(255,255,255,.06)", marginTop: 5 }}>
-            <motion.div initial={{ width: "100%" }} whileInView={{ width: (b / a) * 100 + "%" }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 0.9, delay: 0.3 + i * 0.25, ease: [0.22, 0.9, 0.32, 1] }}
-              style={{ position: "absolute", inset: 0, right: "auto", background: "linear-gradient(90deg," + GOLD.l1 + "," + GOLD.base + ")" }} />
-          </div>
-        </div>
-      ))}
+    <div style={{ position: "relative", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 16, maxWidth: 560 }}>
+      <motion.span aria-hidden="true" initial={{ scaleY: 0 }} whileInView={{ scaleY: 1 }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 0.7, delay: 0.3 }}
+        style={{ position: "absolute", left: "50%", top: -8, bottom: -8, width: 2, marginLeft: -1, background: "linear-gradient(180deg, transparent, " + T.brassHi + ", transparent)", transformOrigin: "top" }} />
+      <div style={{ display: "grid", gap: 8 }}>
+        {blocks.map((b, i) => (
+          <motion.div key={i} initial={{ opacity: 0, x: -16 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 0.4, delay: 0.2 + i * 0.12 }} style={{ ...box, height: 40 }}>
+            <span style={{ width: 22, height: 22, marginRight: 10, background: "repeating-conic-gradient(#B58863 0 25%, #F0D9B5 0 50%) 0 0 / 11px 11px", flexShrink: 0 }} />{b}
+          </motion.div>
+        ))}
+      </div>
+      <motion.div initial={{ opacity: 0, x: 16 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 0.4, delay: 0.3 }} style={{ display: "grid", gap: 8 }}>
+        <div style={{ ...box, height: 88, alignItems: "flex-start", paddingTop: 10 }}>{t("일일 퀘스트")}</div>
+        <div style={{ ...box, height: 40 }}>{t("플레이 퀘스트")}</div>
+      </motion.div>
     </div>
   );
 }
@@ -615,21 +613,21 @@ function WhatsNew({ version }) {
   const chip = (Icon, label, c) => <span key={label} className="inline-flex items-center" style={{ gap: 6, padding: "6px 12px", clipPath: octagon(6), background: c + "26", color: T.ivoryHi, fontSize: 12, fontWeight: 800 }}><Icon size={14} color={c} />{label}</span>;
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("퍼즐은 한 계단씩")} desc={t("플레이 탭에 단계별 메인 퍼즐이 생겼습니다. 우즈베크어를 지원하고, 도감에는 새 세계 챔피언이 올라갔습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("매일 한 칸씩")} desc={t("하루 첫 접속마다 출석 계단을 한 칸 오릅니다. 성장 분석과 플레이 탭도 새로 정리했습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={2} rows={2} color="#A9C589" Icon={Puzzle} tag={t("메인 퍼즐")} title={t("1수 메이트에서 4수 메이트까지")}
-          desc={t("5장, 30단계, 150문제. 한 단계의 5문제를 모두 풀면 다음 단계가 열리고, 오를수록 수순이 길어집니다. 사용자가 만든 퍼즐도 같은 곳에서 풉니다.")}>
-          <PuzzleLadder />
+        <NewPanel i={0} span={2} rows={2} color="#F0A35E" Icon={Flame} tag={t("연속 출석")} title={t("7일째 칸에 OC 나이트 코인")}
+          desc={t("하루 첫 접속 때 출석 애니메이션이 열리고 계단을 한 칸 오릅니다. 7일째마다 OC 나이트 코인 100개를 받습니다.")}>
+          <StreakStairs />
         </NewPanel>
-        <NewPanel i={1} color="#8FD3C8" Icon={MessageCircle} tag={t("새 언어")} title={t("7번째 언어, 우즈베크어")} desc={t("화면, 레슨, 용어까지 모두 우즈베크어로 볼 수 있습니다.")}>
-          <LangJoin />
+        <NewPanel i={1} color="#E0995F" Icon={BarChart3} tag={t("성장 분석")} title={t("최근 대국은 오른쪽에")} desc={t("정확도 그래프의 마커로 대국을 고르고, 주요 실수는 움직인 칸 주변만 크게 봅니다.")}>
+          <GrowthMarker />
         </NewPanel>
-        <NewPanel i={2} color={T.brassHi} Icon={Crown} tag={t("마스터")} title={t("19대 세계 챔피언")} desc={t("2026 세계선수권 결과를 마스터 계보에 반영했습니다.")}>
-          <CrownPass />
+        <NewPanel i={2} color="#8FD3C8" Icon={Target} tag={t("수 키워드")} title={t("TEMPO LOSS와 RELOCATE")} desc={t("오프닝에서 같은 기물을 다시 움직이면 TEMPO LOSS, 그 뒤 위협 없이 기물을 옮기면 RELOCATE가 붙습니다.")}>
+          <KeywordPhases />
         </NewPanel>
-        <NewPanel i={3} span={3} color="#6FA8DC" Icon={Zap} tag={t("분석 탭")} title={t("수를 빠르게 넘겨도 그대로")} desc={t("CPU를 4배 느리게 한 화면에서 수를 연달아 넘기며 쟀습니다. 연타한 횟수만큼 정확히 이동합니다.")}>
-          <MetricShrink />
-          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Check, t("엔진 멈춤 수정"), "#8FD3C8")}{chip(BarChart3, t("성장 분석 새 디자인"), "#E0995F")}{chip(ClipboardList, t("퀘스트 한 줄 표시"), "#A9C589")}{chip(Target, t("퍼즐 테마 2종"), "#B78BD6")}</div>
+        <NewPanel i={3} span={3} color="#A9C589" Icon={Compass} tag={t("플레이 탭")} title={t("가운데에 맞춘 두 열")} desc={t("일반 대국, 퍼즐, 데크메이트를 같은 크기로 놓고, 두 열을 화면 정가운데에 맞췄습니다.")}>
+          <PlaySymmetry />
+          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Check, t("새로고침해도 포지션 유지"), "#8FD3C8")}{chip(Zap, t("휴대폰 렉 감소"), "#6FA8DC")}{chip(TrendingUp, t("레이팅 변동 +0 표시"), "#A9C589")}{chip(Crown, t("마스터 대국자 표시"), T.brassHi)}</div>
         </NewPanel>
       </div>
     </section>
