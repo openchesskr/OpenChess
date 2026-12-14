@@ -4472,6 +4472,7 @@ returns jsonb language sql immutable as $$
     "pieces": ["P", "N", "B", "R", "Q", "K"],
     "questCoins": {"puzzle": 10, "dailypuzzle": 10, "cc_0": 10, "cc_1": 10, "cc_2": 10},
     "questBonus": {"xp": 20, "coins": 100},
+    "attendWeekCoins": 100,
     "seedChapters": {"b_board": 20, "b_rook": 20, "b_bishop": 20, "b_queen": 20, "b_knight": 20, "b_pawn": 20, "b_king": 20, "r_check": 20, "r_mate": 20, "r_stalemate": 20, "r_castle": 20, "r_enpassant": 20, "r_values": 20, "t_hanging": 20, "t_fork": 20, "t_pin": 20, "t_skewer": 20, "t_discovered": 20, "m_backrank": 20, "m_queen": 20, "m_ladder": 20, "m_smothered": 20, "o_center": 20, "o_develop": 20, "o_safety": 20, "o_trap": 20, "e_square": 20, "e_opposition": 20, "e_rookmate": 20, "op_italian": 20, "op_ruy": 20, "op_scotch": 20, "op_qgd": 20, "op_london": 20, "op_najdorf": 20, "op_french": 20, "op_caro": 20, "op_scandi": 20, "op_slav": 20, "op_kid": 20, "op_nimzo": 20, "op_grunfeld": 20, "t_double": 20, "t_removal": 20, "t_doublecheck": 20, "m_arabian": 20, "st_openfile": 20, "st_outpost": 20, "st_passed": 20, "st_badbishop": 20, "e_activeking": 20, "e_rookbehind": 20, "e_keysquare": 20, "op_berlin": 20, "op_twoknights": 20, "op_petrov": 20, "op_philidor": 20, "op_kingsgambit": 20, "op_vienna": 20, "op_dragon": 20, "op_scheveningen": 20, "op_sveshnikov": 20, "op_alapin": 20, "op_closedsicilian": 20, "op_pirc": 20, "op_alekhine": 20, "op_qga": 20, "op_semislav": 20, "op_qid": 20, "op_catalan": 20, "op_benko": 20, "op_dutch": 20, "op_english": 20, "op_reti": 20, "t_trapped": 20, "t_counting": 20, "t_breakthrough": 20, "st_seventh": 20, "st_isolated": 20, "st_doubled": 20, "e_cutoff": 20, "e_promote": 20, "m_boden": 20, "m_epaulette": 20, "m_anastasia": 20, "m_h7": 20, "m_corridor": 20, "r_promotion": 20, "r_draws": 20, "r_notation": 20, "o_tempo": 20, "g_protect": 20, "g_candidate": 20, "g_threat": 20, "g_trade": 20, "g_activity": 20, "g_rooks": 20, "i_twice": 20, "i_earlyqueen": 20, "i_kingpawns": 20, "i_passive": 20, "x_ignore": 20, "x_scholar": 20, "x_f7": 20, "x_greedy": 20, "x_recapture": 20, "z_foolsmate": 20, "z_queenhang": 20, "z_forksq": 20, "z_stalemate": 20, "z_holes": 20, "n_free": 20, "n_mate1": 20, "n_checks": 20, "n_punish": 20, "n_promo": 20, "t_decoy": 20, "t_deflection": 20, "t_overload": 20, "t_intermezzo": 20, "t_xray": 20, "t_interference": 20, "st_space": 20, "st_goodtrade": 20, "st_prophylaxis": 20, "st_kingattack": 20, "e_lucena": 20, "e_philidor": 20, "e_perpetual": 20, "b_greek": 20, "b_legal": 20, "b_queensac": 20, "b_exchsac": 20, "c_mate2": 20, "c_quiet": 20, "c_mate3": 20, "c_sac": 20, "c_defense": 20},
     "playQuests": {"game": {"chapter": 1, "metric": "game", "target": 1, "coins": 50}, "win": {"chapter": 1, "metric": "win", "target": 1, "coins": 50}, "long": {"chapter": 1, "metric": "long", "target": 1, "coins": 50}, "mg": {"chapter": 1, "metric": "mg", "target": 2, "coins": 50}, "kinds": {"chapter": 1, "metric": "kinds", "target": 2, "coins": 50}, "ctwogame": {"chapter": 2, "metric": "game", "target": 5, "coins": 80}, "ctwowin": {"chapter": 2, "metric": "win", "target": 3, "coins": 80}, "ctwolong": {"chapter": 2, "metric": "long", "target": 3, "coins": 80}, "ctwomg": {"chapter": 2, "metric": "mg", "target": 5, "coins": 80}, "ctwokinds": {"chapter": 2, "metric": "kinds", "target": 4, "coins": 80}, "cthreegame": {"chapter": 3, "metric": "game", "target": 20, "coins": 120}, "cthreewin": {"chapter": 3, "metric": "win", "target": 10, "coins": 120}, "cthreelong": {"chapter": 3, "metric": "long", "target": 8, "coins": 120}, "cthreemg": {"chapter": 3, "metric": "mg", "target": 15, "coins": 120}, "cthreemgwin": {"chapter": 3, "metric": "mgwin", "target": 5, "coins": 120}},
     "devBonusCoins": 10000
@@ -4654,6 +4655,59 @@ begin
     return jsonb_build_object('xp', v_cur.xp, 'coins', v_cur.coins, 'owned', to_jsonb(v_cur.owned_skins), 'duplicate', true);
   end if;
   return public._economy_apply(v_uid, v_xp, v_coins, 'quest', v_ref) || jsonb_build_object('duplicate', false, 'gainCoins', v_coins, 'gainXp', v_xp);
+end; $$;
+
+-- (v0.8.4) 연속 출석: 하루(KST) 첫 접속 기록과 7일째마다 OC 나이트 코인 보상(economy_params.attendWeekCoins).
+--  출석한 날은 서버가 기록하고(attendance_days, 클라이언트가 날짜를 정하지 않음), 연속 일수도 서버가 센다. 브라우저는 직접 읽고 쓰지 못한다(RPC만).
+--  처음 쓰는 계정은 서버가 확인할 수 있는 예전 기록(오늘의 퍼즐을 그날 푼 날 = 예전 헤더 연속 일수)을 출석한 날로 한 번 옮겨 이어 준다.
+--  보상은 연속 일수가 7의 배수가 된 날 1회(economy_claims kind 'attend', ref 날짜).
+create table if not exists public.attendance_days (
+  uid uuid not null references auth.users(id) on delete cascade,
+  day date not null,
+  created_at timestamptz not null default now(),
+  primary key (uid, day)
+);
+alter table public.attendance_days enable row level security;
+revoke all on public.attendance_days from public, anon, authenticated;
+
+create or replace function public.attend_check_in()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid(); v_day date := public._kst_today(); v_new int; v_streak int; v_best int; v_ins int;
+  v_coins bigint := 0; v_res jsonb; v_cur public.economy;
+begin
+  if v_uid is null then raise exception 'auth required'; end if;
+  perform public._economy_ensure(v_uid);
+  if not exists (select 1 from public.attendance_days where uid = v_uid) then
+    insert into public.attendance_days(uid, day)
+    select v_uid, d.date from public.daily_puzzle_picks d
+    where d.date < v_day and d.date >= v_day - 400 and d.puzzle_no is not null
+      and exists (select 1 from public.economy_claims c where c.uid = v_uid and c.kind = 'line' and c.ref like d.puzzle_no || ':%' and (c.created_at at time zone 'Asia/Seoul')::date = d.date)
+    on conflict do nothing;
+  end if;
+  insert into public.attendance_days(uid, day) values (v_uid, v_day) on conflict do nothing;
+  get diagnostics v_new = row_count;
+  -- 오늘로 끝나는 연속 일수, 지금까지 가장 긴 연속 일수(날짜 - 순번이 같은 묶음)
+  --  최신 날부터 순번 rn(1부터)을 매기면, 오늘로 이어진 날은 day + (rn - 1) = 오늘. 한 번 끊기면 그 뒤로는 모두 오늘보다 작아진다.
+  select count(*) into v_streak from (
+    select day, row_number() over (order by day desc) as rn from public.attendance_days where uid = v_uid and day <= v_day
+  ) x where x.day + (x.rn - 1)::int = v_day;
+  select coalesce(max(n), 1) into v_best from (
+    select count(*) as n from (select day - (row_number() over (order by day))::int as g from public.attendance_days where uid = v_uid) y group by g
+  ) z;
+  if v_streak > 0 and v_streak % 7 = 0 then
+    insert into public.economy_claims(uid, kind, ref) values (v_uid, 'attend', v_day::text) on conflict do nothing;
+    get diagnostics v_ins = row_count;
+    if v_ins > 0 then
+      v_coins := (public.economy_params() ->> 'attendWeekCoins')::bigint;
+      v_res := public._economy_apply(v_uid, 0, v_coins, 'attend', v_day::text);
+    end if;
+  end if;
+  if v_res is null then
+    select * into v_cur from public.economy where uid = v_uid;
+    v_res := jsonb_build_object('xp', v_cur.xp, 'coins', v_cur.coins, 'owned', to_jsonb(v_cur.owned_skins));
+  end if;
+  return v_res || jsonb_build_object('day', v_day, 'streak', v_streak, 'best', v_best, 'first', v_new > 0, 'gainCoins', v_coins);
 end; $$;
 
 -- 레슨 보상: 레슨당 1회. 서버가 아는 레슨만 지급한다 — (v0.7.5) 레슨은 코드에 고정된 커리큘럼(src/lib/lessons/curriculum.js)이라 서버도 같은 목록(economy_params의 seedChapters, 금액 포함)만 쓴다.
@@ -5162,7 +5216,7 @@ declare
     'move_note_vote', 'move_notes_cap', 'puzzle_claim_creator', 'puzzle_creator_save',
     'puzzle_delete', 'puzzle_like_toggle', 'puzzle_reassign_creator', 'puzzle_repost_toggle',
     'puzzle_set_name', 'puzzle_set_visibility', 'puzzle_share_inc',
-    'economy_claim_chapter', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
+    'economy_claim_chapter', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
     'pvp_finish', 'pvp_invite_cancel', 'pvp_invite_friend', 'pvp_invite_respond',
     'pvp_move', 'pvp_queue_join', 'pvp_queue_leave', 'pvp_rematch_decline',
     'pvp_rematch_offer', 'report_set_status', 'reports_for_dev', 'rush_forfeit',

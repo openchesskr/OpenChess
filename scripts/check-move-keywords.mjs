@@ -60,6 +60,16 @@ const hasNot = (sans, san, k, extra) => { const a = kp(sans, san, extra); ok(!a.
 has(["e4", "e5"], "f4", "GAMBIT"); has(["d4", "d5"], "c4", "GAMBIT"); hasNot(["e4"], "d5", "GAMBIT");
 has(["e4", "e5"], "Qh5", "EARLY QUEEN"); hasNot(["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "O-O", "Be7", "d3", "O-O", "Nc3", "d6", "h3", "h6", "a3", "a6"], "Qe2", "EARLY QUEEN");
 has(["e4", "e5", "Nf3", "Nc6"], "Ng1", "TEMPO LOSS"); hasNot(["e4", "e5"], "Nf3", "TEMPO LOSS");
+// (v0.8.4, 사용자 요청) TEMPO LOSS는 오프닝 단계(퍼즐 구간 판정 오프닝 + 둔 쪽 나이트·비숍 2개 이상 제자리)에서만 — 이미 전개를 마친 뒤의 이동은 재전개(RELOCATE)
+{
+  const dev = ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "Nc3", "Nf6", "d3", "d6", "O-O", "O-O", "h3", "h6"];
+  hasNot(dev, "Nb1", "TEMPO LOSS"); has(dev, "Nb1", "RELOCATE"); has(dev, "Ne2", "RELOCATE");
+  hasNot(["e4", "e5", "Nf3", "Nc6"], "Ng1", "RELOCATE");                          // 오프닝 단계에는 RELOCATE 없음
+  hasNot([...dev, "a3", "b5"], "Bb3", "RELOCATE");                                 // 폰에 걸린 비숍 피하기 = 회피
+  hasNot([...dev, "a3", "a6"], "Nd5", "RELOCATE");                                 // 상대 나이트를 새로 노림 = 위협·잠재 위협
+  hasNot([...dev, "a3", "a6"], "Bg5", "RELOCATE");
+  hasNot(dev, "Bxf7+", "RELOCATE"); hasNot(dev, "a3", "RELOCATE"); hasNot(dev, "Kh2", "RELOCATE");   // 잡기·체크·폰·킹은 대상 아님
+}
 has(["e4", "e5"], "Ke2", "KING WALK"); has(["e4", "e5"], "f3", "WEAKENING");
 hasNot(["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "O-O", "Be7"], "h3", "WEAKENING"); has(["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "O-O", "Be7"], "h3", "PROPHYLAXIS");
 has(["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "O-O", "Be7", "Re1", "O-O"], "g4", "WEAKENING");

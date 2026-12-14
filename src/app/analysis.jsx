@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할 · v0.7.3 learn.jsx → analysis.jsx) 'analysis'(분석 탭) 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { SideSquare } from "../components/sideSquare.jsx";
 import { lichessFetchWithRetry, lichessForeground, LICHESS_API, masterGamesFor, masterGameMoves } from "../lib/lichessApi.js";
 import { autoMoveKeywords, blockKeywords } from "../lib/moveKeywords.js";
 import { apiUrl } from "../lib/siteConfig.js";
@@ -770,7 +771,7 @@ function QuestTag({ onClick }) {
   const Tag = onClick ? motion.button : motion.span;
   return (
     <Tag onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined} title={onClick ? t("일일 퀘스트 오프닝. 눌러서 퀘스트 보기") : t("일일 퀘스트 오프닝")}
-      whileHover={onClick ? { transform: "scale(1.05)" } : undefined} whileTap={onClick ? { transform: "scale(0.95)" } : undefined}
+      whileHover={onClick ? { scale: 1.05 } : undefined} whileTap={onClick ? { scale: 0.95 } : undefined}
       style={{ position: "absolute", top: -8, left: -8, width: W, height: H, padding: 0, border: "none", background: "transparent", zIndex: 5, cursor: onClick ? "pointer" : "default", transformOrigin: H / 2 + "px 50%", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.38))" }}>
       {/* 손짓 1 — 아이콘 뒤에서 퍼져 나가며 옅어지는 금빛 고리(알약·아이콘 아래에 깔려 왼쪽·위·아래로만 보인다) */}
       <motion.span initial={{ opacity: 0, transform: "scale(1)" }} animate={{ opacity: [0.9, 0], transform: ["scale(1)", "scale(1.9)"] }}
@@ -929,14 +930,17 @@ export function tileSig(m) {
   const lv = m.live, w = m.wdl;
   return [m.san, m.disp, m.kind, lv ? lv.cp + ":" + lv.mate + ":" + lv.plies : "", m.evalCp, m.mate, m.book ? 1 : 0, m.name, m.isMain ? 1 : 0, m.games, m.adopt, w ? w.w + ":" + w.d + ":" + w.b : "", blockKeywords(m).join(",")].join("|");
 }
-const TILE_PROPS = ["index", "ply", "startColor", "posGames", "statsLoading", "hideFocus", "questBadge", "questClick", "reorder", "acts"];
-const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColor, posGames, statsLoading, hideFocus, questBadge, questClick, reorder, acts }) {
-  return (
-    <FadeIn layout={reorder} layoutDependency={index}>
-      <MoveTile m={m} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} onClick={() => acts.click(m.san)} onFocus={hideFocus ? undefined : () => acts.focus(m.san)} hideFocus={hideFocus}
-        questBadge={questBadge} onQuestBadgeClick={questClick ? () => acts.quest(m.san) : undefined} />
-    </FadeIn>
+const TILE_PROPS = ["index", "ply", "startColor", "posGames", "statsLoading", "hideFocus", "questBadge", "questClick", "reorder", "acts", "narrow"];
+// (v0.8.4 렉 수정, 사용자 제보: 휴대폰에서 수를 둘수록 끊김) 휴대폰(narrow, 한 칼럼)에서는 framer-motion 틀(FadeIn: 등장 tween + 순위 이동 layout 측정)을
+//  쓰지 않고 CSS 등장 애니메이션(oc-tile-in, 합성기에서 처리)만 쓴다. 수를 둘 때마다 블록이 전부 새로 붙어 블록마다 JS 애니메이션·레이아웃 측정이 돌았고,
+//  중반으로 갈수록 후보 수가 늘어 더 무거워졌다. 데스크톱은 순위 이동 애니메이션을 그대로 둔다. scripts/check-render-perf.mjs가 확인.
+const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColor, posGames, statsLoading, hideFocus, questBadge, questClick, reorder, acts, narrow }) {
+  const tile = (
+    <MoveTile m={m} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} onClick={() => acts.click(m.san)} onFocus={hideFocus ? undefined : () => acts.focus(m.san)} hideFocus={hideFocus}
+      questBadge={questBadge} onQuestBadgeClick={questClick ? () => acts.quest(m.san) : undefined} />
   );
+  if (narrow) return <div className="oc-tile-in" style={{ animationDelay: Math.min(index, 8) * 30 + "ms" }}>{tile}</div>;
+  return <FadeIn layout={reorder} layoutDependency={index}>{tile}</FadeIn>;
 }, (a, b) => TILE_PROPS.every((k) => a[k] === b[k]) && (a.m === b.m || tileSig(a.m) === tileSig(b.m)));
 /* 수 품질·상황 → 마스코트 이모트 */
 const Q_MASCOT = { brilliant: ["kokoa", "celebrate"], best: ["milku", "great"], excellent: ["milku", "wink"], good: ["milku", "great"], book: ["milku", "wink"], only: ["milku", "surprise"], pending: ["milku", "think"], inaccuracy: ["kokoa", "think"], miss: ["kokoa", "surprise"], mistake: ["kokoa", "surprise"], blunder: ["kokoa", "angry"] };
@@ -2424,11 +2428,7 @@ const masterDateKey = (g) => { const m = /^(\d{4})\.(\d\d)(?:\.(\d\d))?$/.exec(g
 const masterMinRating = (g) => Math.min((g.white && g.white.rating) || 0, (g.black && g.black.rating) || 0);
 const masterMaxRating = (g) => Math.max((g.white && g.white.rating) || 0, (g.black && g.black.rating) || 0);
 // (v0.6.6, 사용자 요청) 흑·백 표시는 승률 막대(ResultBar)와 같은 색의 둥근 정사각형, 승자 표시는 왕관 아이콘(v0.7.1에 보석 세공 스타일로 다시 그림).
-const MASTER_SIDE_COLOR = { w: { bg: "#FBF5E8", bd: "#CDB98E" }, b: { bg: "#3A2A18", bd: "#CDB98E" } };
-function SideSquare({ side }) {
-  const c = MASTER_SIDE_COLOR[side];
-  return <span aria-label={side === "w" ? t("백") : t("흑")} style={{ display: "inline-block", flexShrink: 0, width: 15, height: 15, borderRadius: 4, background: c.bg, border: "1.5px solid " + c.bd, boxSizing: "border-box", alignSelf: "center" }} />;
-}
+//  (v0.8.4) SideSquare는 components/sideSquare.jsx로 옮김(플레이 탭 일반 대국 블록과 공용).
 // (v0.7.1 디자인, 사용자 요청 "아이콘을 더 독창적으로") 면을 나눠 빛을 받는 보석 세공 왕관 — 왼쪽에서 오른쪽으로 갈수록 어두워지는 네 면과 가운데 보석 한 알, 밑단 띠. 윤곽선 없이 면의 명암만으로 그린다.
 function CrownIcon({ size = 14 }) {
   return (
@@ -2450,7 +2450,7 @@ function MasterPlayerLine({ side, name, rating, winner, plain, delta, noRating }
       <SideSquare side={side} />
       <b style={{ color: T.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{plain ? (name || "?") : <MasterNameLink name={name}>{fullPlayerName(name)}</MasterNameLink>}</b>
       {/* (v0.7.9) noRating: 전체 통계는 레이팅을 보이지 않는다(사용자 요청) */}
-      {!noRating && <span style={{ flexShrink: 0, color: T.inkSoft, fontFamily: SITE_FONT }}>{rating ?? "-"}{delta != null && <span style={{ fontWeight: 800, color: delta > 0 ? T.best : delta < 0 ? T.blunder : T.inkSoft }}>({delta > 0 ? "+" + delta : delta})</span>}</span>}
+      {!noRating && <span style={{ flexShrink: 0, color: T.inkSoft, fontFamily: SITE_FONT }}>{rating ?? "-"}{delta != null && <span style={{ fontWeight: 800, color: delta > 0 ? T.best : delta < 0 ? T.blunder : T.inkSoft }}>({delta >= 0 ? "+" + delta : delta})</span>}</span>}
       {winner && <CrownIcon />}
     </div>
   );
@@ -4028,7 +4028,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         {/* 집중 분석 하단 페이지들이 첫 수 블록과 위쪽 높이를 맞추는 기준점(FocusPages가 읽는다) */}
         <span data-fp-anchor="" style={{ display: "block", height: 0 }} />
         <MoveTileWindow enabled={tileWindowOn} resetKey={sans.join(" ") + "|" + (fenRoot ? "fen" : "")}>
-        {shown.map((m, i) => <MoveTileItem key={m.san} m={m} index={i} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} hideFocus={!!fenRoot} questBadge={!fenRoot && matchesQuestPath([...sans, m.san])} questClick={!fenRoot && !!onQuestBadgeClick} reorder={tilesSettled} acts={tileActs} />)}
+        {shown.map((m, i) => <MoveTileItem key={m.san} m={m} index={i} ply={ply} startColor={startColor} posGames={posGames} statsLoading={statsLoading} hideFocus={!!fenRoot} questBadge={!fenRoot && matchesQuestPath([...sans, m.san])} questClick={!fenRoot && !!onQuestBadgeClick} reorder={tilesSettled} narrow={!tileWindowOn} acts={tileActs} />)}
         </MoveTileWindow>
       </>
     );

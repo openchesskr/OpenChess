@@ -29,7 +29,9 @@ export const isLite = () => lite;
 export const LOOP = () => (lite ? 0 : Infinity);
 /** 실시간 엔진 라인 화면 갱신 최소 간격(ms) */
 // (v0.7.7 렉 수정) 보통 모드 90 → 150ms — 엔진 라인 갱신마다 분석 탭 전체가 다시 그려져, 초당 11번은 메인 스레드를 꾸준히 점유했다. 초당 6~7번이면 충분히 살아 움직인다.
-export const engineLineGapMs = () => (lite ? 280 : 150);
+// (v0.8.4 렉 수정, 사용자 제보: 휴대폰에서 수를 둘 때 끊김) 터치 기기(휴대폰·태블릿)는 250ms(가벼운 모드 350ms) — 갱신마다 분석 탭이 다시 그려지는 횟수를 줄인다.
+const coarse = (() => { try { return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches; } catch { return false; } })();
+export const engineLineGapMs = () => (coarse ? (lite ? 350 : 250) : (lite ? 280 : 150));
 export function usePerfLite() {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => lite, () => false);
 }

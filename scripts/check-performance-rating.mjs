@@ -170,8 +170,9 @@ ok(performanceRating({ acc: 90, counts: { evidence: 0, book: 10 } }) === null, "
   } else ok(file && file.anchors === null, "performanceCurve.json 형식 오류(보정 전이면 anchors는 null)");
 }
 
-// (v0.7.7 BUG-095) 성장 분석의 퍼포먼스 레이팅은 곡선을 맞춘 깊이(REVIEW_DEPTH) 이상으로 분석한 판만 합산한다
+// (v0.7.7 BUG-095 → v0.8.4 사용자 요청으로 변경) 퍼포먼스 레이팅은 리뷰 깊이와 무관하게 자동 리뷰가 끝난 판 전부로 계산하고(분석한 판이 늘면 갱신),
+//  기기 저장 실패로 깊이를 모르는 판(BUG-241)이나 "더 빠르게" 설정 사용자도 "–"에 머물지 않게 한다. 한 판 오차(±1000)에 비해 깊이 차이 영향은 작다(BUG-095 비고).
 { const { readFileSync: rf2 } = await import("node:fs"); const gsrc = rf2(new URL("../src/app/growth.jsx", import.meta.url), "utf8");
-  if (!/auto\.records\.filter\(\(r\) => \(loadCachedReviewDepth\(r\.key\) \?\? 0\) >= REVIEW_DEPTH\)[\s\S]{0,200}recentPerformance\(items/.test(gsrc)) fails.push("growth.jsx: 퍼포먼스 레이팅이 분석 깊이를 확인하지 않고 합산함(BUG-095) — 얕은 분석이 섞이면 값이 어긋난다"); }
+  if (!/const items = auto\.records\.map\([\s\S]{0,300}recentPerformance\(items, Math\.max\(items\.length, RECENT_PERF_MIN_GAMES\)\)/.test(gsrc)) fails.push("growth.jsx: 퍼포먼스 레이팅이 자동 리뷰가 끝난 판 전부로 계산되지 않음(v0.8.4) — 깊이 필터나 판 수 제한이 되살아났다"); }
 if (fails.length) { console.error("퍼포먼스 레이팅 검사 실패:\n- " + fails.join("\n- ")); process.exit(1); }
 console.log("퍼포먼스 레이팅 검사 통과");

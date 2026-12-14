@@ -47,15 +47,18 @@ if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 
   const gp = (gr.match(/export function GrowthPanel[\s\S]*$/) || [""])[0];
   if (!gp) fails.push("GrowthPanel을 찾지 못함");
   else {
-    if (!/<ProfileBlock /.test(gp)) fails.push("GrowthPanel: 프로필 크림 블록(ProfileBlock) 안에 모든 구획이 들어가야 함");
+    // (v0.8.4, 사용자 요청) 프로필 머리(ProfileHead)는 분석 중(AnalysisScanner)에는 안 보이고, 분석이 끝나면 결과 카드(GROWTH_CARD) 맨 위에 함께 묶인다.
+    const resI = gp.indexOf("<div style={{ ...GROWTH_CARD");
+    if (!(resI > 0 && /^\s*\{me && <ProfileHead /.test(gp.slice(gp.indexOf("\n", resI) + 1)))) fails.push("GrowthPanel: 프로필 머리(ProfileHead)가 결과 카드 맨 위에 없음(프로필과 성장 분석을 한 블록으로)");
+    if (/<ProfileBlock|function ProfileBlock/.test(gr)) fails.push("growth.jsx: 분석 중에도 떠 있던 따로 된 프로필 카드(ProfileBlock)가 되살아남");
+    if ((gp.match(/<ProfileHead /g) || []).length !== 1) fails.push("GrowthPanel: 프로필 머리는 결과 카드 한 곳에만(분석 중 화면에는 없음)");
     // (v0.7.5, 사용자 요청) 자동 분석 게이지는 /about 수준의 진행 애니메이션(app/growthMotion.jsx AnalysisScanner)으로 바뀌었다
     if (!/<AnalysisScanner /.test(gp) || !/<MasterStyle /.test(gp)) fails.push("GrowthPanel: 자동 분석 진행 화면(AnalysisScanner)과 마스터 스타일(MasterStyle)이 필요함");
-    if (!/<ProfileBlock[\s\S]*<AnalysisScanner[\s\S]*<\/ProfileBlock>/.test(gp)) fails.push("GrowthPanel: 분석 구획이 ProfileBlock 안에 있어야 함");
     if (/function AutoReviewGate|<AutoReviewGate /.test(gr)) fails.push("growth.jsx: 예전 게이지(AutoReviewGate)는 삭제됨(v0.7.5 사용자 요청) — AnalysisScanner를 쓸 것");
   }
-  const gh = (gr.match(/function ProfileBlock[\s\S]*?\n}\n/) || [""])[0];
-  if (/EquippedTitleFit/.test(gh)) fails.push("ProfileBlock: 학습 탭에는 칭호를 표시하지 않음(v0.7.4 사용자 요청)");
-  for (const [re, what] of [[/me\.photo/, "프로필 사진"], [/me\.nickname/, "이름"], [/me\.bio/, "소개"], [/#\{mid\}/, "MID"]]) if (!re.test(gh)) fails.push("ProfileBlock: " + what + " 표시가 없음(/user 상단 정보)");
+  const gh = (gr.match(/function ProfileHead[\s\S]*?\n}\n/) || [""])[0];
+  if (/EquippedTitleFit/.test(gh)) fails.push("ProfileHead: 성장 분석에는 칭호를 표시하지 않음(v0.7.4 사용자 요청)");
+  for (const [re, what] of [[/me\.photo/, "프로필 사진"], [/me\.nickname/, "이름"], [/me\.bio/, "소개"], [/#\{mid\}/, "MID"]]) if (!re.test(gh)) fails.push("ProfileHead: " + what + " 표시가 없음(/user 상단 정보)");
   if (/TierRatingRow|puzzleRating|TierStatPill/.test(gr)) fails.push("growth.jsx: 성장 분석에는 퍼즐 티어·레이팅을 표시하지 않음");
   if (!/me=\{p\.me\}/.test(home)) fails.push("AnalysisWithGrowth: GrowthPanel에 내 프로필(me)을 넘기지 않음");
   if (!/recent=\{src\.recent\}/.test(home) || !/engine=\{p\.engine\}/.test(home)) fails.push("AnalysisWithGrowth: GrowthPanel에 최근 대국(recent)과 엔진(engine)을 넘기지 않음 — 자동 리뷰를 못 함");
@@ -68,7 +71,8 @@ if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 
   const play = rd("src/app/play.jsx");
   if (!/<DailyQuestCard /.test(play) || !/showQuest/.test(play)) fails.push("PlayPage: 일일 퀘스트 카드(DailyQuestCard)가 없음");
   if (!/step === "setup"/.test((play.match(/const showQuest[^\n]*/) || [""])[0])) fails.push("PlayPage: 대국 중(step=playing)에는 퀘스트를 숨겨야 함");
-  if (!/gridTemplateColumns: "minmax\(0, " \+ hubMaxW \+ "px\) minmax\(0, 1fr\)"/.test(play)) fails.push("PlayPage: 데스크톱은 왼쪽 플레이 허브·오른쪽 일일 퀘스트 좌우 분할이어야 함");
+  // (v0.8.4, 사용자 요청) 두 열 같은 폭(492)·뷰포트 가운데 대칭(스크롤바 폭 절반 보정)
+  if (!/maxWidth: 2 \* hubMaxW \+ PLAY_GRID_GAP, margin: "0 auto", display: "grid", gridTemplateColumns: "minmax\(0, 1fr\) minmax\(0, 1fr\)"[^}]*left: scrollbarShift/.test(play) || !/PLAY_HUB_MAX_W_DESKTOP = 492/.test(play)) fails.push("PlayPage: 데스크톱은 같은 폭의 두 열(플레이 허브 | 퀘스트)이 뷰포트 가운데 대칭이어야 함");
   if (!/onQuestBadgeClick = useCallback\(\(openingName\) => \{(?:\s*\/\/[^\n]*)*\s*if \(switchTabRef\.current\) switchTabRef\.current\("store", "\/play"\)/.test(app)) fails.push("App: 분석 탭 퀘스트 배지는 하단 탭과 같은 switchTab으로 플레이 탭 퀘스트 주소(/play)에 가야 함(BUG-181·BUG-228 — 마지막 하위 주소로 가면 퀘스트가 안 보임)");
   { const pl = rd("src/app/play.jsx");
     if (!/if \(step === "playing" && !result\) \{ setQuestPeek\(questHighlight\.nonce\); return; \}/.test(pl) || !/if \(step === "playing" && result\) rematch\(\);/.test(pl) || !/if \(setupOpenRef\.current\) setSetupOpen\(false\);/.test(pl))

@@ -24,7 +24,9 @@
 //  LOW-LEVEL·SIDESTEPPING만 뜨지 않고 "어떤 성격의 수인지"가 함께 보이게 한다.
 //  19. GAMBIT         오프닝(20수 이내)에서 폰을 내주는 수 — 움직인 폰이나 그 폰이 떠난 자리 때문에 폰을 순손실로 잃음(SEE)
 //  20. EARLY QUEEN    8수 안에 퀸이 잡지 않고 나감
-//  21. TEMPO LOSS     오프닝(15수 이내)에서 이미 나간 나이트·비숍을 잡기·체크 없이 다시 움직이거나, 퀸·룩이 자기 진영 쪽으로 물러남
+//  21. TEMPO LOSS     오프닝 단계에서 이미 나간 나이트·비숍을 잡기·체크 없이 다시 움직이거나, 퀸·룩이 자기 진영 쪽으로 물러남
+//                     (v0.8.4, 사용자 요청) 오프닝 단계 = 퍼즐 구간 판정(lib/gamePhase.js gamePhaseOf)이 오프닝이고, 둔 쪽 나이트·비숍이
+//                     아직 2개 이상 제자리. 여러 기물을 이미 전개한 뒤 다시 옮기는 것은 템포 손실이 아니라 재전개(아래 RELOCATE)로 본다.
 //  22. KING WALK      퀸이 남은 상태에서 캐슬링이 아닌 킹 이동
 //  23. WEAKENING      킹 앞 폰을 미는 수 — 캐슬링한 쪽의 f·g·h(a·b·c) 폰(h3·a3 한 칸 숨구멍 제외), 또는 캐슬링 전 f폰 한 칸
 //  24. FIANCHETTO     g·b 파일 폰 한 칸 전진으로 제자리 비숍이 긴 대각선을 얻거나, 그 비숍이 긴 대각선 칸(g2·b2·g7·b7)으로 나감
@@ -32,12 +34,15 @@
 //  26. WING           b·g 파일 폰 두 칸 전진, 또는 a·h 파일 폰 두 칸 이상 전진 — 측면에서 공간을 넓히거나 공격
 //  27. CENTER         중앙 네 칸(d4·e4·d5·e5)으로 가는 수, 또는 c·f 폰이 4·5랭크로 나가 중앙 칸을 치는 수
 //  28. SPACE          폰이 상대 진영(백 5랭크·흑 4랭크 이상)으로 잡지 않고 넘어가는 전진
+//  29. RELOCATE       (v0.8.4, 사용자 요청) 오프닝 단계가 아닌 포지션에서 나이트·비숍·룩·퀸을 다른 자리로 옮기는 재배치 —
+//                     그 수가 잡기·체크가 아니고, 걸려 있던 기물을 피하는 수(회피)도 아니며, 도착 칸에서 상대 기물을 새로 노리지(위협·잠재 위협) 않을 때
 //  18. NORMAL         그 밖의 모든 수
 // 입력값이 아직 없으면(평가 계산 중) 그 조건만 건너뛴다 — 평가가 들어오면 다시 계산된다.
 import { sanSrc, decorateSan, applySan } from "./chessRules.js";
-import { isSacrifice, seeSquare } from "./moveQuality.js";
+import { isSacrifice, seeSquare, moverAttackTargets } from "./moveQuality.js";
+import { gamePhaseOf } from "./gamePhase.js";
 
-export const AUTO_KEYWORDS = ["LOW-LEVEL", "TRICKY", "SHARP", "TOP LEVEL", "DRAWING-WEAPON", "ANTI-", "IMBALANCE", "OPEN", "CLOSED", "SWITCH", "STRAIGHT-LINE", "INTUITIVE", "BALANCE", "MAIN-LINE", "SIDESTEPPING", "FLEXIBLE", "QUIET", "GAMBIT", "EARLY QUEEN", "TEMPO LOSS", "KING WALK", "WEAKENING", "FIANCHETTO", "PROPHYLAXIS", "WING", "CENTER", "SPACE", "NORMAL"];
+export const AUTO_KEYWORDS = ["LOW-LEVEL", "TRICKY", "SHARP", "TOP LEVEL", "DRAWING-WEAPON", "ANTI-", "IMBALANCE", "OPEN", "CLOSED", "SWITCH", "STRAIGHT-LINE", "INTUITIVE", "BALANCE", "MAIN-LINE", "SIDESTEPPING", "FLEXIBLE", "QUIET", "GAMBIT", "EARLY QUEEN", "TEMPO LOSS", "KING WALK", "WEAKENING", "FIANCHETTO", "PROPHYLAXIS", "WING", "CENTER", "SPACE", "RELOCATE", "NORMAL"];
 // (v0.8.0) LOW-LEVEL을 붙이지 않는 등급 — 등급(최선·좋음 등)과 키워드가 서로 모순되지 않게
 const GOOD_KINDS = new Set(["brilliant", "only", "best", "excellent", "good", "book"]);
 
@@ -107,7 +112,16 @@ export const autoMoveKeyword = (args) => autoMoveKeywords(args)[0];   // 가장 
 // 수 블록·현재 수 블록·집중 분석·도감이 함께 쓰는 표시용 목록(v0.7.8: 맞는 키워드 전부). assignTiers가 붙인 m.kwAutoAll(없으면 m.kwAuto)만 쓴다 — 예전 m.kw(개발자 지정·정적 데이터)는 보지 않는다.
 export const blockKeywords = (m) => (m && Array.isArray(m.kwAutoAll) && m.kwAutoAll.length ? m.kwAutoAll : m && typeof m.kwAuto === "string" ? [m.kwAuto] : []);
 // (v0.8.0, 사용자 요청) 포지션 성격 키워드(19~28) — 보드만 보고 판단한다(평가·채택률 불필요). 규칙은 파일 맨 위 주석.
-const OPENING_PLIES = 40, EARLY_QUEEN_PLIES = 16, TEMPO_PLIES = 30;
+const OPENING_PLIES = 40, EARLY_QUEEN_PLIES = 16;
+const MINOR_HOME = { w: [[7, 1, "N"], [7, 6, "N"], [7, 2, "B"], [7, 5, "B"]], b: [[0, 1, "N"], [0, 6, "N"], [0, 2, "B"], [0, 5, "B"]] };
+// (v0.8.4) 오프닝 단계 — 퍼즐 구간 판정이 오프닝이고, 둔 쪽 나이트·비숍이 아직 2개 이상 제자리(전개가 덜 끝남)
+export function isOpeningStage(board, color, ply) {
+  let phase = null;
+  try { phase = gamePhaseOf(board, ply); } catch { return false; }
+  if (phase !== "opening") return false;
+  const home = MINOR_HOME[color] || [];
+  return home.filter(([r, c, tp]) => { const q = board[r][c]; return q && q.c === color && q.t === tp; }).length >= 2;
+}
 function positionCharacter({ san, color, board, info, after, piece, capture, check, ply, add }) {
   if (!board || !info || !after || !info.from || !info.to) return;
   const [fr, fc] = info.from, [tr, tc] = info.to;
@@ -126,9 +140,16 @@ function positionCharacter({ san, color, board, info, after, piece, capture, che
     if (lose) add("GAMBIT");
   }
   if (piece === "Q" && !capture && ply != null && ply < EARLY_QUEEN_PLIES) add("EARLY QUEEN");
-  if (!capture && !check && ply != null && ply < TEMPO_PLIES) {
+  const stage = isOpeningStage(board, color, ply);
+  if (!capture && !check && stage) {
     if ((piece === "N" || piece === "B") && fr !== home) add("TEMPO LOSS");
     else if ((piece === "Q" || piece === "R") && (tr - fr) * fwd < 0) add("TEMPO LOSS");
+  }
+  // RELOCATE — 오프닝 단계가 아닌 포지션의 순수한 재배치(잡기·체크·회피·위협·잠재 위협 어느 것도 아님)
+  if (!stage && !capture && !check && (piece === "N" || piece === "B" || piece === "R" || piece === "Q")) {
+    let plain = false;
+    try { plain = !(seeSquare(board, fr, fc, enemy) > 0) && moverAttackTargets(after, tr, tc, color).length === 0; } catch { plain = false; }
+    if (plain) add("RELOCATE");
   }
   // KING WALK — 퀸이 남아 있는 중반·오프닝의 킹 이동(엔드게임의 킹 활용은 제외)
   if (piece === "K") {

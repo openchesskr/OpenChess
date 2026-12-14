@@ -4,6 +4,8 @@
  *  ② 모달 열림 연출 클래스(.oc-modal-bg)는 CSS가 안쪽 카드의 transform을 덮으므로, 이미 framer-motion으로 연출하는 카드(첫 자식이 motion.div)에는 붙이지 않는다 — 어긋나 보인다.
  *  ③ 탭 전환 페이드(useTabFade)·스크롤 맨 위 버튼은 transform/filter를 쓰지 않는다 — 조상에 걸리면 position:fixed 자손의 기준이 바뀌어 오버레이 위치가 틀어진다.
  *  ④ index.css의 새 무한 반복 애니메이션(.oc-skel)은 가벼운 모드(data-perf="lite")에서 꺼진다.
+ *  ⑤ (v0.8.4, BUG-240) 제스처 연출(whileHover·whileTap·whileFocus·whileDrag)에 transform 문자열을 쓰지 않는다 — 시작값이 없는 요소에서
+ *     framer-motion이 "none"을 scale(0)으로 읽어, 마우스를 올리면 0에서 커지고 내리면 0으로 줄어 사라졌다(수 블록 퀘스트 배지). scale·x·y 같은 개별 값을 쓴다.
  *  실행: node scripts/check-motion-kit.mjs (npm run build 전에 prebuild로 자동 실행)
  */
 import fs from "node:fs";
@@ -38,5 +40,11 @@ for (const f of walk(dir)) {
   });
 }
 
+// ⑤ 제스처 연출에 transform 문자열 금지
+for (const f of walk(dir)) {
+  const src = fs.readFileSync(f, "utf8"); const re = /while(Hover|Tap|Focus|Drag)=\{[^\n]*?\btransform\s*:/g; let m;
+  while ((m = re.exec(src))) fails.push(path.relative(root, f) + ":" + src.slice(0, m.index).split("\n").length + " — while" + m[1] + "에 transform 문자열(시작값 없으면 scale(0)에서 시작해 사라짐) — scale·x·y를 쓸 것");
+}
+
 if (fails.length) { console.error("✗ motion-kit check 실패:\n" + fails.map((x) => "  " + x).join("\n")); process.exit(1); }
-console.log("✓ motion-kit check: 키트 규칙(isLite·opacity 전용 탭 페이드·모달 연출 충돌 없음) 통과");
+console.log("✓ motion-kit check: 키트 규칙(isLite·opacity 전용 탭 페이드·모달 연출 충돌 없음·제스처 transform 문자열 없음) 통과");

@@ -1,6 +1,7 @@
 // (v0.6.0, App.jsx 분할) 'play' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
-import { FacetCrosshair, FacetDiamond, facetRamp, GOLD } from "../components/facetIcons.jsx";
+import { FacetCrosshair, FacetCrown, FacetDiamond, facetRamp, GOLD } from "../components/facetIcons.jsx";
+import { SideSquare } from "../components/sideSquare.jsx";
 import { FacetPieceAt, IVORY } from "../components/pieceIcons.jsx";
 import { REP_AWARE_MIN_ELO, repetitionAwareScores } from "../lib/botRepetition.js";
 import { sanSrc, legalDests, plyIsWhite, fenOfRoot, MAX_SEARCH_DEPTH, uciToSan, boardOfRoot, stripSuffix, parseFenFull, replayFromFen, epTarget, colorOfRoot, gameEndState, pvpStatusFromEnd, safeGameEndState, fenLegalDests, liveLegalDests, buildSan, plyMoveNum } from "../lib/chessRules.js";
@@ -15,7 +16,7 @@ import { T, MOTION_EASE, BOARD_SKINS, boardSquareBg, BOARD_GLOSS } from "../lib/
 import { badgeIcon, PendingDots } from "../components/badges.jsx";
 import { motion, AnimatePresence, useAnimationControls, LayoutGroup } from "framer-motion";
 import { PieceGlyph, SkinContext } from "../components/pieces.jsx";
-import { X, Clock, Cpu, Star, User, Route, Puzzle, Swords, ArrowLeft, Crown, Play, Check, RotateCcw, Trophy, ChevronRight, ChevronLeft, TrendingUp, TrendingDown, Shuffle, Undo2, Eye, Wrench, ChevronUp, ChevronDown, Trash2, Settings, Handshake, Repeat2, Lock } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { X, Clock, Cpu, Star, User, Route, Swords, ArrowLeft, Crown, Play, Check, RotateCcw, Trophy, ChevronRight, ChevronLeft, TrendingUp, TrendingDown, Shuffle, Undo2, Eye, Wrench, ChevronUp, ChevronDown, Trash2, Settings, Handshake, Repeat2, Lock } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { tierFromXp, tierGradientCss } from "../lib/tierSystem.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { sbRpc, sbSelect, SB_ON, SB_TOKEN, sbRpcRow, sbInsert, sbDelete, pvpFinishVerified } from "../lib/supabaseClient.js";
@@ -977,7 +978,8 @@ function PlaySpecialGames({ myUid, onOpenProfile, resume, onConsumeResume, myRat
 // 좌표계는 SVG viewBox(100×100) 하나 — 보드·글자 오버레이도 같은 퍼센트 좌표로 얹는다.
 // (v0.5.6, 사용자 요청) 플레이 탭 버튼(일반 대국·미니게임) 최대 폭. 데스크톱에선 780px이 화면을 너무 크게 차지해
 // 520px로 줄였다 — 좁은 화면(모바일·좁은 창)은 원래대로 화면 폭을 채운다(780 제한은 사실상 닿지 않는다).
-const PLAY_HUB_MAX_W = 780, PLAY_HUB_MAX_W_DESKTOP = 520;
+// (v0.8.4, 사용자 요청) 데스크톱 왼쪽 열(일반 대국·퍼즐·데크메이트·미니게임)을 오른쪽 퀘스트 열과 같은 폭(492)으로 — 두 열이 뷰포트 가운데 기준 대칭.
+const PLAY_HUB_MAX_W = 780, PLAY_HUB_MAX_W_DESKTOP = 492, PLAY_GRID_GAP = 28;
 const GAME_SIDE_W = 340;   // (v0.7.9) 데스크톱 일반 대국 화면 오른쪽 패널 폭
 // (v0.7.9) 일반 대국 설정 화면의 소개 카드 — (v0.8.0) components/modeHero.jsx ModeHero(mode="standard")로 그린다
 const NORMAL_GAME_SPEC = { accent: "#C49A50", name: t("일반 대국") };   // (v0.8.0) 소개 박스는 이름만(설명은 ? 버튼)
@@ -1329,7 +1331,7 @@ function mgStartPieces() {
   return out;
 }
 const mgPlayerName = (n) => String(n || "?").split(",")[0].trim();
-function MgMasterReplay({ cellPx, onGameChange }) {
+function MgMasterReplay({ cellPx, onGameChange, onGameEnd }) {
   const [games, setGames] = useState(null);
   useEffect(() => {
     let off = false;
@@ -1357,7 +1359,7 @@ function MgMasterReplay({ cellPx, onGameChange }) {
       try { mv = run.chess.move(run.sans[run.ply]); } catch { mv = null; }
       run.ply++;
       if (!mv) { run.ply = run.sans.length; return; }
-      if (run.ply >= run.sans.length) run.hold = 5;   // 마지막 수를 잠깐 보여 준 뒤 다음 대국
+      if (run.ply >= run.sans.length) { run.hold = 5; onGameEnd && onGameEnd(); }   // 마지막 수를 잠깐 보여 준 뒤 다음 대국(끝나면 승자 왕관)
       setSt((prev) => {
         const [fr, fc] = mgSqRC(mv.from), [tr, tc] = mgSqRC(mv.to);
         // 잡힌 기물(앙파상은 도착 칸이 아니라 옆 칸)을 먼저 빼고, 움직인 기물(승진이면 종류도)을 옮기고, 캐슬링이면 룩도 옮긴다.
@@ -1389,12 +1391,12 @@ function MgMasterReplay({ cellPx, onGameChange }) {
   );
 }
 // (v0.7.8, 사용자 요청) "데크메이트" — 체스 기보 표기를 한 글자씩 잘라 카드 덱으로 만들고, 카드를 뽑아 조합한 기보로 수를 두는 체스 + 카드 게임(출시 예정).
-// (v0.8.3, 사용자 요청) 크기는 처음 디자인(v0.7.8)대로 — 가로 배치·고정 비율(1 : 0.42). 남는 칸은 아래 "퍼즐" 버튼(PlayPuzzleButton)이 채운다.
-function DeckmateButton() {
+// (v0.8.4, 사용자 요청) 일반 대국·퍼즐과 같은 크기(playBlockSizing), 셋 중 맨 아래. 왼쪽 애니메이션 칸은 블록 높이와 같은 폭(PLAY_PANEL_W).
+function DeckmateButton({ fill = false, height = null }) {
   return (
-    <div role="img" data-deckmate="" aria-label={t("데크메이트, 출시 예정")} style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", marginTop: 14, aspectRatio: "1 / 0.42", flexShrink: 0, border: "1px solid #DCCBA8", borderRadius: 14, overflow: "hidden", background: T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)" }}>
+    <div role="img" data-deckmate="" aria-label={t("데크메이트, 출시 예정")} style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", boxSizing: "border-box", ...playBlockSizing(fill, height), border: "1px solid #DCCBA8", borderRadius: 14, overflow: "hidden", background: T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)" }}>
       {/* (v0.8.0, 사용자 요청) 덱 카드 → Bxf7+ → 암전 → 체스판 깔기 → Bxf7+ 희생이 계속 반복되는 애니메이션(components/deckmateAnim.jsx) */}
-      <OffscreenPause as="span" style={{ position: "relative", width: "48%", flexShrink: 0, display: "flex", background: "radial-gradient(120% 90% at 30% 20%, #F7EEDC 0%, #E7D6B2 70%, #D8C399 100%)" }}>
+      <OffscreenPause as="span" style={{ position: "relative", width: PLAY_PANEL_W, flexShrink: 0, display: "flex", background: "radial-gradient(120% 90% at 30% 20%, #F7EEDC 0%, #E7D6B2 70%, #D8C399 100%)" }}>
         <DeckmateAnim />
       </OffscreenPause>
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "1.6cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink, textAlign: "right" }}>
@@ -1405,8 +1407,8 @@ function DeckmateButton() {
       {/* 출시 예정 — 어두운 반투명 막(왼쪽 애니메이션 쪽은 옅게). (v0.8.0) 배지가 가운데면 제목·설명을 덮는다(BUG-203).
           (v0.8.3) 처음 크기(가로 배치)로 돌아오며 오른쪽 아래 구석이면 설명 줄을 덮어, 애니메이션 쪽 아래 가운데로 옮긴다. */}
       {/*  애니메이션 안쪽 층(zIndex 최대 9)보다 위에 놓는다(OffscreenPause는 새 쌓임 맥락을 만들지 않는다). */}
-      <span style={{ position: "absolute", inset: 0, zIndex: 12, background: "linear-gradient(90deg, rgba(24,14,7,.3) 0%, rgba(24,14,7,.3) 46%, rgba(24,14,7,.58) 52%)", display: "flex", alignItems: "flex-end", justifyContent: "flex-start", padding: "0 0 4cqw 0" }}>
-        <span style={{ width: "48%", display: "flex", justifyContent: "center" }}>
+      <span style={{ position: "absolute", inset: 0, zIndex: 12, background: "linear-gradient(90deg, rgba(24,14,7,.3) 0%, rgba(24,14,7,.3) calc(" + PLAY_PANEL_W + " - 10px), rgba(24,14,7,.58) calc(" + PLAY_PANEL_W + " + 16px))", display: "flex", alignItems: "flex-end", justifyContent: "flex-start", padding: "0 0 4cqw 0" }}>
+        <span style={{ width: PLAY_PANEL_W, display: "flex", justifyContent: "center" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "0.5em 1.1em", borderRadius: 999, background: "rgba(20,12,6,.78)", border: "1px solid rgba(236,203,134,.55)", color: T.brassHi, fontSize: "clamp(12px, 3cqw, 18px)", whiteSpace: "nowrap", fontWeight: 900, letterSpacing: ".04em", boxShadow: "0 6px 18px -6px rgba(0,0,0,.7)" }}>
           <Lock size={15} color={T.brassHi} />{t("출시 예정")}
         </span>
@@ -1420,6 +1422,15 @@ function DeckmateButton() {
 //  fill: 칸 높이를 채운다(데스크톱 격자 — 일일 퀘스트와 아래 끝 맞춤). height: 휴대폰 넘김 페이지에서 PlayPage가 잰 높이.
 const PUZZLE_PREVIEW = parseFenFull("5r2/pp4k1/2p5/4Pq2/3P1np1/8/PPPQ2PP/6K1 b - - 7 32");
 const PUZZLE_BTN_MIN = 130;
+/* (v0.8.4, 사용자 요청) 일반 대국·퍼즐·데크메이트 세 블록은 같은 크기. 칸(일일 퀘스트와 위·아래 끝을 맞추는 영역) 높이는 예전과 같은
+   (일반 대국 + 데크메이트 + 퍼즐 최소 높이 + 사이 간격, 아래 playStackMinH)과 일일 퀘스트 높이 중 큰 쪽이고, 그 안을 세 블록이 똑같이 나눈다.
+   왼쪽 그림 칸은 블록 높이와 같은 폭(정사각형)으로 세 블록이 맞춘다: 칸 높이를 아는 곳은 --oc-play-panel(px)을 주고, 모르면 비율(PLAY_BLOCK_RATIO). */
+const PLAY_BLOCK_RATIO = 0.45, PLAY_BLOCK_GAP = 14;
+const PLAY_PANEL_W = "var(--oc-play-panel, " + PLAY_BLOCK_RATIO * 100 + "%)";
+const PLAY_NORMAL_BOARD_FRAC = (8 * MG_STRIP_CELL) / 100;   // 예전 일반 대국 블록 비율(보드 폭 / 블록 폭) — 칸 높이 계산에만 쓴다
+// 예전 배치(일반 대국 고정 비율 + 데크메이트 1:0.42 + 퍼즐 최소 높이)의 합 — 블록 폭 w(px)일 때 세 블록 칸의 최소 높이
+const playStackMinH = (w) => w * (PLAY_NORMAL_BOARD_FRAC + 0.42) + PUZZLE_BTN_MIN + 2 * PLAY_BLOCK_GAP;
+const playBlockSizing = (fill, height) => (height ? { height, flexShrink: 0 } : fill ? { flex: "1 1 0", minHeight: 0 } : { aspectRatio: "1 / " + PLAY_BLOCK_RATIO, flexShrink: 0 });
 function PlayPuzzleButton({ onClick, fill = false, height = null }) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const roRef = useRef(null);
@@ -1436,52 +1447,65 @@ function PlayPuzzleButton({ onClick, fill = false, height = null }) {
   const cell = box.w && box.h ? Math.max(box.w, box.h) / 8 : 0;
   const cols = cell ? Math.min(8, Math.max(1, Math.round(box.w / cell))) : 8, rows = cell ? Math.min(8, Math.max(1, Math.round(box.h / cell))) : 8;
   const pieceAt = (gr, gc) => { const pc = PUZZLE_PREVIEW.board[7 - gr][7 - gc]; return pc ? [pc.c, pc.t] : null; };
-  const sizing = height ? { height } : fill ? { flex: 1, minHeight: PUZZLE_BTN_MIN } : { aspectRatio: "1 / 0.42" };
   return (
     <button type="button" onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} className="press" aria-label={t("퍼즐")}
-      style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", marginTop: 14, padding: 0, ...sizing, boxSizing: "border-box", border: "1px solid " + (hover ? T.brass : "#DCCBA8"), borderRadius: 14, overflow: "hidden", background: hover ? "#F7EEDC" : T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)", cursor: "pointer", textAlign: "right" }}>
-      <span ref={measureRef} style={{ position: "relative", width: "48%", flexShrink: 0 }}>
+      style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", padding: 0, ...playBlockSizing(fill, height), boxSizing: "border-box", border: "1px solid " + (hover ? T.brass : "#DCCBA8"), borderRadius: 14, overflow: "hidden", background: hover ? "#F7EEDC" : T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)", cursor: "pointer", textAlign: "right" }}>
+      <span ref={measureRef} style={{ position: "relative", width: PLAY_PANEL_W, flexShrink: 0 }}>
         {cell > 0 && <MgBoardPiece rows={rows} cols={cols} cellPx={cell} pieceAt={pieceAt} />}
       </span>
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "1.6cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink }}>
         <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F" }}>PUZZLES</span>
         <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{t("퍼즐")}</span>
-        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{t("단계별 메인 퍼즐과 사용자 퍼즐")}</span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: "1cqw", padding: "0.5em 1em", borderRadius: 999, background: T.ebony2, color: T.brassHi, fontSize: "clamp(11px, 2.6cqw, 15px)", fontWeight: 900, whiteSpace: "nowrap" }}><Puzzle size={13} />{t("퍼즐 풀기")}</span>
+        {/* (v0.8.4, 사용자 요청) "퍼즐 풀기" 버튼은 없애고(블록 전체가 버튼) 문구는 "무한한 탐구의 세계" */}
+        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{t("무한한 탐구의 세계")}</span>
       </span>
     </button>
   );
 }
-function PlayNormalButton({ onClick, ratings }) {
-  const [width, setWidth] = useState(360);
+// (v0.8.4, 사용자 요청) 재생 중인 마스터 대국의 대국자 — /user 대국 통계 줄(흑백 정사각형·이름·레이팅, 승자 왕관)과 같은 모양.
+//  보드처럼 백이 아래. 승자 왕관은 재생이 끝난 뒤에만(끝나기 전엔 결과를 미리 알려 주지 않는다).
+function PlayShowcasePlayer({ side, name, rating, winner }) {
+  return (
+    <span style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, minWidth: 0, maxWidth: "100%", whiteSpace: "nowrap", fontSize: "clamp(11px, 2.7cqw, 14px)", lineHeight: 1.2 }}>
+      <SideSquare side={side} />
+      <b style={{ color: T.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{name}</b>
+      {rating != null && <span style={{ flexShrink: 0, color: T.inkSoft, fontFamily: SITE_FONT, fontWeight: 700 }}>{rating}</span>}
+      {winner && <svg width="15" height="15" viewBox="-0.6 -0.6 1.2 1.2" role="img" aria-label={t("승리")} style={{ flexShrink: 0 }}><FacetCrown x={0} y={0} s={1} /></svg>}
+    </span>
+  );
+}
+function PlayNormalButton({ onClick, ratings, fill = false, height = null }) {
+  const [box, setBox] = useState({ w: 360, h: 360 * PLAY_BLOCK_RATIO });
   const roRef = useRef(null);
   const measureRef = useCallback((el) => {
     if (roRef.current) { roRef.current.disconnect(); roRef.current = null; }
     if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = () => { const w = el.clientWidth; if (w) setWidth((prev) => (Math.abs(prev - w) > 1 ? w : prev)); };
-    measure();
-    roRef.current = new ResizeObserver(measure);
+    roRef.current = new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (w && h) setBox((p) => (Math.abs(p.w - w) > 1 || Math.abs(p.h - h) > 1 ? { w, h } : p)); });
     roRef.current.observe(el);
   }, []);
   useEffect(() => () => { if (roRef.current) roRef.current.disconnect(); }, []);
   const [hover, setHover] = useState(false);
   const [game, setGame] = useState(null);
-  // 아래 미니게임 목록과 같은 폭에 놓이므로, 칸 크기를 같게 하려면 보드 폭 = 8칸 × 미니게임 칸(목록 폭의 MG_STRIP_CELL%).
-  const boardFrac = (8 * MG_STRIP_CELL) / 100;
-  const cellPx = (width * boardFrac) / 8;
+  const [ended, setEnded] = useState(false);
+  // 왼쪽 보드는 블록 높이와 같은 정사각형(데크메이트·퍼즐의 그림 칸과 같은 폭). 칸 크기 = 보드 / 8.
+  const boardPx = Math.min(box.h, box.w * 0.6);
+  const cellPx = boardPx / 8;
+  const winner = game && ended ? (game.r === "1-0" ? "w" : game.r === "0-1" ? "b" : null) : null;
   return (
     <button ref={measureRef} onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} className="press" aria-label={t("일반 대국")}
-      style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", aspectRatio: "1 / " + boardFrac, padding: 0, border: "1px solid " + (hover ? T.brass : "#DCCBA8"), borderRadius: 14, overflow: "hidden", background: hover ? "#F7EEDC" : T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)", cursor: "pointer", textAlign: "right", transition: "background .15s ease, border-color .15s ease" }}>
-      <span style={{ position: "relative", width: boardFrac * 100 + "%", height: "100%", flexShrink: 0 }}>
-        <MgBoardPiece rows={8} cols={8} cellPx={cellPx}>
-          <MgMasterReplay cellPx={cellPx} onGameChange={setGame} />
-        </MgBoardPiece>
+      style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", boxSizing: "border-box", ...playBlockSizing(fill, height), padding: 0, border: "1px solid " + (hover ? T.brass : "#DCCBA8"), borderRadius: 14, overflow: "hidden", background: hover ? "#F7EEDC" : T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)", cursor: "pointer", textAlign: "right", transition: "background .15s ease, border-color .15s ease" }}>
+      <span style={{ position: "relative", width: boardPx, height: "100%", flexShrink: 0, display: "flex", alignItems: "center" }}>
+        <span style={{ position: "relative", width: boardPx, height: boardPx }}>
+          <MgBoardPiece rows={8} cols={8} cellPx={cellPx}>
+            <MgMasterReplay cellPx={cellPx} onGameChange={(g) => { setGame(g); setEnded(false); }} onGameEnd={() => setEnded(true)} />
+          </MgBoardPiece>
+        </span>
       </span>
-      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "2.2cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink }}>
+      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "2cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink }}>
         {/* (v0.8.1, 사용자 요청) 데크메이트 카드의 "DECKMATE"와 같은 디자인·위치의 영문 표지 */}
         <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F", marginBottom: "-0.6cqw" }}>{modeHeading("standard", "").kicker}</span>
         <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{modeHeading("standard", t("일반 대국")).title}</span>
-        {/* (v0.6.3, 사용자 요청) 분류별 레이팅 — 제목과 대국 시작 버튼 사이 한 줄, 오른쪽 정렬. 배치 중인 분류는 표시하지 않는다. */}
+        {/* (v0.6.3, 사용자 요청) 분류별 레이팅 — 제목 아래 한 줄, 오른쪽 정렬. 배치 중인 분류는 표시하지 않는다. */}
         {(() => {
           const placed = TIME_CONTROL_CATS.filter((cat) => { const r = ratings && ratings["chess_" + TC_CAT_KEY[cat]]; return r && r.rated_games >= MINIGAME_PLACEMENT; });
           if (!placed.length) return null;
@@ -1496,11 +1520,11 @@ function PlayNormalButton({ onClick, ratings }) {
             </span>
           );
         })()}
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "0.5em 1.1em", borderRadius: 999, fontSize: "clamp(11px, 2.9cqw, 18px)", fontWeight: 800, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509" }}>
-          {tx("{0}대국 시작", <Play size={14} fill="#241509" />)}</span>
+        {/* (v0.8.4, 사용자 요청) 대국 시작 버튼·"이름 – 이름" 줄 대신 /user 대국 통계와 같은 대국자 줄(흑 위, 백 아래) */}
         {game && (
-          <span style={{ fontSize: "clamp(9px, 2.2cqw, 14px)", fontWeight: 700, color: "rgba(90,58,34,.6)", lineHeight: 1.3, maxWidth: "100%" }}>
-            {mgPlayerName(game.w)} – {mgPlayerName(game.b)}{game.y ? ", " + game.y : ""}
+          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, maxWidth: "100%", marginTop: "0.6cqw" }}>
+            <PlayShowcasePlayer side="b" name={game.bn || mgPlayerName(game.b)} rating={game.be} winner={winner === "b"} />
+            <PlayShowcasePlayer side="w" name={game.wn || mgPlayerName(game.w)} rating={game.we} winner={winner === "w"} />
           </span>
         )}
       </span>
@@ -5695,8 +5719,11 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   //  데크메이트를 세로로 키워(위 체스판·아래 글자) 일일 퀘스트의 제 높이(D)에 맞추고, 데크메이트 최소 높이가 더 크면 일일 퀘스트를 늘린다(fill — 줄 사이 고르게).
   //  플레이 퀘스트는 미니게임 블록 높이에 맞춘다(넘치면 블록 안에서 스크롤). 재기는 ResizeObserver 알림 안에서만(check-render-perf).
   // (v0.8.3, 사용자 요청) 데크메이트는 처음 크기(고정 비율) 그대로 두고, 남는 높이는 그 아래 "퍼즐" 버튼이 채운다(최소 PUZZLE_BTN_MIN).
-  const [pagedH, setPagedH] = useState({ puzzle: 0, dq: 0, pq: 0 });
-  const stdWrapRef = useRef(null), specialWrapRef = useRef(null), dqWrapRef = useRef(null), deckWrapRef = useRef(null);
+  // (v0.8.4, 사용자 요청) 세 블록(일반 대국·퍼즐·데크메이트)이 같은 높이(block)로 칸을 나눈다 — 칸 높이는 예전과 같은 규칙(playStackMinH, 일일 퀘스트 제 높이 중 큰 쪽).
+  const [pagedH, setPagedH] = useState({ block: 0, dq: 0, pq: 0 });
+  const stackRef = useRef(null), specialWrapRef = useRef(null), dqWrapRef = useRef(null);
+  // (v0.8.4) 데스크톱 격자: 세 블록 칸의 높이를 재 왼쪽 그림 칸 폭(--oc-play-panel)을 블록 높이와 같게(정사각형) 맞춘다. 재기는 ResizeObserver 알림 안에서만.
+  const [stackBlockH, setStackBlockH] = useState(0);
   const [puzzleOpen, setPuzzleOpen] = useState(false);
   useEffect(() => {
     if (!pagedPlay || typeof ResizeObserver === "undefined") return undefined;
@@ -5714,15 +5741,16 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
       return Math.ceil(h);
     };
     const ro = new ResizeObserver(() => {
-      const std = stdWrapRef.current, sp = specialWrapRef.current, dw = dqWrapRef.current, dk = deckWrapRef.current;
-      if (!std || !sp || !dw || !dk) return;
-      const hs = Math.round(std.getBoundingClientRect().height), h2 = Math.round(sp.getBoundingClientRect().height), hd = Math.round(dk.getBoundingClientRect().height);
+      const stack = stackRef.current, sp = specialWrapRef.current, dw = dqWrapRef.current;
+      if (!stack || !sp || !dw) return;
+      const w = stack.getBoundingClientRect().width, h2 = Math.round(sp.getBoundingClientRect().height);
       const D = naturalOf(dw.firstElementChild);
-      const puzzle = Math.max(PUZZLE_BTN_MIN, D - hs - hd - 28);
-      const next = { puzzle, dq: hs + hd + 28 + puzzle, pq: h2 };
-      setPagedH((p) => (Math.abs(p.puzzle - next.puzzle) > 1 || Math.abs(p.dq - next.dq) > 1 || Math.abs(p.pq - next.pq) > 1 ? next : p));
+      const total = Math.round(Math.max(D, playStackMinH(w)));
+      const block = Math.floor((total - 2 * PLAY_BLOCK_GAP) / 3);
+      const next = { block, dq: 3 * block + 2 * PLAY_BLOCK_GAP, pq: h2 };   // 일일 퀘스트 = 세 블록 합(아래 끝 정확히 맞춤)
+      setPagedH((p) => (Math.abs(p.block - next.block) > 1 || Math.abs(p.dq - next.dq) > 1 || Math.abs(p.pq - next.pq) > 1 ? next : p));
     });
-    const els = [stdWrapRef.current, specialWrapRef.current, dqWrapRef.current, deckWrapRef.current, dqWrapRef.current && dqWrapRef.current.firstElementChild].filter(Boolean);
+    const els = [stackRef.current, specialWrapRef.current, dqWrapRef.current, dqWrapRef.current && dqWrapRef.current.firstElementChild].filter(Boolean);
     els.forEach((el) => ro.observe(el));
     // 일일 퀘스트 줄(내용이 바뀌면 줄 높이가 바뀐다)도 지켜본다
     const card = dqWrapRef.current && dqWrapRef.current.firstElementChild;
@@ -5732,15 +5760,51 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   // (v0.7.8, 사용자 요청) 데스크톱 2×2 격자 — [일반 대국 + 데크메이트 | 일일 퀘스트] / [미니게임 | 플레이 퀘스트]. 같은 줄의 두 블록은 위·아래 끝을 맞춘다:
   //  1줄은 더 높은 쪽에 맞춰 데크메이트·일일 퀘스트가 늘어나고, 2줄은 미니게임 블록(그대로) 높이에 플레이 퀘스트가 맞춘다(fill).
   const gridMode = showQuest && !narrow;
+  // (v0.8.4, 사용자 요청) 세 블록 칸: 폭으로 최소 높이(예전 배치의 합), 높이로 블록 하나의 높이(= 왼쪽 그림 칸 폭)를 잰다.
+  const [stackW, setStackW] = useState(0);
+  useEffect(() => {
+    if (!gridMode || typeof ResizeObserver === "undefined") return undefined;
+    const el = stackRef.current; if (!el) return undefined;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      const bh = Math.floor((r.height - 2 * PLAY_BLOCK_GAP) / 3);
+      setStackBlockH((p) => (Math.abs(p - bh) > 1 ? bh : p));
+      setStackW((p) => (Math.abs(p - r.width) > 1 ? Math.round(r.width) : p));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [gridMode, step]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // (v0.8.4, 사용자 요청) 두 열을 뷰포트 정가운데 기준으로 대칭 — 세로 스크롤바가 자리를 차지하는 브라우저에서는 본문 가운데가 뷰포트 가운데보다
+  //  스크롤바 폭의 절반만큼 왼쪽이라, 그만큼 오른쪽으로 옮긴다. 재기는 크기 변화 알림 안에서만.
+  const [scrollbarShift, setScrollbarShift] = useState(0);
+  useEffect(() => {
+    if (!gridMode || typeof window === "undefined" || typeof ResizeObserver === "undefined") return undefined;
+    const de = document.documentElement;
+    const measure = () => { const v = Math.max(0, Math.round((window.innerWidth - de.clientWidth) / 2)); setScrollbarShift((p) => (p !== v ? v : p)); };
+    const ro = new ResizeObserver(measure);
+    ro.observe(de);
+    window.addEventListener("resize", measure);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [gridMode]);
   const hubTopNode = (
         <div style={{ maxWidth: step === "setup" ? hubMaxW : wideGame ? boardSize + GAME_SIDE_W + 24 : 460, margin: "0 auto", ...(gridMode ? { height: "100%", display: "flex", flexDirection: "column" } : null) }}>
         {step === "setup" ? (
           <>
             {/* (v0.5.5, 사용자 요청) 일반 대국도 미니게임처럼 체스보드 버튼을 먼저 누르고, 별도 창에서 타임 컨트롤·상대를 고른다. */}
-            <div ref={stdWrapRef}><PlayNormalButton onClick={() => setSetupOpen(true)} ratings={chessAll} /></div>
-            {/* (v0.7.8, 사용자 요청) 일반 대국과 미니게임 사이 — 데크메이트(출시 예정). (v0.8.3) 처음 크기 그대로 + 남는 칸은 퍼즐 버튼 */}
-            <div ref={deckWrapRef}><DeckmateButton /></div>
-            <PlayPuzzleButton onClick={() => setPuzzleOpen(true)} fill={gridMode} height={pagedPlay && pagedH.puzzle ? pagedH.puzzle : null} />
+            {/* (v0.8.4, 사용자 요청) 일반 대국 → 퍼즐 → 데크메이트(출시 예정) 순서, 세 블록 같은 크기. 데스크톱 격자는 칸 높이를 셋이 똑같이 나누고
+                (칸 최소 높이 = 예전 배치의 합, 일일 퀘스트가 더 높으면 그 높이), 휴대폰 넘김 페이지는 PlayPage가 잰 높이(pagedH.block). */}
+            {(() => {
+              const blockH = pagedPlay && pagedH.block ? pagedH.block : null;
+              const panel = blockH || (gridMode && stackBlockH ? stackBlockH : 0);
+              return (
+                <div ref={stackRef} style={{ display: "flex", flexDirection: "column", gap: PLAY_BLOCK_GAP, ...(panel ? { "--oc-play-panel": panel + "px" } : null),
+                  ...(gridMode ? { flex: "1 1 auto", minHeight: playStackMinH(stackW || hubMaxW) } : null) }}>
+                  <PlayNormalButton onClick={() => setSetupOpen(true)} ratings={chessAll} fill={gridMode} height={blockH} />
+                  <PlayPuzzleButton onClick={() => setPuzzleOpen(true)} fill={gridMode} height={blockH} />
+                  <DeckmateButton fill={gridMode} height={blockH} />
+                </div>
+              );
+            })()}
             {puzzleOpen && (
               <MinigameScreen title={t("퍼즐")} onBack={() => setPuzzleOpen(false)}>
                 <Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: T.ivory, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>}>
@@ -6098,7 +6162,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     // 일반 대국 부분만 460px로 가운데에 둔다.
     // (v0.7.4, 사용자 요청) 일일 퀘스트는 학습 탭에서 이 탭으로 옮겼다. 데스크톱은 왼쪽 플레이 허브·오른쪽 일일 퀘스트로 나누고, 모바일은 허브 아래에 이어 붙인 세로 스크롤 페이지.
     // 대국 중(step === "playing")에는 퀘스트를 그리지 않는다. 숨겨진 탭에서 완료 공개 연출이 미리 끝나지 않도록 questActive(이 탭이 보일 때)만 마운트한다.
-    <div style={gridMode ? { maxWidth: 1040, margin: "0 auto", display: "grid", gridTemplateColumns: "minmax(0, " + hubMaxW + "px) minmax(0, 1fr)", gridTemplateAreas: '"hub dq" "mg pq"', columnGap: 28, rowGap: 14, alignItems: "stretch" } : { maxWidth: step === "playing" && !narrow ? 1180 : 880, margin: "0 auto" }}>
+    <div style={gridMode ? { maxWidth: 2 * hubMaxW + PLAY_GRID_GAP, margin: "0 auto", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gridTemplateAreas: '"hub dq" "mg pq"', columnGap: PLAY_GRID_GAP, rowGap: 14, alignItems: "stretch", position: "relative", left: scrollbarShift } : { maxWidth: step === "playing" && !narrow ? 1180 : 880, margin: "0 auto" }}>
       {/* (v0.8.1 BUG-228) 진행 중인 대국·미니게임·매칭 대기 위에 띄우는 일일 퀘스트 창 — 분석 탭 퀘스트 배지로 들어왔을 때 그 화면을 끊지 않고 하이라이트를 보여 준다 */}
       {questPeek && dailyQuest && (
         <div className="oc-modal-bg" role="presentation" onClick={() => setQuestPeek(null)} style={{ position: "fixed", inset: 0, background: "rgba(10,6,3,.7)", zIndex: 260, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>

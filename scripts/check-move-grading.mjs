@@ -9,7 +9,7 @@
  *  npm run build 전에 prebuild로 자동 실행된다. 실행: node scripts/check-move-grading.mjs
  */
 import { readFileSync } from "node:fs";
-import { readAppSource } from "./lib/appSource.mjs";
+import { readAppSource, appLineLocation } from "./lib/appSource.mjs";
 import { boardOfRoot, parseFenFull } from "../src/lib/chessRules.js";
 import { applySan } from "../src/lib/chessRules.js";
 import { isSacrifice, gradeMoveKind, pvLosesMaterial, pvRegainsMaterial, sacrificeCaptureUci, sacPoisonVerdict, sacEvalCp, ownPriorMoveWasSacrifice } from "../src/lib/moveQuality.js";
@@ -162,9 +162,11 @@ for (const [name, args, want] of G) {
 const app = readAppSource().split("\n");
 app.forEach((l, i) => {
   const code = l.replace(/\/\/.*$/, "");
-  if (/\btierOf\s*\(/.test(code)) fails.push("src/App.jsx:" + (i + 1) + " — tierOf를 직접 부른다. 수 등급은 gradeMoveKind(src/lib/moveQuality.js)로만 매길 것");
-  if (/\["best",\s*"excellent",\s*"good"\]\.includes\(/.test(code)) fails.push("src/App.jsx:" + (i + 1) + " — 탁월 승격 규칙을 직접 복사했다. gradeMoveKind로 매길 것");
-  if (/\bkind\s*=\s*"only"/.test(code)) fails.push("src/App.jsx:" + (i + 1) + " — 유일한 수를 직접 매긴다. gradeMoveKind로 매길 것");
+  // (v0.8.4) JSX 속성 kind="only"(예: 수 아이콘 설명 말풍선 <CircleBadge kind="only">)는 등급 판정이 아니라 표시 — 대입문만 잡는다
+  const assign = code.replace(/<[A-Za-z][\w.]*\b[^<>]*>/g, "");
+  if (/\btierOf\s*\(/.test(code)) fails.push(appLineLocation(i) + " — tierOf를 직접 부른다. 수 등급은 gradeMoveKind(src/lib/moveQuality.js)로만 매길 것");
+  if (/\["best",\s*"excellent",\s*"good"\]\.includes\(/.test(code)) fails.push(appLineLocation(i) + " — 탁월 승격 규칙을 직접 복사했다. gradeMoveKind로 매길 것");
+  if (/\bkind\s*=\s*"only"/.test(assign)) fails.push(appLineLocation(i) + " — 유일한 수를 직접 매긴다. gradeMoveKind로 매길 것");
 });
 // (BUG-060) 독이 든 희생 판정 규칙은 sacPoisonVerdict(src/lib/moveQuality.js) 한 곳 — common.jsx가 이득(gain)·메이트 비교를 다시 구현하면(SAC_POISON_* 직접 사용) 실패
 {

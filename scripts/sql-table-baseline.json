@@ -346,5 +346,10 @@
     "game_id",
     "pgn",
     "fetched_at"
+  ],
+  "attendance_days": [
+    "uid",
+    "day",
+    "created_at"
   ]
 }

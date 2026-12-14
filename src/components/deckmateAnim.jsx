@@ -136,7 +136,8 @@ export function DeckmateAnim() {
       {/* ④⑤ 체스판 */}
       <motion.span initial={false} animate={{ opacity: boardOn ? 1 : 0, scale: boardOn ? 1 : 0.94 }} transition={{ duration: boardOn ? 0.25 : 0.5 }}
         style={{ position: "absolute", inset: 0, zIndex: 6, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <span ref={boardRef} style={{ position: "relative", height: "86%", aspectRatio: "1 / 1", maxWidth: "92%", borderRadius: 4, overflow: "hidden", boxShadow: boardOn ? "0 8px 22px -8px rgba(0,0,0,.8), 0 0 0 1px #000" : "none" }}>
+        {/* (v0.8.4, 사용자 요청) 체스판은 그림 칸 전체(일반 대국·퍼즐 블록의 보드와 같은 크기), 둘레의 갈색 여백 없음 */}
+        <span ref={boardRef} style={{ position: "relative", height: "100%", aspectRatio: "1 / 1", maxWidth: "100%", overflow: "hidden" }}>
           <span style={{ position: "absolute", inset: 0, display: "grid", gridTemplateColumns: "repeat(8,1fr)", gridTemplateRows: "repeat(8,1fr)" }}>
             {Array.from({ length: 64 }, (_, sq) => {
               const r = sq >> 3, c = sq & 7, p = board[r][c];

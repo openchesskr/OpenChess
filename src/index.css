@@ -160,6 +160,18 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 }
 @keyframes ocSheetUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 
+/* (v0.8.4) 헤더 연속 출석 불꽃: 늘 바닥을 축으로 살짝 일렁이고(live), 출석 애니메이션을 닫으면 한 번 크게 타오른다(ignite). */
+@keyframes ocFlameLive { 0%, 100% { transform: scale(1, 1) rotate(0deg); } 25% { transform: scale(.96, 1.07) rotate(-2deg); } 50% { transform: scale(1.03, .97) rotate(1.5deg); } 75% { transform: scale(.98, 1.04) rotate(-1deg); } }
+.oc-flame-live { transform-origin: 50% 92%; animation: ocFlameLive 1.8s ease-in-out infinite; }
+@keyframes ocFlameIgnite { 0% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255,170,80,0)); } 30% { transform: scale(1.55) translateY(-2px); filter: drop-shadow(0 0 8px rgba(255,170,80,.95)); } 60% { transform: scale(.92); } 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255,170,80,0)); } }
+.oc-flame-ignite { transform-origin: 50% 90%; animation: ocFlameIgnite .9s cubic-bezier(.22,1.2,.36,1) both; }
+html[data-perf="lite"] .oc-flame-live { animation: none; }
+
+/* (v0.8.4) 휴대폰 분석 탭 수 블록 등장: framer-motion 대신 합성기에서 도는 CSS(opacity·transform만). 끝나면 transform이 남지 않는다(backwards). */
+@keyframes ocTileIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.oc-tile-in { animation: ocTileIn .28s cubic-bezier(.22,.9,.32,1) backwards; }
+html[data-perf="lite"] .oc-tile-in { animation-duration: .12s; }
+
 /* (v0.7.3) 탭 제목 밑줄이 왼쪽에서 자라 나온다. */
 @keyframes ocBar { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
 .oc-title-bar { transform-origin: left center; animation: ocBar .55s .12s cubic-bezier(.22,.9,.32,1) backwards; }

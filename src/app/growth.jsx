@@ -9,14 +9,14 @@ import { Search } from "../components/ocIcons.jsx";
 import { AnalysisScanner, SHOWCASE_MS, useShowcaseReplay, GrowthFxStyle, Reveal, StatPop, CountDec, CountUpFrom0, ReportStrip } from "./growthMotion.jsx";
 import { T } from "../lib/theme.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { OnlineDot, Board, useNarrow, fmtFull, REVIEW_DEPTH, ENGINE_PROFILES, isConstrainedDevice } from "./common.jsx";
+import { OnlineDot, Board, useNarrow, fmtFull, ENGINE_PROFILES, isConstrainedDevice } from "./common.jsx";
 import { QUICK_REVIEW_ENGINE } from "../lib/prefs.js";
-import { loadCachedReviewDepth } from "./reviewCache.js";
 import { explainMistake } from "../lib/mistakeWhy.js";
 import { GROWTH_RECENT_GAMES, RECENT_PERF_MIN_GAMES, recordOf } from "../lib/recentGames.js";   // (v0.7.9) 퍼포먼스 계산 모듈(recentPerformance.js)은 useRecentPerformanceModule이 따로 받는다
 import { ensureReview, cachedReviewOf, reviewKeyOf } from "./autoReview.js";
-import { analyzeGame, buildGrowth, classifyPending, loadCauseCache, saveCauseCache, betterMoves, phaseLabel, causeLabel, causeAdvice, causeWhat, causeWhy, causeFix, splitSteps, pieceLabel, actionLabel, PHASES, MIN_PHASE_GAMES, MIN_TYPE_MOVES } from "../lib/growthAnalysis.js";
-import { boardFromSans, moveNumber } from "../lib/chessRules.js";
+import { analyzeGame, buildGrowth, classifyPending, loadCauseCache, saveCauseCache, betterMoves, phaseLabel, causeLabel, causeAdvice, causeWhat, causeFix, splitSteps, pieceLabel, actionLabel, PHASES, MIN_PHASE_GAMES, MIN_TYPE_MOVES } from "../lib/growthAnalysis.js";
+import { boardFromSans, moveNumber, sanSrc, applySan } from "../lib/chessRules.js";
+import { PieceIcon } from "../components/pieceIcons.jsx";
 import { BestMoveJumpButton } from "../components/uiPrimitives.jsx";
 import { badgeIcon, QLABEL } from "../components/badges.jsx";
 import { gmPhotoRingStyle, tierFromXp } from "../lib/tierSystem.js";
@@ -55,17 +55,15 @@ function SectionHead({ Icon, title, right }) {
 
 /* ── 테마 묶음 (v0.7.4, 사용자 요청: 중구난방 나열 → 합칠 수 있는 건 한 테마로, 정보를 체계적으로 구분) ──
    성장 분석은 네 테마로 나뉜다: ① 성장 요약(평균·변화·곡선) ② 약점 진단(구간·원인·유형 탭 + 지금 고칠 한 가지) ③ 실수 기록 ④ 마스터 스타일. 각 테마는 번호·제목·한 줄 설명 머리말 하나만 갖는다. */
-function ThemeSection({ id, no, title, desc, right, children }) {
+function ThemeSection({ id, no, title, right, children }) {
   // (v0.7.5, 사용자 요청) 테마마다 화면에 들어올 때 한 번 떠오르고(Reveal), 번호 표지는 계속 은은하게 빛난다(ab-textglow).
+  // (v0.8.4, 사용자 요청: 가독성, 부가 설명 줄이기) 번호·제목을 한 줄로, 제목 아래 한 줄 설명은 없앴다.
   return (
     <div id={id} style={{ borderTop: "1px solid #E4D5B6", padding: "16px 0 4px", scrollMarginTop: 8 }}>
       <Reveal>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 10, padding: "0 16px 12px" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="ab-textglow" style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: ".14em", color: "#A8842F", fontFamily: SITE_FONT, animationDelay: (no * 0.7) + "s" }}>{"0" + no}</div>
-          <h3 style={{ ...h3, fontSize: 17, marginTop: 1 }}>{title}</h3>
-          <div style={{ ...sub, fontSize: 11.5, marginTop: 2 }}>{desc}</div>
-        </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 16px 12px" }}>
+        <span className="ab-textglow" style={{ flexShrink: 0, minWidth: 26, padding: "2px 0", borderRadius: 7, textAlign: "center", background: T.ebony2, fontSize: 10.5, fontWeight: 900, color: T.brassHi, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums", animationDelay: (no * 0.7) + "s" }}>{"0" + no}</span>
+        <h3 style={{ ...h3, fontSize: 17, flex: 1, minWidth: 0 }}>{title}</h3>
         {right}
       </div>
       </Reveal>
@@ -126,6 +124,7 @@ function MasterStyle({ games, bare }) {
   const [pickedName, setPickedName] = useState(null);   // 사용자가 고른 마스터(null이면 가장 닮은 마스터)
   const [query, setQuery] = useState("");
   const [focus, setFocus] = useState(false);
+  const narrow = useNarrow(520);   // (v0.8.4, 사용자 요청: 휴대폰 2페이지 레이아웃 왜곡) 좁은 화면 전용 배치
   useEffect(() => { let on = true; import("../data/masterStyles.json").then((m) => { if (on) setData(m.default || m); }); return () => { on = false; }; }, []);
   const styleGames = useMemo(() => (games || []).slice(0, 200).map((g) => ({ moves: g.moves, color: g.color, result: g.result })), [games]);
   const feat0 = useMemo(() => styleFeatures(styleGames), [styleGames]);
@@ -210,10 +209,12 @@ function MasterStyle({ games, bare }) {
       </div>
     );
     return (
-      <div key={k} style={{ display: "flex", alignItems: "center", gap: 10, padding: "5px 0", borderTop: "1px solid rgba(0,0,0,.06)" }}>
-        <span style={{ flex: "0 0 40%", minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3 }} title={criterionLabel(k)}>{criterionLabel(k)}</span>
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>{bar(a, T.brass, t("나"))}{bar(b, "#9A8B72", lastName)}</div>
-        <span title={levelLabel(byKey[k].level) + (byKey[k].diff != null ? ", " + formatDiff(k, byKey[k].diff) : "")} style={{ flexShrink: 0 }}>{dot(byKey[k].level, 10)}</span>
+      <div key={k} style={narrow ? { display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", columnGap: 10, rowGap: 4, alignItems: "center", padding: "7px 0", borderTop: "1px solid rgba(0,0,0,.06)" } : { display: "flex", alignItems: "center", gap: 10, padding: "5px 0", borderTop: "1px solid rgba(0,0,0,.06)" }}>
+        {/* 좁은 화면: 기준 이름 한 줄(끝에 일치 점) → 아래 줄에 막대 두 개를 전체 폭으로. 예전엔 이름이 40% 칸에서 두 줄로 꺾이고 막대가 짧아졌다. */}
+        <span style={narrow ? { minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: "keep-all" } : { flex: "0 0 40%", minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: "keep-all" }} title={criterionLabel(k)}>{criterionLabel(k)}</span>
+        {narrow && <span title={levelLabel(byKey[k].level) + (byKey[k].diff != null ? ", " + formatDiff(k, byKey[k].diff) : "")} style={{ justifySelf: "end" }}>{dot(byKey[k].level, 10)}</span>}
+        <div style={narrow ? { gridColumn: "1 / -1", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 } : { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>{bar(a, T.brass, t("나"))}{bar(b, "#9A8B72", lastName)}</div>
+        {!narrow && <span title={levelLabel(byKey[k].level) + (byKey[k].diff != null ? ", " + formatDiff(k, byKey[k].diff) : "")} style={{ flexShrink: 0 }}>{dot(byKey[k].level, 10)}</span>}
       </div>
     );
   };
@@ -243,18 +244,19 @@ function MasterStyle({ games, bare }) {
         </div>
       </div>
       {/* 후보 3명 + 이름 검색(다른 마스터와 비교) — 한 줄 */}
-      <div style={{ display: "flex", gap: 6, alignItems: "stretch", flexWrap: "wrap", marginBottom: 8 }}>
+      {/* 좁은 화면: 닮은 마스터 3명은 같은 폭 3칸, 검색 칸은 아래 한 줄 전체(예전엔 칩·검색 칸이 두 줄에 들쭉날쭉) */}
+      <div style={narrow ? { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginBottom: 8 } : { display: "flex", gap: 6, alignItems: "stretch", flexWrap: "wrap", marginBottom: 8 }}>
         {top3.map((x, i) => {
           const on = x.name === picked.name;
           return (
-            <button key={x.name} className="press" onClick={() => choose(x)} aria-pressed={on} title={masterName(x.name, "en")} style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 32, padding: "0 10px", borderRadius: 10, cursor: "pointer", border: "1.5px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.18)" : "rgba(0,0,0,.025)", fontFamily: SITE_FONT, minWidth: 0 }}>
+            <button key={x.name} className="press" onClick={() => choose(x)} aria-pressed={on} title={masterName(x.name, "en")} style={{ display: "inline-flex", alignItems: "center", justifyContent: narrow ? "center" : undefined, minWidth: 0, gap: narrow ? 4 : 6, height: 32, padding: narrow ? "0 6px" : "0 10px", borderRadius: 10, cursor: "pointer", border: "1.5px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.18)" : "rgba(0,0,0,.025)", fontFamily: SITE_FONT, minWidth: 0 }}>
               <span style={{ fontSize: 10.5, fontWeight: 900, color: i === 0 ? "#8A6C2F" : T.inkSoft }}>{i + 1}</span>
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: T.ink, maxWidth: 84, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{masterFlag(x.name)} {masterName(x.name, "en").split(" ").slice(-1)[0]}</span>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: T.ink, maxWidth: 84, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{masterFlag(x.name)} {masterName(x.name, "en").split(" ").slice(-1)[0]}</span>
               <span style={{ fontSize: 11.5, fontWeight: 900, color: T.ink }}>{Math.round(x.sim * 100)}%</span>
             </button>
           );
         })}
-        <div style={{ position: "relative", flex: "1 1 120px", minWidth: 110 }}>
+        <div style={narrow ? { position: "relative", gridColumn: "1 / -1" } : { position: "relative", flex: "1 1 120px", minWidth: 110 }}>
           <input value={focus ? query : masterName(picked.name, "en")} onChange={(e) => setQuery(e.target.value)} onFocus={() => { setQuery(""); setFocus(true); }} onBlur={() => setTimeout(() => setFocus(false), 150)}
             onKeyDown={(e) => { if (e.key === "Enter" && suggestions[0]) choose(suggestions[0]); }} aria-label={t("마스터 이름으로 검색")}
             placeholder={focus ? t("마스터 이름으로 검색") : masterName(picked.name, "en")} style={{ width: "100%", height: 32, boxSizing: "border-box", padding: "0 9px", borderRadius: 9, border: "1px solid #5A4630", background: "rgba(36,21,9,.92)", color: T.ivoryHi, fontSize: 12, fontFamily: SITE_FONT }} />
@@ -303,36 +305,29 @@ function useMyMid(uid) {
 }
 /* (v0.8.3) 성장 분석의 크림색 카드 — 분석 탭 다음 수 블록(MoveTile)과 같은 종이색·아래 두께 그림자 */
 const GROWTH_CARD = { background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.paper + " 40%)", border: "1px solid #DCCBA8", borderRadius: 16, marginBottom: 12, overflow: "hidden", position: "relative", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)" };
-function ProfileBlock({ uid, me, onOpenTitle, children }) {
+// (v0.8.4, 사용자 요청) 프로필 머리(사진·닉네임·소개)는 분석이 끝난 뒤에만, 성장 분석 결과와 같은 카드 하나의 맨 위에 둔다.
+//  분석 중(자동 리뷰 진행 화면)에는 보이지 않는다. 예전엔 프로필이 따로 카드 하나로 늘 떠 있었다.
+function ProfileHead({ uid, me }) {
   const mid = useMyMid(uid);
   const name = me ? me.nickname || me.displayId || me.username || "" : "";
   const isGM = me ? tierFromXp(me.xp || 0).tier.key === "grandmaster" : false;
-  const photo = 72;
+  const photo = 52;
   return (
-    // (v0.8.3, 사용자 요청: 2페이지를 1·3페이지와 일체감 있게) 예전엔 크림색 큰 틀 하나가 프로필·진행 화면·리포트를 전부 감싸
-    //  어두운 진행 패널이 크림색 액자 안에 끼어 보였다. 이제 프로필은 분석 탭 수 블록과 같은 크림색 카드 하나로, 그 아래 내용(진행 패널·리포트 카드)은 각자 카드로 선다.
-    <>
-      {me && (
-        <div style={{ ...GROWTH_CARD, padding: "14px 16px 12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
-              <span style={{ position: "relative", display: "inline-flex" }}>
-                {me.photo
-                  ? <img src={me.photo} alt="" style={{ width: photo, height: photo, borderRadius: 20, objectFit: "cover", border: "1px solid #C9B58C", ...(gmPhotoRingStyle(isGM) || {}) }} />
-                  : <span style={{ width: photo, height: photo, borderRadius: 20, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 30 }}>{(name || "?")[0].toUpperCase()}</span>}
-                <OnlineDot lastSeenMs={Date.now()} overlay size={13} />
-              </span>
-              {!!mid && <div style={{ fontSize: 9.5, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace", marginTop: 4 }}>#{mid}</div>}
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 19, fontWeight: 800, color: T.ink, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-              <div style={{ fontSize: 12, color: T.ink, marginTop: 3, minHeight: 15, lineHeight: 1.4, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{me.bio ? <UgcText text={me.bio} kind="bio" inline render={(shown, tg) => <>{tg}{shown}</>} /> : ""}</div>
-            </div>
-          </div>
+    <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, padding: "14px 16px 12px", borderBottom: "1px solid #E4D5B6" }}>
+      <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+        {me.photo
+          ? <img src={me.photo} alt="" style={{ width: photo, height: photo, borderRadius: 15, objectFit: "cover", border: "1px solid #C9B58C", ...(gmPhotoRingStyle(isGM) || {}) }} />
+          : <span style={{ width: photo, height: photo, borderRadius: 15, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 22 }}>{(name || "?")[0].toUpperCase()}</span>}
+        <OnlineDot lastSeenMs={Date.now()} overlay size={11} />
+      </span>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
+          <span style={{ fontSize: 17, fontWeight: 800, color: T.ink, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{name}</span>
+          {!!mid && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace" }}>#{mid}</span>}
         </div>
-      )}
-      {children}
-    </>
+        {me.bio ? <div style={{ fontSize: 12, color: T.inkSoft, marginTop: 2, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><UgcText text={me.bio} kind="bio" inline render={(shown, tg) => <>{tg}{shown}</>} /></div> : null}
+      </div>
+    </div>
   );
 }
 
@@ -374,7 +369,8 @@ function useGrowthData(records) {
   useEffect(() => {
     let off = false, timer = null, steps = 0;
     const cache = loadCauseCache();
-    const games = records.map((r) => analyzeGame(r, cache)).filter((g) => g && g.mine.length);
+    // (v0.8.4, BUG-243) buildGrowth는 오래된 순을 받는다 — 자동 리뷰 기록은 최근순이라 그대로 넘기면 곡선의 최근 대국이 왼쪽에, "최근 변화"는 가장 오래된 판들로 계산됐다.
+    const games = [...records].sort((a, b) => (a.endTime || 0) - (b.endTime || 0)).map((r) => analyzeGame(r, cache)).filter((g) => g && g.mine.length);
     setData(buildGrowth(games));
     const step = () => {
       if (off) return;
@@ -397,11 +393,52 @@ function MiniBoard({ sans, ply, color, size = 92 }) {
     </div>
   );
 }
-function MoveCard({ m, onReview, noBoard }) {
+// (v0.8.4, 사용자 요청) 실수 확대 보드 — 보드 전체·갈색 테두리 대신, 그 수에서 기물이 움직인 칸 주변 몇 칸만 확대해 보여 주고
+//  도착 칸에 실수·블런더 아이콘을 붙인다. 출발 칸·도착 칸은 옅게 칠한다. 둔 뒤의 포지션.
+const ZB_LIGHT = "#F0D9B5", ZB_DARK = "#B58863";
+export function zoomWindow(from, to, minN = 4) {
+  const rmin = Math.min(from[0], to[0]), rmax = Math.max(from[0], to[0]), cmin = Math.min(from[1], to[1]), cmax = Math.max(from[1], to[1]);
+  const N = Math.min(8, Math.max(minN, rmax - rmin + 2, cmax - cmin + 2));
+  const start = (lo, hi) => Math.max(0, Math.min(8 - N, Math.floor((lo + hi + 1) / 2) - Math.floor(N / 2)));
+  return { r0: start(rmin, rmax), c0: start(cmin, cmax), N };
+}
+function ZoomBoard({ sans, ply, color, kind, size = 84 }) {
+  const data = useMemo(() => {
+    try {
+      const before = boardFromSans((sans || []).slice(0, ply)), mover = ply % 2 === 0 ? "w" : "b";
+      const info = sanSrc(before, sans[ply], mover);
+      if (!info || !info.from || !info.to) return null;
+      return { after: applySan(before, sans[ply], mover), from: info.from, to: info.to, ...zoomWindow(info.from, info.to) };
+    } catch { return null; }
+  }, [sans, ply]);
+  if (!data) return null;
+  const { after, from, to, r0, c0, N } = data, cell = size / N, flip = color === "b";
+  const cells = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const r = flip ? r0 + N - 1 - i : r0 + i, c = flip ? c0 + N - 1 - j : c0 + j;
+    const p = after[r][c], isFrom = r === from[0] && c === from[1], isTo = r === to[0] && c === to[1];
+    cells.push(
+      <div key={i * N + j} style={{ position: "absolute", left: j * cell, top: i * cell, width: cell, height: cell, background: (r + c) % 2 ? ZB_DARK : ZB_LIGHT }}>
+        {(isFrom || isTo) && <span style={{ position: "absolute", inset: 0, background: isTo ? "rgba(217,130,43,.45)" : "rgba(235,203,134,.55)" }} />}
+        {p && <span style={{ position: "absolute", inset: cell * 0.06, display: "flex" }}><PieceIcon type={p.t} color={p.c} size={cell * 0.88} /></span>}
+      </div>
+    );
+  }
+  // 아이콘은 잘리지 않게 칸 바깥 층에 — 도착 칸 오른쪽 위 모서리에 걸친다(보드 가장자리에서는 보드 안쪽으로 당김)
+  const ti = flip ? r0 + N - 1 - to[0] : to[0] - r0, tj = flip ? c0 + N - 1 - to[1] : to[1] - c0, bs = Math.max(14, Math.round(cell * 0.5));
+  const bx = Math.min(size - bs, (tj + 1) * cell - bs * 0.6), by = Math.max(0, ti * cell - bs * 0.4);
+  return (
+    <div aria-hidden="true" style={{ position: "relative", width: size, height: size, flexShrink: 0, alignSelf: "flex-start" }}>
+      <div style={{ position: "absolute", inset: 0, borderRadius: 8, overflow: "hidden" }}>{cells}</div>
+      <span style={{ position: "absolute", left: bx, top: by, zIndex: 2, display: "inline-flex", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.35))" }}>{badgeIcon(kind, bs)}</span>
+    </div>
+  );
+}
+function MoveCard({ m, onReview }) {
   const g = m.game;
   return (
     <div style={{ display: "flex", gap: 12, padding: 10, borderRadius: 12, border: "1px solid #DCCBA8", background: "rgba(0,0,0,.025)", marginBottom: 8 }}>
-      {!noBoard && <MiniBoard sans={g.sans} ply={m.ply} color={g.color} />}
+      <ZoomBoard sans={g.sans} ply={m.ply} color={g.color} kind={m.kind} />
       <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {badgeIcon(m.kind, 16)}
@@ -432,17 +469,13 @@ function useRecentPerformanceModule() {
 }
 /* (v0.7.6, 사용자 요청) 퍼포먼스 레이팅 — /user 프로필(최근 10판)에서 옮겨 와, 성장 분석이 자동 리뷰한 최근 5판의 수를 합산한다(src/lib/recentPerformance.js).
    한 판의 값은 오차가 커서 보여 주지 않는다. 합산할 판이 RECENT_PERF_MIN_GAMES보다 적으면(짧은 대국·분석 실패) "–"와 안내만. */
-function PerfHero({ perf, games }) {
+// (v0.8.4, 사용자 요청) 설명 문구 없이 이름과 값만. 값은 자동 리뷰가 끝난 판 전부로 계산하고, 분석한 판이 늘 때마다 다시 계산된다.
+function PerfHero({ perf }) {
   const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, letterSpacing: "-.01em" };
-  const note = { fontSize: 10.5, color: "#A8987C", lineHeight: 1.35, marginTop: 3 };
   return (
     <StatPop i={0} style={{ borderRadius: 14, background: "linear-gradient(100deg,rgba(236,203,134,.14),rgba(236,203,134,.04) 70%)", border: "1px solid rgba(236,203,134,.28)", padding: "12px 13px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={lab}>{t("퍼포먼스 레이팅")}</div>
-        <div style={note}>
-          {perf ? <>{t("최근 {0}판 기준", perf.games)}{perf.provisional ? ", " + t("보정 전 임시 수치") : ""}</> : t("리뷰한 대국이 {0}판 이상 쌓이면 표시 (현재 {1}판)", RECENT_PERF_MIN_GAMES, games)}
-        </div>
-        <div style={{ ...note, marginTop: 2 }}>{t("상대 레이팅과 무관하게 둔 수의 질만으로 계산")}</div>
       </div>
       <div style={{ flexShrink: 0, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums", fontSize: 32, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1, color: perf ? T.brassHi : "#A8987C" }}>
         {perf ? <CountUpFrom0 value={Math.round(perf.rating)} format={(n) => fmtFull(Math.round(n))} /> : "–"}
@@ -453,21 +486,23 @@ function PerfHero({ perf, games }) {
 
 /* 요약 히어로 — 퍼포먼스 레이팅 한 줄(v0.7.6), 핵심 숫자 세 개(평균 정확도·최근 변화·가장 약한 구간)를 타일로, 그 아래에 성장 곡선을 한 패널에 담는다. */
 function Overview({ g, onReview, perf }) {
+  const narrow = useNarrow(520);
   const d = g.trend.delta, up = d != null && d >= 0.5, down = d != null && d <= -0.5;
   const wk = g.weakPhase ? g.phases.find((p) => p.key === g.weakPhase.key) : null;
   // (v0.7.4, 사용자 요청: UI·폰트 정리) 세 타일 모두 같은 구조 — 한 줄 라벨 · 숫자(굵은 기본 글꼴, 같은 높이·밑줄 정렬) · 보조 문구. 숫자 글꼴은 세리프를 버리고 사이트 기본 글꼴의 고정폭 숫자.
   const tile = { borderRadius: 14, background: "rgba(255,255,255,.05)", border: "1px solid rgba(236,203,134,.16)", padding: "11px 11px 10px", minWidth: 0, minHeight: 116, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 6 };
-  const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, minHeight: 27, letterSpacing: "-.01em" };
+  const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, minHeight: 27, letterSpacing: "-.01em", wordBreak: "keep-all" };
   const row = { display: "flex", alignItems: "baseline", gap: 2, minHeight: 30, whiteSpace: "nowrap", fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums" };
   const big = { fontSize: 25, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1 };
   const unit = { fontSize: 12, fontWeight: 800, opacity: 0.85 };
-  const note = { fontSize: 10.5, color: "#A8987C", lineHeight: 1.3, minHeight: 27 };
+  const note = { fontSize: 10.5, color: "#A8987C", lineHeight: 1.3, minHeight: 27, wordBreak: "keep-all" };
   const dc = up ? "#7DB68A" : down ? "#FF8A7A" : "#E3CC93";
   return (
     <div style={{ padding: "0 16px 14px" }}>
       <div style={{ ...darkPanel, marginBottom: 0, padding: 12 }}>
-        <PerfHero perf={perf ? perf.value : null} games={perf ? perf.games : 0} />
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)", gap: 8 }}>
+        <PerfHero perf={perf ? perf.value : null} />
+        {/* (v0.8.4, 사용자 요청: 휴대폰 레이아웃 왜곡) 좁은 화면은 2칸 — 평균 정확도·최근 변화 나란히, 가장 약한 구간은 아래 한 줄 전체(가로 배치) */}
+        <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)", gap: 8 }}>
           <StatPop i={1} style={tile}>
             <div style={lab}>{t("평균 정확도")}</div>
             <div style={{ ...row, color: T.ivoryHi }}><span style={big}><CountDec value={g.avgAcc} /></span><span style={unit}>%</span></div>
@@ -481,11 +516,19 @@ function Overview({ g, onReview, perf }) {
             </div>
             <div style={note}>{t("최근 {0}판 기준", g.trend.k)}</div>
           </StatPop>
+          {narrow ? (
+            <StatPop i={3} style={{ ...tile, gridColumn: "1 / -1", minHeight: 0, flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <div style={{ ...lab, minHeight: 0, flex: 1 }}>{t("가장 약한 구간")}</div>
+              <span style={{ ...big, fontSize: 18, letterSpacing: "-.02em", color: g.weakPhase ? "#FFB066" : T.ivoryHi, whiteSpace: "nowrap" }}>{g.weakPhase ? phaseLabel(g.weakPhase.key) : "–"}</span>
+              {wk && wk.acc != null && <span style={{ ...note, minHeight: 0, whiteSpace: "nowrap" }}>{t("정확도 {0}%", wk.acc.toFixed(1))}</span>}
+            </StatPop>
+          ) : (
           <StatPop i={3} style={tile}>
             <div style={lab}>{t("가장 약한 구간")}</div>
             <div style={{ ...row, whiteSpace: "normal", color: g.weakPhase ? "#FFB066" : T.ivoryHi }}><span style={{ ...big, fontSize: g.weakPhase && phaseLabel(g.weakPhase.key).length > 7 ? 14 : 18, letterSpacing: "-.02em", lineHeight: 1.1, wordBreak: "keep-all" }}>{g.weakPhase ? phaseLabel(g.weakPhase.key) : "–"}</span></div>
             <div style={note}>{wk && wk.acc != null ? t("정확도 {0}%", wk.acc.toFixed(1)) : "\u00A0"}</div>
           </StatPop>
+          )}
         </div>
         <GrowthCurve g={g} onReview={onReview} bare dark />
       </div>
@@ -496,38 +539,56 @@ function Overview({ g, onReview, perf }) {
 
 /* ① 성장 곡선 */
 function GrowthCurve({ g, onReview, bare, dark }) {
-  const ink = dark ? "#CDBA98" : T.inkSoft, line = dark ? T.brassHi : "#A8842F", ring = dark ? "#2E1B10" : "#F1E6D0";
-  const pts = g.curve.filter((c) => c.acc != null);
+  const ink = dark ? "#CDBA98" : T.inkSoft, line = dark ? T.brassHi : "#A8842F", ring = dark ? "#2E1B10" : "#F1E6D0", mark = "#EBCB86";
+  const pts = g.curve.filter((c) => c.acc != null);   // 오래된 판 → 최근 판(왼쪽 → 오른쪽, BUG-243)
   const [sel, setSel] = useState(null);
+  const wrapRef = useRef(null);
+  const dragRef = useRef(false);
   const idx = sel != null && sel < pts.length ? sel : pts.length - 1;
   if (!pts.length) return null;
-  const W = 320, H = 124, PX = 14, PY = 14;
+  // (v0.8.4, 사용자 요청) 가운데 평균 점선·안내 문구 없앰, 최근 판 영역 위에 "최근 n판", 리뷰 평가치 그래프처럼 역삼각형 마커(누르거나 끌어서 판 고르기)
+  const W = 320, H = 132, PX = 14, TOP = 34, BOT = 12;
   const lo = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.acc)) - 5)), hi = Math.min(100, Math.ceil(Math.max(...pts.map((p) => p.acc)) + 5));
   const x = (i) => (pts.length === 1 ? W / 2 : PX + ((W - 2 * PX) * i) / (pts.length - 1));
-  const y = (v) => PY + (H - 2 * PY) * (1 - (v - lo) / Math.max(1, hi - lo));
+  const y = (v) => TOP + (H - TOP - BOT) * (1 - (v - lo) / Math.max(1, hi - lo));
   const cur = pts[idx];
-  const recentFrom = pts.length - g.trend.k;
+  const k = g.trend.k;
+  const recentFrom = pts.length - k;
+  const showRecent = k > 0 && pts.length > k;
+  const rx0 = showRecent ? x(recentFrom) - 9 : 0, rx1 = W - PX + 9;
   const ptsAttr = pts.map((p, i) => x(i) + "," + y(p.acc).toFixed(1)).join(" ");
+  const pickAt = (clientX) => {
+    const el = wrapRef.current; if (!el) return;
+    const r = el.getBoundingClientRect(); if (!r.width) return;
+    const vx = ((clientX - r.left) / r.width) * W;
+    let best = 0; for (let i = 1; i < pts.length; i++) if (Math.abs(x(i) - vx) < Math.abs(x(best) - vx)) best = i;
+    setSel(best);
+  };
+  const pct = (v) => (v / W) * 100 + "%";
   return (
     <div style={dark ? { marginTop: 12 } : wrap(bare)}>
-      {/* (v0.7.7 BUG-161) 축 숫자는 SVG 밖 HTML로 — SVG 안 글자는 viewBox(320) 확대 비율을 따라 넓은 화면에서 약 20px까지 커졌다. 위치만 % 로 맞춘다. */}
-      <div style={{ position: "relative" }}>
-      <span aria-hidden="true" style={{ position: "absolute", left: (PX / W) * 100 + "%", top: ((y(hi) - 2) / H) * 100 + "%", transform: "translateY(-100%)", fontSize: 10, lineHeight: 1, color: ink, fontVariantNumeric: "tabular-nums", pointerEvents: "none" }}>{hi}</span>
-      <span aria-hidden="true" style={{ position: "absolute", left: (PX / W) * 100 + "%", top: ((y(lo) + 3) / H) * 100 + "%", fontSize: 10, lineHeight: 1, color: ink, fontVariantNumeric: "tabular-nums", pointerEvents: "none" }}>{lo}</span>
-      <svg viewBox={"0 0 " + W + " " + H} width="100%" role="img" aria-label={t("성장 곡선")} style={{ display: "block", overflow: "visible" }}>
-        {g.trend.k > 0 && pts.length > g.trend.k && <rect x={x(recentFrom) - 8} y={PY - 8} width={W - x(recentFrom) + 8 - PX + 8} height={H - 2 * PY + 16} rx="8" fill={dark ? "rgba(236,203,134,.1)" : "rgba(196,154,80,.14)"} />}
-        {g.avgAcc != null && <line x1={PX} x2={W - PX} y1={y(g.avgAcc)} y2={y(g.avgAcc)} stroke={dark ? "#9A8B72" : "#8A6C2F"} strokeWidth="1" strokeDasharray="4 4" opacity=".7" />}
-        {/* (v0.7.5, 사용자 요청) 곡선이 화면에 들어올 때 왼쪽부터 그려지고, 그 위를 빛 한 점이 계속 흘러간다. 점은 차례로 튀어나오고 선택한 점은 맥동한다. */}
-        <motion.polyline points={ptsAttr} fill="none" stroke={line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.1, ease: OC_EASE }} />
-        <polyline points={ptsAttr} fill="none" stroke={dark ? "#FFF7DC" : "#FFF1B8"} strokeWidth="3" strokeLinecap="round" pathLength="100" strokeDasharray="6 94" className="gx-flow" style={{ filter: "drop-shadow(0 0 4px rgba(236,203,134,.9))" }} />
-        {pts.map((p, i) => (
-          <motion.g key={p.key} onClick={() => setSel(i)} style={{ cursor: "pointer", transformBox: "fill-box", transformOrigin: "center" }} initial={{ opacity: 0, scale: 0 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: 0.35, delay: 0.3 + (i / Math.max(1, pts.length)) * 0.8, ease: OC_EASE }}>
-            <circle cx={x(i)} cy={y(p.acc)} r="11" fill="transparent" />
-            {i === idx && <circle cx={x(i)} cy={y(p.acc)} r="6" fill={p.acc >= g.avgAcc ? T.best : T.mistake} className="gx-ping" />}
-            <circle cx={x(i)} cy={y(p.acc)} r={i === idx ? 6 : 4} fill={p.acc >= g.avgAcc ? T.best : T.mistake} stroke={i === idx ? (dark ? T.ivoryHi : T.ink) : ring} strokeWidth={i === idx ? 2 : 1.5} />
-          </motion.g>
-        ))}
-      </svg>
+      {/* (v0.7.7 BUG-161) 글자는 SVG 밖 HTML로 — SVG 안 글자는 viewBox 확대 비율을 따라 넓은 화면에서 커진다. 위치만 % 로 맞춘다. */}
+      <div ref={wrapRef} style={{ position: "relative", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", cursor: "pointer" }}
+        onPointerDown={(e) => { dragRef.current = true; pickAt(e.clientX); }} onPointerMove={(e) => { if (dragRef.current) pickAt(e.clientX); }}
+        onPointerUp={() => { dragRef.current = false; }} onPointerLeave={() => { dragRef.current = false; }} onPointerCancel={() => { dragRef.current = false; }}>
+        <span aria-hidden="true" style={{ position: "absolute", left: pct(PX), top: (y(hi) / H) * 100 + "%", transform: "translateY(-50%)", fontSize: 10, lineHeight: 1, color: ink, fontVariantNumeric: "tabular-nums", pointerEvents: "none", opacity: 0.8 }}>{hi}</span>
+        <span aria-hidden="true" style={{ position: "absolute", left: pct(PX), top: (y(lo) / H) * 100 + "%", transform: "translateY(-50%)", fontSize: 10, lineHeight: 1, color: ink, fontVariantNumeric: "tabular-nums", pointerEvents: "none", opacity: 0.8 }}>{lo}</span>
+        {showRecent && <span style={{ position: "absolute", left: pct((rx0 + rx1) / 2), top: 0, transform: "translateX(-50%)", fontSize: 10.5, fontWeight: 800, color: line, whiteSpace: "nowrap", pointerEvents: "none" }}>{t("최근 {0}판", k)}</span>}
+        {/* 역삼각형 마커 — 고른 판의 x 위치(리뷰 평가치 그래프와 같은 모양) */}
+        <div aria-hidden="true" style={{ position: "absolute", top: ((TOP - 14) / H) * 100 + "%", left: pct(x(idx)), transform: "translateX(-50%)", width: 0, height: 0, borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: "8px solid " + mark, pointerEvents: "none", zIndex: 2, transition: "left .15s ease-out" }} />
+        <svg viewBox={"0 0 " + W + " " + H} width="100%" role="img" aria-label={t("성장 곡선")} style={{ display: "block", overflow: "visible" }}>
+          {showRecent && <rect x={rx0} y={TOP - 18} width={rx1 - rx0} height={H - TOP + 18 - BOT + 8} rx="8" fill={dark ? "rgba(236,203,134,.1)" : "rgba(196,154,80,.14)"} />}
+          <line x1={x(idx)} x2={x(idx)} y1={TOP - 6} y2={H - BOT + 4} stroke={mark} strokeWidth="1" strokeDasharray="3 3" opacity=".75" />
+          {/* (v0.7.5, 사용자 요청) 곡선이 화면에 들어올 때 왼쪽부터 그려지고, 그 위를 빛 한 점이 계속 흘러간다. */}
+          <motion.polyline points={ptsAttr} fill="none" stroke={line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.1, ease: OC_EASE }} />
+          <polyline points={ptsAttr} fill="none" stroke={dark ? "#FFF7DC" : "#FFF1B8"} strokeWidth="3" strokeLinecap="round" pathLength="100" strokeDasharray="6 94" className="gx-flow" style={{ filter: "drop-shadow(0 0 4px rgba(236,203,134,.9))" }} />
+          {pts.map((p, i) => (
+            <motion.g key={p.key} style={{ transformBox: "fill-box", transformOrigin: "center" }} initial={{ opacity: 0, scale: 0 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: 0.35, delay: 0.3 + (i / Math.max(1, pts.length)) * 0.8, ease: OC_EASE }}>
+              {i === idx && <circle cx={x(i)} cy={y(p.acc)} r="6" fill={p.acc >= g.avgAcc ? T.best : T.mistake} className="gx-ping" />}
+              <circle cx={x(i)} cy={y(p.acc)} r={i === idx ? 6 : 4} fill={p.acc >= g.avgAcc ? T.best : T.mistake} stroke={i === idx ? (dark ? T.ivoryHi : T.ink) : ring} strokeWidth={i === idx ? 2 : 1.5} />
+            </motion.g>
+          ))}
+        </svg>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, padding: "8px 10px", borderRadius: 10, background: dark ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.04)", border: dark ? "1px solid rgba(236,203,134,.14)" : "1px solid #DCCBA8" }}>
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -536,7 +597,6 @@ function GrowthCurve({ g, onReview, bare, dark }) {
         </div>
         <GameActions g={cur.game} onReview={onReview} />
       </div>
-      <p style={{ ...sub, color: ink, margin: "8px 0 0", fontSize: 11 }}>{t("점을 눌러 그 대국의 정확도와 리뷰 보기")}</p>
     </div>
   );
 }
@@ -552,10 +612,8 @@ function FocusPart({ title, children }) {
   );
 }
 function FocusCard({ g, onReview }) {
-  const narrow = useNarrow(720);
   const f = g.focus;
   const text = { fontSize: 12.5, color: T.ink, lineHeight: 1.65, margin: 0 };
-  const w = f && f.worst;
   return (
     <div style={{ margin: "6px 16px 14px", padding: "14px 14px 4px", borderRadius: 14, background: "rgba(196,154,80,.1)", border: "1px solid rgba(196,154,80,.4)", borderLeft: "4px solid #C49A50" }}>
       <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: ".04em", color: "#8A6C2F", marginBottom: 4 }}>{t("지금 고칠 한 가지")}</div>
@@ -569,16 +627,8 @@ function FocusCard({ g, onReview }) {
             <span style={{ ...chipStyle }}>{t("전체 승률 손실의 {0}%", pct(f.share))}</span>
             {f.detail && <span style={{ ...chipStyle }}>{t("가장 자주 나온 전술: {0}", tacLabel(f.detail))}</span>}
           </div>
-          <FocusPart title={t("무엇이 문제인가")}>
-            <p style={text}>{causeWhat(f.cause)}</p>
-            <ul style={{ margin: "6px 0 0", padding: "8px 10px 8px 26px", borderRadius: 10, background: "rgba(0,0,0,.04)", fontSize: 12, color: T.ink, lineHeight: 1.65 }}>
-              {f.avgDrop != null && <li>{t("최근 {0}판에서 {1}번 나왔고 한 번 나올 때마다 평균 승률이 {2}%p 하락", g.n, f.n, f.avgDrop.toFixed(1))}</li>}
-              {f.pctOfMoves != null && <li>{t("내가 둔 수 {0}개 중 {1}개({2}%)가 이 유형", f.movesTotal, f.n, f.pctOfMoves)}</li>}
-              {f.topPhase && <li>{t("가장 많이 나온 구간: {0}", phaseLabel(f.topPhase))}</li>}
-              {w && w.winBefore != null && w.winAfter != null && <li>{t("가장 큰 실수: {0}의 {1}, 승률 {2}%에서 {3}%로 하락", w.game.opening || t("오프닝 정보 없음"), moveNumber(w.ply) + w.san, Math.round(w.winBefore), Math.round(w.winAfter))}</li>}
-            </ul>
-          </FocusPart>
-          <FocusPart title={t("왜 생기나")}><p style={text}>{causeWhy(f.cause)}</p></FocusPart>
+          {/* (v0.8.4, 사용자 요청: 부가 설명 줄이기) 수치 목록(칩과 겹침)·"왜 생기나"는 뺐다 — 무엇이 문제인지 한 줄과 고치는 방법만 */}
+          <FocusPart title={t("무엇이 문제인가")}><p style={text}>{causeWhat(f.cause)}</p></FocusPart>
           <FocusPart title={t("이렇게 고쳐 보기")}>
             <ol style={{ margin: 0, padding: "0 0 0 20px", ...text }}>{splitSteps(causeFix(f.cause)).map((x, i) => <li key={i} style={{ marginBottom: 2 }}>{x}</li>)}</ol>
           </FocusPart>
@@ -587,7 +637,8 @@ function FocusCard({ g, onReview }) {
               <div style={{ fontSize: 12.5, fontWeight: 800, color: T.best }}>{t("이 실수를 모두 없애면 평균 정확도 최대 약 +{0}%p", f.gain.toFixed(1))}</div>
             </div>
           )}
-          {f.examples.map((m) => <MoveCard key={m.game.key + ":" + m.ply} m={m} onReview={onReview} noBoard={narrow} />)}
+          {f.examples.length > 0 && <div style={{ fontSize: 11.5, fontWeight: 900, color: "#8A6C2F", letterSpacing: ".02em", marginBottom: 6 }}>{t("주요 실수")}</div>}
+          {f.examples.map((m) => <MoveCard key={m.game.key + ":" + m.ply} m={m} onReview={onReview} />)}
         </>
       )}
     </div>
@@ -755,11 +806,10 @@ function MistakeBlock({ m, onReview, noBoard }) {
         </div>
       </div>
       {why === null ? <p style={{ ...sub, margin: "8px 0 0" }}>{t("설명 분석 중…")}</p>
-        : (why.reasons.length > 0 || why.motive) && (
+        : why.reasons.length > 0 && (
           <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "rgba(200,69,59,.07)", border: "1px solid rgba(200,69,59,.22)" }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: T.blunder, marginBottom: 3 }}>{t("승률이 떨어진 이유")}</div>
             {why.reasons.map((r) => <p key={r.id} style={{ fontSize: 12, color: T.ink, lineHeight: 1.6, margin: "0 0 3px" }}>{r.text}</p>)}
-            {why.motive && <p style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6, margin: "3px 0 0" }}>{why.motive}</p>}
           </div>
         )}
       {better.length > 0 && (
@@ -881,7 +931,7 @@ export function useGrowthAutoReview({ recent = [], pool = null, engine, reviewSp
 }
 
 // visible: 성장 분석이 지금(또는 한 번이라도) 화면에 보였는지 — 이미 다 분석된 뒤 처음 보이면 분석 연출을 SHOWCASE_MS 동안 보여 준 뒤 결과를 낸다.
-export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], gamesLoading, engine, auto, visible = true, onOpenGameAnalyze, onOpenGame }) {
+export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], pool = null, gamesLoading, engine, auto, visible = true, onOpenGameAnalyze, onOpenGame }) {
   useEffect(() => { purgeLegacyGrowthData(); }, []);
   const { need, enough } = auto;
   const showResults = enough && auto.settled && auto.gateDone >= 1;
@@ -899,49 +949,49 @@ export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], gamesLoa
   const g = useGrowthData(showResults ? auto.records : []);
   // (v0.7.6) 퍼포먼스 레이팅: 자동 리뷰가 끝난 최근 5판(기록)을 원래 대국 객체(진영·시간 규정·레이팅)와 짝지어 합산한다.
   const perfMod = useRecentPerformanceModule();
+  // (v0.8.4, 사용자 요청) 퍼포먼스 레이팅은 리뷰하지 않아도 자동 리뷰가 끝난 판 전부(최근 5판 + 이어서 분석한 지난 판)로 계산해,
+  //  분석한 판이 늘 때마다 갱신된다. 예전엔 깊이 20 이상 리뷰 결과만 합산해 "더 빠르게" 자동 리뷰만 있는 사용자는 늘 "–"였다.
   const perf = useMemo(() => {
     if (!showResults || !perfMod) return null;
-    const byKey = new Map(recent.map((game) => [reviewKeyOf(game), game]));
-    // (v0.7.7 BUG-095) 퍼포먼스 곡선은 깊이 20(REVIEW_DEPTH) 분석으로 맞췄다 — "더 빠르게" 설정의 얕은 분석 결과까지 섞으면 값이 어긋나므로 그 깊이 이상만 합산한다.
-    const items = auto.records.filter((r) => (loadCachedReviewDepth(r.key) ?? 0) >= REVIEW_DEPTH)
-      .map((r) => ({ game: byKey.get(r.key), moves: r.result && r.result.moves })).filter((x) => x.game && Array.isArray(x.moves));
-    return { value: perfMod.recentPerformance(items, GROWTH_RECENT_GAMES), games: items.length };
-  }, [showResults, auto.records, perfMod]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const byKey = new Map([...(pool || []), ...recent].map((game) => [reviewKeyOf(game), game]));
+    const items = auto.records.map((r) => ({ game: byKey.get(r.key), moves: r.result && r.result.moves })).filter((x) => x.game && Array.isArray(x.moves))
+      .sort((a, b) => (b.game.endTime || 0) - (a.game.endTime || 0));
+    return { value: perfMod.recentPerformance(items, Math.max(items.length, RECENT_PERF_MIN_GAMES)), games: items.length };
+  }, [showResults, auto.records, perfMod, pool, recent]);
   return (
     <section aria-label={t("성장 분석")} style={{ marginBottom: 8 }}>
       <GrowthFxStyle />
       <OpenGameCtx.Provider value={onOpenGame || null}>
-      <ProfileBlock uid={uid} me={me} onOpenTitle={onOpenTitle}>
-        {!showResults ? (
+      {!showResults ? (
           <AnalysisScanner phase={gamesLoading && !enough ? "loading" : !enough ? "need" : "analyze"} games={recent.slice(0, need)} states={auto.states} activeKey={auto.activeKey} need={need} engineStatus={engine ? engine.status : "off"} />
         ) : showcase !== "done" ? (
           <AnalysisScanner phase="analyze" showcase games={recent.slice(0, need)} states={replay.states} activeKey={replay.activeKey} liveOverride={replay.live} need={need} engineStatus="ready" />
         ) : (
           <div style={{ ...GROWTH_CARD, paddingBottom: 6 }}>
+            {me && <ProfileHead uid={uid} me={me} />}
             {g ? (
               <>
-                <ReportStrip n={auto.done} more={!!auto.activeKey} />
+                <ReportStrip n={auto.done} />
                 <SectionNav items={[["gp-sum", t("성장 요약")], ["gp-diag", t("약점 진단")], ...(g.badMoves.length ? [["gp-log", t("실수 기록")]] : []), ["gp-style", t("마스터 스타일")]]} />
-                <ThemeSection id="gp-sum" no="1" title={t("성장 요약")} desc={t("최근 대국의 정확도와 변화 흐름")}>
+                <ThemeSection id="gp-sum" no="1" title={t("성장 요약")}>
                   <Overview g={g} onReview={onOpenGameAnalyze} perf={perf} />
                 </ThemeSection>
-                <ThemeSection id="gp-diag" no="2" title={t("약점 진단")} desc={t("어느 구간에서, 어떤 원인으로, 어떤 수에서 승률을 잃는지")}>
+                <ThemeSection id="gp-diag" no="2" title={t("약점 진단")}>
                   <DiagnosisTabs g={g} />
                   <FocusCard g={g} onReview={onOpenGameAnalyze} />
                 </ThemeSection>
                 {g.badMoves.length > 0 && (
-                  <ThemeSection id="gp-log" no="3" title={t("실수 기록")} desc={t("승률이 크게 떨어진 수를 한 수씩 모아 보기")} right={<span style={{ ...sub, fontSize: 11, whiteSpace: "nowrap" }}>{t("실수, 블런더 {0}개", g.badMoves.length)}</span>}>
+                  <ThemeSection id="gp-log" no="3" title={t("실수 기록")} right={<span style={{ ...sub, fontSize: 11, whiteSpace: "nowrap" }}>{t("실수, 블런더 {0}개", g.badMoves.length)}</span>}>
                     <MistakeLog g={g} onReview={onOpenGameAnalyze} bare />
                   </ThemeSection>
                 )}
               </>
             ) : <div style={{ padding: "12px 12px 0" }}><AnalysisScanner phase="analyze" games={recent.slice(0, need)} states={auto.states} activeKey={null} need={need} engineStatus={engine ? engine.status : "off"} /></div>}
-            <ThemeSection id="gp-style" no="4" title={t("마스터 스타일")} desc={t("내 플레이를 마스터들과 비교")}>
+            <ThemeSection id="gp-style" no="4" title={t("마스터 스타일")}>
               <MasterStyle games={games} bare />
             </ThemeSection>
           </div>
         )}
-      </ProfileBlock>
       </OpenGameCtx.Provider>
     </section>
   );

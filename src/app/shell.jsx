@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할) App 껍데기: 헤더·알림·모달 등 App만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { setItemRoomy } from "../lib/storageRoom.js";
 import { CC_TOAST_LABEL_FONT, ccWrColor } from "../lib/ccToastStyle.js";
 import React, { useRef, useState, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
 import { SB_ON, sbUpsert, sbRpc, sbSelect, sbInsert, SB_URL, SB_KEY, setSbToken, SB_TOKEN, sbHeaders, sbPatch } from "../lib/supabaseClient.js";
@@ -522,6 +523,7 @@ const ecoCall = async (fn, args) => { if (!SB_ON || !SB_TOKEN) return null; retu
 export const economyGet = () => ecoCall("economy_get");
 export const economyLineSolved = (no, tag, shareMsgId) => ecoCall("economy_line_solved", { p_no: no, p_tag: String(tag), p_share_msg: shareMsgId == null ? null : shareMsgId });
 export const economyClaimQuest = (slot) => ecoCall("economy_claim_quest", { p_slot: slot });
+export const attendCheckIn = () => ecoCall("attend_check_in");   // (v0.8.4) 하루 첫 접속 출석(서버가 날짜·연속 일수·7일째 코인 보상을 정함)
 export const economyClaimChapter = (key) => ecoCall("economy_claim_chapter", { p_key: key });
 export const economyClaimPlayQuest = (key) => ecoCall("economy_claim_play_quest", { p_key: key });   // (v0.7.6) 플레이 퀘스트 보상(서버가 진행을 다시 확인)
 export const playQuestStatus = () => ecoCall("play_quest_status");
@@ -1068,7 +1070,9 @@ function CcFlipNum({ value, hot, color }) {
     </CcShake>
   );
 }
-export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onReview, onClose, onOpen }) {
+// (v0.8.4, 사용자 요청) onSwipeAway: 좌우로 쓸어 넘겨 닫으면 쌓인 대국 수와 상관없이 알림 표시를 그 자리에서 멈춘다(App이 대기열 전체를 비움).
+//  × 버튼·자동 닫힘은 예전처럼 이 한 장만 닫고 다음 대국으로 넘어간다.
+export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onReview, onClose, onOpen, onSwipeAway }) {
   const won = game.result === "win", lost = game.result === "loss";
   const resColor = won ? T.best : lost ? T.blunder : T.inkSoft;
   const opp = game.color === "w" ? game.black : game.white;
@@ -1085,6 +1089,8 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
   const ctlRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const swipeRef = useRef(onSwipeAway || onClose);
+  swipeRef.current = onSwipeAway || onClose;
   const [hover, setHover] = useState(false);
   useEffect(() => {
     const c = animateMv(left, 0, { duration: CC_TOAST_MS / 1000, ease: "linear", onComplete: () => closeRef.current() });
@@ -1124,7 +1130,7 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
       onClick={onOpen ? () => { if (!draggedRef.current) onOpen(); } : undefined}
       onDragEnd={(_, info) => {
         const far = Math.abs(info.offset.x) > CC_SWIPE_DIST || Math.abs(info.velocity.x) > CC_SWIPE_VEL;
-        if (far) animateMv(dragX, (info.offset.x < 0 ? -1 : 1) * CC_SWIPE_OUT, { duration: 0.18, ease: "easeIn", onComplete: () => closeRef.current() });
+        if (far) animateMv(dragX, (info.offset.x < 0 ? -1 : 1) * CC_SWIPE_OUT, { duration: 0.18, ease: "easeIn", onComplete: () => swipeRef.current() });
         else { setDragging(false); animateMv(dragX, 0, { type: "spring", stiffness: 520, damping: 34 }); }
       }}
       style={{ x: dragX, opacity: dragFade, touchAction: "pan-y", position: "relative", overflow: "hidden", cursor: onOpen ? "pointer" : undefined, background: "linear-gradient(160deg,#F3E6CC,#E2C89A)", color: T.ink, padding: "9px 12px 12px", borderRadius: 12, border: "2px solid " + T.book, boxShadow: "inset 0 0 0 1px rgba(138,90,43,.35), 0 12px 30px -8px rgba(0,0,0,.6)" }}>
@@ -1141,7 +1147,7 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
           <div style={{ fontSize: 14, lineHeight: 1.2 }}>
             <b style={{ color: resColor }}>{won ? t("승리") : lost ? t("패배") : t("무승부")}</b>
             {!won && !lost && <span style={{ marginLeft: 4, fontSize: 10, fontWeight: 700, color: T.inkSoft }}>({drawKindLabel(game.moves)})</span>}
-            {ratingDelta != null && <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 800, fontFamily: SITE_FONT, color: ratingDelta > 0 ? T.best : ratingDelta < 0 ? T.blunder : T.inkSoft }}>({ratingDelta > 0 ? "+" + ratingDelta : ratingDelta})</span>}
+            {ratingDelta != null && <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 800, fontFamily: SITE_FONT, color: ratingDelta > 0 ? T.best : ratingDelta < 0 ? T.blunder : T.inkSoft }}>({ratingDelta >= 0 ? "+" + ratingDelta : ratingDelta})</span>}
           </div>
           {opp && opp.username && <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>vs <b style={{ color: T.ink }}>{opp.username}</b>{opp.rating != null && <span style={{ fontFamily: SITE_FONT }}>({opp.rating})</span>}</div>}
         </div>
@@ -1186,7 +1192,8 @@ export const store = {
   async set(k, v) {
     mem[k] = v;
     try { if (typeof window !== "undefined" && window.storage) { await window.storage.set(k, v); return; } } catch { }
-    try { window.localStorage.setItem(k, v); } catch { }
+    // (v0.8.4, BUG-241) 공간이 모자라면 오래된 리뷰 결과 캐시를 비우고 다시 저장(예전엔 조용히 실패해 새로고침하면 예전 상태로 돌아감)
+    try { setItemRoomy(window.localStorage, k, v); } catch { }
   },
 };
 // (v0.4.0 UI) 사용자 요청 — 탭 이름 개편: 기존 "학습" 탭은 "분석"으로, 기존 "퀘스트" 탭은

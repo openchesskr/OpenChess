@@ -24,8 +24,8 @@ need(/if \(same\) setNavNonce/.test(sw) && !/^\s*setNavNonce\(\(n\) => n \+ 1\);
 // ③
 need(!/const \[fenRoot, setFenRoot\] = useState/.test(an) && /export function AnalysisTab\(\{ fenRoot = null, setFenRoot,/.test(an), "analysis.jsx: fenRoot를 분석 탭 안 useState로 들고 있음 — 탭을 오가면 사라진다(BUG-158)");
 need(/fenRoot=\{analysisFenRoot\} setFenRoot=\{setAnalysisFenRoot\}/.test(app), "App.jsx: AnalysisTab에 fenRoot를 넘기지 않음");
-need(/analysisSans, analysisFenRoot, analysisExtra, tab, analysisFuture/.test(app) && /setAnalysisFenRoot\(d\.analysisFenRoot\)/.test(app), "App.jsx: FEN 시작 포지션을 저장·복원하지 않음");
-const bad = app.split("\n").filter((l) => /\bsetAnalysisSans\(/.test(l) && !/useState|d\.analysisSans|setAnalysisSansStd = /.test(l));
+need(/analysisSans, analysisFenRoot, analysisExtra, tab, analysisFuture/.test(app) && /setAnalysisFenRoot\(pos\.fenRoot\)/.test(app), "App.jsx: FEN 시작 포지션을 저장·복원하지 않음");   // (v0.8.4, BUG-241) 복원은 분석 포지션 전용 키(pos)에서 수순과 함께
+const bad = app.split("\n").filter((l) => /\bsetAnalysisSans\(/.test(l) && !/useState|d\.analysisSans|setAnalysisSansStd = |setAnalysisFenRoot\(pos\.fenRoot\)/.test(l));
 need(bad.length === 0, "App.jsx: 분석 탭 밖에서 setAnalysisSans를 직접 부름(FEN 시작 포지션이 남아 보드가 어긋남) — setAnalysisSansStd를 쓸 것: " + bad.map((l) => l.trim().slice(0, 60)).join(" | "));
 // ④
 for (const [src, keys, name] of [[an, ["analysis.flip", "analysis.mode", "analysis.sortBy"], "분석"], [pz, ["puzzle.quickFilter", "puzzle.mode", "puzzle.openings", "puzzle.creators", "puzzle.sortBy"], "퍼즐"], [lr, ["growth.view", "growth.timeFilter", "growth.colorFilter"], "분석 탭 최근 대국"]])

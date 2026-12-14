@@ -18,6 +18,7 @@ const ZONES = [
   ["src/components/modeHero.jsx", null, null],
   ["src/components/modeIcons.jsx", null, null],   // (v0.8.1) 플레이 모드 아이콘(미니게임 4종 다시 디자인)
   ["src/components/botTierButton.jsx", null, null],
+  ["src/components/attendCelebration.jsx", null, null],   // (v0.8.4) 하루 첫 접속 출석 애니메이션: 큰 파셋 불꽃·불티·요일 칸
   ["src/components/dexCardKit.jsx", "export function CardEmblem(", "\n}\n"],   // (v0.7.9) 마스터 상세 카드 엠블럼
   ["src/app/lessons.jsx", "function GlyphChip(", "\n}\n"],
   ["src/app/lessons.jsx", "const CALC_DIGITS = [", "export function GradeBadge("],   // (v0.8.1) 8단계 숫자 아이콘(7분할 숫자 면)   // (v0.7.9) 레슨 아이콘 배지 바탕   // (v0.7.5) 사이트 전체 UI 아이콘 세트(예전 lucide 대체)
@@ -37,8 +38,7 @@ const ZONES = [
   ["src/app/puzzlePath.jsx", "function ChapterBadge(", "\n}\n"],   // (v0.8.3) 플레이 탭 메인 퍼즐 장 표지(파셋 왕관·보석)
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패
   ["src/AboutPage.jsx", "function Diamond(", "\n}\n"],
-  ["src/AboutPage.jsx", "function PuzzleLadder(", "\n}\n"],   // (v0.8.3) /about 새 소식: 메인 퍼즐 계단(파셋 마름모)
-  ["src/AboutPage.jsx", "function CrownPass(", "\n}\n"],   // (v0.8.3) /about 새 소식: 챔피언 왕관   // (v0.7.8) /about 배경 마름모(예전 선 마름모 → 파셋)   // (v0.7.5) 학습 탭 자동 분석 진행 화면의 상태 마름모
+  ["src/AboutPage.jsx", "function StreakStairs(", "\n}\n"],   // (v0.8.4) /about 새 소식: 7일 출석 계단(파셋 계단·기물)   // (v0.7.8) /about 배경 마름모(예전 선 마름모 → 파셋)   // (v0.7.5) 학습 탭 자동 분석 진행 화면의 상태 마름모
 ];
 let n = 0;
 for (const [file, from, to] of ZONES) {
