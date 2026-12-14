@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, Server, ShieldCheck, Scale, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Crosshair, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, Server, ShieldCheck, Scale, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Crosshair, Flame, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 
 import { t, tx, lang, LANGS } from "./lib/i18n.js";
 import { CHAMPIONS, TRANSFERS } from "./data/worldChampions.js";
@@ -1204,6 +1204,39 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.8.4", date: "2026.12.14",
+    summary: t("매일 출석하면 OC 나이트 코인을 받고, 분석 탭 성장 분석과 플레이 탭 배치가 새로워졌습니다."),
+    highlight: { kind: "icon", Icon: Flame, color: T.brassHi, label: t("7일 출석마다 OC 나이트 코인 100개.") },
+    sections: [
+      { cat: "feature", items: [
+        t("하루 첫 접속 때 연속 출석 애니메이션이 나옵니다. 출석 계단을 7일 오르면 OC 나이트 코인 100개를 받습니다."),
+        t("분석 탭 수 블록에 RELOCATE 키워드가 생겼습니다. 오프닝이 지난 포지션에서 잡기, 체크, 위협 없이 기물을 옮긴 수에 붙습니다."),
+        t("퍼포먼스 레이팅을 리뷰하지 않아도 자동으로 계산하고, 분석한 대국이 늘 때마다 갱신합니다."),
+      ] },
+      { cat: "perf", items: [
+        t("휴대폰 분석 탭에서 수를 둘수록 느려지던 렉을 줄였습니다."),
+      ] },
+      { cat: "ui", items: [
+        t("플레이 탭 블록 배치를 새로 정리했습니다. 일반 대국, 퍼즐, 데크메이트가 같은 크기로 놓이고 두 열이 화면 가운데에 맞춰집니다."),
+        t("일반 대국 블록에 재생 중인 마스터 대국의 대국자와 레이팅이 나옵니다."),
+        t("분석 탭 성장 분석을 더 읽기 쉽게 다시 디자인했습니다. 정확도 그래프는 최근 대국이 오른쪽에 오고 마커로 대국을 고를 수 있습니다."),
+        t("성장 분석의 주요 실수는 기물이 움직인 칸 주변만 확대해 보여 줍니다."),
+      ] },
+      { cat: "ux", items: [
+        t("헤더 출석 불꽃이 살아 움직이고, 최근 대국 알림을 옆으로 밀면 남은 알림까지 한 번에 멈춥니다."),
+        t("TEMPO LOSS 키워드는 오프닝 단계 포지션에만 붙습니다."),
+        t("대국 기록에서 탁월한 수, 유일한 수 아이콘을 누르면 설명이 나오고, 레이팅 변동이 0이면 +0으로 표시합니다."),
+      ] },
+      { cat: "fix", items: [
+        t("새로고침하면 분석 탭 보드 포지션이 사라지던 문제를 고쳤습니다."),
+        t("수 블록의 퀘스트 배지에 마우스를 올리면 사라지던 문제를 고쳤습니다."),
+        t("성장 분석의 최근 변화가 가장 오래된 대국으로 계산되던 문제를 고쳤습니다."),
+        t("로그아웃해도 헤더 연속 출석 일수가 남아 있던 문제를 고쳤습니다."),
+        t("휴대폰에서 성장 분석 일부 화면이 깨져 보이던 문제를 고쳤습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.8.3", date: "2026.12.12",
     summary: t("플레이 탭에 단계별 메인 퍼즐이 생기고, 우즈베크어를 지원합니다. 분석 탭은 더 빨라졌습니다."),
