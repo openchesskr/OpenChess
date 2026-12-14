@@ -71,7 +71,8 @@ if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 
   const play = rd("src/app/play.jsx");
   if (!/<DailyQuestCard /.test(play) || !/showQuest/.test(play)) fails.push("PlayPage: 일일 퀘스트 카드(DailyQuestCard)가 없음");
   if (!/step === "setup"/.test((play.match(/const showQuest[^\n]*/) || [""])[0])) fails.push("PlayPage: 대국 중(step=playing)에는 퀘스트를 숨겨야 함");
-  if (!/gridTemplateColumns: "minmax\(0, " \+ hubMaxW \+ "px\) minmax\(0, 1fr\)"/.test(play)) fails.push("PlayPage: 데스크톱은 왼쪽 플레이 허브·오른쪽 일일 퀘스트 좌우 분할이어야 함");
+  // (v0.8.4, 사용자 요청) 두 열 같은 폭(492)·뷰포트 가운데 대칭(스크롤바 폭 절반 보정)
+  if (!/maxWidth: 2 \* hubMaxW \+ PLAY_GRID_GAP, margin: "0 auto", display: "grid", gridTemplateColumns: "minmax\(0, 1fr\) minmax\(0, 1fr\)"[^}]*left: scrollbarShift/.test(play) || !/PLAY_HUB_MAX_W_DESKTOP = 492/.test(play)) fails.push("PlayPage: 데스크톱은 같은 폭의 두 열(플레이 허브 | 퀘스트)이 뷰포트 가운데 대칭이어야 함");
   if (!/onQuestBadgeClick = useCallback\(\(openingName\) => \{(?:\s*\/\/[^\n]*)*\s*if \(switchTabRef\.current\) switchTabRef\.current\("store", "\/play"\)/.test(app)) fails.push("App: 분석 탭 퀘스트 배지는 하단 탭과 같은 switchTab으로 플레이 탭 퀘스트 주소(/play)에 가야 함(BUG-181·BUG-228 — 마지막 하위 주소로 가면 퀘스트가 안 보임)");
   { const pl = rd("src/app/play.jsx");
     if (!/if \(step === "playing" && !result\) \{ setQuestPeek\(questHighlight\.nonce\); return; \}/.test(pl) || !/if \(step === "playing" && result\) rematch\(\);/.test(pl) || !/if \(setupOpenRef\.current\) setSetupOpen\(false\);/.test(pl))

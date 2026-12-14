@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할 · v0.7.3 learn.jsx → analysis.jsx) 'analysis'(분석 탭) 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { SideSquare } from "../components/sideSquare.jsx";
 import { lichessFetchWithRetry, lichessForeground, LICHESS_API, masterGamesFor, masterGameMoves } from "../lib/lichessApi.js";
 import { autoMoveKeywords, blockKeywords } from "../lib/moveKeywords.js";
 import { apiUrl } from "../lib/siteConfig.js";
@@ -2427,11 +2428,7 @@ const masterDateKey = (g) => { const m = /^(\d{4})\.(\d\d)(?:\.(\d\d))?$/.exec(g
 const masterMinRating = (g) => Math.min((g.white && g.white.rating) || 0, (g.black && g.black.rating) || 0);
 const masterMaxRating = (g) => Math.max((g.white && g.white.rating) || 0, (g.black && g.black.rating) || 0);
 // (v0.6.6, 사용자 요청) 흑·백 표시는 승률 막대(ResultBar)와 같은 색의 둥근 정사각형, 승자 표시는 왕관 아이콘(v0.7.1에 보석 세공 스타일로 다시 그림).
-const MASTER_SIDE_COLOR = { w: { bg: "#FBF5E8", bd: "#CDB98E" }, b: { bg: "#3A2A18", bd: "#CDB98E" } };
-function SideSquare({ side }) {
-  const c = MASTER_SIDE_COLOR[side];
-  return <span aria-label={side === "w" ? t("백") : t("흑")} style={{ display: "inline-block", flexShrink: 0, width: 15, height: 15, borderRadius: 4, background: c.bg, border: "1.5px solid " + c.bd, boxSizing: "border-box", alignSelf: "center" }} />;
-}
+//  (v0.8.4) SideSquare는 components/sideSquare.jsx로 옮김(플레이 탭 일반 대국 블록과 공용).
 // (v0.7.1 디자인, 사용자 요청 "아이콘을 더 독창적으로") 면을 나눠 빛을 받는 보석 세공 왕관 — 왼쪽에서 오른쪽으로 갈수록 어두워지는 네 면과 가운데 보석 한 알, 밑단 띠. 윤곽선 없이 면의 명암만으로 그린다.
 function CrownIcon({ size = 14 }) {
   return (

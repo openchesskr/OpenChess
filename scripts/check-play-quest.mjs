@@ -58,17 +58,21 @@ ok(/onPlayEvent\(/.test(app) && /applyPlayEvent\(/.test(app) && /playQuest/.test
 ok(/playQuestStatus\(\)/.test(app) && /economyClaimPlayQuest\(key\)/.test(app) && /unclaimedKeys\(st\)/.test(app), "App: 서버 진행값을 받아 클리어한 퀘스트 보상을 요청하지 않음");
 // (v0.7.8, 사용자 요청) 플레이 탭 — 일반 대국과 미니게임 사이 데크메이트(출시 예정), 데스크톱 2×2 정렬, 장 단위 플레이 퀘스트 화면, 일일 퀘스트 보상 코인
 { const dq = rd("src/app/dailyQuest.jsx");
-  const i1 = play.indexOf("<PlayNormalButton "), i2 = play.indexOf("<DeckmateButton />"), i3 = play.indexOf("<PlaySpecialGames ");
-  ok(i1 > 0 && i2 > i1 && i3 > i2, "데크메이트 블록이 일반 대국과 미니게임 사이에 없음");
+  // (v0.8.4, 사용자 요청) 순서는 일반 대국 → 퍼즐 → 데크메이트 → 미니게임
+  const i1 = play.indexOf("<PlayNormalButton "), i1b = play.indexOf("<PlayPuzzleButton "), i2 = play.indexOf("<DeckmateButton "), i3 = play.indexOf("<PlaySpecialGames ");
+  ok(i1 > 0 && i1b > i1 && i2 > i1b && i3 > i2, "플레이 탭 블록 순서가 일반 대국 → 퍼즐 → 데크메이트 → 미니게임이 아님");
   // (v0.8.1, 사용자 요청) 휴대폰 넘김 페이지 — 일일 퀘스트와, 플레이 퀘스트는 미니게임 블록과 아래 끝 맞춤(pagedH).
   //  (v0.8.3, 사용자 요청) 데크메이트는 처음 크기 그대로, 남는 높이는 그 아래 퍼즐 버튼이 채운다(pagedH.puzzle).
-  ok(/<PlayPuzzleButton onClick=\{\(\) => setPuzzleOpen\(true\)\} fill=\{gridMode\} height=\{pagedPlay && pagedH\.puzzle \? pagedH\.puzzle : null\} \/>/.test(play) && /height: pagedH\.dq \|\| undefined/.test(play) && /height: pagedH\.pq \|\| undefined/.test(play), "휴대폰 플레이 탭: 퍼즐 버튼·일일 퀘스트·플레이 퀘스트 높이 맞춤(pagedH)이 없음");
+  //  (v0.8.4, 사용자 요청) 세 블록(일반 대국·퍼즐·데크메이트)은 같은 크기 — 데스크톱은 칸을 셋이 똑같이 나누고(fill), 휴대폰은 같은 높이(pagedH.block),
+  //  일일 퀘스트 = 세 블록 합(아래 끝 정확히 맞춤), 칸 최소 높이는 예전 배치의 합(playStackMinH).
+  ok(["PlayNormalButton", "PlayPuzzleButton", "DeckmateButton"].every((n) => new RegExp("<" + n + " [^\\n]*fill=\\{gridMode\\} height=\\{blockH\\} \\/>").test(play))
+    && /dq: 3 \* block \+ 2 \* PLAY_BLOCK_GAP/.test(play) && /Math\.max\(D, playStackMinH\(w\)\)/.test(play) && /height: pagedH\.dq \|\| undefined/.test(play) && /height: pagedH\.pq \|\| undefined/.test(play), "플레이 탭: 세 블록 같은 크기·일일 퀘스트·플레이 퀘스트 높이 맞춤(pagedH)이 없음");
   // (v0.8.1, 사용자 요청) 영어는 금색 표지 = 게임 한 줄 설명, 흰 이름 = 영문 모드 이름(표지와 이름이 같은 말을 되풀이하지 않게)
   { const mh = rd("src/components/modeHero.jsx");
     ok(/if \(lang === "en" && MODE_TITLES_EN\[mode\]\) return \{ kicker: MODE_TAGLINES_EN\[mode\], title: MODE_TITLES_EN\[mode\] \};/.test(mh) && /\{head\.kicker\}/.test(mh) && /\{head\.title\}/.test(mh), "모드 소개 박스: 영어 머리글 규칙(modeHeading)이 없음");
     ok((play.match(/modeHeading\(/g) || []).length >= 5, "플레이 탭 카드·매칭 화면이 영어 머리글 규칙(modeHeading)을 쓰지 않음"); }
   ok(!/장의 퀘스트를 모두 클리어하면/.test(dq), "플레이 퀘스트 설명 문구가 다시 들어감(v0.8.1 사용자 요청으로 삭제)");
-  ok(/t\("출시 예정"\)/.test(play) && /background: "linear-gradient\(90deg, rgba\(24,14,7,\.3\)[^"]*rgba\(24,14,7,\.58\)/.test(play), "데크메이트에 어두운 반투명 막(v0.8.0: 애니메이션 쪽은 옅게)·출시 예정 표시가 없음");
+  ok(/t\("출시 예정"\)/.test(play) && /background: "linear-gradient\(90deg, rgba\(24,14,7,\.3\)[\s\S]{0,160}rgba\(24,14,7,\.58\)/.test(play), "데크메이트에 어두운 반투명 막(v0.8.0: 애니메이션 쪽은 옅게)·출시 예정 표시가 없음");
   ok(/gridTemplateAreas: '"hub dq" "mg pq"'/.test(play) && /alignItems: "stretch"/.test(play), "데스크톱 2×2 격자(일반 대국+데크메이트↔일일 퀘스트, 미니게임↔플레이 퀘스트)가 없음");
   ok(/position: "absolute", inset: 0 \}\}><PlayQuestCard [^>]*fill \/>/.test(play) && /<DailyQuestCard [^>]*fill \/>/.test(play), "플레이 퀘스트는 미니게임 블록 높이에, 일일 퀘스트는 1줄 높이에 맞춰야 함(fill)");
   ok(!/보상 받음/.test(dq) && /t\("완료"\)/.test(dq), "퀘스트 클리어 문구는 \"완료\"");
