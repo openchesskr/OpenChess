@@ -6545,7 +6545,7 @@ export default {
   "다음 단계": "Keyingi bosqich",
   "아직 사용자가 만든 퍼즐이 없음": "Hali foydalanuvchi masalalari yoʻq",
   "사용자 퍼즐": "Foydalanuvchi masalalari",
-  "단계별 메인 퍼즐과 사용자 퍼즐": "Bosqichma-bosqich asosiy va foydalanuvchi masalalari",
+  "무한한 탐구의 세계": "Cheksiz izlanishlar olami",
   "사이트 언어에 우즈베크어가 추가되어 모두 7개 언어를 지원합니다.": "Sayt tillariga oʻzbek tili qoʻshildi, endi 7 ta til mavjud.",
   "플레이 탭에 퍼즐 버튼이 생겼습니다. 단계가 오를수록 어려워지는 메인 퍼즐 150문제와 사용자가 만든 퍼즐을 풀 수 있습니다.": "Oʻynash boʻlimida Masalalar tugmasi paydo boʻldi. Har bosqichda qiyinlashib boruvchi 150 ta asosiy masala va foydalanuvchilar yaratgan masalalarni yeching.",
   "퍼즐 종류를 기물 희생하기와 게임 끝내기 두 가지로 정리했습니다.": "Masala turlari ikkitaga qisqartirildi: Dona qurbon qilish va Oʻyinni tugatish.",

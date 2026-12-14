@@ -7115,7 +7115,7 @@ export default {
   "다음 단계": "Next stage",
   "아직 사용자가 만든 퍼즐이 없음": "No user puzzles yet",
   "사용자 퍼즐": "User puzzles",
-  "단계별 메인 퍼즐과 사용자 퍼즐": "Step-by-step main puzzles and user puzzles",
+  "무한한 탐구의 세계": "A world of endless exploration",
   "사이트 언어에 우즈베크어가 추가되어 모두 7개 언어를 지원합니다.": "Uzbek has been added to the site languages, so 7 languages are now supported.",
   "플레이 탭에 퍼즐 버튼이 생겼습니다. 단계가 오를수록 어려워지는 메인 퍼즐 150문제와 사용자가 만든 퍼즐을 풀 수 있습니다.": "The Play tab now has a Puzzles button. Solve 150 main puzzles that get harder at each stage, plus puzzles made by users.",
   "퍼즐 종류를 기물 희생하기와 게임 끝내기 두 가지로 정리했습니다.": "Puzzle types are now just two: Sacrifice a piece and Finish the game.",

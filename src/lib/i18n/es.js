@@ -7115,7 +7115,7 @@ export default {
   "다음 단계": "Siguiente etapa",
   "아직 사용자가 만든 퍼즐이 없음": "Aún no hay puzles de usuarios",
   "사용자 퍼즐": "Puzles de usuarios",
-  "단계별 메인 퍼즐과 사용자 퍼즐": "Puzles principales por etapas y puzles de usuarios",
+  "무한한 탐구의 세계": "Un mundo de exploración infinita",
   "사이트 언어에 우즈베크어가 추가되어 모두 7개 언어를 지원합니다.": "Se añadió el uzbeko a los idiomas del sitio: ahora hay 7 idiomas.",
   "플레이 탭에 퍼즐 버튼이 생겼습니다. 단계가 오를수록 어려워지는 메인 퍼즐 150문제와 사용자가 만든 퍼즐을 풀 수 있습니다.": "La pestaña Jugar tiene un botón de Puzles. Resuelve 150 puzles principales que se vuelven más difíciles en cada etapa, además de los puzles creados por los usuarios.",
   "퍼즐 종류를 기물 희생하기와 게임 끝내기 두 가지로 정리했습니다.": "Ahora solo hay dos tipos de puzles: Sacrificar una pieza y Terminar la partida.",
