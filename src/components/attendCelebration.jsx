@@ -90,7 +90,7 @@ function LadderStep({ step, index, delay }) {
 const NUM_AT = 1.15;     // 숫자가 넘어가는 시각(초)
 const WEEK_AT = 1.55;    // 요일 칸이 불붙기 시작하는 시각
 
-export function AttendCelebration({ from = 0, to = 1, broken = false, gainCoins = 0, loggedIn = false, onClose }) {
+export function AttendCelebration({ from = 0, to = 1, gainCoins = 0, loggedIn = false, onClose }) {
   const lite = isLite();
   const [shown, setShown] = useState(from);
   const [ready, setReady] = useState(false);
@@ -107,9 +107,9 @@ export function AttendCelebration({ from = 0, to = 1, broken = false, gainCoins 
   const ladder = useMemo(() => attendLadder(to), [to]);
   const litBefore = ladder.steps.filter((w) => w.lit && !w.today).length;
   const embers = useMemo(() => (lite ? [] : Array.from({ length: 9 }, (_, i) => ({ x: Math.round((i - 4) * 13 + (i % 2 ? 5 : -5)), delay: 0.5 + i * 0.27, size: 7 + (i % 3) * 3, drift: (i % 2 ? 1 : -1) * (10 + i * 3) }))), [lite]);
+  // (v0.8.5, 사용자 요청) 기록이 끊겼을 때의 "기록이 끊겨 오늘부터 다시 시작" 문구는 띄우지 않는다.
   const left = 7 - (to % 7);   // 다음 코인 칸까지 남은 날(오늘이 7일째면 7)
   const sub = gainCoins > 0 ? null
-    : broken ? t("기록이 끊겨 오늘부터 다시 시작")
     : to % 7 === 0 && !loggedIn ? tx("로그인 시 7일째마다 OC 나이트 코인 {0}개", ATTEND_WEEK_COINS)
     : tx("{0}일 더 출석 시 OC 나이트 코인 {1}개", left, ATTEND_WEEK_COINS);
   const rewardAt = WEEK_AT + 0.12 * litBefore + 0.75;

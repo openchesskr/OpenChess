@@ -2,6 +2,7 @@
  * (v0.8.4) 연속 출석·최근 대국 알림 검사 — npm run build 전에 prebuild로 실행. 실행: node scripts/check-attendance.mjs
  *  ① lib/attendance.js: 하루 1회 집계(같은 날 다시 와도 그대로), 어제에 이어 +1, 하루 이상 건너뛰면 1, 일일 퍼즐 연속 이어받기, 7일 출석 계단(기물)
  *  ② App.jsx: 헤더 숫자가 출석 기록(attendShown)이고, 로그아웃 때 연속 기록을 비우며(BUG-239), 출석 기록이 진행 저장(로컬·서버) 양쪽에 들어감
+ *  ②-1 (v0.8.5) 헤더 연속 출석을 누르면 퍼즐 탭이 아니라 출석 애니메이션, 애니메이션에 "기록이 끊겨" 문구 없음, 휴대폰 배경음악은 화면이 숨겨지면 멈춤
  *  ③ 최근 대국 알림: 쓸어 넘기면(onSwipeAway) 대기열 전체를 비움, ×·자동 닫힘은 한 장만
  */
 import { readFileSync } from "node:fs";
@@ -68,6 +69,11 @@ const sc = read("src/components/streakCount.jsx");
 if (!/oc-flame-live/.test(sc) || !/oc-flame-ignite/.test(sc)) fails.push("streakCount.jsx: 헤더 불꽃 애니메이션 클래스가 없음");
 const css = read("src/index.css");
 if (!/@keyframes ocFlameLive/.test(css) || !/@keyframes ocFlameIgnite/.test(css)) fails.push("index.css: 불꽃 keyframes가 없음");
+const hdr = (app.match(/<StreakCount [^>]*\/>/) || [""])[0];
+if (!/onClick=\{openAttendCelebrate\}/.test(hdr) || /switchTab\(/.test(hdr)) fails.push("App.jsx: 헤더 연속 출석을 누르면 출석 애니메이션(openAttendCelebrate)을 띄워야 함(v0.8.5, 퍼즐 탭 이동 금지)");
+if (/기록이 끊겨/.test(cel.replace(/\/\/.*$/gm, "")) || /\bbroken\b/.test(cel)) fails.push("attendCelebration.jsx: \"기록이 끊겨 오늘부터 다시 시작\" 문구를 띄우지 않아야 함(v0.8.5)");
+const bgm = app.slice(app.indexOf("const bgmRef = useRef(null);"), app.indexOf("const toggleBgm"));
+if (!/visibilitychange/.test(bgm) || !/pagehide/.test(bgm) || !/el\.pause\(\)/.test(bgm)) fails.push("App.jsx: 휴대폰에서 화면이 숨겨지거나 페이지를 떠날 때 배경음악을 멈추지 않음(v0.8.5)");
 
 // ③ 최근 대국 알림
 const shell = read("src/app/shell.jsx");
@@ -76,4 +82,4 @@ if (!/onDragEnd[\s\S]{0,400}swipeRef\.current\(\)/.test(toast)) fails.push("Ches
 if (!/onSwipeAway=\{stopCcToasts\}/.test(app) || !/setCcQueue\(\[\]\)/.test(app.slice(app.indexOf("const stopCcToasts")))) fails.push("App.jsx: 쓸어 넘기면 대기열 전체를 비우지 않음");
 
 if (fails.length) { console.error("✘ check-attendance:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-attendance: 출석 집계·출석 계단·7일 코인 보상(서버)·헤더 연결·로그아웃 초기화·알림 쓸어 넘기기 통과");
+console.log("✔ check-attendance: 출석 집계·출석 계단·7일 코인 보상(서버)·헤더 연결(누르면 출석 애니메이션)·배경음악 백그라운드 정지·로그아웃 초기화·알림 쓸어 넘기기 통과");

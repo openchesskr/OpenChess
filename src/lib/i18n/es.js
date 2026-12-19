@@ -7145,7 +7145,6 @@ export default {
   "성장 분석 새 디자인": "Nuevo diseño del análisis de crecimiento",
   "퀘스트 한 줄 표시": "Misiones en una línea",
   "퍼즐 테마 2종": "2 temas de puzles",
-  "기록이 끊겨 오늘부터 다시 시작": "Racha reiniciada. Empieza de nuevo hoy",
   "로그인 시 7일째마다 OC 나이트 코인 {0}개": "Inicia sesión para recibir {0} Monedas OC Caballo cada 7 días",
   "{0}일 더 출석 시 OC 나이트 코인 {1}개": "{0} {0|día|días} más para {1} Monedas OC Caballo",
   "7일 출석 보상": "Recompensa de 7 días",

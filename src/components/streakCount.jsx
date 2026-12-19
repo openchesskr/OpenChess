@@ -5,7 +5,7 @@ import { t } from "../lib/i18n.js";
 import { Flame as FlameIcon } from "./ocIcons.jsx";
 import { SITE_FONT } from "./engineLines.jsx";
 
-/* count: 연속 일수(기록이 없으면 0). compact: 휴대폰 헤더. onClick: 누르면(헤더에서는 소셜 탭 — 일일 퍼즐)
+/* count: 연속 일수(기록이 없으면 0). compact: 휴대폰 헤더. onClick: 누르면(헤더에서는 연속 출석 애니메이션, v0.8.5)
    (v0.8.4, 사용자 요청) 불꽃 애니메이션: 불이 붙어 있으면(lit) 바닥을 축으로 늘 살짝 일렁이고(oc-flame-live),
    ignite 값이 바뀔 때마다(출석 애니메이션을 닫은 순간) 한 번 크게 타오른다(oc-flame-ignite, key로 다시 시작). 둘 다 index.css, 가벼운 모드에서는 일렁임을 멈춘다. */
 export function StreakCount({ count, compact = false, onClick, ignite = 0 }) {

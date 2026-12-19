@@ -421,7 +421,22 @@ export default function App() {
     el.addEventListener("play", onPlay);
     el.addEventListener("pause", onPause);
     if (loadBgmPref()) el.play().catch(() => { }); // 이전 방문에서 허용됐다면 자동재생, 아니면 조용히 실패
-    return () => { el.removeEventListener("play", onPlay); el.removeEventListener("pause", onPause); };
+    // (v0.8.5, 사용자 요청) 휴대폰에서 브라우저를 닫거나 홈으로 나가도 배경음악이 백그라운드로 계속 재생되던 문제.
+    //  휴대폰(터치 전용 기기)은 화면이 숨겨지면 멈추고(설정 값은 그대로), 다시 돌아오면 우리가 멈춘 경우에만 이어서 재생한다.
+    //  페이지를 떠날 때(pagehide)는 기기와 무관하게 멈춘다. 데스크톱은 다른 탭을 보는 동안에도 계속 재생(기존 동작).
+    const isTouchOnly = () => { try { return window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } };
+    let pausedByHide = false;
+    const hide = () => { if (!el.paused) { pausedByHide = true; el.pause(); } };
+    const onVisibility = () => {
+      if (document.hidden) { if (isTouchOnly()) hide(); }
+      else if (pausedByHide) { pausedByHide = false; if (loadBgmPref()) el.play().catch(() => { }); }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      el.removeEventListener("play", onPlay); el.removeEventListener("pause", onPause);
+      document.removeEventListener("visibilitychange", onVisibility); window.removeEventListener("pagehide", hide);
+    };
   }, []);
   const toggleBgm = () => {
     const el = bgmRef.current;
@@ -1714,22 +1729,26 @@ export default function App() {
     const local = () => {
       const r = attendTick(attendStreak, attendDay, dailyPuzzleStreak);
       setAttendStreak(r.next);
-      if (r.ticked) celebrateOnce(attendDay, { from: r.from, to: r.next.count, broken: r.broken, gainCoins: 0 });
+      if (r.ticked) celebrateOnce(attendDay, { from: r.from, to: r.next.count, gainCoins: 0 });
     };
     if (!uid) { local(); return; }
     const key = uid + ":" + attendDay;
     if (attendInflightRef.current === key) return;
     attendInflightRef.current = key;
-    const prev = attendStreak;
     attendCheckIn().then((e) => {
       if (!e || typeof e.streak !== "number" || !e.day) { local(); return; }
       applyEconomyRef.current(e);
       const to = Math.max(1, e.streak | 0);
       setAttendStreak(normalizeAttend({ count: to, best: Math.max(e.best | 0, to), lastDate: e.day }));
-      const shownPrev = attendShown(prev, e.day);
-      if (e.first) celebrateOnce(e.day, { from: to - 1, to, broken: to === 1 && shownPrev > 1, gainCoins: Number(e.gainCoins) || 0 });
+      if (e.first) celebrateOnce(e.day, { from: to - 1, to, gainCoins: Number(e.gainCoins) || 0 });
     }).catch(() => local());
   }, [loaded, attendDay, attendStreak, dailyPuzzleStreak, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // (v0.8.5, 사용자 요청) 헤더 연속 출석을 누르면 퍼즐 탭 대신 연속 출석 애니메이션을 다시 띄운다(어제 값 → 오늘 값 연출 그대로, 보상 표시 없음).
+  const openAttendCelebrate = () => {
+    const to = attendShown(attendStreak, attendDay);
+    if (to < 1) return;
+    setAttendCelebrate({ from: to - 1, to, gainCoins: 0, today: attendDay, loggedIn: !!uid });
+  };
   const closeAttendCelebrate = useCallback(() => { setAttendCelebrate(null); setAttendIgnite((n) => n + 1); }, []);
   // (v0.1.0) 채팅의 퍼즐 공유 카드 "풀러 가기" — 그 번호의 퍼즐을 서버에서 불러와 곧장 퍼즐 풀이
   // 화면으로 이동하고, 이 퍼즐을 푸는 동안 얻는 XP의 10%가 공유해 준 친구에게 돌아가도록 출처를 기록한다.
@@ -1900,7 +1919,7 @@ export default function App() {
               (v0.0.6 개편) 누르면 여정 지도(TierJourneyMap)가 열린다. */}
           {/* (v0.8.1, 사용자 요청) 티어 여정 아이콘 대신 연속 출석 일수(예전 소셜 탭 머리줄) — 누르면 소셜 탭(일일 퍼즐). 티어 여정 지도는 소셜 탭 티어 박스·프로필에서 연다. */}
           {/* (v0.8.4, 사용자 요청) 휴대폰에서 조금 왼쪽으로(오른쪽 여백 8 → 14). 숫자는 연속 출석(attendStreak), 출석 애니메이션을 닫으면 불꽃이 한 번 타오른다(ignite). */}
-          <span style={{ marginRight: tinyHeader ? 10 : narrowHeader ? 14 : 16, display: "inline-flex" }}><StreakCount count={attendShown(attendStreak, attendDay)} compact={narrowHeader} ignite={attendIgnite} onClick={() => switchTab("puzzle")} /></span>
+          <span style={{ marginRight: tinyHeader ? 10 : narrowHeader ? 14 : 16, display: "inline-flex" }}><StreakCount count={attendShown(attendStreak, attendDay)} compact={narrowHeader} ignite={attendIgnite} onClick={openAttendCelebrate} /></span>
           {/* 검색·친구·채팅을 하나의 세그먼트로 묶는다 — 비로그인 상태에선 검색만 남아 평범한 버튼처럼 보인다.
               (버그 수정) 컨테이너에 overflow:hidden을 걸어 양 끝을 둥글게 깎으면 친구·채팅 배지(음수
               오프셋으로 버튼 밖에 튀어나오는 원)까지 함께 잘려 안 보인다 — 대신 양 끝 버튼에만 바깥쪽
