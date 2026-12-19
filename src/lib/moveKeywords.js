@@ -33,7 +33,7 @@
 //  25. PROPHYLAXIS    a·h 파일 폰 한 칸 전진(a3·h3·a6·h6) — 상대 기물이 들어올 칸을 미리 막는 예방 수
 //  26. WING           b·g 파일 폰 두 칸 전진, 또는 a·h 파일 폰 두 칸 이상 전진 — 측면에서 공간을 넓히거나 공격
 //  27. CENTER         중앙 네 칸(d4·e4·d5·e5)으로 가는 수, 또는 c·f 폰이 4·5랭크로 나가 중앙 칸을 치는 수
-//  28. SPACE          폰이 상대 진영(백 5랭크·흑 4랭크 이상)으로 잡지 않고 넘어가는 전진
+//  28. SPACE          폰이 상대 진영(백 5랭크·흑 4랭크 이상)으로 잡지 않고 넘어가는 전진(v0.8.5: 엔드게임 포지션 제외)
 //  29. RELOCATE       (v0.8.4, 사용자 요청) 오프닝 단계가 아닌 포지션에서 나이트·비숍·룩·퀸을 다른 자리로 옮기는 재배치 —
 //                     그 수가 잡기·체크가 아니고, 걸려 있던 기물을 피하는 수(회피)도 아니며, 도착 칸에서 상대 기물을 새로 노리지(위협·잠재 위협) 않을 때
 //  18. NORMAL         그 밖의 모든 수
@@ -170,7 +170,10 @@ function positionCharacter({ san, color, board, info, after, piece, capture, che
     if ((fc === 0 || fc === 7) && steps === 1 && fr === home + fwd) add("PROPHYLAXIS");
     if (((fc === 1 || fc === 6) && steps === 2) || ((fc === 0 || fc === 7) && (steps === 2 || fr !== home + fwd))) add("WING");
     const crossed = color === "w" ? tr <= 3 : tr >= 4;
-    if (crossed) add("SPACE");
+    // (v0.8.5, 사용자 요청) 엔드게임 포지션(퍼즐 구간 판정 gamePhaseOf)에서는 SPACE를 붙이지 않는다 — 폰 전진은 공간 확보가 아니라 승급 경쟁이다.
+    let endgame = false;
+    try { endgame = gamePhaseOf(board, ply) === "endgame"; } catch { endgame = false; }
+    if (crossed && !endgame) add("SPACE");
   }
   if (piece === "B" && !capture && fr === home && (fc === 5 || fc === 2) && tr === home + fwd && (tc === 6 || tc === 1)) add("FIANCHETTO");
   // CENTER — 중앙 네 칸으로 가거나, c·f 파일 폰이 4·5랭크로 나가 중앙 칸(d·e)을 치는 수(1...c5·1.c4·2.f4 등)

@@ -76,6 +76,10 @@ has(["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "O-O", "Be7", "Re1", "O-O"], "g4", 
 has(["Nf3", "d5"], "g3", "FIANCHETTO"); has(["Nf3", "d5", "g3", "Nf6"], "Bg2", "FIANCHETTO");
 has(["e4", "e5"], "a4", "WING"); has(["e4", "e6"], "g4", "WING");
 has(["e4"], "c5", "CENTER"); has([], "e4", "CENTER"); has(["e4", "e6", "d4", "d5"], "e5", "SPACE"); hasNot([], "e4", "SPACE");
+// (v0.8.5, 사용자 요청) 엔드게임 포지션의 폰 전진에는 SPACE를 붙이지 않는다(킹+폰 엔드게임 e4-e5)
+{ const fenBoard = (f) => f.split("/").map((row) => { const out = []; for (const ch of row) { if (/\d/.test(ch)) for (let i = 0; i < +ch; i++) out.push(null); else out.push({ t: ch.toUpperCase(), c: ch === ch.toUpperCase() ? "w" : "b" }); } return out; });
+  const a = autoMoveKeywords({ san: "e5", color: "w", board: fenBoard("8/5k2/8/8/4P3/8/5K2/8"), ply: 80 });
+  ok(!a.includes("SPACE"), "엔드게임 폰 전진에 SPACE (" + a.join() + ")"); }
 const kwDef = fs.readFileSync(new URL("../src/components/keywordScroll.jsx", import.meta.url), "utf8");
 ok(AUTO_KEYWORDS.every((k) => kwDef.includes('"' + k + '"')), "자동 키워드가 표시 색표(KW)에 없음");
 const rd = (f) => fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");

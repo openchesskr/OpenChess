@@ -36,7 +36,7 @@ import { AnalysisTab } from "./app/analysis.jsx";
 // (v0.7.9 성능) 분석 탭(기본 첫 화면) 밖의 탭·창은 처음 열 때 받는다 — src/app/lazyScreens.jsx
 import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
 import { ATTEND_EMPTY, ATTEND_CELEBRATE_KEY, attendShown, attendTick, normalizeAttend } from "./lib/attendance.js";
-import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos } from "./lib/analysisPos.js";
+import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos, consumeFreshVisit, posHasMoves, restoreOfferOf, saveRestoreOffer, loadRestoreOffer } from "./lib/analysisPos.js";
 
 import { t, tx } from "./lib/i18n.js";
 import { dexEntryPath } from "./lib/dexRoutes.js";
@@ -489,6 +489,9 @@ export default function App() {
   // 분석 탭 밖에서 표준 시작 위치 기준 수순을 올릴 때(오프닝 열기·기보 열기 등)는 FEN 시작 포지션을 비운다
   const setAnalysisSansStd = (v) => { setAnalysisFenRoot(null); setAnalysisSans(v); };
   const [analysisFuture, setAnalysisFuture] = useState([]);
+  // (v0.8.5) 새로 접속했을 때 비운 분석 포지션의 불러오기 제안(보드 아래), 포지션이 마지막으로 바뀐 시각(저장값 t)
+  const [analysisOffer, setAnalysisOffer] = useState(null);
+  const posChangedAtRef = useRef(0), posSigRef = useRef(null);
   const [analysisExtra, setAnalysisExtra] = useState({});
   // (v0.4.9 기능, 사용자 요청) FEN 기반 퍼즐의 "기보" 자리에 표시되는 FEN 코드를 눌러 학습 탭으로
   // 이동할 때, 그 FEN 포지션을 곧바로 불러오도록 LearnTab에 한 번 흘려보내는 시드 — LearnTab이
@@ -668,7 +671,17 @@ export default function App() {
       let pos = null;
       try { pos = parseAnalysisPos(await store.get(analysisPosKey(activeUid))); } catch { }
       if (!pos && raw) { try { const d = JSON.parse(raw); pos = parseAnalysisPos(serializeAnalysisPos({ sans: d.analysisSans, future: d.analysisFuture, fenRoot: d.analysisFenRoot, extra: d.analysisExtra, focus: d.analysisFocus })); } catch { } }
-      if (pos) { setAnalysisSans(pos.sans); setAnalysisFuture(pos.future); setAnalysisFenRoot(pos.fenRoot); setAnalysisExtra(pos.extra); setAnalysisFocus(pos.focus); }
+      // (v0.8.5, 사용자 요청) 새로 접속(이 탭에서 처음)이면 저장된 포지션을 보드에 올리지 않고 빈 보드로 시작한다 — 마지막 변경이 6시간 안이면 보드 아래에 불러오기 제안.
+      //  새로고침이면 예전처럼 그대로 이어 보고, 이 탭에서 띄워 둔 제안도 다시 보인다(lib/analysisPos.js).
+      const fresh = consumeFreshVisit();
+      if (pos) posChangedAtRef.current = pos.t || 0;
+      if (fresh && posHasMoves(pos)) {
+        const offer = restoreOfferOf(pos);
+        setAnalysisOffer(offer); saveRestoreOffer(offer);
+      } else {
+        if (pos) { setAnalysisSans(pos.sans); setAnalysisFuture(pos.future); setAnalysisFenRoot(pos.fenRoot); setAnalysisExtra(pos.extra); setAnalysisFocus(pos.focus); }
+        if (!fresh) setAnalysisOffer(loadRestoreOffer());
+      }
     }
     // (버그 수정 시도 → 되돌림) 개발자 모드에서 XP를 바꾼 직후 곧바로 새로고침하면, 아직 서버에
     // 반영되지 못한(더 오래된) pr.xp가 방금 바꾼 로컬 값을 되돌려버려 "개발자 모드에서 조작한 XP가
@@ -746,6 +759,22 @@ export default function App() {
   // (v0.8.3, 사용자 요청: 분석 탭에서 수를 빠르게 넘겨도 렉 없이) 기기 저장 — 예전엔 수를 하나 넘길 때마다(analysisSans) 앱 상태 전체를 JSON으로 만들어
   //  localStorage에 동기 저장했다(휴대폰에서 한 번에 수~수십 ms, 메인 스레드를 막음). 마지막 변경 뒤 LOCAL_SAVE_MS 동안 조용하면 한 번만 저장하고,
   //  페이지가 숨겨지거나 닫힐 때·저장 키(로그인 계정)가 바뀔 때는 기다리지 않고 바로 저장한다(scripts/check-render-perf.mjs가 확인).
+  // (v0.8.5) 분석 포지션(수순·앞으로 갈 수순·FEN 시작점)이 실제로 바뀐 시각 — 복원 전(loaded 전)에 들어온 값은 바뀐 것으로 세지 않는다.
+  useEffect(() => {
+    const sig = JSON.stringify([analysisSans, analysisFuture, analysisFenRoot ? analysisFenRoot.raw || analysisFenRoot : null]);
+    // 복원 전 값은 세지 않고, loaded가 처음 켜진 순간의 포지션(새로고침 복원분)을 기준점으로 삼는다 — 새로고침마다 시각이 지금으로 덮이지 않게.
+    if (!loaded) { posSigRef.current = null; return; }
+    if (posSigRef.current === null) { posSigRef.current = sig; return; }
+    if (sig === posSigRef.current) return;
+    posSigRef.current = sig;
+    posChangedAtRef.current = Date.now();
+  }, [analysisSans, analysisFuture, analysisFenRoot, loaded]);
+  const loadAnalysisOffer = useCallback(() => {
+    const pos = analysisOffer;   // FEN 시작점(fenRoot)도 수순과 함께 올린다(없으면 null) — setAnalysisSansStd 대신 같은 줄에서 함께 설정
+    if (pos) { setAnalysisSans(pos.sans); setAnalysisFuture(pos.future || []); setAnalysisFenRoot(pos.fenRoot); setAnalysisExtra(pos.extra || {}); setAnalysisFocus(null); }
+    setAnalysisOffer(null); saveRestoreOffer(null);
+  }, [analysisOffer]);
+  const dismissAnalysisOffer = useCallback(() => { setAnalysisOffer(null); saveRestoreOffer(null); }, []);
   const localSaveRef = useRef({ key: null, build: null, posKey: null, posBuild: null, timer: 0 });
   const flushLocalSave = useCallback(() => {
     const st = localSaveRef.current; clearTimeout(st.timer); st.timer = 0;
@@ -757,7 +786,7 @@ export default function App() {
     if (!loaded) return;
     const st = localSaveRef.current, key = localKeyFor(uid);
     if (st.build && st.key !== key) flushLocalSave();
-    st.posKey = analysisPosKey(uid); st.posBuild = () => serializeAnalysisPos({ sans: analysisSans, future: analysisFuture, fenRoot: analysisFenRoot, extra: analysisExtra, focus: analysisFocus });
+    st.posKey = analysisPosKey(uid); st.posBuild = () => serializeAnalysisPos({ sans: analysisSans, future: analysisFuture, fenRoot: analysisFenRoot, extra: analysisExtra, focus: analysisFocus, t: posChangedAtRef.current });
     st.key = key; st.build = () => JSON.stringify({ savedLegacies, playQuest, unlocked: [...unlocked], profile, puzzles, solved: [...solved], likedPuzzles: [...likedPuzzles], repostedPuzzles: [...repostedPuzzles], lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked: [...reviewUnlocked], deleted: [...deletedPuzzles], archivedPuzzles, titles: [...earnedTitles], seenTitles: [...seenTitles], currentTitle, boardSkin, pieceSkin, dailyQuest, lessons: lessonState, botWins, recentOpenings, liveOn, analysisSans, analysisFenRoot, analysisExtra, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode });
     clearTimeout(st.timer); st.timer = setTimeout(flushLocalSave, LOCAL_SAVE_MS);
   }, [savedLegacies, playQuest, unlocked, profile, puzzles, solved, likedPuzzles, repostedPuzzles, lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked, deletedPuzzles, archivedPuzzles, earnedTitles, seenTitles, currentTitle, boardSkin, pieceSkin, dailyQuest, lessonState, botWins, recentOpenings, liveOn, loaded, analysisSans, analysisFenRoot, analysisExtra, uid, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -2132,7 +2161,7 @@ export default function App() {
             채워 넣는 바람에 PlayPage의 봉 수 요청(engine.evaluateMulti)이 차례를 영영 못 받고 무한정
             "생각하는 중..."에 멈춰 있던 문제(사용자 제보)의 원인이었다. */}
         {/* (v0.7.6, 사용자 요청) 학습 탭의 성장 분석·최근 대국을 분석 탭으로 — 데스크톱은 아래쪽, 모바일은 옆으로 넘기는 2·3페이지(growthHome.jsx). 집중 분석 중에는 숨긴다. */}
-        {tab === "analysis" && <AnalysisWithGrowth focusActive={focusActive} analysisNode={<AnalysisTab engine={engine} liveOn={liveOn && !reviewGame && !playVisible} onFocusActive={setFocusActive} unlockOpening={unlockOpening} chesscom={chesscom} contentVer={contentVer} canEdit={canEdit} canAdd={canAdd} bumpContent={bumpContent} sans={analysisSans} setSans={setAnalysisSans} fenRoot={analysisFenRoot} setFenRoot={setAnalysisFenRoot} future={analysisFuture} setFuture={setAnalysisFuture} extra={analysisExtra} setExtra={setAnalysisExtra} focus={analysisFocus} setFocus={setAnalysisFocus} puzzles={puzzles} onOpenPuzzle={onOpenPuzzle} onOpenPuzzleWizard={onOpenPuzzleWizard} onOpenFocusBranch={setTab} onOpenReview={openReview} onOpenPlay={goToPlayTab} onOpenTournament={onOpenTournament} dailyQuest={dailyQuest} uid={uid} user={user} noteCap={moveNoteCap} onQuestBadgeClick={onQuestBadgeClick} fenSeed={analysisFenSeed} onConsumeFenSeed={() => setAnalysisFenSeed(null)} />}
+        {tab === "analysis" && <AnalysisWithGrowth focusActive={focusActive} analysisNode={<AnalysisTab engine={engine} liveOn={liveOn && !reviewGame && !playVisible} onFocusActive={setFocusActive} unlockOpening={unlockOpening} chesscom={chesscom} contentVer={contentVer} canEdit={canEdit} canAdd={canAdd} bumpContent={bumpContent} sans={analysisSans} setSans={setAnalysisSans} fenRoot={analysisFenRoot} setFenRoot={setAnalysisFenRoot} future={analysisFuture} setFuture={setAnalysisFuture} extra={analysisExtra} setExtra={setAnalysisExtra} focus={analysisFocus} setFocus={setAnalysisFocus} puzzles={puzzles} onOpenPuzzle={onOpenPuzzle} onOpenPuzzleWizard={onOpenPuzzleWizard} onOpenFocusBranch={setTab} onOpenReview={openReview} onOpenPlay={goToPlayTab} onOpenTournament={onOpenTournament} dailyQuest={dailyQuest} uid={uid} user={user} noteCap={moveNoteCap} onQuestBadgeClick={onQuestBadgeClick} fenSeed={analysisFenSeed} onConsumeFenSeed={() => setAnalysisFenSeed(null)} restoreOffer={analysisOffer} onLoadRestoreOffer={loadAnalysisOffer} onDismissRestoreOffer={dismissAnalysisOffer} />}
           user={user} uid={uid} openAuth={openAuth} chesscom={chesscom} ccName={profile.chesscom} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} growthUid={uid} growthGames={chesscom.games} me={user ? { username: user, nickname: profile.nickname, displayId: profile.displayId, bio: profile.bio, photo: profile.photo, xp: totalXp, puzzleRating, title: currentTitle, legacies: profile.legacies } : null} onOpenTitle={onOpenTitle} engine={engine} reviewSpeed={reviewSpeed} quickReview={quickReview} />}
         {/* (사용자 요청) 도감 탭에서 오프닝 이름을 눌러 집중 분석으로 이동한 경우(focusReturnTab === "dex"),
             집중 분석이 열려 있는 동안에도 이 탭을 언마운트하지 않고 화면에서만 숨긴다 — 그래야 집중

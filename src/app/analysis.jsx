@@ -898,7 +898,8 @@ function MoveTile({ m, ply, startColor, onClick, onFocus, hideFocus, posGames, s
               <button onClick={(e) => { e.stopPropagation(); onFocus && onFocus(); }} className="press" style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 3, padding: "5px 9px", borderRadius: 8, background: T.ebony2, color: T.brassHi, fontSize: 11.5, fontWeight: 700, border: "1px solid #000", cursor: "pointer", whiteSpace: "nowrap" }}>{tx("{0} 분석", <Play size={11} />)}</button>
             )}
           </div>
-          <div onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 7, cursor: "pointer" }}>
+          {/* (v0.8.5, 사용자 요청) Lichess 통계가 0판인 수는 채택률 막대·"0 / n"·"0.00%"를 보이지 않는다(블록 높이는 그대로 두려고 visibility만 숨김). */}
+          <div onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 7, cursor: "pointer", visibility: m.games === 0 ? "hidden" : undefined }} aria-hidden={m.games === 0 ? "true" : undefined}>
             {/* (사용자 요청) "a/b" 회수 표기가 자릿수가 많아지면 잘려 보이던 문제, 그리고 채택률(%)
                 오른쪽 여백이 부족하던 문제를 함께 고치기 위해 게이지 바 폭을 다시 한번 줄였다
                 (55% → 34% → 20%) — 확보한 여백은 옆 텍스트 쪽(회수 전체 표시 + % 오른쪽 여백)으로 돌아간다. */}
@@ -3324,7 +3325,26 @@ function MoveTileWindow({ enabled, resetKey, children }) {
   );
 }
 
-export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engine, liveOn, onFocusActive, unlockOpening, chesscom, contentVer, canEdit, canAdd, bumpContent, sans, setSans, future, setFuture, extra, setExtra, focus, setFocus, puzzles, onOpenPuzzle, onOpenPuzzleWizard, onOpenReview, onOpenPlay, dailyQuest, uid, user, noteCap, onQuestBadgeClick, fenSeed, onConsumeFenSeed }) {
+/* (v0.8.5) 저장된 기보 불러오기 카드 — 첫 몇 수와 수 개수, 마지막으로 본 시각. */
+function RestoreOfferCard({ offer, onLoad, onDismiss }) {
+  const all = [...(offer.sans || []), ...(offer.future || [])];
+  const startColor = offer.fenRoot ? offer.fenRoot.turn : undefined;
+  const head = all.slice(0, 6).map((san, i) => (i === 0 || (startColor === "b" ? i % 2 === 1 : i % 2 === 0) ? moveNumber(i, startColor) : "") + san).join(" ");
+  const preview = (offer.fenRoot ? t("FEN 포지션") + (all.length ? ", " : "") : "") + head + (all.length > 6 ? " …" : "");
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, padding: "10px 10px 10px 12px", borderRadius: 12, background: "rgba(196,154,80,.12)", border: "1px solid rgba(196,154,80,.45)" }}>
+      <button type="button" onClick={onLoad} className="press" style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: 0, border: "none", background: "transparent", cursor: "pointer", textAlign: "left", fontFamily: SITE_FONT }}>
+        <span style={{ width: 34, height: 34, borderRadius: 9, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: T.ebony2, color: T.brassHi }}><BookOpen size={17} /></span>
+        <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+          <span style={{ fontSize: 13, fontWeight: 900, color: T.brassHi }}>{t("저장된 기보 불러오기")}</span>
+          <span style={{ fontSize: 11.5, color: T.ivory, opacity: 0.8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{preview}{all.length ? ", " + t("{0}수", all.length) : ""}{offer.t ? ", " + relTime(new Date(offer.t).toISOString()) : ""}</span>
+        </span>
+      </button>
+      <button type="button" onClick={onDismiss} className="press" aria-label={t("닫기")} title={t("닫기")} style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.06)", color: T.ivory, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><X size={14} /></button>
+    </div>
+  );
+}
+export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engine, liveOn, onFocusActive, unlockOpening, chesscom, contentVer, canEdit, canAdd, bumpContent, sans, setSans, future, setFuture, extra, setExtra, focus, setFocus, puzzles, onOpenPuzzle, onOpenPuzzleWizard, onOpenReview, onOpenPlay, dailyQuest, uid, user, noteCap, onQuestBadgeClick, fenSeed, onConsumeFenSeed, restoreOffer = null, onLoadRestoreOffer, onDismissRestoreOffer }) {
   const tileWindowOn = !useNarrow(1023);   // (v0.7.6) 데스크톱 두 칼럼 배치에서만 다음 수 블록 6개 창(MoveTileWindow)
   const tileLatestRef = useRef(null);
   const tileActs = useMemo(() => ({ click: (x) => tileLatestRef.current.click(x), focus: (x) => tileLatestRef.current.focus(x), quest: (x) => tileLatestRef.current.quest(x), puzzle: (x) => tileLatestRef.current.puzzle(x) }), []);
@@ -4163,6 +4183,8 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
               <NavBtn size={46} onClick={fwd} disabled={!future.length || !!focus} label={t("다음 수")}><ChevronRight size={19} /></NavBtn>
             </div>
           </div>
+          {/* (v0.8.5, 사용자 요청) 새로 접속하면 빈 보드로 시작하고, 6시간 안에 보던 기보가 있었다면 여기서 불러온다(App.jsx analysisOffer, lib/analysisPos.js). */}
+          {restoreOffer && !focus && <RestoreOfferCard offer={restoreOffer} onLoad={onLoadRestoreOffer} onDismiss={onDismissRestoreOffer} />}
         </div>
         {/* (18차 UX8) 집중분석은 전체 화면을 차지하는 별도 창(오버레이)으로 표시한다. */}
         {focus && (
@@ -4256,7 +4278,8 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
                               올라가는 애니메이션, 채택률은 소수 둘째 자리까지 진한 강조색으로 표기한다.
                               fetch가 아직 안 끝났으면(curStatLoading) 블록을 숨기는 대신 3-dot bounce
                               인디케이터를 보여준다. */}
-                          {(curStat || curStatLoading) && (
+                          {/* (v0.8.5, 사용자 요청) 이 수의 Lichess 통계가 0판이면 회수·채택률 줄을 아예 보이지 않는다. */}
+                          {(curStat || curStatLoading) && !(curStat && curStat.games === 0) && (
                             <>
                               <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 7 }}>
                                 <div style={{ flex: "0 1 20%", minWidth: 0, height: 5, borderRadius: 3, background: "rgba(0,0,0,.12)", overflow: "hidden" }}>

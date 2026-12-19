@@ -237,7 +237,7 @@ ok(/pickRecentGames\(/.test(ghome) && /recent=\{src\.recent\}/.test(ghome), "분
   ok(/paused: !active/.test(growth) && /if \(!ready \|\| paused\) return;/.test(growth), "성장 분석: active=false(접속 직후 대기 중)에는 엔진 자동 리뷰를 미뤄야 함(엔진 부팅·분석 탭 첫 평가와 대기열 경쟁)"); }
 { const gh2 = rd("src/app/gameHistory.jsx");
   ok(/noBoard=\{narrow\}/.test(gh2) && /\{!noBoard && \(/.test(gh2), "최근 대국 박스: 모바일에서는 체스보드 미리보기를 없애야 함");
-  ok(/noBoard=\{narrow\}/.test(growth) && /\{!noBoard && <MiniBoard /.test(growth), "실수 기록·고칠 한 가지 예시: 모바일에서는 체스보드 미리보기를 없애야 함");
+  ok(/noBoard=\{narrow\}/.test(growth) && /\{!noBoard && !focused && <MiniBoard /.test(growth), "실수 기록: 모바일에서는 체스보드 미리보기를 없애야 함(가운데 블록은 큰 보드가 대신 들어감)");
   // (v0.8.4, 사용자 요청: 성장 분석의 부가 설명 줄이기) "왜 생기나"·수치 목록은 뺐다 — 무엇이 문제인가 + 이렇게 고쳐 보기만
   ok(/causeWhat\(f\.cause\)/.test(growth) && /splitSteps\(causeFix\(f\.cause\)\)/.test(growth), "지금 고칠 한 가지: 무엇이 문제인가·이렇게 고쳐 보기를 설명해야 함");
   ok(/const card = \{ padding: "14px 16px", borderTop/.test(growth) && !/borderRadius: 16, padding: 16/.test(growth.slice(growth.indexOf("const card ="), growth.indexOf("const card =") + 200)), "성장 분석 구획은 프로필 크림 블록 안의 얇은 선 구획이어야 함(구획마다 카드를 두지 않음)"); }
@@ -294,7 +294,8 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
 // (v0.8.4, 사용자 요청) 성장 분석에 마름모 아이콘 금지(체스 기물 아이콘으로), 주요 실수는 확대 보드
 { const all = growth + rd("src/app/growthMotion.jsx") + rd("src/app/growthHome.jsx");
   ok(!/FacetDiamond/.test(all), "성장 분석(2페이지)에 마름모 아이콘(FacetDiamond)이 다시 쓰임");
-  ok(/t\("주요 실수"\)/.test(growth) && /<ZoomBoard /.test(growth) && !/분석 중/.test(rd("src/app/growthMotion.jsx").match(/function ReportStrip\([\s\S]*?\n}\n/)?.[0] || ""), "지금 고칠 한 가지: 주요 실수 라벨·확대 보드, 또는 리포트 줄의 \"분석 중\" 제거가 빠짐"); }
+  // (v0.8.5, 사용자 요청) "주요 실수" 블록은 표시하지 않는다
+  ok(!/t\("주요 실수"\)/.test(growth) && !/<MoveCard /.test(growth) && !/분석 중/.test(rd("src/app/growthMotion.jsx").match(/function ReportStrip\([\s\S]*?\n}\n/)?.[0] || ""), "지금 고칠 한 가지에 주요 실수 블록이 다시 생김(v0.8.5), 또는 리포트 줄의 \"분석 중\" 제거가 빠짐"); }
 // (v0.8.4, 사용자 요청) 대국 기록: 탁월·유일 수 개수를 누르면 수 아이콘 설명 말풍선, 레이팅 변동 0도 +0
 { const gh = rd("src/app/gameHistory.jsx");
   ok(/<CircleBadge kind="brilliant"[^>]*>/.test(gh) && /<CircleBadge kind="only"[^>]*>/.test(gh), "대국 기록의 탁월·유일 수 개수가 설명 말풍선(CircleBadge)을 열지 않음");
@@ -304,7 +305,7 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
   ok(/const auto = useGrowthAutoReview\(\{[^}]*active: bgOn \|\| visible \}\)/.test(gh) && /setTimeout\(\(\) => setBgOn\(true\), GROWTH_BG_DELAY_MS\)/.test(gh), "분석 탭이 화면에 보이지 않아도 백그라운드 자동 리뷰를 시작해야 함(bgOn)");
   ok(/<GrowthPanel [^>]*auto=\{auto\}/.test(gh) && !/<GrowthPanel [^>]*active=\{/.test(gh), "자동 리뷰는 분석 탭 전체(AnalysisWithGrowth)가 들고 GrowthPanel에 넘겨야 함(집중 분석 중에도 멈추지 않게)");
   ok(/export const SHOWCASE_MS = 5000;/.test(gm) && /export function useShowcaseReplay\(/.test(gm), "보여 주기 연출 길이(SHOWCASE_MS = 5000)·재생 훅이 없음");
-  ok(/showcase !== "done" \? \(\s*<AnalysisScanner phase="analyze" showcase /.test(growth) && /setShowcase\(sawLiveRef\.current \? "done" : "run"\)/.test(growth), "분석이 끝난 뒤 처음 보일 때 보여 주기 연출을 먼저 재생하지 않음(진행을 직접 본 경우는 건너뜀)");
+  ok(/showcase !== "done" \? \(\s*<AnalysisScanner phase="analyze" showcase /.test(growth) && /setShowcase\(sawLiveRef\.current \|\| growthShownBefore\(gateSig\) \? "done" : "run"\)/.test(growth), "분석이 끝난 뒤 처음 보일 때 보여 주기 연출을 먼저 재생하지 않음(진행을 직접 본 경우, v0.8.5: 이 기기에서 같은 5판 결과를 이미 본 경우는 건너뜀)");
   ok(/const live = showcase \? \(liveOverride \|\| null\) : liveReal;/.test(gm), "AnalysisScanner가 보여 주기 연출의 재생 진행을 쓰지 않음"); }
 // (v0.8.1) BUG-223 — 평가 실패가 많은 리뷰 결과는 저장하지 않는다(성장 통계 오염 방지), 세션 결과 보관, 화면이 숨겨진 동안 새 판 시작 안 함·다시 보이면 실패 판 재시도
 { const mv = (n, failed) => Array.from({ length: n }, (_, i) => (i < failed ? { kind: "good", acc: null, lossWinPct: null } : { kind: "best", acc: 100, lossWinPct: 0 }));
@@ -320,5 +321,20 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
   ok(R.GROWTH_MAX_GAMES > R.GROWTH_RECENT_GAMES, "추가 분석 상한(GROWTH_MAX_GAMES)이 5판 이하");
   ok(/pool: src\.pool/.test(rd("src/app/growthHome.jsx")) && /gateN: need/.test(growth) && /auto\.gateDone >= 1/.test(growth), "성장 분석이 5판 뒤에 이어서 분석하지 않음(pool·gateN)");
   ok(/useReviewSummaryVersion\(\)/.test(rd("src/app/gameHistory.jsx")), "최근 대국 박스가 자동 리뷰 완료 후 탁월·유일 개수를 다시 읽지 않음"); }
+// (v0.8.5, 사용자 요청) 성장 분석: 새로고침해도 즉시(대국 목록 기기 저장 + 같은 5판이면 연출 생략), 실수 블록 색·레이아웃, 가운데 블록 체스보드, 대국 보기 → 위로
+{ const gh = rd("src/app/growthHome.jsx"), sp = rd("src/components/swipePager.jsx");
+  ok(/useState\(\(\) => \(SB_ON && uid \? loadRecentRows\(uid\) : null\)\)/.test(gh) && /saveRecentRows\(uid, list\)/.test(gh), "성장 분석: 새로고침 때 OpenChess 대국 목록을 기기 저장값으로 바로 시작하지 않음(서버 응답을 기다려 다시 계산)");
+  ok(/markGrowthShown\(gateSig\)/.test(growth), "성장 분석: 결과를 보여 준 5판을 기록하지 않아 새로고침마다 연출이 다시 나옴");
+  const mb = (growth.match(/function MistakeBlock\([\s\S]*?\n}\n/) || [""])[0];
+  ok(mb && !/PHASE_TINT/.test(growth) && !/QLABEL\[m\.kind\]/.test(mb) && /style=\{phasePill\}/.test(mb), "실수 블록: 진행도 알약은 사이트 색(phasePill), 수 등급 글자 없음");
+  ok(/<div style=\{brassBox\}>[\s\S]{0,400}\{causePill\}/.test(mb), "실수 블록: 실수 유형 알약이 승률이 떨어진 이유 박스 안에 있어야 함");
+  ok(/\{focused && <MistakeReplayBoard /.test(mb) && /useViewportCenterPick\(/.test(growth) && /focused=\{focusKey === keyOf\(m\)\}/.test(growth), "실수 기록: 화면 가운데 블록 하나에만 체스보드를 넣어야 함");
+  ok(/explainAltMove\(/.test(mb) && /onClick=\{\(\) => pickAlt\(b\.san\)\}/.test(mb), "실수 블록: 대신 둘 수 있는 수를 누르면 보드에서 두고 이유를 보여 줘야 함");
+  ok(/pagerApi\.current\.go\(0/.test(gh) && /window\.scrollTo\(\{ top: 0/.test(gh) && /onOpenGame=\{p\.onOpenGame \? openGameTop : undefined\}/.test(gh) && /apiRef/.test(sp), "2·3페이지 대국 보기: 휴대폰은 1페이지로, PC는 맨 위로 옮기지 않음"); }
+{ const { explainAltMove } = await import("../src/lib/mistakeWhy.js");
+  const a = explainAltMove({ sansBefore: ["e4", "e5", "Bc4", "Nc6", "Qh5"], san: "Nf6", alt: "g6", winAlt: 50, winAfter: 5 }) || [];
+  ok(a.length >= 1 && /체크메이트를 막아/.test(a[0]) && !a.some((x) => /기물 가치/.test(x)), "대신 둘 수 있는 수 설명: 한 수 체크메이트를 막는 수를 설명하지 못함 (" + a.join(" / ") + ")");
+  const b = explainAltMove({ sansBefore: ["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6"], san: "Qf3", alt: "Qxf7#" }) || [];
+  ok(b.length === 1 && /바로 체크메이트/.test(b[0]), "대신 둘 수 있는 수 설명: 체크메이트 수"); }
 if (fails.length) { console.error("✖ check-growth 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-growth: 최근 5판 자동 리뷰(대국 선택·엔진 분석 연결·게이지), 승률 하락 원인 설명기, 하이라이트 선정, 마스터 스타일 매칭과 화면 연결이 유지된다");

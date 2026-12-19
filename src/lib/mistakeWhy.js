@@ -8,6 +8,7 @@ import { Chess } from "chess.js";
 import { t } from "./i18n.js";
 import { replyTactics, bestMoveTactic } from "./mecTactics.js";
 import { pieceLabel } from "./growthAnalysis.js";
+import { strategicFact } from "./mecStrategy.js";
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const strip = (s) => String(s || "").replace(/[+#!?]+$/g, "");
@@ -151,4 +152,64 @@ export function explainMistake(m) {
     else if (bmv.piece === "p" && /^[cdef][45]$/.test(bmv.to) && before.history().length < 20) motive = t("대신 {0}로 중앙을 차지할 수 있었습니다.", m.best);
   }
   return { reasons, motive };
+}
+
+/* (v0.8.5, 사용자 요청) 성장 분석 실수 블록에서 "대신 둘 수 있는 수"를 눌렀을 때 — 그 수가 왜 최선(또는 좋은 수)인지 포지션에서 직접 찾은 문장.
+   m: { sansBefore: 실수 직전까지의 SAN(표준 시작 위치), san: 실수한 수, alt: 대신 둘 수 있는 수, winAlt: alt를 둔 뒤 승률(%)|null, winAfter: 실수 뒤 승률(%)|null }
+   반환: 문장 목록(최대 MAX_ALT_REASONS개 + 승률 비교 한 문장) — 수를 해석할 수 없으면 null. 문장은 리뷰 코치와 같은 합니다체·무기호. */
+export const MAX_ALT_REASONS = 2;
+function lossAfter(g, myGain) {
+  let worst = 0;
+  for (const c of g.moves({ verbose: true })) { if (!c.captured) continue; const lost = netOfCapture(g, c) - myGain; if (lost > worst) worst = lost; }
+  return worst;
+}
+function allowsMateIn1(g) {
+  for (const r of g.moves({ verbose: true })) { g.move(r.san); const mate = g.isCheckmate(); g.undo(); if (mate) return true; }
+  return false;
+}
+export function explainAltMove(m) {
+  const sansBefore = (m.sansBefore || []).map(strip);
+  const before = replay(sansBefore);
+  if (!before || !m.alt) return null;
+  let amv = null, mmv = null;
+  try { amv = replay(sansBefore).move(strip(m.alt)); } catch { amv = null; }
+  if (!amv) return null;
+  const afterAlt = replay([...sansBefore, strip(m.alt)]), afterMis = m.san ? replay([...sansBefore, strip(m.san)]) : null;
+  try { mmv = m.san ? replay(sansBefore).move(strip(m.san)) : null; } catch { mmv = null; }
+  const alt = m.alt, out = [];
+  const say = (s) => { if (s && !out.includes(s)) out.push(s); };
+  if (afterAlt.isCheckmate()) return [t("{0}로 바로 체크메이트할 수 있습니다.", alt)];
+  // ① 실수가 내준 것을 막는가 — 한 수 체크메이트, 기물 손실
+  const stopsMate = !!afterMis && allowsMateIn1(afterMis) && !allowsMateIn1(afterAlt);
+  if (stopsMate) say(t("{0}를 두면 상대의 한 수 체크메이트를 막아 킹을 지킬 수 있습니다.", alt));
+  const altGain = amv.captured ? VAL[amv.captured] : 0, misGain = mmv && mmv.captured ? VAL[mmv.captured] : 0;
+  const altNet = amv.captured ? netOfCapture(replay(sansBefore), amv) : 0;
+  const lossMis = afterMis ? lossAfter(afterMis, misGain) : 0, lossAlt = lossAfter(afterAlt, altGain);
+  if (amv.captured && altNet >= 1) say(t("{0}로 상대의 {1:을/를} 잡아 기물 가치 {2}점을 얻습니다.", alt, pieceLabel(amv.captured), altNet));
+  else if (!stopsMate && lossMis >= 1 && lossAlt < 1) say(t("{0}를 두면 상대가 잡을 수 있는 기물이 남지 않아 실수한 수처럼 기물 가치 {1}점을 잃지 않습니다.", alt, lossMis));
+  // ② 수 자체가 하는 일 — 전술, 체크, 캐슬링, 전개, 전략
+  let bt = null; try { bt = bestMoveTactic(before.fen(), strip(alt)); } catch { bt = null; }
+  if (bt && bt.kind !== "mate") say(t("{0}로 {1:을/를} 걸 수 있습니다.", alt, tacName(bt.kind)));
+  if (/\+$/.test(amv.san) && out.length < MAX_ALT_REASONS) say(t("{0}로 체크를 걸어 상대가 응수하게 만들고 주도권을 잡습니다.", alt));
+  if (/[kq]/.test(amv.flags) && amv.piece === "k") say(t("{0}로 캐슬링해 킹을 안전한 곳으로 옮깁니다.", alt));
+  else if ((amv.piece === "n" || amv.piece === "b") && (amv.from[1] === "1" || amv.from[1] === "8")) say(t("{0}로 {1:을/를} 전개해 다음 수를 준비합니다.", alt, pieceLabel(amv.piece)));
+  if (out.length < MAX_ALT_REASONS) {
+    let st = null; try { st = strategicFact(before.fen(), strip(alt), "good"); } catch { st = null; }
+    const phrase = st && {
+      centerPawn: t("{0}로 폰을 중앙에 세워 공간을 넓힙니다.", alt),
+      centerControl: t("{0}로 중앙 칸을 겨눠 중앙 장악을 돕습니다.", alt),
+      outpost: t("{0}로 나이트를 상대 폰이 쫓아낼 수 없는 칸에 자리 잡게 합니다.", alt),
+      seventh: t("{0}로 룩을 상대 진영 깊숙한 랭크에 올려 상대 폰을 노립니다.", alt),
+      openLine: t("{0}로 열린 파일을 차지해 기물의 활동성을 높입니다.", alt),
+      passedCreated: t("{0}로 통과폰을 만들어 승격을 노릴 수 있습니다.", alt),
+      kingActivation: t("{0}로 엔드게임에서 킹을 중앙으로 끌어내 적극적으로 씁니다.", alt),
+      luft: t("{0}로 킹의 숨구멍을 만들어 백랭크 체크메이트를 막습니다.", alt),
+    }[st.kind];
+    if (phrase) say(phrase);
+  }
+  const reasons = out.slice(0, MAX_ALT_REASONS);
+  const a = m.winAlt != null ? Math.round(m.winAlt) : null, b = m.winAfter != null ? Math.round(m.winAfter) : null;
+  if (a != null && b != null && a > b) reasons.push(t("엔진 평가로 {0}를 두면 승률 {1}%를 지켜 실수한 수의 {2}%보다 높습니다.", alt, a, b));
+  else if (!reasons.length) reasons.push(t("엔진이 이 포지션에서 가장 높게 평가한 수입니다."));
+  return reasons;
 }

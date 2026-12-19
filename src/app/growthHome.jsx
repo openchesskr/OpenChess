@@ -21,13 +21,30 @@ import { OffscreenPause } from "../components/offscreenPause.jsx";
 import { GOLD } from "../components/facetIcons.jsx";
 import { FacetPieceShape } from "../components/pieceIcons.jsx";
 import { BrassScrollArea } from "../components/brassScroll.jsx";
+import { setItemRoomy } from "../lib/storageRoom.js";
+import { isLite } from "../lib/perfMode.js";
 
+// (v0.8.5, 사용자 요청: 새로고침해도 성장 분석을 즉시) OpenChess 대국 목록을 계정별로 기기에 남겨 두고, 새로고침하면 서버 응답을 기다리지 않고 그 목록으로 바로 시작한다
+//  (리뷰 결과는 이미 기기 캐시에 있으므로 성장 분석이 곧장 그려진다). 서버 응답이 오면 새 목록으로 바꾸고 다시 저장한다. 최근 RECENT_ROWS_KEEP판만(저장 공간).
+const RECENT_ROWS_PREFIX = "occ_recent_rows_v1:", RECENT_ROWS_KEEP = 40;
+export function loadRecentRows(uid) {
+  if (!uid) return null;
+  try { const v = JSON.parse(window.localStorage.getItem(RECENT_ROWS_PREFIX + uid) || "null"); return Array.isArray(v) ? v.filter((x) => x && Array.isArray(x.sans) && x.sans.length > 0) : null; } catch { return null; }
+}
+function saveRecentRows(uid, rows) {
+  if (!uid) return;
+  try { setItemRoomy(window.localStorage, RECENT_ROWS_PREFIX + uid, JSON.stringify(rows.slice(0, RECENT_ROWS_KEEP))); } catch { /* 저장 공간 부족 등은 무시 */ }
+}
 export function useRecentSources({ user, uid, chesscom, ccName }) {
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState(() => (SB_ON && uid ? loadRecentRows(uid) : null));
   useEffect(() => {
     if (!SB_ON || !uid) { setRows([]); return undefined; }
-    let off = false; setRows(null);
-    fetchProfileGameRows(uid).then((r) => { if (!off) setRows(Array.isArray(r) ? r.filter((x) => Array.isArray(x.sans) && x.sans.length > 0) : []); }).catch(() => { if (!off) setRows([]); });
+    let off = false; setRows(loadRecentRows(uid));
+    fetchProfileGameRows(uid).then((r) => {
+      if (off) return;
+      const list = Array.isArray(r) ? r.filter((x) => Array.isArray(x.sans) && x.sans.length > 0) : [];
+      setRows(list); saveRecentRows(uid, list);
+    }).catch(() => { if (!off) setRows((prev) => prev || []); });
     return () => { off = true; };
   }, [uid]);
   const ocGames = useMemo(() => (rows || []).map((r) => profileGameRowToGame(r, user)), [rows, user]);
@@ -132,12 +149,20 @@ export function AnalysisWithGrowth({ analysisNode, focusActive, ...p }) {
   const [bgOn, setBgOn] = useState(false);
   useEffect(() => { const id = setTimeout(() => setBgOn(true), GROWTH_BG_DELAY_MS); return () => clearTimeout(id); }, []);
   const auto = useGrowthAutoReview({ recent: src.recent, pool: src.pool, engine: p.engine, reviewSpeed: p.reviewSpeed, quick: p.quickReview, active: bgOn || visible });
-  const growthNode = <GrowthPanel uid={p.growthUid || null} games={p.growthGames} me={p.me} onOpenTitle={p.onOpenTitle} recent={src.recent} pool={src.pool} gamesLoading={src.loading} engine={p.engine} auto={auto} visible={visible} onOpenGameAnalyze={p.onOpenGameAnalyze} onOpenGame={p.onOpenGame} />;
-  const gamesNode = <GrowthGamesColumn view={view} setView={setView} user={p.user} ccName={p.ccName} src={src} onOpenGame={p.onOpenGame} onOpenGameAnalyze={p.onOpenGameAnalyze} loginCard={<LoginCard openAuth={p.openAuth} />} />;
+  // (v0.8.5, 사용자 요청) 2·3페이지(성장 분석·최근 대국)의 금색 검색(대국 보기) 버튼을 누르면 보드가 있는 위로 데려간다 — 휴대폰은 1페이지로 넘기고, PC는 맨 위로 스크롤.
+  const pagerApi = useRef(null);
+  const openGameTop = (...args) => {
+    if (p.onOpenGame) p.onOpenGame(...args);
+    const smooth = !isLite();
+    if (mobile && pagerApi.current) pagerApi.current.go(0, smooth);
+    try { window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" }); } catch { window.scrollTo(0, 0); }
+  };
+  const growthNode = <GrowthPanel uid={p.growthUid || null} games={p.growthGames} me={p.me} onOpenTitle={p.onOpenTitle} recent={src.recent} pool={src.pool} gamesLoading={src.loading} engine={p.engine} auto={auto} visible={visible} onOpenGameAnalyze={p.onOpenGameAnalyze} onOpenGame={p.onOpenGame ? openGameTop : undefined} />;
+  const gamesNode = <GrowthGamesColumn view={view} setView={setView} user={p.user} ccName={p.ccName} src={src} onOpenGame={p.onOpenGame ? openGameTop : undefined} onOpenGameAnalyze={p.onOpenGameAnalyze} loginCard={<LoginCard openAuth={p.openAuth} />} />;
   if (mobile) {
     const pages = [{ key: "analysis", node: analysisNode }];
     if (!focusActive) pages.push({ key: "growth", node: growthNode }, { key: "games", node: gamesNode });
-    return <SwipePager pages={pages} onIndexChange={setPageIdx} />;
+    return <SwipePager pages={pages} onIndexChange={setPageIdx} apiRef={pagerApi} />;
   }
   const H = "calc(100dvh - 160px)";
   return (
