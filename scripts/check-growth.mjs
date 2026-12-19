@@ -329,6 +329,8 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
   ok(mb && !/PHASE_TINT/.test(growth) && !/QLABEL\[m\.kind\]/.test(mb) && /style=\{phasePill\}/.test(mb), "실수 블록: 진행도 알약은 사이트 색(phasePill), 수 등급 글자 없음");
   ok(/<div style=\{brassBox\}>[\s\S]{0,400}\{causePill\}/.test(mb), "실수 블록: 실수 유형 알약이 승률이 떨어진 이유 박스 안에 있어야 함");
   ok(/\{focused && <MistakeReplayBoard /.test(mb) && /useViewportCenterPick\(/.test(growth) && /focused=\{focusKey === keyOf\(m\)\}/.test(growth), "실수 기록: 화면 가운데 블록 하나에만 체스보드를 넣어야 함");
+  // 보드 위에도 수 등급 아이콘(실수, 블런더 / 최선, 좋은 수) — 수가 도착한 뒤 도착 칸에(Board lastQ)
+  ok(/lastQ=\{showQ \? \{ kind: qKind, to: hl\.to \} : null\}/.test(growth) && /kind=\{m\.kind\} altKind=\{altPick \? \(altPick\.best \? "best" : "good"\) : null\}/.test(growth), "실수 기록 보드: 도착 칸에 수 등급 아이콘이 없음");
   ok(/explainAltMove\(/.test(mb) && /onClick=\{\(\) => pickAlt\(b\.san\)\}/.test(mb), "실수 블록: 대신 둘 수 있는 수를 누르면 보드에서 두고 이유를 보여 줘야 함");
   ok(/pagerApi\.current\.go\(0/.test(gh) && /window\.scrollTo\(\{ top: 0/.test(gh) && /onOpenGame=\{p\.onOpenGame \? openGameTop : undefined\}/.test(gh) && /apiRef/.test(sp), "2·3페이지 대국 보기: 휴대폰은 1페이지로, PC는 맨 위로 옮기지 않음"); }
 { const { explainAltMove } = await import("../src/lib/mistakeWhy.js");

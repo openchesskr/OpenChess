@@ -9,7 +9,7 @@ import { Search } from "../components/ocIcons.jsx";
 import { AnalysisScanner, SHOWCASE_MS, useShowcaseReplay, GrowthFxStyle, Reveal, StatPop, CountDec, CountUpFrom0, ReportStrip } from "./growthMotion.jsx";
 import { T } from "../lib/theme.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { OnlineDot, Board, useNarrow, fmtFull, ENGINE_PROFILES, isConstrainedDevice } from "./common.jsx";
+import { OnlineDot, Board, MOVE_FX_MS, useNarrow, fmtFull, ENGINE_PROFILES, isConstrainedDevice } from "./common.jsx";
 import { QUICK_REVIEW_ENGINE } from "../lib/prefs.js";
 import { explainMistake, explainAltMove } from "../lib/mistakeWhy.js";
 import { GROWTH_RECENT_GAMES, RECENT_PERF_MIN_GAMES, recordOf } from "../lib/recentGames.js";   // (v0.7.9) 퍼포먼스 계산 모듈(recentPerformance.js)은 useRecentPerformanceModule이 따로 받는다
@@ -723,7 +723,8 @@ function WinDrop({ before, after }) {
 /* (v0.8.5, 사용자 요청) 화면 세로 가운데에 가장 가까운 실수 블록 하나에만 넣는 체스보드 — 실수한 수를 반복 재생하고,
    대신 둘 수 있는 수(alt)를 고르면 실수한 수를 무르는 모션(도착 칸 → 출발 칸)으로 직전 포지션에 돌아간 뒤 그 수를 두는 모션을 보여 준다(그 뒤로는 그 수를 반복).
    기물 이동은 리뷰 화면과 같은 방식(움직이는 기물만 뺀 보드 + Board slideMove 오버레이). */
-const REPLAY_SLIDE_MS = 520, REPLAY_HOLD_MS = 1500;
+// 수가 도착하면 등급 이펙트(MOVE_FX_MS)가 끝난 뒤에도 도착 칸 아이콘이 충분히 보이도록 머문다
+const REPLAY_SLIDE_MS = 520, REPLAY_HOLD_MS = MOVE_FX_MS + 1300;
 function replayMove(before, san, mover) {
   try {
     const info = sanSrc(before, san, mover);
@@ -733,7 +734,8 @@ function replayMove(before, san, mover) {
     return { from: info.from, to: info.to, piece, after: applySan(before, san, mover) };
   } catch { return null; }
 }
-function MistakeReplayBoard({ sans, ply, color, san, alt, size }) {
+// (v0.8.5, 사용자 요청) 수가 도착하면 도착 칸에 등급 아이콘(실수, 블런더 / 최선, 좋은 수)을 리뷰 보드와 같은 방식(Board lastQ)으로 띄운다.
+function MistakeReplayBoard({ sans, ply, color, san, alt, size, kind, altKind }) {
   const mover = ply % 2 === 0 ? "w" : "b";
   const before = useMemo(() => { try { return boardFromSans((sans || []).slice(0, ply)); } catch { return null; } }, [sans, ply]);
   const mis = useMemo(() => (before ? replayMove(before, san, mover) : null), [before, san, mover]);
@@ -746,9 +748,9 @@ function MistakeReplayBoard({ sans, ply, color, san, alt, size }) {
     const at = (ms, fn) => timers.push(setTimeout(fn, ms));
     const without = (b, sq) => { const h = b.map((r) => r.slice()); h[sq[0]][sq[1]] = null; return h; };
     // 기물 하나를 from → to로 미끄러뜨린 뒤 end 보드로 마무리한다. base는 움직이는 기물을 뺀 보드.
-    const slide = (t0, base, mv, from, to, end) => {
+    const slide = (t0, base, mv, from, to, end, landed = false) => {
       at(t0, () => setFrame({ board: base, slide: { from, to, piece: mv.piece, key: Date.now() + Math.random(), ms: REPLAY_SLIDE_MS } }));
-      at(t0 + REPLAY_SLIDE_MS + 60, () => setFrame({ board: end, slide: null }));
+      at(t0 + REPLAY_SLIDE_MS + 60, () => setFrame({ board: end, slide: null, landed }));
       return t0 + REPLAY_SLIDE_MS + 60;
     };
     const target = alt ? alm : mis;
@@ -761,7 +763,7 @@ function MistakeReplayBoard({ sans, ply, color, san, alt, size }) {
     }
     const loop = (start) => {
       at(start, () => { setFrame({ board: before, slide: null }); shownRef.current = null; });
-      const end = slide(start + 450, without(before, target.from), target, target.from, target.to, target.after);
+      const end = slide(start + 450, without(before, target.from), target, target.from, target.to, target.after, true);
       at(end, () => { shownRef.current = target; });
       at(end + REPLAY_HOLD_MS, () => loop(0));
     };
@@ -769,11 +771,12 @@ function MistakeReplayBoard({ sans, ply, color, san, alt, size }) {
     return () => timers.forEach(clearTimeout);
   }, [before, mis, alm, alt]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!frame.board) return null;
-  const hl = alt ? alm : mis;
+  const hl = alt ? alm : mis, qKind = alt ? altKind : kind;
+  const showQ = !!(hl && frame.landed && !frame.slide && qKind);
   return (
     <div style={{ width: size, margin: "10px auto 0", borderRadius: 8, overflow: "hidden", boxShadow: "0 6px 16px -8px rgba(0,0,0,.5)" }}>
       <Board board={frame.board} flip={color === "b"} size={size} interactive={false} showCoords={false} showEval={false} slideMove={frame.slide}
-        haloSquares={hl && !frame.slide ? [hl.from, hl.to] : []} />
+        haloSquares={hl && !frame.slide ? (showQ ? [hl.from] : [hl.from, hl.to]) : []} lastQ={showQ ? { kind: qKind, to: hl.to } : null} />
     </div>
   );
 }
@@ -826,7 +829,7 @@ function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
           </div>
           <div style={{ ...sub, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={g.opening || undefined}>{g.opening || t("오프닝 정보 없음")}, {fmtDate(g.endTime)}</div>
           <WinDrop before={m.winBefore} after={m.winAfter} />
-          {focused && <MistakeReplayBoard sans={g.sans} ply={m.ply} color={g.color} san={m.san} alt={altPick ? altPick.san : null} size={boardSize} />}
+          {focused && <MistakeReplayBoard sans={g.sans} ply={m.ply} color={g.color} san={m.san} alt={altPick ? altPick.san : null} kind={m.kind} altKind={altPick ? (altPick.best ? "best" : "good") : null} size={boardSize} />}
         </div>
       </div>
       {showWhy && (
