@@ -4482,6 +4482,7 @@ returns jsonb language sql immutable as $$
     "devBonusCoins": 10000,
     "titleCoins": [10, 20, 40, 80, 150],
     "titleRareCoins": 100,
+    "titleDailyCap": 300,
     "titleSeries": {"italian": 5, "ruylopez": 5, "scotch": 5, "sicilian": 5, "carokann": 5, "french": 5, "vienna": 5, "kingsgambit": 5, "benoni": 5, "catalan": 5, "grunfeld": 5, "london": 5, "queensgambit": 5, "evans": 5, "english": 5, "reti": 5, "danish": 5, "pirc": 5, "alekhine": 5, "scandinavian": 5, "dutch": 5, "slav": 5, "kingsindian": 5, "nimzo": 5, "queensindian": 5, "philidor": 5, "petrov": 5, "solve": 5, "daily": 5, "dex": 5, "community": 5, "friends": 5, "coins": 5, "tier": 5, "prating": 5, "ccplayed": 5, "ccwins": 5, "ccrating": 5, "ccstreak": 5, "ccmate": 5, "ccquick": 5, "ccmarathon": 5, "ccwhite": 5, "ccblack": 5, "ccgiant": 5, "ccdraw": 5, "ccblitz": 5, "ccrapid": 5, "ccpromo": 5, "r_night": 1, "r_explorer": 1, "r_onetrick": 1, "r_year": 1, "r_perfect": 1, "r_prodigy": 1, "r_streak": 1, "r_peak": 1, "r_kokoa": 1, "r_milku": 1, "collect": 5}
   }'::jsonb;
 $$;
@@ -4742,26 +4743,47 @@ end; $$;
 
 -- (v0.8.5, 사용자 요청) 업적(칭호) 달성 보상: 칭호마다 1회. 서버가 아는 칭호(economy_params의 titleSeries — src/lib/titles.js TITLE_SERIES와 같은 목록,
 --  scripts/check-economy-constants가 대조)만 지급한다. 단계별 금액은 titleCoins[단계-1], 한 단계짜리 히든 칭호는 titleRareCoins.
---  칭호 판정은 클라이언트 지표(chess.com 기록 등)라 서버가 확인할 수 없다 — 레슨 보상과 같이 칭호 수만큼으로 한정하고 시간당 120회로 제한한다.
-create or replace function public.economy_claim_title(p_id text)
+--  칭호 판정은 클라이언트 지표(chess.com 기록 등)라 서버가 모두 확인할 수는 없다. 그래서 위조로 얻을 수 있는 양을 서버에서 묶는다(BUG-255):
+--   · 하루(한국 시간) 칭호 보상 합계는 titleDailyCap까지 — 넘는 칭호는 지급하지 않고 남겨 두며, 클라이언트가 다음 날 다시 청구한다.
+--   · N단계는 같은 계열 N-1단계를 이미 받았거나 같은 요청에서 먼저 받을 때만 지급한다(단계를 건너뛴 청구 거부).
+--   · 한 번에 여러 칭호를 받는다(배열, 최대 300개). 호출은 시간당 30회.
+--  반환: 원장 값 + { paid: [이번에 지급한 id], done: [지급했거나 이미 받은 id], gainCoins, capped }. done에 없는 id는 아직 못 받은 것(다시 청구).
+drop function if exists public.economy_claim_title(text);   -- (v0.8.5 개발 중 한 개씩 받던 이름, 배포 전 교체)
+create or replace function public.economy_claim_titles(p_ids text[])
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_uid uuid := auth.uid(); v_key text; v_tier int; v_n int; v_amount bigint; v_ins int; v_cur public.economy; v_p jsonb := public.economy_params();
+declare v_uid uuid := auth.uid(); v_p jsonb := public.economy_params(); v_cap bigint; v_since timestamptz; v_used bigint; v_id text;
+  v_key text; v_tier int; v_n int; v_amount bigint; v_ins int; v_paid text[] := '{}'; v_done text[] := '{}'; v_total bigint := 0; v_capped boolean := false; v_cur public.economy;
 begin
   if v_uid is null then raise exception 'auth required'; end if;
-  if p_id is null or p_id !~ '^[a-z_]{1,24}:[1-9]$' then raise exception 'invalid title'; end if;
-  if public.rate_limit_hit('title:' || v_uid, 120, 3600) then return jsonb_build_object('error', 'rate limited'); end if;
-  v_key := split_part(p_id, ':', 1); v_tier := split_part(p_id, ':', 2)::int;
-  v_n := (v_p -> 'titleSeries' ->> v_key)::int;
-  if v_n is null or v_tier > v_n then return jsonb_build_object('error', 'unknown title'); end if;
-  v_amount := case when v_n = 1 then (v_p ->> 'titleRareCoins')::bigint else (v_p -> 'titleCoins' ->> (v_tier - 1))::bigint end;
+  if p_ids is null or cardinality(p_ids) > 300 then raise exception 'invalid titles'; end if;
+  if public.rate_limit_hit('title:' || v_uid, 30, 3600) then return jsonb_build_object('error', 'rate limited'); end if;
   perform public._economy_ensure(v_uid);
-  insert into public.economy_claims(uid, kind, ref) values (v_uid, 'title', p_id) on conflict do nothing;
-  get diagnostics v_ins = row_count;
-  if v_ins = 0 then
+  perform 1 from public.economy where uid = v_uid for update;   -- 같은 계정의 동시 청구가 하루 한도를 함께 넘지 않게 줄 세운다
+  v_cap := (v_p ->> 'titleDailyCap')::bigint;
+  v_since := date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul';
+  select coalesce(sum(case when (v_p -> 'titleSeries' ->> split_part(c.ref, ':', 1))::int = 1 then (v_p ->> 'titleRareCoins')::bigint
+      else (v_p -> 'titleCoins' ->> (split_part(c.ref, ':', 2)::int - 1))::bigint end), 0)
+    into v_used from public.economy_claims c where c.uid = v_uid and c.kind = 'title' and c.created_at >= v_since;
+  for v_id in select x from (select distinct x from unnest(p_ids) x where x ~ '^[a-z_]{1,24}:[1-9]$') d order by split_part(x, ':', 2)::int, x loop
+    v_key := split_part(v_id, ':', 1); v_tier := split_part(v_id, ':', 2)::int;
+    v_n := (v_p -> 'titleSeries' ->> v_key)::int;
+    if v_n is null or v_tier > v_n then continue; end if;
+    if exists (select 1 from public.economy_claims where uid = v_uid and kind = 'title' and ref = v_id) then v_done := v_done || v_id; continue; end if;
+    if v_tier > 1 and not exists (select 1 from public.economy_claims where uid = v_uid and kind = 'title' and ref = v_key || ':' || (v_tier - 1)) then continue; end if;
+    v_amount := case when v_n = 1 then (v_p ->> 'titleRareCoins')::bigint else (v_p -> 'titleCoins' ->> (v_tier - 1))::bigint end;
+    if v_used + v_amount > v_cap then v_capped := true; continue; end if;
+    insert into public.economy_claims(uid, kind, ref) values (v_uid, 'title', v_id) on conflict do nothing;
+    get diagnostics v_ins = row_count;
+    v_done := v_done || v_id;
+    if v_ins = 0 then continue; end if;
+    v_used := v_used + v_amount; v_total := v_total + v_amount; v_paid := v_paid || v_id;
+  end loop;
+  if v_total = 0 then
     select * into v_cur from public.economy where uid = v_uid;
-    return jsonb_build_object('xp', v_cur.xp, 'coins', v_cur.coins, 'owned', to_jsonb(v_cur.owned_skins), 'duplicate', true);
+    return jsonb_build_object('xp', v_cur.xp, 'coins', v_cur.coins, 'owned', to_jsonb(v_cur.owned_skins), 'paid', '[]'::jsonb, 'done', to_jsonb(v_done), 'gainCoins', 0, 'capped', v_capped);
   end if;
-  return public._economy_apply(v_uid, 0, v_amount, 'title', p_id) || jsonb_build_object('duplicate', false, 'gainCoins', v_amount);
+  return public._economy_apply(v_uid, 0, v_total, 'title', left(array_to_string(v_paid, ','), 2000))
+    || jsonb_build_object('paid', to_jsonb(v_paid), 'done', to_jsonb(v_done), 'gainCoins', v_total, 'capped', v_capped);
 end; $$;
 
 -- (v0.7.6, 사용자 요청) 소셜 탭(예전 퍼즐 탭) 피드의 유산 게시물 — 모든 사용자의 공개 유산(profiles.pub.legacies)을 최신순으로 모아 준다.
@@ -5247,7 +5269,7 @@ declare
     'move_note_vote', 'move_notes_cap', 'puzzle_claim_creator', 'puzzle_creator_save',
     'puzzle_delete', 'puzzle_like_toggle', 'puzzle_reassign_creator', 'puzzle_repost_toggle',
     'puzzle_set_name', 'puzzle_set_visibility', 'puzzle_share_inc',
-    'economy_claim_chapter', 'economy_claim_title', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
+    'economy_claim_chapter', 'economy_claim_titles', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
     'pvp_finish', 'pvp_invite_cancel', 'pvp_invite_friend', 'pvp_invite_respond',
     'pvp_move', 'pvp_queue_join', 'pvp_queue_leave', 'pvp_rematch_decline',
     'pvp_rematch_offer', 'report_set_status', 'reports_for_dev', 'rush_forfeit',

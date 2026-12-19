@@ -526,7 +526,7 @@ export const economyLineSolved = (no, tag, shareMsgId) => ecoCall("economy_line_
 export const economyClaimQuest = (slot) => ecoCall("economy_claim_quest", { p_slot: slot });
 export const attendCheckIn = () => ecoCall("attend_check_in");   // (v0.8.4) 하루 첫 접속 출석(서버가 날짜·연속 일수·7일째 코인 보상을 정함)
 export const economyClaimChapter = (key) => ecoCall("economy_claim_chapter", { p_key: key });
-export const economyClaimTitle = (id) => ecoCall("economy_claim_title", { p_id: id });   // (v0.8.5) 업적 달성 보상, 칭호마다 1회
+export const economyClaimTitles = (ids) => ecoCall("economy_claim_titles", { p_ids: ids });   // (v0.8.5) 업적 달성 보상, 칭호마다 1회(하루 한도·이전 단계 확인은 서버, BUG-255)
 export const economyClaimPlayQuest = (key) => ecoCall("economy_claim_play_quest", { p_key: key });   // (v0.7.6) 플레이 퀘스트 보상(서버가 진행을 다시 확인)
 export const playQuestStatus = () => ecoCall("play_quest_status");
 export const economyClaimNotification = (id) => ecoCall("economy_claim_notification", { p_id: id });

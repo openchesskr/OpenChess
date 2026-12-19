@@ -106,9 +106,11 @@ const ACCENT = { italian: "#1E7A44", ruylopez: "#A8202A", scotch: "#1F5FA8", sic
 export const seriesAccent = (key) => ACCENT[key] || "#7A5A34";
 export const TITLE_TIER_COUNT = 5;
 // (v0.8.5, 사용자 요청) 업적 달성 보상(OC 나이트 코인) — 서버 economy_params의 titleCoins·titleRareCoins와 같아야 한다(scripts/check-economy-constants).
-//  지급은 서버(economy_claim_title)가 칭호마다 1회 한다. 여기 값은 화면 표시용.
+//  지급은 서버(economy_claim_titles)가 칭호마다 1회 한다. 여기 값은 화면 표시용.
 export const TITLE_COINS = [10, 20, 40, 80, 150];
 export const TITLE_RARE_COINS = 100;
+// (BUG-255) 하루(한국 시간) 업적 보상 합계 한도 — 칭호 판정이 클라이언트 지표라 위조로 얻을 수 있는 코인을 서버가 이만큼으로 묶는다. 넘친 칭호는 다음 날 받는다.
+export const TITLE_DAILY_CAP = 300;
 export const titleId = (seriesKey, tier) => seriesKey + ":" + tier;
 const SERIES_BY_KEY = new Map(TITLE_SERIES.map((s) => [s.key, s]));
 export const seriesOf = (key) => SERIES_BY_KEY.get(key) || null;
