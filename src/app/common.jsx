@@ -5004,7 +5004,7 @@ export function computeDexLayout(treeData, contentVer) {
   for (const it of nodes) { it.x += centerX; it.y += centerY; }
   // 연결선 모양(회로 배선형, dexEdgeGeometry)도 구조와 함께 한 번만 계산해 둔다.
   for (const it of nodes) if (it.depth >= 2 && it.parent) { const g = dexEdgeGeometry(it.parent, it, centerX, centerY, boxW, boxH); it.edgeD = g.d; it.edgePts = g.pts; }
-  const labels = placeDexLabels(nodes.filter((n) => n.label).map((n) => ({ key: n.key, name: n.label, x: n.x, y: n.y })), nodes, { boxW, boxH });
+  const labels = placeDexLabels(nodes.filter((n) => n.label).map((n) => ({ key: n.key, name: n.label, x: n.x, y: n.y, center: n.depth === 1 })), nodes, { boxW, boxH });
   const out = {
     nodes, labels, centerX, centerY, overlaps: res.overlaps,
     width: maxX - minX + boxW + PAD * 2, height: maxY - minY + boxH + PAD * 2,

@@ -4479,7 +4479,10 @@ returns jsonb language sql immutable as $$
     "attendWeekCoins": 100,
     "seedChapters": {"b_board": 20, "b_rook": 20, "b_bishop": 20, "b_queen": 20, "b_knight": 20, "b_pawn": 20, "b_king": 20, "r_check": 20, "r_mate": 20, "r_stalemate": 20, "r_castle": 20, "r_enpassant": 20, "r_values": 20, "t_hanging": 20, "t_fork": 20, "t_pin": 20, "t_skewer": 20, "t_discovered": 20, "m_backrank": 20, "m_queen": 20, "m_ladder": 20, "m_smothered": 20, "o_center": 20, "o_develop": 20, "o_safety": 20, "o_trap": 20, "e_square": 20, "e_opposition": 20, "e_rookmate": 20, "op_italian": 20, "op_ruy": 20, "op_scotch": 20, "op_qgd": 20, "op_london": 20, "op_najdorf": 20, "op_french": 20, "op_caro": 20, "op_scandi": 20, "op_slav": 20, "op_kid": 20, "op_nimzo": 20, "op_grunfeld": 20, "t_double": 20, "t_removal": 20, "t_doublecheck": 20, "m_arabian": 20, "st_openfile": 20, "st_outpost": 20, "st_passed": 20, "st_badbishop": 20, "e_activeking": 20, "e_rookbehind": 20, "e_keysquare": 20, "op_berlin": 20, "op_twoknights": 20, "op_petrov": 20, "op_philidor": 20, "op_kingsgambit": 20, "op_vienna": 20, "op_dragon": 20, "op_scheveningen": 20, "op_sveshnikov": 20, "op_alapin": 20, "op_closedsicilian": 20, "op_pirc": 20, "op_alekhine": 20, "op_qga": 20, "op_semislav": 20, "op_qid": 20, "op_catalan": 20, "op_benko": 20, "op_dutch": 20, "op_english": 20, "op_reti": 20, "t_trapped": 20, "t_counting": 20, "t_breakthrough": 20, "st_seventh": 20, "st_isolated": 20, "st_doubled": 20, "e_cutoff": 20, "e_promote": 20, "m_boden": 20, "m_epaulette": 20, "m_anastasia": 20, "m_h7": 20, "m_corridor": 20, "r_promotion": 20, "r_draws": 20, "r_notation": 20, "o_tempo": 20, "g_protect": 20, "g_candidate": 20, "g_threat": 20, "g_trade": 20, "g_activity": 20, "g_rooks": 20, "i_twice": 20, "i_earlyqueen": 20, "i_kingpawns": 20, "i_passive": 20, "x_ignore": 20, "x_scholar": 20, "x_f7": 20, "x_greedy": 20, "x_recapture": 20, "z_foolsmate": 20, "z_queenhang": 20, "z_forksq": 20, "z_stalemate": 20, "z_holes": 20, "n_free": 20, "n_mate1": 20, "n_checks": 20, "n_punish": 20, "n_promo": 20, "t_decoy": 20, "t_deflection": 20, "t_overload": 20, "t_intermezzo": 20, "t_xray": 20, "t_interference": 20, "st_space": 20, "st_goodtrade": 20, "st_prophylaxis": 20, "st_kingattack": 20, "e_lucena": 20, "e_philidor": 20, "e_perpetual": 20, "b_greek": 20, "b_legal": 20, "b_queensac": 20, "b_exchsac": 20, "c_mate2": 20, "c_quiet": 20, "c_mate3": 20, "c_sac": 20, "c_defense": 20},
     "playQuests": {"game": {"chapter": 1, "metric": "game", "target": 1, "coins": 50}, "win": {"chapter": 1, "metric": "win", "target": 1, "coins": 50}, "long": {"chapter": 1, "metric": "long", "target": 1, "coins": 50}, "mg": {"chapter": 1, "metric": "mg", "target": 2, "coins": 50}, "kinds": {"chapter": 1, "metric": "kinds", "target": 2, "coins": 50}, "ctwogame": {"chapter": 2, "metric": "game", "target": 5, "coins": 80}, "ctwowin": {"chapter": 2, "metric": "win", "target": 3, "coins": 80}, "ctwolong": {"chapter": 2, "metric": "long", "target": 3, "coins": 80}, "ctwomg": {"chapter": 2, "metric": "mg", "target": 5, "coins": 80}, "ctwokinds": {"chapter": 2, "metric": "kinds", "target": 4, "coins": 80}, "cthreegame": {"chapter": 3, "metric": "game", "target": 20, "coins": 120}, "cthreewin": {"chapter": 3, "metric": "win", "target": 10, "coins": 120}, "cthreelong": {"chapter": 3, "metric": "long", "target": 8, "coins": 120}, "cthreemg": {"chapter": 3, "metric": "mg", "target": 15, "coins": 120}, "cthreemgwin": {"chapter": 3, "metric": "mgwin", "target": 5, "coins": 120}},
-    "devBonusCoins": 10000
+    "devBonusCoins": 10000,
+    "titleCoins": [10, 20, 40, 80, 150],
+    "titleRareCoins": 100,
+    "titleSeries": {"italian": 5, "ruylopez": 5, "scotch": 5, "sicilian": 5, "carokann": 5, "french": 5, "vienna": 5, "kingsgambit": 5, "benoni": 5, "catalan": 5, "grunfeld": 5, "london": 5, "queensgambit": 5, "evans": 5, "english": 5, "reti": 5, "danish": 5, "pirc": 5, "alekhine": 5, "scandinavian": 5, "dutch": 5, "slav": 5, "kingsindian": 5, "nimzo": 5, "queensindian": 5, "philidor": 5, "petrov": 5, "solve": 5, "daily": 5, "dex": 5, "community": 5, "friends": 5, "coins": 5, "tier": 5, "prating": 5, "ccplayed": 5, "ccwins": 5, "ccrating": 5, "ccstreak": 5, "ccmate": 5, "ccquick": 5, "ccmarathon": 5, "ccwhite": 5, "ccblack": 5, "ccgiant": 5, "ccdraw": 5, "ccblitz": 5, "ccrapid": 5, "ccpromo": 5, "r_night": 1, "r_explorer": 1, "r_onetrick": 1, "r_year": 1, "r_perfect": 1, "r_prodigy": 1, "r_streak": 1, "r_peak": 1, "r_kokoa": 1, "r_milku": 1, "collect": 5}
   }'::jsonb;
 $$;
 revoke all on function public.economy_params() from public;
@@ -4735,6 +4738,30 @@ begin
     return jsonb_build_object('xp', v_cur.xp, 'coins', v_cur.coins, 'owned', to_jsonb(v_cur.owned_skins), 'duplicate', true);
   end if;
   return public._economy_apply(v_uid, 0, v_amount, 'chapter', p_key) || jsonb_build_object('duplicate', false, 'gainCoins', v_amount);
+end; $$;
+
+-- (v0.8.5, 사용자 요청) 업적(칭호) 달성 보상: 칭호마다 1회. 서버가 아는 칭호(economy_params의 titleSeries — src/lib/titles.js TITLE_SERIES와 같은 목록,
+--  scripts/check-economy-constants가 대조)만 지급한다. 단계별 금액은 titleCoins[단계-1], 한 단계짜리 히든 칭호는 titleRareCoins.
+--  칭호 판정은 클라이언트 지표(chess.com 기록 등)라 서버가 확인할 수 없다 — 레슨 보상과 같이 칭호 수만큼으로 한정하고 시간당 120회로 제한한다.
+create or replace function public.economy_claim_title(p_id text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_key text; v_tier int; v_n int; v_amount bigint; v_ins int; v_cur public.economy; v_p jsonb := public.economy_params();
+begin
+  if v_uid is null then raise exception 'auth required'; end if;
+  if p_id is null or p_id !~ '^[a-z_]{1,24}:[1-9]$' then raise exception 'invalid title'; end if;
+  if public.rate_limit_hit('title:' || v_uid, 120, 3600) then return jsonb_build_object('error', 'rate limited'); end if;
+  v_key := split_part(p_id, ':', 1); v_tier := split_part(p_id, ':', 2)::int;
+  v_n := (v_p -> 'titleSeries' ->> v_key)::int;
+  if v_n is null or v_tier > v_n then return jsonb_build_object('error', 'unknown title'); end if;
+  v_amount := case when v_n = 1 then (v_p ->> 'titleRareCoins')::bigint else (v_p -> 'titleCoins' ->> (v_tier - 1))::bigint end;
+  perform public._economy_ensure(v_uid);
+  insert into public.economy_claims(uid, kind, ref) values (v_uid, 'title', p_id) on conflict do nothing;
+  get diagnostics v_ins = row_count;
+  if v_ins = 0 then
+    select * into v_cur from public.economy where uid = v_uid;
+    return jsonb_build_object('xp', v_cur.xp, 'coins', v_cur.coins, 'owned', to_jsonb(v_cur.owned_skins), 'duplicate', true);
+  end if;
+  return public._economy_apply(v_uid, 0, v_amount, 'title', p_id) || jsonb_build_object('duplicate', false, 'gainCoins', v_amount);
 end; $$;
 
 -- (v0.7.6, 사용자 요청) 소셜 탭(예전 퍼즐 탭) 피드의 유산 게시물 — 모든 사용자의 공개 유산(profiles.pub.legacies)을 최신순으로 모아 준다.
@@ -5220,7 +5247,7 @@ declare
     'move_note_vote', 'move_notes_cap', 'puzzle_claim_creator', 'puzzle_creator_save',
     'puzzle_delete', 'puzzle_like_toggle', 'puzzle_reassign_creator', 'puzzle_repost_toggle',
     'puzzle_set_name', 'puzzle_set_visibility', 'puzzle_share_inc',
-    'economy_claim_chapter', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
+    'economy_claim_chapter', 'economy_claim_title', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
     'pvp_finish', 'pvp_invite_cancel', 'pvp_invite_friend', 'pvp_invite_respond',
     'pvp_move', 'pvp_queue_join', 'pvp_queue_leave', 'pvp_rematch_decline',
     'pvp_rematch_offer', 'report_set_status', 'reports_for_dev', 'rush_forfeit',

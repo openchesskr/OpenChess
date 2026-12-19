@@ -261,7 +261,9 @@ export function placeDexLabels(labeled, blocks, { boxW, boxH }) {
     const upT = g.y - 30;
     // 같은 줄에서 먼저 옆으로 비켜 보고(블록 왼쪽 맞춤 → 가운데 → 오른쪽 맞춤 → 조금씩 더 바깥), 그래도 막히면 한 줄 위로.
     const lA = g.x - 6, lB = g.x + boxW + 6 - w;
-    const lefts = [lA, g.x + boxW / 2 - w / 2, lB, lA - 40, lB + 40, lA - 80, lB + 80, lA - 120, lB + 120];
+    // (v0.8.5, 사용자 요청) 첫 수(1.e4·1.d4) 블록의 이름(King's Pawn Game·Queen's Pawn Game)은 블록과 x 가운데를 맞춘다 — 두 블록이 도감 정중앙(칩) 세로줄에 있으므로 이름도 정중앙에 온다.
+    const lC = g.x + boxW / 2 - w / 2;
+    const lefts = g.center ? [lC] : [lA, lC, lB, lA - 40, lB + 40, lA - 80, lB + 80, lA - 120, lB + 120];
     // 라벨과 자기 블록 사이(라벨·블록이 가로로 겹치는 폭, 세로로 라벨 아래 끝~블록 위 끝)에 다른 블록이 끼면 그 블록의 이름처럼 보여
     // 헷갈린다 — 그런 자리는 되도록 피한다(1차). 1차로 못 찾을 때만 끼는 자리도 허용하고(2차) 점선 지시선으로 이어 준다.
     const corridorFree = (l, t) => {
@@ -288,7 +290,7 @@ export function placeDexLabels(labeled, blocks, { boxW, boxH }) {
     const o = { l: pick[0], t: pick[1], w, h };
     put(o);
     // lifted: 블록 바로 위 줄보다 더 올라갔는지 — 그런 라벨은 화면에서 블록까지 가는 점선(지시선)을 그어 어느 블록의 이름인지 보이게 한다.
-    out.push({ key: g.key, name: g.name, left: pick[0], top: pick[1], w, lifted: pick[1] < upT - 1, jumped, ax: g.x + boxW / 2, ay: g.y });
+    out.push({ key: g.key, name: g.name, left: pick[0], top: pick[1], w, lifted: pick[1] < upT - 1, jumped, ax: g.x + boxW / 2, ay: g.y, center: !!g.center });
   }
   return out;
 }

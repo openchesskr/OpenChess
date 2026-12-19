@@ -7213,4 +7213,10 @@ export default {
   "내 수 {0}개를 찾으세요": "Moves to find: {0}",
   "이 라인 하나만 풀면 오늘의 퍼즐이 끝납니다.": "Solve this one line to finish today's puzzle.",
   "일일 퍼즐 완료": "Daily puzzle solved",
+  "{0} 쪽으로 이동": "Go to {0}",
+  "새 업적": "New achievement",
+  "달성한 업적만 보기": "Show earned only",
+  "달성한 업적으로 이동": "Go to earned",
+  "업적 목록 빠른 이동": "Quick scroll achievements",
+  "아직 달성한 업적이 없습니다.": "No achievements earned yet.",
 };

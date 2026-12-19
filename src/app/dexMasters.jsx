@@ -27,9 +27,10 @@ import { FacetLeaf, FacetSpark, taperedStem, GOLD } from "../components/facetIco
 import { MT, championAt, clampMasterPan, flightPoints, layoutMasters, polyLength, polyPointAt, transferPath } from "../lib/masterTreeLayout.js";
 import { takeMasterNav } from "../lib/masterNav.js";
 import { useFitPanelHeight } from "../lib/dexPanel.js";
-import { DEX_ELECTRIC_FLOW_SPEED, DEX_SELECT_FLOW_SPEED, MASTER_ZOOM_LABEL_BASE, MASTER_ZOOM_STEP, SCHEMATIC_DRAG_MULT, SCHEMATIC_ELECTRIC, anchoredZoomPan, masterZoomLabel, snapMasterZoom } from "../lib/schematicGeometry.js";
+import { DEX_ELECTRIC_FLOW_SPEED, DEX_SELECT_FLOW_SPEED, MASTER_ZOOM_LABEL_BASE, MASTER_ZOOM_STEP, SCHEMATIC_DRAG_MULT, SCHEMATIC_ELECTRIC, SCHEMATIC_SELECT_GOLD, SCHEMATIC_SELECT_GLOW, anchoredZoomPan, masterZoomLabel, snapMasterZoom } from "../lib/schematicGeometry.js";
 import { playSfx } from "../lib/prefs.js";
-import { INTRO_FROM, INTRO_HOLD_MS, INTRO_ZOOM_MS, introDelay, introEase, introReach } from "../lib/treeIntro.js";
+import { INTRO_FROM, INTRO_HOLD_MS, INTRO_ZOOM_MS, introDelay, introEase, introReach, INTRO_CLOSE, INTRO_GO_MS } from "../lib/treeIntro.js";
+import { IntroDirArrows } from "../components/introArrows.jsx";
 import EditionView from "../components/tournamentView.jsx";
 import { GameViewButton, BestMoveJumpButton } from "../components/uiPrimitives.jsx";
 import { MasterNameLink } from "../components/masterLink.jsx";   // (v0.7.6) 마스터 이름 → /master 페이지
@@ -71,7 +72,7 @@ function CountryChip({ cc, size = 15 }) {
 const FONT_DISPLAY = "'Playfair Display','Noto Serif KR',serif", FONT_NUM = "'Bodoni Moda','Playfair Display',serif", FONT_SERIF = "'Cormorant Garamond','Noto Serif KR',serif", FONT_MYEONGJO = "'Noto Serif KR','Cormorant Garamond',serif";
 const NUM = { fontVariantNumeric: "lining-nums tabular-nums" };
 const MG_GOLD_TXT = "#A97A2C";
-const NODE_PARCH = "linear-gradient(160deg,#F8F1E1,#EEE1C4)", NODE_EDGE = "#CDB98E", SEL_GLOW = "0 0 9px 1px rgba(34,211,240,.65)";
+const NODE_PARCH = "linear-gradient(160deg,#F8F1E1,#EEE1C4)", NODE_EDGE = "#CDB98E", SEL_GLOW = "0 0 9px 1px " + SCHEMATIC_SELECT_GLOW;
 function CornerBadge({ children, bg = T.brass, big }) {
   const d = big ? 24 : 17, o = big ? -9 : -6;
   return <span aria-hidden="true" style={{ position: "absolute", left: o, top: o, width: d, height: d, borderRadius: "50%", background: bg, color: "#fff", border: "1.5px solid #fff", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 3px rgba(0,0,0,.4)", zIndex: 3, pointerEvents: "none" }}>{children}</span>;
@@ -102,7 +103,7 @@ const ChampNode = React.memo(function ChampNode({ n, onPick, picked, fx, dim }) 
     <button className={"press" + fxClass(fx)} onClick={() => onPick({ type: "champ", id: c.id })} aria-label={personName(c) + " " + numText(c) + " " + reignText(c)}
       style={{ ...fxDelay(fx), opacity: dim ? 0.3 : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 14, border: "1.5px solid #6E4E18",
         background: "linear-gradient(135deg,#F7E3A1 0%,#E2B652 28%,#B98A34 52%,#E9C970 74%,#9C7228 100%)",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 3px rgba(80,50,10,.45)," + (picked ? " 0 0 0 3px " + SCHEMATIC_ELECTRIC + ", 0 0 12px 2px rgba(34,211,240,.65)," : "") + (current ? " 0 0 18px 4px rgba(236,203,134,.65)," : "") + " 0 4px 10px rgba(60,40,10,.38)" }}>
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 3px rgba(80,50,10,.45)," + (picked ? " 0 0 0 3px " + SCHEMATIC_SELECT_GOLD + ", 0 0 12px 2px " + SCHEMATIC_SELECT_GLOW + "," : "") + (current ? " 0 0 18px 4px rgba(236,203,134,.65)," : "") + " 0 4px 10px rgba(60,40,10,.38)" }}>
       <CornerBadge bg={current ? "#C2453A" : "#241509"}><Crown size={11} color={T.brassHi} /></CornerBadge>
       <span aria-hidden="true" style={{ position: "absolute", inset: 5, borderRadius: 10, background: "linear-gradient(180deg,#3A2414,#1D1108)", boxShadow: "inset 0 0 0 1px rgba(236,203,134,.55), inset 0 2px 6px rgba(0,0,0,.6)" }} />
       <span style={{ position: "absolute", left: 9, top: "50%", transform: "translateY(-50%)" }}><Laurel side={1} /></span>
@@ -125,7 +126,7 @@ const TourNode = React.memo(function TourNode({ n, onPick, picked, fx, dim }) {
   return (
     <button className={"press" + fxClass(fx)} onClick={() => onPick({ type: "tour", id: r.id })} aria-label={personName(r) + " " + tourPeriod(r)}
       style={{ ...fxDelay(fx), position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: "14px 16px 14px 24px", textAlign: "left", cursor: "pointer", borderRadius: 14, zIndex: 2,
-        border: (picked ? "2px solid " + SCHEMATIC_ELECTRIC : "1.5px solid " + NODE_EDGE), background: NODE_PARCH, color: T.ink, boxShadow: picked ? SEL_GLOW : "0 2px 6px rgba(60,40,20,.16)", opacity: dim ? 0.3 : 1 }}>
+        border: (picked ? "2px solid " + SCHEMATIC_SELECT_GOLD : "1.5px solid " + NODE_EDGE), background: NODE_PARCH, color: T.ink, boxShadow: picked ? SEL_GLOW : "0 2px 6px rgba(60,40,20,.16)", opacity: dim ? 0.3 : 1 }}>
       <CornerBadge bg={color}><Trophy size={10} /></CornerBadge>
       <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, background: color, borderRadius: "13px 0 0 13px" }} />
       <div style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{personName(r)}</div>
@@ -149,7 +150,7 @@ const FideNode = React.memo(function FideNode({ n, onPick, picked, fx, dim }) {
   const ribbon = medal ? medal.ribbon : top10 ? "linear-gradient(180deg,#EBD7A6,#CDAA5E)" : "linear-gradient(180deg,#E9DDC2,#D3C09A)";
   return (
     <button className={"press mt-card" + fxClass(fx)} onClick={() => onPick({ type: "fide", id: n.id })} aria-label={n.rank + " " + masterName(f.name, "en") + " " + f.rating}
-      style={{ ...fxDelay(fx), opacity: dim ? 0.3 : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 15, border: "none", background: picked ? SCHEMATIC_ELECTRIC : frame, fontFamily: SITE_FONT, color: T.ink,
+      style={{ ...fxDelay(fx), opacity: dim ? 0.3 : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 15, border: "none", background: picked ? SCHEMATIC_SELECT_GOLD : frame, fontFamily: SITE_FONT, color: T.ink,
         boxShadow: picked ? SEL_GLOW : (medal ? medal.glow + ", 0 3px 8px rgba(60,40,10,.3)" : "0 2px 6px rgba(60,40,20,.2)") }}>
       <span style={{ position: "absolute", inset: medal || picked ? 2.5 : 1.5, borderRadius: 13, overflow: "hidden", display: "flex", background: medal ? medal.bg : NODE_PARCH }}>
         {/* 위쪽 광택 + 1~3위는 대각선 결 무늬 */}
@@ -243,7 +244,7 @@ const SatNode = React.memo(function SatNode({ n, onPick, picked, fx, dim }) {
   return (
     <button className={"press" + fxClass(fx)} onClick={() => onPick({ type: "sat", id: n.id })} aria-label={personName(s) + " " + s.years.join(", ")}
       style={{ ...fxDelay(fx), opacity: dim ? 0.3 : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: "5px 10px", textAlign: "left", cursor: "pointer", borderRadius: 8,
-        border: picked ? "2px solid " + SCHEMATIC_ELECTRIC : "1.5px solid " + NODE_EDGE, background: NODE_PARCH, color: T.ink, boxShadow: picked ? SEL_GLOW : "none" }}>
+        border: picked ? "2px solid " + SCHEMATIC_SELECT_GOLD : "1.5px solid " + NODE_EDGE, background: NODE_PARCH, color: T.ink, boxShadow: picked ? SEL_GLOW : "none" }}>
       <CornerBadge bg="#8A7458"><Swords size={10} /></CornerBadge>
       <div style={{ fontSize: 12.5, fontWeight: 800, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center" }}><Flag code={s.cc} size={13} />{personName(s)}</div>
       <div className="flex items-center justify-between gap-1" style={{ marginTop: 2 }}>
@@ -386,10 +387,11 @@ function DetailCard({ pick, onClose, onOpenGame, onOpenGameAnalyze, onOpenTour }
 }
 
 /* 회로선 — 오프닝 트리의 선과 같은 규칙: 기본은 황동색 2px 둥근 끝, 전류 서지(electric)나 선택 경로(lit)면 하늘색 3px 점선이 흐른다. delay는 칩에서의 거리에 비례. */
+// (v0.8.5) 선택 경로는 칩→블록 금색 점선(trailRef 한 줄)만 그린다 — 예전엔 같은 자리의 회로선(lit)도 점선으로 겹쳐 두 점선의 위상이 어긋나 실선처럼 보였다.
 function Wire({ d, lit, surge, delay, stroke = T.brass, opacity = 0.9, dash, intro }) {
-  const on = lit || surge;
+  const on = surge; lit = false;
   if (intro != null && !on) return <path d={d} pathLength={1} fill="none" stroke={stroke} strokeWidth={2} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" className="dex-intro-line" style={{ animationDelay: intro + "s" }} />;   // 시작 연출: 칩에서 바깥으로 선이 그려진다
-  return <path d={d} fill="none" stroke={on ? SCHEMATIC_ELECTRIC : stroke} strokeWidth={on ? 3 : 2} opacity={on ? 1 : opacity} strokeLinecap="round" strokeLinejoin="round"
+  return <path d={d} fill="none" stroke={surge ? SCHEMATIC_ELECTRIC : lit ? SCHEMATIC_SELECT_GOLD : stroke} strokeWidth={on ? 3 : 2} opacity={on ? 1 : opacity} strokeLinecap="round" strokeLinejoin="round"
     className={surge ? "dex-surge-line" : lit ? "dex-current-line" : undefined}
     style={on ? { strokeDasharray: "7 5", transition: lit ? "stroke .25s ease " + delay + "s, opacity .25s ease " + delay + "s" : undefined, animationDelay: surge ? delay + "s" : undefined } : (dash ? { strokeDasharray: dash } : undefined)} />;
 }
@@ -538,15 +540,18 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   // (v0.6.6, 사용자 요청) 찾아가기 연출 — 중심 회로 칩에서 회로선(꺾은선)을 따라 목표 노드까지 빠르게 이동하며 파란 선이 그려진다. 검색·대회 이름 링크가 함께 쓴다.
   const flightRef = useRef(null), flightRafRef = useRef(null);
   const cancelFlight = useCallback(() => { if (flightRafRef.current) { cancelAnimationFrame(flightRafRef.current); flightRafRef.current = null; } if (flightRef.current) flightRef.current.style.display = "none"; setFlying(false); }, []);
-  const endIntro = useCallback(() => { cancelFlight(); if (introTimerRef.current) { clearTimeout(introTimerRef.current); introTimerRef.current = null; } if (introRafRef.current) { cancelAnimationFrame(introRafRef.current); introRafRef.current = null; } setIntroOn(false); }, [cancelFlight]);
+  // (v0.8.5, 사용자 요청) 시작 연출 끝의 클로즈업 화면에서 칩 둘레에 갈래 방향 화살표를 띄운다(arrowsOn). 화면을 건드리면 endIntro로 사라진다.
+  const [arrowsOn, setArrowsOn] = useState(false);
+  const endIntro = useCallback(() => { cancelFlight(); if (introTimerRef.current) { clearTimeout(introTimerRef.current); introTimerRef.current = null; } if (introRafRef.current) { cancelAnimationFrame(introRafRef.current); introRafRef.current = null; } setIntroOn(false); setArrowsOn(false); }, [cancelFlight]);
   const startIntro = useCallback(() => {
     if (introTimerRef.current) clearTimeout(introTimerRef.current);
     if (introRafRef.current) { cancelAnimationFrame(introRafRef.current); introRafRef.current = null; }
     introTimerRef.current = setTimeout(() => {
       introTimerRef.current = null;
-      const z0 = viewRef.current.z, t0 = performance.now();
+      const z0 = viewRef.current.z, t0 = performance.now(), z1 = baseZ * INTRO_CLOSE;   // (v0.8.5) 100%에서 멈추지 않고 칩을 더 클로즈업
+      setArrowsOn(true);
       const step = (now) => {
-        const k = Math.min(1, (now - t0) / INTRO_ZOOM_MS), z = z0 + (baseZ - z0) * introEase(k), r = rect(), L = layoutRef.current;
+        const k = Math.min(1, (now - t0) / INTRO_ZOOM_MS), z = z0 + (z1 - z0) * introEase(k), r = rect(), L = layoutRef.current;
         apply({ x: r.width / 2 - L.chip.cx * z, y: r.height / 2 - L.chip.cy * z }, z);
         if (k < 1) introRafRef.current = requestAnimationFrame(step); else { introRafRef.current = null; setIntroOn(false); commit(); }
       };
@@ -560,6 +565,20 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
     setIntroOn(false);
     apply({ x: r.width / 2 - L.chip.cx * z, y: r.height / 2 - L.chip.cy * z }, z); commit();
     requestAnimationFrame(() => { setIntroOn(true); startIntro(); });
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  // (v0.8.5, 사용자 요청) 칩 둘레 화살표를 누르면 그 방향 회로선 끝 너머(첫 갈래)로 100% 배율까지 빠르게 날아간다. 도중에 화면을 건드리면 endIntro가 멈춘다.
+  const goIntroDir = useCallback((dir) => {
+    endIntro();
+    const L = layoutRef.current, tr = L.traces.find((x) => x.dir === dir); if (!tr) return;
+    const end = tr.pts[tr.pts.length - 1], u = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[dir], far = 180;
+    const tx = end[0] + u[0] * far, ty = end[1] + u[1] * far;
+    const v0 = { ...viewRef.current }, r0 = rect(), cx0 = (r0.width / 2 - v0.x) / v0.z, cy0 = (r0.height / 2 - v0.y) / v0.z, t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / INTRO_GO_MS), e = introEase(k), z = v0.z + (baseZ - v0.z) * e, x = cx0 + (tx - cx0) * e, y = cy0 + (ty - cy0) * e, r = rect();
+      apply({ x: r.width / 2 - x * z, y: r.height / 2 - y * z }, z);
+      if (k < 1) introRafRef.current = requestAnimationFrame(step); else { introRafRef.current = null; commit(); }
+    };
+    introRafRef.current = requestAnimationFrame(step);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const resetView = useCallback(() => { endIntro(); const r = rect(), L = layoutRef.current; apply({ x: r.width / 2 - L.chip.cx * baseZ, y: r.height / 2 - L.chip.cy * baseZ }, baseZ); }, [apply]);   // eslint-disable-line react-hooks/exhaustive-deps
   const toTop = useCallback(() => { const r = rect(), z = viewRef.current.z, L = layoutRef.current; apply({ x: r.width / 2 - L.chip.cx * z, y: r.height / 2 - L.chip.cy * z }, z); }, [apply]);
@@ -732,7 +751,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
               placeholder={t("대회, 개최지, 마스터 이름 검색")} aria-label={t("대회, 개최지, 마스터 이름 검색")}
               style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "6px 9px", borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.ivoryHi, fontSize: 12 }} />
             {/* 오프닝 트리와 같은 자리·같은 모양의 되돌리기 버튼 — 확대·이동으로 흐트러진 화면을 중심 칩이 가운데 오는 처음 화면(기본 배율)으로 되돌린다. */}
-            <button onClick={replayIntro} title={t("화면 가운데로 되돌리기")} aria-label={t("화면 가운데로 되돌리기")} className="press" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.brassHi, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><RotateCcw size={14} /></button>
+            <button onClick={() => { setQ(""); setDropOpen(false); setMatchIdx(0); setFocusId(null); setPick(null); setEdView(null); setOpenEd(null); replayIntro(); }} title={t("화면 가운데로 되돌리기")} aria-label={t("화면 가운데로 되돌리기")} className="press" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.brassHi, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><RotateCcw size={14} /></button>
           </div>
           {q.trim() && dropOpen && (
             <div style={searchDropStyle}>
@@ -744,6 +763,8 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
         </div>
       </div>
       <div ref={boxRef} className={fsv.boxClass} onScroll={(e) => { e.currentTarget.scrollLeft = 0; e.currentTarget.scrollTop = 0; }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onClickCapture={(e) => { if (movedRef.current) { e.stopPropagation(); e.preventDefault(); movedRef.current = false; } }}
+        // (v0.8.5, 사용자 요청) 배경의 빈 곳을 누르면 블록 선택(금색 점선·상세 카드)을 푼다 — 시점은 그대로.
+        onClick={(e) => { if (e.target !== e.currentTarget && e.target !== canvasRef.current) return; if (pick) setPick(null); if (openEd) setOpenEd(null); }}
         style={{ position: "relative", overflow: "hidden", overscrollBehavior: "contain", height: panelH, borderRadius: 12, border: "1px solid #DCCBA8", touchAction: "none", userSelect: "none", WebkitUserSelect: "none", cursor: dragRef.current ? "grabbing" : "grab",
           background: "repeating-linear-gradient(45deg, rgba(196,154,80,.09) 0, rgba(196,154,80,.09) 1px, transparent 1px, transparent 26px), repeating-linear-gradient(-45deg, rgba(196,154,80,.09) 0, rgba(196,154,80,.09) 1px, transparent 1px, transparent 26px), #FBF5E8" }}>
         <div className="no-pan flex" style={{ position: "absolute", top: 6, right: 6, zIndex: 60, gap: 3, background: "rgba(255,255,255,.9)", borderRadius: 8, border: "1px solid #DCCBA8", padding: 2, opacity: introOn || flying ? 0 : 1, pointerEvents: introOn || flying ? "none" : "auto", transition: "opacity .5s ease" }}>
@@ -769,7 +790,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
               const ax = e.side === "L" ? a.x : a.x + a.w, bx = e.side === "L" ? b.x + b.w : b.x;
               return wire("sat:" + b.id, elbowH(ax, ay, bx, by), (ax + bx) / 2, (ay + by) / 2);
             })}
-            <polyline ref={trailRef} points="" fill="none" stroke={SCHEMATIC_ELECTRIC} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" className="dex-current-line" style={{ display: "none", pointerEvents: "none", filter: "drop-shadow(0 0 4px rgba(34,211,240,.7))" }} />
+            <polyline ref={trailRef} points="" fill="none" stroke={SCHEMATIC_SELECT_GOLD} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" className="dex-current-line" style={{ display: "none", pointerEvents: "none", filter: "drop-shadow(0 0 4px " + SCHEMATIC_SELECT_GLOW + ")" }} />
             <polyline ref={flightRef} points="" fill="none" stroke={SCHEMATIC_ELECTRIC} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="9 6" className="dex-current-line" style={{ display: "none", filter: "drop-shadow(0 0 5px rgba(34,211,240,.8))" }} />
             {LAYOUT.rail && wire("rail", "M" + LAYOUT.rail.x + " " + LAYOUT.rail.y1 + " V" + LAYOUT.rail.y2, LAYOUT.rail.x, (LAYOUT.rail.y1 + LAYOUT.rail.y2) / 2, { opacity: 0.9 })}
             {LAYOUT.rail && lit.railTo != null && <Wire key="railLit" d={"M" + LAYOUT.rail.x + " " + LAYOUT.rail.mid + " V" + lit.railTo} lit delay={litDelay(LAYOUT.rail.x, lit.railTo)} />}
@@ -801,6 +822,8 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
             </div>
           )); })}
           {LAYOUT.panels.map((p) => <BracketPanel key={p.id} p={p} />)}
+          <IntroDirArrows cx={chip.cx} cy={chip.cy} gap={chip.size / 2 + 40} show={arrowsOn} onGo={goIntroDir}
+            dirs={traces.map((tr) => ({ dir: tr.dir, label: t("{0} 쪽으로 이동", LABEL_TEXT()[{ N: "champs", E: "tours", S: "rank", W: "db" }[tr.dir]]) }))} />
           {/* 중심 회로 칩 — 오프닝 트리와 같은 칩(네 변 핀 + CPU 아이콘). 누르면 회로 전체에 전류가 흐른다. */}
           <div className={"no-pan" + (electric ? " dex-chip-surge" : introOn ? " dex-intro-node" : "")} onPointerDown={(e) => e.stopPropagation()} onClick={triggerElectric} title={t("회로에 전류 흘리기")} style={{ position: "absolute", left: chip.cx - chip.size / 2, top: chip.cy - chip.size / 2, width: chip.size, height: chip.size, cursor: "pointer", zIndex: 2 }}>
             <div style={{ position: "absolute", inset: 0, borderRadius: 14, background: "linear-gradient(155deg,#3A2516,#1E130B)", border: "1.5px solid " + (electric ? SCHEMATIC_ELECTRIC : T.brass), boxShadow: "0 0 0 3px rgba(196,154,80,.16), 0 6px 16px -6px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08)" }} />

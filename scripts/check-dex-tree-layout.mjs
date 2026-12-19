@@ -56,7 +56,7 @@ const t0 = performance.now();
 const res = layoutDexTree(arms, { boxW, boxH: boxH + DEX_LAYOUT.CHIP_BELOW + DEX_LAYOUT.LABEL_ROOM, safeGap: 70 / L, earlySafeGap: 120 / L, jitterMax: 100 / L, maxRadialStep: (70 / L) * 80 });
 for (const n of res.nodes) n.y += DEX_LAYOUT.LABEL_ROOM; // 발자국 위 끝 → 블록 위 끝
 const nodes = res.nodes;
-const labels = placeDexLabels(nodes.filter((n) => n.label).map((n) => ({ key: n.key, name: n.label, x: n.x, y: n.y })), nodes, { boxW, boxH });
+const labels = placeDexLabels(nodes.filter((n) => n.label).map((n) => ({ key: n.key, name: n.label, x: n.x, y: n.y, center: n.depth === 1 })), nodes, { boxW, boxH });
 for (const n of nodes) if (n.depth >= 2 && n.parent) n.edge = dexEdgeGeometry(n.parent, n, 0, 0, boxW, boxH);
 const ms = performance.now() - t0;
 
@@ -78,6 +78,11 @@ for (const cell of grid.values()) for (let i = 0; i < cell.length; i++) for (let
   if (A.kind === "block" && B.kind === "block") bb++; else if (A.kind === "label" && B.kind === "label") ll++; else lb++;
 }
 if (bb) problems.push("블록끼리 겹침 " + bb + "곳");
+// (v0.8.5) 첫 수(1.e4·1.d4) 블록의 이름은 블록과 x 가운데가 같아야 한다(= 도감 정중앙 세로줄).
+for (const n of nodes.filter((x) => x.depth === 1 && x.label)) {
+  const g = labels.find((l) => l.key === n.key);
+  if (!g || Math.abs(g.left + g.w / 2 - (n.x + boxW / 2)) > 0.5 || Math.abs(n.x + boxW / 2) > 0.5) problems.push("첫 수 이름이 정중앙에 있지 않음: " + n.key);
+}
 if (lb) problems.push("라벨–블록 겹침 " + lb + "곳");
 if (ll) problems.push("라벨끼리 겹침 " + ll + "곳");
 // 연결선이 다른 블록을 지나가는지(Liang–Barsky)

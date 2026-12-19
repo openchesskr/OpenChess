@@ -7213,4 +7213,10 @@ export default {
   "내 수 {0}개를 찾으세요": "Encuentra {0} jugadas",
   "이 라인 하나만 풀면 오늘의 퍼즐이 끝납니다.": "Resuelve esta única línea para terminar el puzle de hoy.",
   "일일 퍼즐 완료": "Puzle diario resuelto",
+  "{0} 쪽으로 이동": "Ir a {0}",
+  "새 업적": "Nuevo logro",
+  "달성한 업적만 보기": "Ver solo logros obtenidos",
+  "달성한 업적으로 이동": "Ir a logros obtenidos",
+  "업적 목록 빠른 이동": "Desplazamiento rápido de logros",
+  "아직 달성한 업적이 없습니다.": "Aún no has obtenido logros.",
 };

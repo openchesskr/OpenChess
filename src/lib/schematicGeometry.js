@@ -119,6 +119,9 @@ export function clampSchematicPan(pan, zoom, viewportW, viewportH, items, boxW, 
   };
 }
 export const SCHEMATIC_ELECTRIC = "#22D3F0";
+// (v0.8.5, 사용자 요청) 블록을 눌렀을 때 칩에서 그 블록까지 이어지는 선택 점선은 사이트 금색(GOLD 톤)이다. 전류 서지(칩 클릭)만 하늘색으로 남긴다.
+export const SCHEMATIC_SELECT_GOLD = "#D4A23A";
+export const SCHEMATIC_SELECT_GLOW = "rgba(181,134,50,.6)";
 // (사용자 요청) "한번에 변하지 말고 전기가 흐르는 것처럼 거리 비례로 약 0.3~1초 정도 동안 중심부부터
 // 천천히 파란색으로 변해가도록" — 선택 경로는 클릭한 노드까지의 거리(targetR)를 이 속도로 나눠
 // 총 애니메이션 길이를 정하고(0.3~1초 사이로 clamp), 경로 위 각 지점은 그 지점까지의 거리 비율만큼

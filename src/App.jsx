@@ -23,7 +23,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
-import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
+import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitle, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
 import { PLAY_SPECIAL_GAMES } from "./app/playSpecialGames.jsx";
 import { DockHost, useDockWindows } from "./components/DockWindows.jsx";
@@ -842,6 +842,24 @@ export default function App() {
     unlocked: unlocked.size, community: likedPuzzles.size + repostedPuzzles.size, friends: friendUids.length, coins: ocCoins,
     cc: ccTitleAgg, openingSolved: titleCounts, openingCc: ccTitleCounts,
   }), [botWins, solved, puzzleRating, totalXp, dailyPuzzleStreak, unlocked, likedPuzzles, repostedPuzzles, friendUids, ocCoins, ccTitleAgg, titleCounts, ccTitleCounts]);
+  // (v0.8.5, 사용자 요청) 업적 달성 보상 — 새로 달성한 칭호마다 서버(economy_claim_title)가 1회 코인을 지급한다(금액은 서버가 정함, lib/titles.js TITLE_COINS는 표시용).
+  //  이미 받은 칭호는 duplicate(토스트 없음). 한꺼번에 여럿 달성하면 받은 코인을 합쳐 토스트 하나로 보여 준다. 로그인하지 않으면 보상이 없다.
+  const titleClaimInflight = useRef(new Set());
+  const claimTitleCoins = useCallback(async (ids) => {
+    let sum = 0;
+    for (const id of ids) {
+      if (titleClaimInflight.current.has(id)) continue;
+      titleClaimInflight.current.add(id);
+      try {
+        const e = await economyClaimTitle(id);
+        if (e && !e.error) { applyEconomyRef.current(e); if (!e.duplicate) sum += Number(e.gainCoins) || 0; }
+      } catch { } finally { titleClaimInflight.current.delete(id); }
+    }
+    if (sum > 0) {
+      setToast({ type: "coins", amount: sum });
+      setTimeout(() => setToast((t) => (t && t.type === "coins" ? null : t)), 1800);
+    }
+  }, []);
   useEffect(() => {
     if (!loaded) return;
     const newly = [...achievableTitles(titleMetrics)].filter((id) => !earnedTitles.has(id));
@@ -852,6 +870,7 @@ export default function App() {
     const rank = (id) => { const d = titleDef(id); return d ? d.tier * 2 + (d.rare ? 1 : 0) : 0; };
     const top = newly.slice().sort((a, b) => rank(b) - rank(a))[0];
     if (uid) notifyCreate(uid, "title_earned", { titleId: top }); // (17차) 알림 기록에도 남긴다(팝업은 닫으면 사라지므로)
+    if (uid) claimTitleCoins(newly);   // (v0.8.5, 사용자 요청) 업적마다 코인 보상
   }, [titleMetrics, loaded]);
   const equipTitle = useCallback((id) => { setCurrentTitle(id); }, []);
   const markTitleSeen = useCallback((id) => { setSeenTitles((prev) => (prev.has(id) ? prev : new Set(prev).add(id))); }, []);

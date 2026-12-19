@@ -105,6 +105,10 @@ const ACCENT = { italian: "#1E7A44", ruylopez: "#A8202A", scotch: "#1F5FA8", sic
   r_night: "#3A2E7A", r_explorer: "#2A6A5A", r_onetrick: "#7A2A2A", r_year: "#B8501F", r_perfect: "#2A7A8A", r_prodigy: "#6A2A7A", collect: "#5B3E8A", r_kokoa: "#3E6B2E", r_milku: "#5A6E8E" };
 export const seriesAccent = (key) => ACCENT[key] || "#7A5A34";
 export const TITLE_TIER_COUNT = 5;
+// (v0.8.5, 사용자 요청) 업적 달성 보상(OC 나이트 코인) — 서버 economy_params의 titleCoins·titleRareCoins와 같아야 한다(scripts/check-economy-constants).
+//  지급은 서버(economy_claim_title)가 칭호마다 1회 한다. 여기 값은 화면 표시용.
+export const TITLE_COINS = [10, 20, 40, 80, 150];
+export const TITLE_RARE_COINS = 100;
 export const titleId = (seriesKey, tier) => seriesKey + ":" + tier;
 const SERIES_BY_KEY = new Map(TITLE_SERIES.map((s) => [s.key, s]));
 export const seriesOf = (key) => SERIES_BY_KEY.get(key) || null;
@@ -117,6 +121,8 @@ export function titleDef(id) {
   return { id, series: s, tier, min: s.mins[tier - 1], ccMin: s.ccMins ? s.ccMins[tier - 1] : 0, name: s.names[tier - 1], label: s.label, rare: s.cat === "rare" && s.mins.length === 1 };
 }
 export const validTitleId = (id) => !!titleDef(id);
+/** 칭호 달성 보상 코인(화면 표시용). 없는 칭호면 0. */
+export function titleCoinsOf(id) { const d = titleDef(id); if (!d) return 0; return d.series.mins.length === 1 ? TITLE_RARE_COINS : (TITLE_COINS[d.tier - 1] || 0); }
 export const sanitizeTitleSet = (arr) => new Set((Array.isArray(arr) ? arr : []).filter(validTitleId));
 export const ALL_TITLE_IDS = TITLE_SERIES.flatMap((s) => s.mins.map((_, i) => titleId(s.key, i + 1)));
 /** 알림·팝업에 쓰는 이름 한 줄: "Italian Game Initiate", "Puzzles Tactician". */

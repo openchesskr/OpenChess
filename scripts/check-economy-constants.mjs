@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { TIER_XP_REQ } from "../src/lib/tierSystem.js";
 import { GACHA_PRICE, GACHA_DUP_REFUND, GACHA_POOL, GACHA_PIECES } from "../src/lib/gacha.js";
+import { TITLE_SERIES, TITLE_COINS, TITLE_RARE_COINS } from "../src/lib/titles.js";
 
 const rd = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 const sql = rd("supabase-setup.sql");
@@ -41,6 +42,10 @@ else {
   if (!/when v_existing >= v_total then 3 when v_existing \* 2 >= v_total then 2 else 1/.test(sql)) problems.push("서버 별 계산이 클라이언트 starsOf와 다르다");
   // (v0.7.5) 레슨 보상: 서버 seedChapters와 커리큘럼(src/lib/lessons/curriculum.js)의 레슨 id·보상 대조는 scripts/check-lessons.mjs가 한다(예전 seedLessons 비교는 지웠다).
   if (!P.seedChapters || !Object.keys(P.seedChapters).length) problems.push("서버 seedChapters(레슨 보상 목록)가 비어 있다");
+  // (v0.8.5) 업적 달성 보상 — 서버가 아는 칭호 목록(계열 키 → 단계 수)과 금액이 클라이언트(lib/titles.js)와 같아야 한다(새 계열을 더하면 서버 목록에도)
+  eq(P.titleCoins, TITLE_COINS, "업적 보상 코인(단계별)");
+  eq(P.titleRareCoins, TITLE_RARE_COINS, "히든 칭호 보상 코인");
+  eq(P.titleSeries, Object.fromEntries(TITLE_SERIES.map((x) => [x.key, x.mins.length])), "업적 보상 칭호 목록(titleSeries)");
   eq(P.questCoins, { puzzle: 10, dailypuzzle: 10, cc_0: 10, cc_1: 10, cc_2: 10 }, "퀘스트 보상 코인(화면 문구 기준)");
 }
 // 클라이언트는 서버 응답으로만 XP·코인·스킨을 바꾼다.

@@ -6644,4 +6644,10 @@ export default {
   "내 수 {0}개를 찾으세요": "{0} ta yurishingizni toping",
   "이 라인 하나만 풀면 오늘의 퍼즐이 끝납니다.": "Bugungi masalani tugatish uchun faqat shu bitta variantni yeching.",
   "일일 퍼즐 완료": "Kunlik masala yechildi",
+  "{0} 쪽으로 이동": "{0} tomon oʻtish",
+  "새 업적": "Yangi yutuq",
+  "달성한 업적만 보기": "Faqat erishilgan yutuqlar",
+  "달성한 업적으로 이동": "Erishilgan yutuqqa oʻtish",
+  "업적 목록 빠른 이동": "Yutuqlar roʻyxatida tez oʻtish",
+  "아직 달성한 업적이 없습니다.": "Hali erishilgan yutuq yoʻq.",
 };
