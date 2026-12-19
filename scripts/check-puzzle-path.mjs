@@ -58,7 +58,14 @@ for (const [ch, rows] of data) {
   ok(/from "\.\/lessons\.jsx"/.test(hub) && /ProgressRing/.test(hub) && /CtaButton/.test(hub) && /CHECKER/.test(hub) && /\.reverse\(\)/.test(hub) && /overflowY: "auto"/.test(hub), "메인 퍼즐 경로가 레슨 경로와 같은 판(진행 고리·입체 버튼·체크무늬·아래→위 배치)이 아님");
   ok(/<PuzzleFilterMenu f=\{pf\}/.test(hub) && /<PuzzleFilterMenu f=\{pf\}/.test(pz) && /<PuzzleFilterChips /.test(hub) && /<PuzzleFilterChips /.test(pz) && /<PuzzleSearchSuggest /.test(hub) && /<PuzzleSearchSuggest /.test(pz), "사용자 퍼즐과 소셜 탭이 같은 검색·필터 부품을 쓰지 않음");
   ok(/puzzleMatchers\(pf, feedCtx\)/.test(hub) && /puzzleMatchers\(pf, feedCtx\)/.test(pz) && /sortPuzzleFeed\(/.test(hub) && /sortPuzzleFeed\(/.test(pz), "사용자 퍼즐과 소셜 탭의 필터 판정·정렬 규칙이 하나가 아님");
+  // (v0.8.5) 친구 진척 알약 — 경로 두 곳(메인 퍼즐·레슨)이 같은 알약 부품을 쓰고, 설정 탭 "친구 프로필 표시"로 끌 수 있으며, 지금 단계가 공개 프로필로 올라간다
+  { const les = read("src/app/lessons.jsx"), set = read("src/app/settings.jsx"), app = read("src/App.jsx"), pill = read("src/components/friendPill.jsx");
+    ok(/<FriendPill /.test(hub) && /<FriendPill /.test(les) && !/function FriendStack/.test(les), "메인 퍼즐·레슨 경로가 공용 친구 알약(FriendPill)을 쓰지 않음");
+    ok(/useFriendProgressPref\(\)/.test(hub) && /useFriendProgressPref\(\)/.test(les) && /showFriends && friendsAt\[/.test(hub) && /showFriends && friendsAt\[/.test(les), "친구 알약이 설정의 친구 프로필 표시를 따르지 않음");
+    ok(/slice\(0, 3\)/.test(pill) && /"\+" \+ more/.test(pill), "친구 알약이 사진 최대 3개 + 나머지 +N 형태가 아님");
+    ok(/saveFriendProgressPref\(/.test(set) && /t\("소셜"\)/.test(set) && /<BlockListBody /.test(set), "설정 탭 소셜 카드(친구 프로필 표시 토글 + 차단 목록)가 없음");
+    ok(/writePathProgress\(/.test(hub) && /puzzlePathAt: readPathAt\(\)/.test(app) && /pub->puzzlePathAt/.test(hub), "메인 퍼즐 지금 단계가 공개 프로필로 올라가거나 친구 화면에서 읽히지 않음"); }
   ok(/narrow \? "minmax\(0, 1fr\)"/.test(hub) && /<PuzzleCard [^>]*\bcompact\b/.test(hub), "휴대폰 사용자 퍼즐이 한 줄에 1개가 아니거나 블록 높이(compact)를 줄이지 않음");
 }
 if (fails.length) { console.error("✘ check-puzzle-path:\n  " + fails.slice(0, 30).join("\n  ")); process.exit(1); }
-console.log("✔ check-puzzle-path: 메인 퍼즐 " + n + "문제(5장 × 6단계 × 5) 합법·체크메이트·장별 수 길이·희생 첫 수, 즉시 메이트 정답 판정, 플레이 탭 연결, 허브 배치(좌우/1·2페이지)·레슨형 경로·소셜 탭 공용 필터");
+console.log("✔ check-puzzle-path: 메인 퍼즐 " + n + "문제(5장 × 6단계 × 5) 합법·체크메이트·장별 수 길이·희생 첫 수, 즉시 메이트 정답 판정, 플레이 탭 연결, 허브 배치(좌우/1·2페이지)·레슨형 경로·소셜 탭 공용 필터·친구 알약(설정으로 끄기)");

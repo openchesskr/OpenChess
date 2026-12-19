@@ -248,7 +248,7 @@ function MasterStyle({ games, bare }) {
         {top3.map((x, i) => {
           const on = x.name === picked.name;
           return (
-            <button key={x.name} className="press" onClick={() => choose(x)} aria-pressed={on} title={masterName(x.name, "en")} style={{ display: "inline-flex", alignItems: "center", justifyContent: narrow ? "center" : undefined, minWidth: 0, gap: narrow ? 4 : 6, height: 32, padding: narrow ? "0 6px" : "0 10px", borderRadius: 10, cursor: "pointer", border: "1.5px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.18)" : "rgba(0,0,0,.025)", fontFamily: SITE_FONT, minWidth: 0 }}>
+            <button key={x.name} className="press" onClick={() => choose(x)} aria-pressed={on} title={masterName(x.name, "en")} style={{ display: "inline-flex", alignItems: "center", justifyContent: narrow ? "center" : undefined, gap: narrow ? 4 : 6, height: 32, padding: narrow ? "0 6px" : "0 10px", borderRadius: 10, cursor: "pointer", border: "1.5px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.18)" : "rgba(0,0,0,.025)", fontFamily: SITE_FONT, minWidth: 0 }}>
               <span style={{ fontSize: 10.5, fontWeight: 900, color: i === 0 ? "#8A6C2F" : T.inkSoft }}>{i + 1}</span>
               <span style={{ fontSize: 11.5, fontWeight: 800, color: T.ink, maxWidth: 84, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{masterFlag(x.name)} {masterName(x.name, "en").split(" ").slice(-1)[0]}</span>
               <span style={{ fontSize: 11.5, fontWeight: 900, color: T.ink }}>{Math.round(x.sim * 100)}%</span>
@@ -324,7 +324,7 @@ function ProfileHead({ uid, me }) {
           <span style={{ fontSize: 17, fontWeight: 800, color: T.ink, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{name}</span>
           {!!mid && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace" }}>#{mid}</span>}
         </div>
-        {me.bio ? <div style={{ fontSize: 12, color: T.inkSoft, marginTop: 2, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><UgcText text={me.bio} kind="bio" inline render={(shown, tg) => <>{tg}{shown}</>} /></div> : null}
+        {me.bio ? <div style={{ fontSize: 12, color: T.inkSoft, marginTop: 2, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><UgcText text={me.bio} kind="bio" mine inline render={(shown, tg) => <>{tg}{shown}</>} /></div> : null}
       </div>
     </div>
   );

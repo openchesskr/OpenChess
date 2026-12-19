@@ -2233,7 +2233,7 @@ function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans,
               <span style={{ fontSize: 12.5, fontWeight: 700, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{name}</span>
               <span style={{ fontSize: 11.5, color: T.inkSoft, flexShrink: 0 }}>{relTime(n.created_at)}</span>
             </div>
-            <UgcText text={n.body} kind="note" render={(shown) => <p style={{ fontSize: 13.5, color: T.ink, fontWeight: 500, lineHeight: 1.55, margin: "2px 0 0", wordBreak: "break-word" }}>{renderMoveNoteBody(shown, ownSans, onJump)}</p>} />
+            <UgcText text={n.body} kind="note" authorUid={n.uid} mine={!!uid && n.uid === uid} render={(shown) => <p style={{ fontSize: 13.5, color: T.ink, fontWeight: 500, lineHeight: 1.55, margin: "2px 0 0", wordBreak: "break-word" }}>{renderMoveNoteBody(shown, ownSans, onJump)}</p>} />
             {/* 좋아요(숫자)·싫어요(유튜브처럼 숫자 없음). 같은 걸 다시 누르면 취소, 반대를 누르면 바뀐다. 로그인 전에는 숫자만. */}
             <div className="flex items-center" style={{ marginTop: 2, marginLeft: -8 }}>
               <button onClick={() => uid && onVote(n.id, 1)} disabled={!uid} aria-label={t("좋아요")} aria-pressed={n.my_vote === 1} title={t("좋아요")} className="press oc-yt-ib" style={ytIconBtn(n.my_vote === 1)}>

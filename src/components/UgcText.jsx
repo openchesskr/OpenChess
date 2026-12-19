@@ -10,10 +10,15 @@ import { loadUgcTranslatePref } from "../lib/prefs.js";
 import { peekTranslation, requestTranslation } from "../lib/ugcTranslate.js";
 
 const subscribePref = (cb) => { window.addEventListener("occ-ugc-translate", cb); return () => window.removeEventListener("occ-ugc-translate", cb); };
+// (v0.8.5, 사용자 요청) 내가 쓴 글(내 프로필 소개, 내 수 설명 등)은 자동 번역하지 않는다 — 지금 로그인한 계정 uid는 App이 setUgcSelf로 알려 주고,
+//  글마다 쓴 사람(authorUid)이나 mine을 넘겨 비교한다. scripts/check-ugc-translate.mjs가 모든 사용처에 작성자 정보가 있는지 검사한다.
+let SELF_UID = null;
+export function setUgcSelf(uid) { SELF_UID = uid || null; }
+const isMine = (authorUid, mine) => !!mine || (!!SELF_UID && !!authorUid && authorUid === SELF_UID);
 
 /** 번역문(없으면 null). 설정이 꺼지면 즉시 null. */
-export function useUgcTranslation(text, kind) {
-  const on = useSyncExternalStore(subscribePref, loadUgcTranslatePref, () => true);
+export function useUgcTranslation(text, kind, own = false) {
+  const on = useSyncExternalStore(subscribePref, loadUgcTranslatePref, () => true) && !own;
   const [res, setRes] = useState(() => (on ? peekTranslation(text, kind) : null));
   useEffect(() => {
     let live = true;
@@ -28,8 +33,8 @@ export function useUgcTranslation(text, kind) {
 }
 
 /** render(보여줄 글, 토글 노드)로 글을 그린다. inline이면 토글 노드를 render가 직접 놓고, 아니면 글 아래에 한 줄로 붙인다. */
-export default function UgcText({ text, kind, render, inline = false }) {
-  const tr = useUgcTranslation(text, kind);
+export default function UgcText({ text, kind, render, inline = false, authorUid = null, mine = false }) {
+  const tr = useUgcTranslation(text, kind, isMine(authorUid, mine));
   const [orig, setOrig] = useState(false);
   const shown = tr && !orig ? tr : text;
   const label = orig ? t("번역 보기") : t("원문 보기");

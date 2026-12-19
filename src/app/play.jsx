@@ -5887,7 +5887,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
             {puzzleOpen && (
               <MinigameScreen title={t("퍼즐")} onBack={() => setPuzzleOpen(false)}>
                 <Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: T.ivory, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>}>
-                  <PuzzleHub puzzles={puzzles} solved={puzzleSolved} ctx={puzzleCtx} onOpenPuzzle={(id) => { setPuzzleOpen(false); if (onOpenPuzzle) onOpenPuzzle(id); }} />
+                  <PuzzleHub puzzles={puzzles} solved={puzzleSolved} ctx={puzzleCtx} myUid={myUid} onOpenPuzzle={(id) => { setPuzzleOpen(false); if (onOpenPuzzle) onOpenPuzzle(id); }} />
                 </Suspense>
               </MinigameScreen>
             )}

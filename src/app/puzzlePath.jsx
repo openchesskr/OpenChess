@@ -15,15 +15,18 @@ import { t } from "../lib/i18n.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { Lock, Check, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Play, List } from "../components/ocIcons.jsx";
 import { FacetCrown, FacetDiamond, GOLD, facetRamp, mixHex } from "../components/facetIcons.jsx";
-import { PuzzleCard, Mascot, useNarrow, PUZZLE_THEME_KEYS, puzzleThemeLabel, puzzleNo, themesOf, isPuzzlePlayable } from "./common.jsx";
+import { PuzzleCard, Mascot, useNarrow, PUZZLE_THEME_KEYS, puzzleThemeLabel, puzzleNo, themesOf, isPuzzlePlayable, friendEdges } from "./common.jsx";
 import { CHECKER, ProgressRing, CtaButton } from "./lessons.jsx";
 import { usePuzzleFilters, PuzzleFilterMenu, PuzzleSearchSuggest, PuzzleFilterChips, puzzleMatchers, sortPuzzleFeed, puzzleSearchSuggestions, allOpeningEntries, openingNamesAlong, themeSolveRates, puzzleRatingOf } from "./puzzle.jsx";
 import { SwipePager } from "../components/swipePager.jsx";
 import { PuzzleSolver } from "./themePuzzles.jsx";
 import { attackHash } from "../lib/attackPool.js";
 import PATH_DATA from "../data/puzzlePath.json";
+import { PATH_KEY, readPathProgress, writePathProgress } from "../lib/puzzlePathProgress.js";
+import { FriendPill, useFriendProgressPref } from "../components/friendPill.jsx";
+import { SB_ON, sbSelect } from "../lib/supabaseClient.js";
 
-export const PATH_KEY = "oc_puzzle_path_v1";
+export { PATH_KEY };
 export const PATH_LEVELS = 6, PATH_PER = 5;
 const PAPER = "#F1E6D0", INK = "#2A1B0E";
 const alpha = (h, a) => { const n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; };
@@ -56,8 +59,31 @@ export function puzzlePath() {
 }
 
 /* 진행(이 기기) — 푼 문제 id 집합 */
-function loadSolved() { try { return new Set(JSON.parse(window.localStorage.getItem(PATH_KEY) || "{}").s || []); } catch { return new Set(); } }
-function saveSolved(set) { try { window.localStorage.setItem(PATH_KEY, JSON.stringify({ s: [...set] })); } catch { /* 저장소 접근 불가 */ } }
+function loadSolved() { const s = readPathProgress().s; return new Set(Array.isArray(s) ? s : []); }
+// (v0.8.5) 지금 할 단계 번호(at)도 같이 저장한다 — App이 공개 프로필(puzzlePathAt)로 올려 친구 화면의 경로에 내 프로필이 뜬다.
+function pathAtOf(set) { const { levels } = puzzlePath(); const i = levels.findIndex((_, k) => levelStatus(levels, k, set) === "current"); return i < 0 ? levels.length : i; }
+function saveSolved(set) { writePathProgress(set, pathAtOf(set)); }
+
+/* (v0.8.5, 사용자 요청) 친구들의 메인 퍼즐 진척 — 친구 공개 프로필의 puzzlePathAt(지금 할 단계)별로 묶는다. { [단계 번호]: [{ id, username, photo }] } */
+function useFriendPath(myUid) {
+  const [byLevel, setByLevel] = useState({});
+  useEffect(() => {
+    if (!SB_ON || !myUid) { setByLevel({}); return undefined; }
+    let off = false;
+    (async () => {
+      const edges = await friendEdges();
+      const ids = [...new Set(edges.filter((e) => e.status === "accepted").map((e) => (e.from_uid === myUid ? e.to_uid : e.from_uid)))].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 60);
+      if (!ids.length) { if (!off) setByLevel({}); return; }
+      const rows = await sbSelect("profiles?select=id,username,photo:pub->>photo,at:pub->puzzlePathAt&id=in.(" + ids.join(",") + ")").catch(() => []);
+      if (off || !Array.isArray(rows)) return;
+      const n = puzzlePath().levels.length, m = {};
+      for (const r of rows) { const at = Number(r && r.at); if (!r || !r.id || !Number.isInteger(at) || at < 0) continue; const k = Math.min(at, n - 1); (m[k] = m[k] || []).push({ id: r.id, username: r.username || "", photo: r.photo || "" }); }
+      setByLevel(m);
+    })();
+    return () => { off = true; };
+  }, [myUid]);
+  return byLevel;
+}
 export const levelDone = (lv, solved) => lv.puzzles.every((p) => solved.has(p.id));
 // 단계 상태: 앞 단계를 다 풀어야 열린다(첫 단계는 처음부터 열림)
 export function levelStatus(levels, i, solved) {
@@ -133,7 +159,7 @@ function ChapterMark({ chId, ci, done, total }) {
 const PAT = [0, 1, 0, -1];
 const topIn = (sc, el) => el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
 const solvedIn = (lv, solved) => lv.puzzles.filter((p) => solved.has(p.id)).length;
-function PathView({ solved, onOpen, height }) {
+function PathView({ solved, onOpen, height, friendsAt = {} }) {
   const { levels, chapters } = puzzlePath();
   const narrow = useNarrow(640);
   const D = narrow ? 80 : 88;
@@ -150,6 +176,7 @@ function PathView({ solved, onOpen, height }) {
     return { items, height: y + BOTTOM };
   }, [levels, chapters, DX, ROW, TOP, BOTTOM]);
   const scRef = useRef(null), tileRefs = useRef({});
+  const showFriends = useFriendProgressPref();   // (v0.8.5) 설정 탭 소셜 카드의 "친구 프로필 표시"
   const status = (i) => levelStatus(levels, i, solved);
   const curIdx = levels.findIndex((lv, i) => status(i) === "current");
   const cur = curIdx >= 0 ? levels[curIdx] : null;
@@ -220,6 +247,8 @@ function PathView({ solved, onOpen, height }) {
             return (
               <div key={it.lv.idx} ref={(el) => { tileRefs.current[it.lv.idx] = el; }} style={{ position: "absolute", left: "50%", top: it.y - D / 2, marginLeft: it.x - D / 2, width: D, height: D, zIndex: it.lv.idx === curIdx ? 2 : 1 }}>
                 <LevelTile lv={it.lv} size={D} status={status(it.lv.idx)} onOpen={open} shake={shakeIdx === it.lv.idx} />
+                {showFriends && friendsAt[it.lv.idx] && (() => { const A = narrow ? 24 : 28, sd = it.x > 0 ? -1 : 1;   // 경로 안쪽(가운데) 빈자리에 친구 알약
+                  return <div style={{ position: "absolute", top: D / 2 - (A + 8) / 2, [sd > 0 ? "left" : "right"]: D * 0.9, zIndex: 3 }}><FriendPill list={friendsAt[it.lv.idx]} size={A} title={(n) => t("{0}님이 푸는 중", n)} /></div>; })()}
               </div>
             );
           })}
@@ -427,9 +456,12 @@ function UserPuzzles({ puzzles, solved: solvedIn0, ctx, onOpenPuzzle, height, na
 // 판 높이 = 화면 높이 − 퍼즐 화면(MinigameScreen) 머리 막대·위아래 여백(휴대폰은 넘김 페이지 여백까지)
 const HUB_H_WIDE = "calc(100dvh - 86px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))";
 const HUB_H_NARROW = "calc(100dvh - 94px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))";
-export default function PuzzleHub({ puzzles, solved, ctx, onOpenPuzzle }) {
+export default function PuzzleHub({ puzzles, solved, ctx, onOpenPuzzle, myUid }) {
   const wide = !useNarrow(899);
   const [pathSolved, setPathSolved] = useState(loadSolved);
+  const friendsAt = useFriendPath(myUid);
+  // 예전 기록(단계 번호 없이 푼 문제만 저장)이면 한 번 계산해 둔다 — 그래야 공개 프로필에 지금 단계가 올라간다
+  useEffect(() => { if (readPathProgress().at == null) saveSolved(pathSolved); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const [openIdx, setOpenIdx] = useState(null);
   const { levels } = puzzlePath();
   const onSolved = (id) => setPathSolved((prev) => { if (prev.has(id)) return prev; const n = new Set(prev); n.add(id); saveSolved(n); return n; });
@@ -440,7 +472,7 @@ export default function PuzzleHub({ puzzles, solved, ctx, onOpenPuzzle }) {
     </div>
   );
   const H = wide ? HUB_H_WIDE : HUB_H_NARROW;
-  const path = <PathView solved={pathSolved} onOpen={(x) => setOpenIdx(x.idx)} height={H} />;
+  const path = <PathView solved={pathSolved} onOpen={(x) => setOpenIdx(x.idx)} height={H} friendsAt={friendsAt} />;
   const user = <UserPuzzles puzzles={puzzles} solved={solved} ctx={ctx} onOpenPuzzle={onOpenPuzzle} height={H} narrow={!wide} />;
   if (wide) return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16, width: "100%", fontFamily: SITE_FONT }}>{path}{user}</div>;
   return <SwipePager pages={[{ key: "main", node: path }, { key: "user", node: user }]} />;

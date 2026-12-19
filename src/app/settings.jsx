@@ -10,14 +10,15 @@ import { T } from "../lib/theme.js";
 import { Zap, ChevronDown, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Volume2, VolumeX, ChevronUp, Users, Copy, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
-import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE } from "../lib/prefs.js";
+import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
+import { useFriendProgressPref } from "../components/friendPill.jsx";
 import { tierFromXp, TIER_XP_REQ, tierDisplayLabel, TIERS, DIVISION_ROMAN, xpForTierDivision, gmPhotoRingStyle } from "../lib/tierSystem.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { parsePgnMoves } from "../lib/pgn.js";
 import { AnimatePresence, motion } from "framer-motion";
 import { ReportsDevPanel } from "../components/chatPlus.jsx";
 import { BlockListBody, BlockListPage, BLOCK_INLINE_MAX } from "../components/blockList.jsx";
-import { ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, roleIcon, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
+import { ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
 import { CHANGELOG } from "./changelog.js";
 import { t, tx, lang, LANGS, setLang, fmtDateOnly } from "../lib/i18n.js";
 import Dropdown from "../components/Dropdown.jsx";
@@ -713,6 +714,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
   // (v0.6.0, 스토어 심사 대비) 차단 목록 — 채팅·프로필에서 차단한 사용자를 한 곳에서 보고 해제한다.
   // (v0.7.8, 사용자 요청) 블록 안에 바로 목록(BLOCK_INLINE_MAX명까지) + 더보기 → 모바일 전체 화면(BlockListPage) / 데스크톱 옮길 수 있는 작은 창(App 도킹 창 "blocklist")
   const [blockPageOpen, setBlockPageOpen] = useState(false);
+  const friendProgressOn = useFriendProgressPref();
   const openBlockMore = () => { if (onOpenBlockWindow && onOpenBlockWindow()) return; setBlockPageOpen(true); };
   const [devLogOpen, setDevLogOpen] = useState(false);
   // (v0.3.9 기능) 사용자 요청 — 로그아웃 상태에서 뜨는 "계정" 박스와 같은 자리에, 로그인 상태에서는
@@ -783,16 +785,9 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
         </div>
       ) : (
         <div style={card}>
-          <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: T.ink, fontFamily: SITE_FONT }}>@{(profile.displayId || user)}{roleIcon(user)}</span>
-            <div className="flex items-center gap-2">
-              {/* (v0.4.3 기능, 사용자 요청) 로그인 수단 연결/해제·로그아웃·계정 탈퇴 — 계정 센터. */}
-              {/* (버그 수정, 사용자 요청) 두 버튼이 패딩·폰트 크기는 같았지만 테두리가 하나만
-                  1px solid이고 다른 하나는 none이라, border-box 기준으로 실제 렌더 높이가 2px
-                  차이났다 — height를 똑같이 고정해 border 유무와 무관하게 항상 같은 높이가 되게 한다. */}
-              <button onClick={onOpenAccountCenter} className="press" style={{ flexShrink: 0, height: 30, padding: "0 13px", borderRadius: 8, background: T.ebony2, color: T.ivory, fontWeight: 700, fontSize: 12, border: "1px solid #000", cursor: "pointer" }}>{t("계정 센터")}</button>
-              <button onClick={() => onOpenMyProfile && onOpenMyProfile()} className="press" style={{ flexShrink: 0, height: 30, padding: "0 13px", borderRadius: 8, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 700, fontSize: 12, border: "none", cursor: "pointer" }}>{t("자세히 보기")}</button>
-            </div>
+          {/* (v0.8.5, 사용자 요청) 아이디 옆 왕관·개발자 표시는 빼고 아이디만. 두 버튼은 카드 아래 좌우로 옮겼다. */}
+          <div style={{ marginBottom: 12 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: T.ink, fontFamily: SITE_FONT }}>@{(profile.displayId || user)}</span>
           </div>
           <div className="flex items-center gap-3">
             {profile.photo ? <img src={profile.photo} alt="" style={{ width: 56, height: 56, borderRadius: 14, objectFit: "cover", border: "1px solid #C9B58C", ...(gmPhotoRingStyle(tierFromXp(totalXp || 0).tier.key === "grandmaster") || {}) }} />
@@ -801,6 +796,12 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
               <div style={{ fontSize: 16, fontWeight: 800, color: T.ink }}>{profile.nickname || profile.displayId || user}</div>
               {profile.bio && <div style={{ fontSize: 12, color: T.ink, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.bio}</div>}
             </div>
+          </div>
+          {/* (v0.8.5, 사용자 요청) 계정 센터는 왼쪽 아래, 자세히 보기는 오른쪽 아래. 글자색은 둘 다 "자세히 보기"의 밝은 아이보리(T.ivoryHi)로 통일.
+              (예전 버그 수정 유지) 테두리 유무와 상관없이 높이를 30으로 고정해 두 버튼 높이를 맞춘다. */}
+          <div className="flex items-center justify-between gap-2" style={{ marginTop: 14 }}>
+            <button onClick={onOpenAccountCenter} className="press" style={{ flexShrink: 0, height: 30, padding: "0 13px", borderRadius: 8, background: T.ebony2, color: T.ivoryHi, fontWeight: 700, fontSize: 12, border: "1px solid #000", cursor: "pointer" }}>{t("계정 센터")}</button>
+            <button onClick={() => onOpenMyProfile && onOpenMyProfile()} className="press" style={{ flexShrink: 0, height: 30, padding: "0 13px", borderRadius: 8, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 700, fontSize: 12, border: "none", cursor: "pointer" }}>{t("자세히 보기")}</button>
           </div>
         </div>
       )}
@@ -877,13 +878,14 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             const on = (quickReview ? "fast" : reviewSpeed) === o.id;
             return (
               <button key={o.id} onClick={() => { if (!quickReview) setReviewSpeed(o.id); }} disabled={!!quickReview} className="press"
-                style={{ flex: 1, minWidth: 0, textAlign: "left", padding: "10px 10px", borderRadius: 10, cursor: quickReview ? "default" : "pointer", opacity: quickReview && !on ? 0.5 : 1,
+                style={{ flex: 1, minWidth: 0, textAlign: "left", padding: "9px 6px", borderRadius: 10, overflow: "hidden", cursor: quickReview ? "default" : "pointer", opacity: quickReview && !on ? 0.5 : 1,
                   border: "1.5px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.12)" : "#fff" }}>
-                <div className="flex items-center gap-2" style={{ marginBottom: 2 }}>
-                  <span style={{ width: 16, height: 16, borderRadius: "50%", border: "2px solid " + (on ? T.brass : "#C9B58C"), background: on ? T.brass : "transparent", flexShrink: 0 }} />
-                  <span style={{ fontSize: 13, fontWeight: 800, color: T.ink, whiteSpace: "nowrap" }}>{o.label}</span>
+                {/* (v0.8.5, 사용자 요청·BUG-256) 좁은 폭(모바일 세 칸)에서 "더 정확하게" 등이 칸 밖으로 넘쳐 글자·점·여백을 줄였다 */}
+                <div className="flex items-center" style={{ gap: 4, marginBottom: 2, minWidth: 0 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: "50%", border: "2px solid " + (on ? T.brass : "#C9B58C"), background: on ? T.brass : "transparent", flexShrink: 0 }} />
+                  <span style={{ fontSize: "clamp(9.5px, 3vw, 11.5px)", fontWeight: 800, color: T.ink, lineHeight: 1.15, letterSpacing: "-0.01em", minWidth: 0, wordBreak: "keep-all", overflowWrap: "anywhere" }}>{o.label}</span>
                 </div>
-                <div style={{ fontSize: 11, color: T.inkSoft, marginLeft: 24 }}>{"depth=" + REVIEW_SPEED_DEPTH[o.id]}</div>
+                <div style={{ fontSize: 9.5, color: T.inkSoft, marginLeft: 14, whiteSpace: "nowrap" }}>{"depth=" + REVIEW_SPEED_DEPTH[o.id]}</div>
               </button>
             );
           })}
@@ -966,8 +968,8 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
         </div>
         <div style={{ height: 1, background: "#E4D5B6", margin: "14px 0" }} />
         {/* (v0.5.5) 통제 칸 표시 — 나이트 레이스·백랭크 러시아워에서 상대 기물이 통제하는(들어가면 잡히는) 칸을 보드에 빨갛게 표시할지. 기본 꺼짐. v0.6.0에서 미니게임 설정 카드를 없애고 시각 효과로 합침. */}
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex items-center justify-between" style={{ gap: 16 }}>
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("통제 칸 표시")}</div>
             <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("나이트 레이스, 백랭크 러시아워에서 상대 기물이 통제하는 칸 표시")}</div>
           </div>
@@ -981,13 +983,22 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
 
       {/* (18차 UI10) chess.com 연동 UI는 프로필 편집 모달 안으로 이동 */}
 
-      {/* (v0.6.0) 차단 목록 — 로그인한 경우만 */}
-      {myUid && (
-        <div style={card}>
-          <div className="flex items-center gap-2"><Users size={15} style={{ color: T.brass }} /><span style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>{t("차단 목록")}</span></div>
-          <BlockListBody myUid={myUid} limit={BLOCK_INLINE_MAX} onMore={openBlockMore} />
+      {/* (v0.8.5, 사용자 요청) 소셜 — 메인 퍼즐·레슨 경로의 친구 프로필 알약 켜기/끄기, 그 아래 차단 목록(v0.6.0, 로그인한 경우만)을 합쳤다. */}
+      <div style={card}>
+        {cardTitle(Users, t("소셜"))}
+        <div className="flex items-center justify-between" style={{ gap: 16 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("친구 프로필 표시")}</div>
+            <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("메인 퍼즐과 레슨 경로에 친구가 있는 단계를 프로필로 표시")}</div>
+          </div>
+          <ToggleSwitch on={friendProgressOn} onChange={(v) => saveFriendProgressPref(v)} label={t("친구 프로필 표시")} />
         </div>
-      )}
+        {myUid && (<>
+          <div style={{ height: 1, background: "#E4D5B6", margin: "14px 0" }} />
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("차단 목록")}</div>
+          <BlockListBody myUid={myUid} limit={BLOCK_INLINE_MAX} onMore={openBlockMore} />
+        </>)}
+      </div>
       {/* (v0.6.5, 사용자 요청) 개발진은 푸터에서 떼어 별도 블록으로, (v0.6.7) 개발자 모드 토글은 맨 아래 "개발자 도구" 카드로 옮겼다. */}
           <div style={card}>
             {cardTitle(Users, t("개발진"))}

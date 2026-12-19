@@ -1,3 +1,5 @@
+import { setUgcSelf } from "./components/UgcText.jsx";
+import { PATH_KEY, PATH_EVENT, readPathAt } from "./lib/puzzlePathProgress.js";
 import { LEADERBOARD_EVENT } from "./lib/leaderboardNav.js";
 import { StreakCount } from "./components/streakCount.jsx";
 import { setMasterNav } from "./lib/masterNav.js";
@@ -758,7 +760,10 @@ export default function App() {
   // 함께 공개해, 설정 탭 "내 프로필"에서만 보이던 이 두 정보를 유저 검색·친구 프로필에서도 볼 수 있게 한다.
   // (v0.7.9, 사용자 요청) 저장 시각이 없는 옛 유산에 한 번 지금 시각을 찍어 둔다(게시물 날짜가 매일 "오늘"로 바뀌지 않게 고정) — lib/legacyPosts.js stampMissingSavedAt
   useEffect(() => { if (!loaded) return; setProfile((p) => { const m = stampMissingSavedAt(p.legacies); return m === p.legacies ? p : { ...p, legacies: m }; }); }, [loaded, profile.legacies]);
-  useEffect(() => { if (loaded && uid && user) publishProfile(uid, user, { nickname: profile.nickname || "", photo: profile.photo || "", bio: profile.bio || "", chesscom: profile.chesscom || "", chesscomChangedAt: profile.chesscomChangedAt || null, title: currentTitle || "", firstMoves: profile.firstMoves || null, xp: totalXp || 0, puzzleRating: puzzleRating || 800, solvedCount: solved.size, displayId: profile.displayId || "", solvedNos: [...solved].map((id) => puzzleNo(id)), mainQuestSummary: lessonSummary(lessonState), lessonsDone: Object.keys((lessonState && lessonState.done) || {}).slice(0, 400), legacies: profile.legacies || null, legacyHistory: null, featuredTitles: featuredTitlesFor(profile.featuredTitles, earnedTitles), featuredPick: Array.isArray(profile.featuredTitles) ? profile.featuredTitles.slice(0, 2) : null, achv: { earned: earnedTitles.size, total: ALL_TITLE_IDS.length } }); }, [loaded, uid, user, profile.nickname, profile.photo, profile.bio, profile.chesscom, profile.chesscomChangedAt, currentTitle, profile.firstMoves, totalXp, puzzleRating, solved, profile.displayId, lessonState, profile.legacies, profile.legacyHistory, profile.featuredTitles, earnedTitles]);   // (v0.7.5) 대표 칭호 2개·업적 수
+  // (v0.8.5) 메인 퍼즐 경로의 지금 단계 — 친구 화면의 경로에 내 프로필 알약을 띄우는 데 쓴다. 기기 저장소가 바뀌면(다른 탭 포함) 다시 올린다.
+  const [pathAtTick, setPathAtTick] = useState(0);
+  useEffect(() => { const on = () => setPathAtTick((n) => n + 1); const onSt = (e) => { if (!e || e.key === PATH_KEY) on(); }; window.addEventListener(PATH_EVENT, on); window.addEventListener("storage", onSt); return () => { window.removeEventListener(PATH_EVENT, on); window.removeEventListener("storage", onSt); }; }, []);
+  useEffect(() => { if (loaded && uid && user) publishProfile(uid, user, { nickname: profile.nickname || "", photo: profile.photo || "", bio: profile.bio || "", chesscom: profile.chesscom || "", chesscomChangedAt: profile.chesscomChangedAt || null, title: currentTitle || "", firstMoves: profile.firstMoves || null, xp: totalXp || 0, puzzleRating: puzzleRating || 800, solvedCount: solved.size, displayId: profile.displayId || "", solvedNos: [...solved].map((id) => puzzleNo(id)), mainQuestSummary: lessonSummary(lessonState), lessonsDone: Object.keys((lessonState && lessonState.done) || {}).slice(0, 400), legacies: profile.legacies || null, legacyHistory: null, featuredTitles: featuredTitlesFor(profile.featuredTitles, earnedTitles), featuredPick: Array.isArray(profile.featuredTitles) ? profile.featuredTitles.slice(0, 2) : null, achv: { earned: earnedTitles.size, total: ALL_TITLE_IDS.length }, puzzlePathAt: readPathAt() }); }, [pathAtTick, loaded, uid, user, profile.nickname, profile.photo, profile.bio, profile.chesscom, profile.chesscomChangedAt, currentTitle, profile.firstMoves, totalXp, puzzleRating, solved, profile.displayId, lessonState, profile.legacies, profile.legacyHistory, profile.featuredTitles, earnedTitles]);   // (v0.7.5) 대표 칭호 2개·업적 수
   // (v0.8.3, 사용자 요청: 분석 탭에서 수를 빠르게 넘겨도 렉 없이) 기기 저장 — 예전엔 수를 하나 넘길 때마다(analysisSans) 앱 상태 전체를 JSON으로 만들어
   //  localStorage에 동기 저장했다(휴대폰에서 한 번에 수~수십 ms, 메인 스레드를 막음). 마지막 변경 뒤 LOCAL_SAVE_MS 동안 조용하면 한 번만 저장하고,
   //  페이지가 숨겨지거나 닫힐 때·저장 키(로그인 계정)가 바뀔 때는 기다리지 않고 바로 저장한다(scripts/check-render-perf.mjs가 확인).
@@ -846,6 +851,7 @@ export default function App() {
   //  (BUG-255) 서버는 하루 보상 한도(TITLE_DAILY_CAP)와 이전 단계 수령을 확인한다. 그래서 받을 칭호를 기기에 "청구 대기"로 남겨 두고(계정별),
   //  서버가 done으로 돌려준 것만 지운다 — 한도에 걸린 칭호는 다음 접속(다음 날)에 다시 청구된다. 같은 계열의 아래 단계도 함께 보낸다(예전에 달성한 단계가 아직 미수령이면 먼저 받아야 다음 단계를 받는다).
   //  받은 코인은 합쳐 토스트 하나로 보여 준다. 로그인하지 않으면 보상이 없다.
+  useEffect(() => { setUgcSelf(uid); }, [uid]);   // (v0.8.5, 사용자 요청) 내가 쓴 글(소개·수 설명)은 자동 번역하지 않도록 지금 계정을 알려 준다
   const titleClaimBusy = useRef(false), titleClaimAgain = useRef(false), earnedTitlesRef = useRef(earnedTitles), titleUidRef = useRef(uid);
   earnedTitlesRef.current = earnedTitles; titleUidRef.current = uid;   // 달성 effect가 예전 렌더의 함수를 불러도 지금 계정으로 청구하게 ref로 읽는다
   const claimTitleCoins = useCallback(async (ids) => {
