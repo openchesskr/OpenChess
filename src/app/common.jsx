@@ -28,6 +28,7 @@ import { bookPositionKey, isEcoBookPosition } from "../lib/ecoBook.js";
 import { chesscomDisplayUsername, extractChesscomGameId, loadChesscomCache, saveChesscomCache } from "../lib/chesscom.js";
 import { parsePgnSans, sansToPgnText, parsePgnMoves } from "../lib/pgn.js";
 import { ccGameKey } from "../lib/ccGameToast.js";
+import { buildDailyLine, isDailyLine } from "../lib/dailyLine.js";
 import { mateWhiteWins, SITE_FONT, EvalBar, SEQ_FONT } from "../components/engineLines.jsx";
 import { PieceGlyph, SkinContext, TierLogoDisc } from "../components/pieces.jsx";
 import { QCOLOR } from "../lib/moveKinds.js";
@@ -5561,8 +5562,8 @@ export function questLabelNode(q) {
 // 특정 시각에 한 번 스냅샷을 떠 둬야 그날 하루 모든 유저에게 항상 같은 결과가 보장된다. 이
 // 클라이언트는 그 결과만 읽어 오면 되고(fetchDailyPuzzlePick), 이미 창작 시점에 genPuzzleTree로
 // 만들어진 여러 응수 라인이 퍼즐 데이터(puzzles.data.lines)에 그대로 들어 있으므로 로컬 엔진을
-// 다시 돌릴 필요도 없다 — 날짜를 시드로 그 라인 중 하나를 결정적으로 골라 "XXXXXX-N" id를 부여
-// (기존과 동일한 규칙, dailyLineId). 개발자가 daily_puzzles_dev에 그 날짜의 PGN을 직접 등록해
+// 다시 돌릴 필요도 없다 — 날짜를 시드로 그 라인 중 하나를 결정적으로 고른다(v0.8.5부터 그 라인 하나만 담는다,
+// lib/dailyLine.js). 개발자가 daily_puzzles_dev에 그 날짜의 PGN을 직접 등록해
 // 뒀으면(미래 날짜 예약·이벤트용 비상 수단으로 남겨 둠) 자동 선정 대신 그 포지션을 쓴다.
 // (v0.8.0, BUG-200) 일일 퍼즐 조회 실패 — "그 날짜 퍼즐 없음"(null)과 구분한다. 예전엔 조회 오류도 null로 삼켜
 //  화면이 "없음"과 "실패"를 가르지 못했고(카드가 끝없이 로딩 모양), 일시적 오류의 null이 날짜 캐시에 남아 새로고침 전까지 다시 묻지 않았다.
@@ -5581,37 +5582,31 @@ async function fetchDailyPuzzleOverride(dateStr) {
     return rows && rows[0] ? rows[0] : null;
   } catch (e) { throw new DailyPuzzleFetchError("override", e); }
 }
-// XXXXXX-N — XXXXXX는 퍼즐 시작 포지션(설정 수순)의 puzzleNo 해시, N은 genPuzzleTree가 만든 여러
-// 라인 중 몇 번째 줄을 뽑았는지(1부터, 사람이 읽기 쉬운 번호).
-function dailyLineId(baseSans, lineIdx) { return puzzleNo(baseSans.join(" ")) + "-" + (lineIdx + 1); }
+// (v0.8.5, 사용자 요청) 일일 퍼즐 = 퍼즐 번호 하나 + 그 퍼즐의 라인 하나(lib/dailyLine.js). 예전엔 날짜로 라인을 고른다면서도
+//  원래 퍼즐의 라인 전체(lines·tree)를 그대로 담아 일반 풀이 화면으로 열었다. 이제 고른 라인 하나와 시작 국면만 담고
+//  전용 화면(app/dailyPuzzle.jsx)에서만 푼다. id는 "daily:날짜", 원래 퍼즐 번호·라인 번호는 srcNo·lineNo.
 // (v0.2.7) 테마·풀이 아직 없거나 엔진이 준비되지 않은 예외 상황에서는 그 날짜의 오늘의 퍼즐을 계산할
-// 수 없으므로 null을 돌려준다(예전엔 손수 만든 짧은 오프닝 함정 4개 중 하나를 대신 보여주는 폴백이
-// 있었으나, 실제로는 나온 적 없는 퍼즐이 "오늘의 퍼즐"로 뜨는 게 부적절해 완전히 제거했다 — 호출부는
-// null이면 그 날짜의 퍼즐이 아직 로딩 중/미배정 상태인 것으로 취급한다).
+// 수 없으므로 null을 돌려준다(호출부는 null이면 그 날짜의 퍼즐이 아직 로딩 중/미배정 상태인 것으로 취급한다).
 async function resolveDailyPuzzle(dateStr, engine) {
   // (성능) 개발자 오버라이드 조회(sbSelect)와 커뮤니티 선정 결과 조회는 서로 무관한 네트워크 요청이라
   // 동시에 쏴서 왕복 하나만큼 줄인다 — 오버라이드가 있으면 그걸 우선한다(비상/예약용).
   const [override, pickNo] = await Promise.all([fetchDailyPuzzleOverride(dateStr), fetchDailyPuzzlePick(dateStr)]);
   if (override) {
-    // (v0.8.3) 실수 응징하기를 없애면서 개발자 지정 퍼즐도 희생·게임 끝내기처럼 "마지막 수 자체를 찾는" 퍼즐이 됐다 —
-    //  시작 포지션은 그 수 직전(setupSans), 정답 첫 수는 지정한 마지막 수. 게임 끝내기(메이트까지)로 먼저 만들어 보고, 안 되면 기물 희생하기.
+    // (v0.8.3) 개발자 지정 퍼즐도 희생·게임 끝내기처럼 "마지막 수 자체를 찾는" 퍼즐 — 시작 포지션은 그 수 직전(setupSans),
+    //  정답 첫 수는 지정한 마지막 수. 게임 끝내기(메이트까지)로 먼저 만들어 보고, 안 되면 기물 희생하기.
     const setupSans = (override.sans || []).slice(0, override.puzzle_ply);
-    const mistakeSan = (override.sans || [])[override.puzzle_ply];
+    const firstSan = (override.sans || [])[override.puzzle_ply];
     const opening = override.opening || t("개발자 지정 퍼즐");
-    if (!mistakeSan || !engine || engine.status !== "ready") return null;
+    if (!firstSan || !engine || engine.status !== "ready") return null;
     let gen = null, theme = null;
     for (const th of ["checkmate", "sacrifice"]) {
-      try { gen = await genPuzzleTree(engine, setupSans, { ...puzzleThemeOpts(th), firstSan: mistakeSan }); } catch { gen = null; }
+      try { gen = await genPuzzleTree(engine, setupSans, { ...puzzleThemeOpts(th), firstSan }); } catch { gen = null; }
       if (gen && gen.lines && gen.lines.length) { theme = th; break; }
     }
     if (!theme) return null;
-    const rnd2 = seedRand("daily-line:" + dateStr);
-    const lineIdx = Math.floor(rnd2() * gen.lines.length);
-    const id = dailyLineId(setupSans, lineIdx);
-    // (v0.2.7) 다른 퍼즐과 똑같이 "<오프닝 이름>, <수 이름>" 형식의 이름을 쓴다 — 예전엔 "<오프닝> —
-    // 오늘의 퍼즐"이라는 별도 이름을 붙였으나, 목록·풀이 화면에서 일반 퍼즐과 구분 없이 보이도록 통일한다.
-    const name = puzzleName(theme, setupSans, mistakeSan);
-    return { id, themes: [theme], name, opening, setupSans, mistakeSan, solution: gen.lines[lineIdx].solution, lines: gen.lines, tree: gen.tree, steps: [], isDaily: true, date: dateStr };
+    // 카드 미리보기(AnimatedMove)는 시작 국면 직전 수를 움직여 보여준다 — 시작 국면이 setupSans 끝이므로 그 마지막 수.
+    return buildDailyLine({ dateStr, lines: treeLinesOf(gen.tree), startSans: setupSans, name: puzzleName(theme, setupSans, firstSan), opening, themes: [theme],
+      setupSans: setupSans.slice(0, -1), mistakeSan: setupSans.length ? setupSans[setupSans.length - 1] : null });
   }
   // (v0.5.4 버그 수정, 사용자 제보 "일일 퍼즐이 안 뜬다") 오늘 몫이 비어 있으면(pg_cron 미실행·밤 실행 실패·
   // 후보 소진 등) 기다리기만 하지 않고 서버에 오늘 몫 확정을 요청한다 — 이미 확정돼 있으면 그 값만 돌려준다.
@@ -5623,13 +5618,13 @@ async function resolveDailyPuzzle(dateStr, engine) {
   let p;
   try { const rows = await sbSelect("puzzles?no=eq." + no + "&select=data,is_public&limit=1"); p = rows && rows[0] ? rows[0].data : null; }
   catch (e) { throw new DailyPuzzleFetchError("puzzle", e); }   // (v0.8.0, BUG-200) puzzleFetch는 오류를 null로 삼키므로 여기선 직접 조회
-  // (성능) 창작 시점에 이미 genPuzzleTree로 여러 응수 라인이 만들어져 puzzles.data에 그대로 저장돼
-  // 있으므로, 로컬 엔진을 다시 돌릴 필요가 없다 — 날짜를 시드로 그 라인 중 하나만 결정적으로 고른다.
-  if (!p || !p.lines || !p.lines.length || !isSupportedPuzzle(p)) return null;   // (v0.8.3) 없앤 테마만 붙은 옛 퍼즐은 쓰지 않는다
-  const rnd2 = seedRand("daily-line:" + dateStr);
-  const lineIdx = Math.floor(rnd2() * p.lines.length);
-  const id = dailyLineId(p.setupSans, lineIdx);
-  return { id, themes: themesOf(p), name: p.name, opening: p.opening, setupSans: p.setupSans, mistakeSan: p.mistakeSan, solution: p.lines[lineIdx].solution, lines: p.lines, tree: p.tree, steps: [], isDaily: true, date: dateStr };
+  if (!p || !p.id || !isSupportedPuzzle(p)) return null;   // (v0.8.3) 없앤 테마만 붙은 옛 퍼즐은 쓰지 않는다
+  // 라인은 일반 풀이 화면과 같은 유효 트리(개발자 재생성 > 저장된 tree > 구버전 lines)에서 고른다 — 풀었을 때 원래 퍼즐의 그 라인으로 인정된다.
+  // (v0.8.5) FEN 퍼즐(setupSans 없이 fen만)도 받는다 — 예전엔 dailyLineId가 setupSans.join에서 터져 그날 카드가 끝내 "불러오지 못함"이었다(BUG-250).
+  const lines = treeLinesOf(puzzleTreeOf(p));
+  const pgn = Array.isArray(p.setupSans) && p.setupSans.length > 0;
+  return buildDailyLine({ dateStr, lines, startSans: [...(pgn ? p.setupSans : []), ...(p.mistakeSan ? [p.mistakeSan] : [])], fen: pgn ? null : (p.fen || null),
+    srcNo: no, srcId: p.id, name: p.name, opening: p.opening, themes: themesOf(p), setupSans: pgn ? p.setupSans : null, mistakeSan: pgn ? p.mistakeSan : null });
 }
 // (v0.3.1 성능) 캐러셀이 느렸던 원인 — resolveDailyPuzzle은 로컬 체스 엔진으로 genPuzzleTree를
 // 실제로 돌리는(수백 ms~수 초) 무거운 계산인데, 날짜별 결과는 시드가 고정돼 있어 전 세계 모든
@@ -5644,7 +5639,8 @@ async function fetchDailyPuzzleCache(dateStr) {
   if (!SB_ON) return null;
   try {
     const rows = await sbSelect("daily_puzzle_cache?date=eq." + dateStr + "&select=data&limit=1");
-    return rows && rows[0] ? rows[0].data : null;
+    const d = rows && rows[0] ? rows[0].data : null;
+    return isDailyLine(d) ? d : null;   // (v0.8.5) 옛 형식(라인 전체를 담던 객체)은 쓰지 않고 다시 만든다
   } catch (e) { throw new DailyPuzzleFetchError("cache", e); }
 }
 async function saveDailyPuzzleCache(dateStr, pz) {
@@ -5667,9 +5663,11 @@ export function resolveDailyPuzzleCached(dateStr, engine) {
     // "오늘의 퍼즐" 카드는 옛 이름을 그대로 계속 보여준다(puzzleShare 쪽의 되돌림 버그는 위에서
     // 이미 고쳤지만, 이 캐시 자체가 보여주는 값은 별개로 여전히 낡아 있다). 이름만은 puzzles
     // 테이블이 항상 최신 진실 공급원이므로, 캐시를 쓰더라도 이름만 가벼운 puzzleFetch로 다시 얹는다.
+    // (v0.8.5) 이름만은 원래 퍼즐(puzzles 테이블)이 최신 진실 공급원이라 가볍게 다시 얹는다. 일일 퍼즐을 puzzles 테이블에
+    //  복사해 올리던 puzzleShare는 없앴다(그 복사본이 공개 퍼즐 목록에 섞였다).
     if (cached) {
-      puzzleShare(cached);
-      return puzzleFetch(puzzleNo(cached.id)).then((live) => (live && live.name && live.name !== cached.name) ? { ...cached, name: live.name } : cached).catch(() => cached);
+      if (cached.srcNo == null) return cached;
+      return puzzleFetch(cached.srcNo).then((live) => (live && live.name && live.name !== cached.name) ? { ...cached, name: live.name } : cached).catch(() => cached);
     }
     // (v0.5.0 변경) 커뮤니티 선정 경로(daily_puzzle_picks)는 창작 시점에 이미 만들어진 라인을 그대로
     // 쓰므로 로컬 엔진이 필요 없다 — 개발자 오버라이드(daily_puzzles_dev, 드문 경로)만 여전히
@@ -5682,7 +5680,7 @@ export function resolveDailyPuzzleCached(dateStr, engine) {
       // 그래야 채팅 "/puzzle 000000" 공유, 퍼즐 탭 "번호로 풀기" 등 다른 퍼즐과 동일한 경로로 오늘의
       // 퍼즐도 찾을 수 있다(같은 날짜는 모든 유저에게 항상 같은 id로 결정적으로 계산되므로, 이미
       // 누군가 올려 둔 데이터를 덮어써도 내용은 동일하다 — puzzleShare의 upsert가 이를 그대로 처리).
-      if (pz) { puzzleShare(pz); saveDailyPuzzleCache(dateStr, pz); }
+      if (pz) saveDailyPuzzleCache(dateStr, pz);
       else if (!engine || engine.status !== "ready") dailyPuzzleResolveCache.delete(dateStr);
       return pz;
     });

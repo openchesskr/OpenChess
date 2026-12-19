@@ -7210,4 +7210,7 @@ export default {
   "장 목록": "Lista de capítulos",
   "지금 할 단계로 이동": "Ir al nivel actual",
   "오프닝, 생성자 검색": "Buscar aperturas, creadores",
+  "내 수 {0}개를 찾으세요": "Encuentra {0} jugadas",
+  "이 라인 하나만 풀면 오늘의 퍼즐이 끝납니다.": "Resuelve esta única línea para terminar el puzle de hoy.",
+  "일일 퍼즐 완료": "Puzle diario resuelto",
 };

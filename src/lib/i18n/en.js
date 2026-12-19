@@ -7210,4 +7210,7 @@ export default {
   "장 목록": "Chapter list",
   "지금 할 단계로 이동": "Go to the current level",
   "오프닝, 생성자 검색": "Search openings, creators",
+  "내 수 {0}개를 찾으세요": "Moves to find: {0}",
+  "이 라인 하나만 풀면 오늘의 퍼즐이 끝납니다.": "Solve this one line to finish today's puzzle.",
+  "일일 퍼즐 완료": "Daily puzzle solved",
 };

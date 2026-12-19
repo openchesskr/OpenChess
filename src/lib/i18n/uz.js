@@ -6641,4 +6641,7 @@ export default {
   "장 목록": "Boblar roʻyxati",
   "지금 할 단계로 이동": "Joriy bosqichga oʻtish",
   "오프닝, 생성자 검색": "Debyut, muallif qidirish",
+  "내 수 {0}개를 찾으세요": "{0} ta yurishingizni toping",
+  "이 라인 하나만 풀면 오늘의 퍼즐이 끝납니다.": "Bugungi masalani tugatish uchun faqat shu bitta variantni yeching.",
+  "일일 퍼즐 완료": "Kunlik masala yechildi",
 };

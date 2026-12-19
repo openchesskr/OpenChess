@@ -61,7 +61,7 @@ const app = read("src/App.jsx");
 if (!/<StreakCount count=\{attendShown\(attendStreak, attendDay\)\}/.test(app)) fails.push("App.jsx: 헤더 StreakCount가 연속 출석(attendShown)을 보여 주지 않음");
 if ((app.match(/dailyPuzzleStreak, attendStreak, lineClearOn/g) || []).length < 4) fails.push("App.jsx: attendStreak이 로컬·서버 진행 저장(값·의존성)에 모두 들어 있지 않음");
 const lo = app.slice(app.indexOf("const logout = useCallback("), app.indexOf("}, []);", app.indexOf("const logout = useCallback(")));
-if (!/setAttendStreak\(ATTEND_EMPTY\)/.test(lo) || !/setDailyPuzzleStreak\(\{ count: 0/.test(lo)) fails.push("App.jsx logout: 연속 기록을 비우지 않음(BUG-239)");
+if (!/setAttendStreak\(ATTEND_EMPTY\)/.test(lo) || !/setDailyPuzzleStreak\(\{ (count: 0|\.\.\.DAILY_STREAK_EMPTY)/.test(lo)) fails.push("App.jsx logout: 연속 기록을 비우지 않음(BUG-239)");
 if (!/attendCheckIn\(\)\.then/.test(app) || !/applyEconomyRef\.current\(e\)/.test(app.slice(app.indexOf("attendCheckIn().then")))) fails.push("App.jsx: 로그인 사용자 출석을 서버(attend_check_in)로 하지 않거나 코인 결과를 반영하지 않음");
 if (!/ATTEND_CELEBRATE_KEY/.test(app) || !/<AttendCelebration /.test(app)) fails.push("App.jsx: 하루 첫 접속 출석 애니메이션 연결이 없음");
 if (/import \{[^}]*AttendCelebration[^}]*\} from "\.\/components\/attendCelebration/.test(app)) fails.push("App.jsx: 출석 애니메이션을 정적으로 import함(lazyScreens로)");

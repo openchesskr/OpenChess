@@ -1289,14 +1289,16 @@ begin
   if auth.uid() is null then raise exception 'auth required'; end if;
   if p_date is null or p_date < current_date - 8 or p_date > current_date + 1 then raise exception 'date out of range'; end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' or length(p_data::text) > 300000 then raise exception 'invalid data'; end if;
-  if public.puzzle_no_of(p_data ->> 'id') is null then raise exception 'invalid puzzle id'; end if;
-  -- 그날의 퍼즐은 서버가 정한다: 커뮤니티 선정(daily_puzzle_picks)이 있으면 내용의 id가 그 퍼즐과 같아야 하고,
+  -- (v0.8.5) 일일 퍼즐 = 퍼즐 번호 하나 + 라인 하나(src/lib/dailyLine.js) — id는 'daily:날짜', 원래 퍼즐 번호는 srcNo.
+  --  예전엔 id 해시를 선정 번호와 비교했는데, 일일 퍼즐 id는 원래 퍼즐 id와 달라 언제나 'does not match'로 거부돼 캐시가 한 번도 쌓이지 않았다(BUG-251).
+  if (p_data ->> 'id') is distinct from ('daily:' || p_date::text) or (p_data ->> 'v') is distinct from '2' then raise exception 'invalid puzzle id'; end if;
+  -- 그날의 퍼즐은 서버가 정한다: 커뮤니티 선정(daily_puzzle_picks)이 있으면 내용의 원래 퍼즐 번호(srcNo)가 그 퍼즐과 같아야 하고,
   -- 개발자가 직접 등록한 날짜(daily_puzzles_dev)는 개발자/공동개발자만 캐시할 수 있다. 둘 다 없는 날짜는 받지 않는다(클라이언트가 직접 계산해 쓴다).
   select puzzle_no into v_pick from public.daily_puzzle_picks where date = p_date;
   v_dev := exists (select 1 from public.daily_puzzles_dev where date = p_date);
   if v_dev then
     if not public.am_content_editor() then raise exception 'not authorized'; end if;
-  elsif v_pick is null or public.puzzle_no_of(p_data ->> 'id') is distinct from v_pick then
+  elsif v_pick is null or (p_data ->> 'srcNo') is distinct from v_pick::text then
     raise exception 'does not match the day puzzle';
   end if;
   if public.rate_limit_hit('dpc:' || auth.uid(), 20, 3600) then raise exception 'rate limited'; end if;
@@ -4022,6 +4024,7 @@ begin
     left join public.puzzle_popularity_all() s on s.no = p.no
     where p.is_public
       and jsonb_typeof(p.data -> 'lines') = 'array' and jsonb_array_length(p.data -> 'lines') > 0
+      and coalesce(p.data ->> 'isDaily', '') <> 'true'   -- (v0.8.5) 예전 일일 퍼즐 복사본은 후보가 아니다
       and not exists (select 1 from public.daily_puzzle_picks d where d.puzzle_no = p.no)
     order by coalesce(s.score, 0) desc, p.no asc
     limit 1;
@@ -4033,6 +4036,7 @@ begin
       left join public.puzzle_popularity_all() s on s.no = p.no
       where p.is_public
         and jsonb_typeof(p.data -> 'lines') = 'array' and jsonb_array_length(p.data -> 'lines') > 0
+        and coalesce(p.data ->> 'isDaily', '') <> 'true'
       order by d.last_date asc, coalesce(s.score, 0) desc, p.no asc
       limit 1;
     end if;
@@ -5286,6 +5290,47 @@ begin
   -- ("마지막 수 = 풀이자가 찾을 수")으로 읽으면 다른 퍼즐이 된다 — v0.8.3 이전에 만든 행은 지운다.
   delete from public.daily_puzzles_dev where created_at < timestamptz '2026-12-12 00:00:00+09';
 end $puzzle_theme_cleanup$;
+
+-- ============================================================================
+-- (v0.8.5, 사용자 요청) 일일 퍼즐 데이터 초기화 — 이 파일을 여러 번 실행해도 딱 한 번만 실행된다(oc_once 표지)
+-- ============================================================================
+-- 일일 퍼즐이 "퍼즐 번호 하나 + 라인 하나"(src/lib/dailyLine.js)로 바뀌어, 예전 형식 데이터를 모두 비우고 새로 시작한다.
+--  · daily_puzzle_picks(날짜별 선정 기록 — 비우면 모든 공개 퍼즐이 다시 후보가 된다), daily_puzzle_cache(옛 형식 계산 결과),
+--    daily_puzzles_dev(개발자 지정 날짜)를 비운다. 오늘 몫은 첫 접속 때 daily_puzzle_pick_ensure_today가 다시 뽑는다.
+--  · 예전 클라이언트가 일일 퍼즐을 puzzles 표에 복사해 올린 행(data.isDaily = true)과 그 번호의 풀이 기록·좋아요·리포스트·
+--    라인 풀이 시간·채팅 공유 카드를 지운다(공개 퍼즐 목록에 원래 퍼즐과 같은 내용이 하나 더 섞여 있었다).
+--  · 선정 알림(notifications 'daily_puzzle_selected')은 받을 보상이 남아 있을 수 있어 그대로 둔다.
+--  · 사람마다의 일일 퍼즐 연속 기록은 클라이언트가 지운다(dailyPuzzleStreak에 버전 표시가 없으면 비움 — normalizeDailyStreak).
+create table if not exists public.oc_once (
+  key text primary key,
+  done_at timestamptz not null default now()
+);
+alter table public.oc_once enable row level security;
+revoke all on public.oc_once from anon, authenticated;
+
+do $daily_puzzle_reset$
+declare
+  v_nos bigint[];
+begin
+  if exists (select 1 from public.oc_once where key = 'v0.8.5_daily_puzzle_reset') then return; end if;
+
+  select coalesce(array_agg(no), '{}') into v_nos from public.puzzles p where coalesce(p.data ->> 'isDaily', '') = 'true';
+  if cardinality(v_nos) > 0 then
+    delete from public.puzzle_solvers          where no = any(v_nos);
+    delete from public.puzzle_solve_events     where no = any(v_nos);
+    delete from public.puzzle_likes            where no = any(v_nos);
+    delete from public.puzzle_reposts          where no = any(v_nos);
+    delete from public.puzzle_line_solve_times where no = any(v_nos);
+    delete from public.chat_messages           where puzzle_no = any(v_nos);
+    delete from public.puzzles                 where no = any(v_nos);
+  end if;
+
+  delete from public.daily_puzzle_picks where true;
+  delete from public.daily_puzzle_cache where true;
+  delete from public.daily_puzzles_dev where true;
+
+  insert into public.oc_once(key) values ('v0.8.5_daily_puzzle_reset');
+end $daily_puzzle_reset$;
 
 -- ============================================================================
 -- pg_cron 스케줄 등록 — 반드시 아래 순서를 지킬 것:

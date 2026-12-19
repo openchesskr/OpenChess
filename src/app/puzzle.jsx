@@ -21,6 +21,9 @@ import { playMoveSfx } from "../lib/prefs.js";
 import { parsePgnMoves, sansToPgnText } from "../lib/pgn.js";
 import { createPortal } from "react-dom";
 import { AnimatePresence } from "framer-motion";
+import { DailyPuzzleScreen } from "./dailyPuzzle.jsx";
+import { DailyPreviewBoard } from "../components/dailyPreviewBoard.jsx";
+import { isDailyLine } from "../lib/dailyLine.js";
 import { PUZZLE_THEME_KEYS, puzzleThemeLabel, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
 import { PostComposer, NewPostButton, PostGamePicker } from "./postComposer.jsx";
 
@@ -2419,7 +2422,6 @@ function DailyCardNotice({ failed }) {
 }
 function DailyPuzzleCarouselItem({ dateStr, isToday, puzzle, isActive, distance, isSolved, solveCount, status = puzzle ? "ready" : "loading", onOpen }) {
   const label = dateStr.slice(5).replace("-", ".") + (isToday ? t(", 오늘") : "");
-  const flip = puzzle ? ((puzzle.setupSans ? puzzle.setupSans.length : 0) + 1) % 2 !== 0 : false;
   // (버그 보충) 모든 카드가 이제 항상 같은 폭(DAILY_CARD_W)이라 여백이 균등해진다 — "활성" 표시는
   // 더 이상 크기가 아니라 밝기·테두리·그림자 차이만으로 한다.
   const opacity = isActive ? 1 : distance === 1 ? 0.72 : 0.5;
@@ -2431,7 +2433,8 @@ function DailyPuzzleCarouselItem({ dateStr, isToday, puzzle, isActive, distance,
             그라데이션 대신 T.ivoryHi 크림 그라데이션, 해결 시엔 같은 연두색 그라데이션을 그대로 쓴다. */}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: DAILY_CARD_W, padding: 8, borderRadius: 14, background: isSolved ? "linear-gradient(180deg,#E7F0DC,#D2E2BC)" : "linear-gradient(180deg," + T.ivoryHi + ",#E2D2B2)", border: "1px solid " + (isSolved ? "#A9C589" : (isActive ? T.brass : "#CDB98E")), boxShadow: isActive ? "0 10px 24px -8px rgba(0,0,0,.4)" : "0 3px 0 " + (isSolved ? "#9DB97E" : "#B59A6E") }}>
           <div style={{ width: DAILY_BOARD_SIZE, height: DAILY_BOARD_SIZE, flex: "0 0 auto", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: isSolved ? "linear-gradient(180deg,#E7F0DC,#D2E2BC)" : "#FBF5E8", border: "1px solid " + (isSolved ? "#A9C589" : "#CDB98E"), position: "relative" }}>
-            {puzzle ? <AnimatedMove sans={puzzle.setupSans} san={puzzle.mistakeSan} size={DAILY_BOARD_SIZE - 14} loopMs={2400} flip={flip} />
+            {/* (v0.8.5) PGN 퍼즐은 시작 국면 직전 수를 움직여, FEN 퍼즐은 시작 국면 그대로(components/dailyPreviewBoard.jsx) */}
+            {puzzle ? <DailyPreviewBoard puzzle={puzzle} size={DAILY_BOARD_SIZE - 14} />
               : status === "none" || status === "failed" ? <DailyCardNotice failed={status === "failed"} />
               : <div aria-hidden="true" className="oc-skel oc-skel-light" style={{ width: 100, height: 100, borderRadius: 8 }} />}
             {isSolved && <Check size={16} strokeWidth={3.5} style={{ position: "absolute", top: -6, right: -6, color: "#fff", background: T.best, borderRadius: 999, padding: 3, boxShadow: "0 1px 3px rgba(0,0,0,.4)" }} />}
@@ -2798,7 +2801,7 @@ export function PuzzleFilterChips({ openings, creators, setOpenings, setCreators
   );
 }
 
-export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, onSavePuzzle, onDeletePuzzle, onPuzzleRenamed, solveCounts, puzzleSolvers, friendUids, solverNames, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, popularityScores, myUid, myUsername, puzzleRating, chesscom, chesscomUsername, active, setActive, engine, liveOn, canEdit, bumpContent, totalXp, onOpenTierMap, targetLineNo, onLineChange, onOpenAnalysis, creatorUsernames, lineClearOn, puzzleClearOn, coachBubbleOn, contentVer, createSeed, onConsumeCreateSeed, onOpenProfile, onOpenAnalysisFen, dailyPuzzleStreak, puzzleMomentum, onPublishPost }) {
+export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, onSavePuzzle, onDeletePuzzle, onPuzzleRenamed, solveCounts, puzzleSolvers, friendUids, solverNames, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, popularityScores, myUid, myUsername, puzzleRating, chesscom, chesscomUsername, active, setActive, engine, liveOn, canEdit, bumpContent, totalXp, onOpenTierMap, targetLineNo, onLineChange, onOpenAnalysis, creatorUsernames, lineClearOn, puzzleClearOn, coachBubbleOn, contentVer, createSeed, onConsumeCreateSeed, onOpenProfile, onOpenAnalysisFen, dailyPuzzleStreak, puzzleMomentum, onPublishPost, onDailySolved }) {
   // (사용자 요청) "빠른 필터"를 제외한 나머지 필터 구획(테마·시작 포지션·좋아요/리포스트)은 모두
   // 중복 선택(다중 선택)이 가능해야 한다 — 단일 값 대신 배열로 관리한다. 빈 배열은 "전체"(필터 없음).
   // (v0.8.5) 필터 상태(테마·빠른 필터·시작 포지션·포지션 단계·좋아요/리포스트·해결 완료 숨기기·정렬·오프닝·생성자)는 공용 훅 usePuzzleFilters로 —
@@ -3226,6 +3229,8 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   useLayoutEffect(() => {
     if (!active) window.scrollTo({ top: listScrollRef.current, behavior: "auto" });
   }, [active]);
+  // (v0.8.5) 옛 형식 일일 퍼즐(라인 전체를 담던 객체 — 이 기기에 저장돼 있던 화면 상태 등)은 열지 않고 닫는다.
+  useEffect(() => { if (active && active.isDaily && !isDailyLine(active)) setActive(null); }, [active]);   // eslint-disable-line react-hooks/exhaustive-deps
   // (버그 수정) 트리가 비어(라인 0개) 실제로는 절대 풀 수 없는 퍼즐이 "미해결" 목록·테마 칩 개수에
   // 정상 퍼즐처럼 섞여 있었다 — 눌러 보면 그제서야 PuzzleSolver가 "퍼즐 데이터를 불러올 수
   // 없어요"를 띄웠다. 개발자(canEdit)는 이런 손상된 퍼즐을 찾아 삭제할 수 있어야 하므로 그대로
@@ -3313,6 +3318,11 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   // (v0.7.8 BUG-179) 새 게시물 작성기 종류 기억 훅 — v0.7.7에서 아래 조기 반환보다 뒤에 추가돼, 퍼즐을 열면(active) 훅 수가 줄어 React #300으로 화면이 무너졌다.
   //  이 컴포넌트의 훅은 반드시 이 조기 반환보다 위에 둔다(scripts/check-hook-order.mjs가 빌드 전에 검사).
   const [composeType, setComposeType] = useTabMemory("puzzle.composeType", "puzzle");
+  // (v0.8.5, 사용자 요청) 일일 퍼즐은 그 번호의 퍼즐 전체가 아니라 날짜로 고른 라인 하나만 전용 화면에서 푼다.
+  //  옛 형식(라인 전체를 담던 객체 — 저장된 화면 상태 등)은 풀 수 없으니 닫는다(아래 effect).
+  if (active && active.isDaily) return isDailyLine(active)
+    ? <DailyPuzzleScreen puzzle={active} solved={solved} streak={dailyPuzzleStreak ? dailyPuzzleStreak.count : 0} onClose={closeActive} onSolved={onDailySolved} onLineSolved={onLineSolved} />
+    : null;
   if (active) return <PuzzleSolver puzzle={active} onClose={closeActive} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} solveCount={solveCounts ? solveCounts[puzzleNo(active.id)] : null} solvedTags={lineSolves ? lineSolves[active.id] : null} friendSolverNames={friendNamesFor(active.id)} isLiked={likedPuzzles.has(active.id)} likeCount={(likeCounts && likeCounts[puzzleNo(active.id)]) || 0} onToggleLike={onToggleLike} isReposted={repostedPuzzles ? repostedPuzzles.has(active.id) : false} repostCount={(repostCounts && repostCounts[puzzleNo(active.id)]) || 0} onToggleRepost={onToggleRepost} shareCount={(shareCounts && shareCounts[puzzleNo(active.id)]) || 0} onShare={onShare} myUid={myUid} myPuzzleRating={puzzleRating || 800} engine={engine} liveOn={liveOn} canEdit={canEdit} bumpContent={bumpContent} initialLineNo={targetLineNo} onLineChange={onLineChange} onOpenAnalysis={onOpenAnalysis} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} onDeletePuzzle={async (id) => { const ok = await onDeletePuzzle(id); if (ok) closeActive(); return ok; }} onPuzzleRenamed={onPuzzleRenamed} onOpenProfile={onOpenProfile} onOpenAnalysisFen={onOpenAnalysisFen} />;
   // (버그 수정) 예전엔 openingKeyOf(최상위 이름 하나)와 정확히 일치해야만 매칭됐다 — 세부 갈래
   // 이름(예: "…Najdorf Variation, English Attack")을 선택하면, 그 이름이 퍼즐의 firstNamedOpening과
