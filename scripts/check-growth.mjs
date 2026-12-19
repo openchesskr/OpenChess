@@ -344,5 +344,9 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
   const d = explainAltMove({ sansBefore: ["e4", "e5"], san: "Qh5", alt: "a3", winAlt: null, winAfter: 48, best: false }) || [];
   ok(d.length >= 1 && !d.some((x) => /가장 높게/.test(x)), "대신 둘 수 있는 수 설명: 최선이 아닌 수에 '가장 높게 평가'라고 하면 안 됨 (" + d.join(" / ") + ")");
   ok(/const fallback = \[altPick\.best/.test(growth), "실수 블록: 설명을 못 만들어도 대안 이유 상자를 채워야 함"); }
+// (v0.8.5, 사용자 요청) 색 일관성 — 마스터 스타일 그래프에 파란색 없음(사이트 갈색), 성장 분석 진행 애니메이션은 분석 중 금색·완료 최선 수 초록
+{ const gm = rd("src/app/growthMotion.jsx"), gr = rd("src/app/growth.jsx");
+  ok(!/3E7CC4/i.test(gr) && /STACK_COLORS = \[T\.brass, T\.boardDark,/.test(gr), "마스터 스타일 그래프: 파란색 대신 사이트 갈색이어야 함");
+  ok(/const tint = st === "done" \? T\.best : st === "active" \? T\.brass/.test(gm) && /state === "done" \? facetRamp\(T\.best\) : state === "active" \? GOLD/.test(gm) && !/16B5A6/i.test(gm), "성장 분석 애니메이션: 분석 중 금색, 완료 초록이어야 함"); }
 if (fails.length) { console.error("✖ check-growth 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-growth: 최근 5판 자동 리뷰(대국 선택·엔진 분석 연결·게이지), 승률 하락 원인 설명기, 하이라이트 선정, 마스터 스타일 매칭과 화면 연결이 유지된다");

@@ -2578,26 +2578,233 @@ function DailyPuzzleCarousel({ engine, solved, solveCounts, onOpen }) {
     </div>
   );
 }
+/* (v0.8.5) 퍼즐 필터 판정·정렬 공용 규칙 — 소셜 탭(PuzzleTab)과 플레이 탭 퍼즐 허브(puzzlePath.jsx UserPuzzles)가 같이 쓴다.
+ *  ctx: { solved, lineSolves, likedPuzzles, repostedPuzzles, creatorUsernames, myUsername, popularityScores, namesMap, orderIndex, ratingMap, themeRates, myRating, momentum } */
+export function puzzleMatchers(f, ctx) {
+  const cu = ctx.creatorUsernames || {};
+  // 오프닝: 퍼즐 수순이 지나는 "모든" 오프닝 이름(openingNamesAlong, 깊이 무관) 안에 고른 이름이 있으면 통과 — 세부 갈래를 고르면 그 위치까지 가는 퍼즐만,
+  //  상위 이름을 고르면 그 아래 갈래 퍼즐까지. setupSans가 없는(레거시) 퍼즐은 p.opening(최상위 이름 하나)으로 대신 판정한다.
+  const opening = (p) => {
+    if (!f.openings.length) return true;
+    const names = (ctx.namesMap && ctx.namesMap.get(p.id)) || (p.setupSans ? openingNamesAlong(p.setupSans) : new Set());
+    return f.openings.some((o) => names.has(o) || (!p.setupSans && p.opening === o));
+  };
+  const creator = (p) => !f.creators.length || f.creators.includes(cu[puzzleNo(p.id)]);
+  // 빠른 필터: 내가 만든 퍼즐 = 제작자 아이디가 나, 풀고 있는 중 = 라인을 하나 이상 풀었지만 전체 완주는 아직
+  const quick = (p) => {
+    if (f.quick === "mine") return !!ctx.myUsername && cu[puzzleNo(p.id)] === ctx.myUsername;
+    if (f.quick === "inprogress") return !ctx.solved.has(p.id) && !!(ctx.lineSolves && ctx.lineSolves[p.id] && ctx.lineSolves[p.id].length > 0);
+    return true;
+  };
+  // 시작 포지션(카드 배지와 같은 기준): PGN = setupSans 있음, FEN = fen 필드 있음. 여러 개 고르면 하나라도 맞으면 통과
+  const source = (p) => !f.sources.length || f.sources.some((s) => (s === "pgn" ? !!(p.setupSans && p.setupSans.length) : !!p.fen));
+  const phase = (p) => !f.phases.length || f.phases.includes(puzzlePhase(p));
+  const theme = (p) => !f.themes.length || f.themes.some((k) => themesOf(p).includes(k));
+  const engagement = (p) => !f.engagement.length || f.engagement.some((e) => (e === "liked" ? !!(ctx.likedPuzzles && ctx.likedPuzzles.has(p.id)) : !!(ctx.repostedPuzzles && ctx.repostedPuzzles.has(p.id))));
+  const all = (p) => theme(p) && opening(p) && creator(p) && quick(p) && source(p) && phase(p) && engagement(p) && (!f.hideSolved || !ctx.solved.has(p.id));
+  return { opening, creator, quick, source, phase, theme, engagement, all };
+}
+// 정렬: 추천순(노출 점수 = 난이도 적합도·약점 보완도·테마 적합도 가중합, 이미 푼 퍼즐은 약한 감점) · 최신순 · 레이팅순 · 인기순(좋아요·리포스트·공유 점수)
+export function sortPuzzleFeed(list, sortBy, selectedThemes, ctx) {
+  const byOpeningFallback = (a, b) => (a.opening || "").localeCompare(b.opening || "") || (a.name || "").localeCompare(b.name || "");   // 동률일 때만 쓰는 보조 기준
+  const rt = (p) => { const m = ctx.ratingMap; if (m && m.has(p.id)) return m.get(p.id); return puzzleRatingOf(p); };
+  const ord = (p) => (ctx.orderIndex ? ctx.orderIndex.get(p.id) ?? -1 : -1);
+  const pop = (p) => (ctx.popularityScores && ctx.popularityScores[puzzleNo(p.id)]) || 0;
+  const arr = [...list];
+  if (sortBy === "rating") arr.sort((a, b) => rt(b) - rt(a) || byOpeningFallback(a, b));
+  else if (sortBy === "recent") arr.sort((a, b) => ord(b) - ord(a) || byOpeningFallback(a, b));
+  else if (sortBy === "popular") arr.sort((a, b) => pop(b) - pop(a) || byOpeningFallback(a, b));
+  else {
+    const sc = new Map();
+    for (const p of arr) sc.set(p.id, puzzleExposureScore(p, { myRating: ctx.myRating || 800, themeRates: ctx.themeRates || {}, selectedTheme: selectedThemes, puzzleRating: rt(p), solved: ctx.solved, momentum: ctx.momentum, solvedCount: ctx.solved.size }));
+    arr.sort((a, b) => sc.get(b.id) - sc.get(a.id) || byOpeningFallback(a, b));
+  }
+  return arr;
+}
+// 오프닝·생성자 검색 후보 — 맨 앞 일치 우선, 그다음 포함 일치. 같은 등급 안에서는 오프닝 먼저, 생성자 나중(이름순)
+export function puzzleSearchSuggestions(query, openingOptions, creatorOptions, f) {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return [];
+  const opts = [...openingOptions.map((o) => ({ type: "opening", value: o })), ...creatorOptions.map((c) => ({ type: "creator", value: c }))];
+  const isSel = (it) => (it.type === "opening" ? f.openings.includes(it.value) : f.creators.includes(it.value));
+  const filtered = opts.filter((it) => !isSel(it) && it.value.toLowerCase().includes(q));
+  const cmp = (a, b) => (a.type === b.type ? 0 : (a.type === "opening" ? -1 : 1)) || a.value.localeCompare(b.value);
+  return [...filtered.filter((it) => it.value.toLowerCase().startsWith(q)).sort(cmp), ...filtered.filter((it) => !it.value.toLowerCase().startsWith(q)).sort(cmp)].slice(0, 10);
+}
+export { allOpeningEntries, openingNamesAlong, themeSolveRates, puzzleRatingOf };
+
+/* (v0.8.5, 사용자 요청) 퍼즐 검색·필터 UI 공용 부품 — 소셜 탭(PuzzleTab)과 플레이 탭 퍼즐 허브의 사용자 퍼즐(puzzlePath.jsx)이 똑같이 쓴다.
+ *  f: usePuzzleFilters()가 돌려주는 필터 상태. chips/count: 테마 칩 [키, 이름] 목록과 칩별 개수. */
+export function usePuzzleFilters(memPrefix = "puzzle") {
+  const toggler = (set) => (k) => set((s) => (k === "all" ? [] : s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+  const [themes, setThemes] = useState([]);
+  const [quick, setQuick] = useTabMemory(memPrefix + ".quickFilter", "all");
+  const [sources, setSources] = useState([]);
+  const [phases, setPhases] = useState([]);
+  const [engagement, setEngagement] = useState([]);
+  const [hideSolved, setHideSolved] = useState(false);
+  const [sortBy, setSortBy] = useTabMemory(memPrefix + ".sortBy", "score");
+  const [openings, setOpenings] = useTabMemory(memPrefix + ".openings", []);
+  const [creators, setCreators] = useTabMemory(memPrefix + ".creators", []);
+  return { themes, toggleTheme: toggler(setThemes), quick, setQuick, sources, toggleSource: toggler(setSources), phases, togglePhase: toggler(setPhases),
+    engagement, toggleEngagement: toggler(setEngagement), hideSolved, setHideSolved, sortBy, setSortBy, openings, setOpenings, creators, setCreators };
+}
+export function PuzzleFilterMenu({ f, chips, count }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const btnRef = useRef(null);
+  const toggle = () => {
+    setOpen((v) => {
+      const next = !v;
+      if (next && btnRef.current) {
+        const rect = btnRef.current.getBoundingClientRect();
+        const margin = 10, menuW = 240;
+        const left = Math.max(margin, Math.min(rect.right - menuW, window.innerWidth - menuW - margin));
+        // 위/아래 중 더 넓은 쪽으로 열고, 남은 공간에 맞춰 최대 높이(스크롤 가능)를 잡는다
+        const spaceBelow = window.innerHeight - rect.bottom - margin;
+        const spaceAbove = rect.top - margin;
+        const openDown = spaceBelow >= spaceAbove;
+        const maxHeight = Math.max(160, Math.min(480, (openDown ? spaceBelow : spaceAbove) - 6));
+        setPos({ left, top: openDown ? rect.bottom + 6 : undefined, bottom: openDown ? undefined : window.innerHeight - rect.top + 6, maxHeight });
+      }
+      return next;
+    });
+  };
+  // 열어 둔 채로 화면을 스크롤하면 버튼과 떨어져 잔상처럼 보이므로 스크롤이 시작되면 닫는다
+  useEffect(() => {
+    if (!open) return undefined;
+    const onScroll = () => setOpen(false);
+    window.addEventListener("scroll", onScroll, true);
+    return () => window.removeEventListener("scroll", onScroll, true);
+  }, [open]);
+  const sortOptions = [["score", t("추천순")], ["recent", t("최신순")], ["rating", t("레이팅순")], ["popular", t("인기순")]];
+  return (
+    <div style={{ position: "relative", flexShrink: 0 }}>
+            <button ref={btnRef} onClick={toggle} className="press" title={t("정렬, 필터")} aria-label={t("정렬, 필터 선택")} style={{ width: 36, height: 36, boxSizing: "border-box", borderRadius: 9, background: open ? T.ebony2 : "rgba(0,0,0,.25)", border: "1px solid " + T.brass, color: T.brassHi, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+              <Filter size={15} />
+            </button>
+            {open && pos && typeof document !== "undefined" && createPortal(
+              <>
+                {/* (v0.8.5) 플레이 탭 퍼즐 화면(MinigameScreen, z 150) 위에서도 열리도록 그보다 위에 띄운다 */}
+                <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 300 }} />
+                {/* (버그 수정, 사용자 제보) position:fixed로만 띄우면 탭 전환 애니메이션(transform이 걸린
+                    조상)이 있을 때 뷰포트가 아니라 그 조상 기준으로 계산돼 모바일에서 잘려 보였다 —
+                    ClickInfoBadge 등과 동일하게 document.body로 포털을 띄운다. */}
+                {/* (사용자 요청) 개발자의 "이름·키워드 편집" 박스와 같은 레이아웃 — 어두운 브라스 톤
+                    카드(진한 그러데이션 배경 + 브라스 테두리) 안에, 구획마다 작은 라벨 밑에
+                    KW_SINGLES 스타일의 줄바꿈 칩 그룹을 둔다. */}
+                <div style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, width: 240, maxHeight: pos.maxHeight, overflowY: "auto", borderRadius: 12, background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, boxShadow: "0 8px 20px -6px rgba(0,0,0,.5)", zIndex: 301, padding: 12 }}>
+                  <div className="flex items-center gap-2" style={{ color: T.brassHi, fontWeight: 800, fontSize: 12.5, marginBottom: 10 }}>{tx("{0} 정렬, 필터", <Filter size={14} />)}</div>
+                  {/* (사용자 요청) 맨 위에 전체/좋아요/리포스트 구획 추가. 아래 구획들과 마찬가지로
+                      다중 선택 가능("전체"를 누르면 선택을 모두 해제) — "빠른 필터"만 예외로 단일 선택. */}
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("전체, 좋아요, 리포스트")}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {[["all", t("전체")], ["liked", t("좋아요")], ["reposted", t("리포스트")]].map(([k, lb]) => { const on = k === "all" ? f.engagement.length === 0 : f.engagement.includes(k); return (
+                        <button key={k} onClick={() => f.toggleEngagement(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb}</button>
+                      ); })}
+                    </div>
+                  </div>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("정렬")}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {sortOptions.map(([k, lb]) => { const on = f.sortBy === k; return (
+                        <button key={k} onClick={() => f.setSortBy(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb}</button>
+                      ); })}
+                    </div>
+                  </div>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("빠른 필터")}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {[["all", t("전체")], ["mine", t("내가 만든 퍼즐")], ["inprogress", t("풀고 있는 중")]].map(([k, lb]) => { const on = f.quick === k; return (
+                        <button key={k} onClick={() => f.setQuick(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.best : "rgba(255,255,255,.15)"), background: on ? "rgba(60,138,60,.28)" : "rgba(255,255,255,.06)", color: on ? "#BEEAB0" : T.ivory, cursor: "pointer" }}>{lb}</button>
+                      ); })}
+                    </div>
+                  </div>
+                  {/* (사용자 요청) 테마 칩 다중 선택. */}
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("테마")}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {chips.map(([k, lb]) => { const on = k === "all" ? f.themes.length === 0 : f.themes.includes(k); return (
+                        <button key={k} onClick={() => f.toggleTheme(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb} <span style={{ opacity: .65 }}>{count(k)}</span></button>
+                      ); })}
+                    </div>
+                  </div>
+                  {/* (사용자 요청) 전체/PGN/FEN 구분(다중 선택) — 카드에 새로 붙은 PGN/FEN 배지와 같은 기준. */}
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("시작 포지션")}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {[["all", t("전체")], ["pgn", "PGN"], ["fen", "FEN"]].map(([k, lb]) => { const on = k === "all" ? f.sources.length === 0 : f.sources.includes(k); return (
+                        <button key={k} onClick={() => f.toggleSource(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb}</button>
+                      ); })}
+                    </div>
+                  </div>
+                  {/* (신규 기능) 사용자 요청 — 오프닝/미들게임/엔드게임 국면 구분(다중 선택). */}
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("포지션 단계")}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {[["all", t("전체")], ["opening", t("오프닝")], ["middlegame", t("미들게임")], ["endgame", t("엔드게임")]].map(([k, lb]) => { const on = k === "all" ? f.phases.length === 0 : f.phases.includes(k); return (
+                        <button key={k} onClick={() => f.togglePhase(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb}</button>
+                      ); })}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => f.setHideSolved((v) => !v)} className="press" style={{ flex: 1, fontSize: 11, fontWeight: 700, padding: "6px 12px", borderRadius: 7, border: "1px solid " + (f.hideSolved ? T.brass : "rgba(255,255,255,.2)"), background: f.hideSolved ? T.brass : "transparent", color: f.hideSolved ? "#241509" : T.ivory, cursor: "pointer" }}>{f.hideSolved ? t("해결 완료 숨기는 중") : t("해결 완료 숨기기")}</button>
+                  </div>
+                </div>
+              </>,
+              document.body
+            )}
+    </div>
+  );
+}
+export function PuzzleSearchSuggest({ items, onPick }) {
+  return (
+              <div style={{ position: "absolute", left: 0, right: 0, top: "100%", marginTop: 4, background: T.paper, border: "1px solid #DCCBA8", borderRadius: 9, overflow: "hidden", zIndex: 20, boxShadow: "0 8px 20px -6px rgba(0,0,0,.4)", maxHeight: 220, overflowY: "auto" }}>
+                {items.map((it) => (
+                  <button key={it.type + "-" + it.value} onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => onPick(it)}
+                    className="press" style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", textAlign: "left", padding: "7px 10px", background: "transparent", border: "none", borderBottom: "1px solid rgba(196,154,80,.25)", cursor: "pointer", fontSize: 12, color: T.ink, fontWeight: 600 }}>
+                    {/* (버그 수정) 밝은(양피지색) 드롭다운 행 배경 위에서 T.brassHi(어두운 배경용 밝은 금색)를
+                        써서 대비가 거의 없었다 — "생성자" 라벨처럼 밝은 배경에서도 잘 읽히는 진한 색으로. */}
+                    <span style={{ flexShrink: 0, fontSize: 9, fontWeight: 800, padding: "1px 5px", borderRadius: 999, color: it.type === "opening" ? "#8A6A2F" : "#1F6B1F", background: it.type === "opening" ? "rgba(196,154,80,.22)" : "rgba(60,138,60,.18)" }}>{it.type === "opening" ? t("오프닝") : t("생성자")}</span>
+                    <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.type === "creator" ? "@" : ""}{it.value}</span>
+                  </button>
+                ))}
+              </div>
+  );
+}
+export function PuzzleFilterChips({ openings, creators, setOpenings, setCreators }) {
+  return (
+    <>
+        {(openings.length > 0 || creators.length > 0) && (
+          <div className="flex items-center gap-1.5" style={{ flexWrap: "wrap", marginBottom: 6 }}>
+            {openings.map((o) => (
+              <span key={"op-" + o} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, background: "rgba(196,154,80,.16)", border: "1px solid " + T.brass, fontSize: 11.5, fontWeight: 700, color: T.brassHi }}>
+                {o}
+                <button onClick={() => setOpenings((s) => s.filter((x) => x !== o))} aria-label={t("오프닝 필터 해제")} className="press" style={{ background: "none", border: "none", color: T.brassHi, cursor: "pointer", padding: 0, display: "inline-flex" }}><X size={10} /></button>
+              </span>
+            ))}
+            {creators.map((c) => (
+              <span key={"cr-" + c} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, background: "rgba(60,138,60,.16)", border: "1px solid " + T.best, fontSize: 11.5, fontWeight: 700, color: "#BEEAB0" }}>
+                @{c}
+                <button onClick={() => setCreators((s) => s.filter((x) => x !== c))} aria-label={t("생성자 필터 해제")} className="press" style={{ background: "none", border: "none", color: "#BEEAB0", cursor: "pointer", padding: 0, display: "inline-flex" }}><X size={10} /></button>
+              </span>
+            ))}
+            <button onClick={() => { setOpenings([]); setCreators([]); }} className="press" style={{ fontSize: 11.5, fontWeight: 700, color: T.inkSoft, background: "none", border: "none", cursor: "pointer", padding: "3px 4px" }}>{t("전체 해제")}</button>
+          </div>
+        )}
+    </>
+  );
+}
+
 export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, onSavePuzzle, onDeletePuzzle, onPuzzleRenamed, solveCounts, puzzleSolvers, friendUids, solverNames, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, popularityScores, myUid, myUsername, puzzleRating, chesscom, chesscomUsername, active, setActive, engine, liveOn, canEdit, bumpContent, totalXp, onOpenTierMap, targetLineNo, onLineChange, onOpenAnalysis, creatorUsernames, lineClearOn, puzzleClearOn, coachBubbleOn, contentVer, createSeed, onConsumeCreateSeed, onOpenProfile, onOpenAnalysisFen, dailyPuzzleStreak, puzzleMomentum, onPublishPost }) {
   // (사용자 요청) "빠른 필터"를 제외한 나머지 필터 구획(테마·시작 포지션·좋아요/리포스트)은 모두
   // 중복 선택(다중 선택)이 가능해야 한다 — 단일 값 대신 배열로 관리한다. 빈 배열은 "전체"(필터 없음).
-  const [selectedThemes, setSelectedThemes] = useState([]); // 예: ["sacrifice","checkmate"]
-  const toggleTheme = (k) => setSelectedThemes((s) => (k === "all" ? [] : s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
-  // (v0.4.1 기능, item 3) 사용자 요청 — "내가 만든 퍼즐"·"풀고 있는 중"을 직관적으로 찾을 수 있게
-  // 테마 칩과 별개의 빠른 접근 칩을 둔다. quickFilter는 테마 필터와 AND로 함께 적용된다(다중 선택
-  // 대상에서는 명시적으로 제외 — "내가 만든 퍼즐"과 "풀고 있는 중"을 동시에 켜면 뜻이 모호해진다).
-  const [quickFilter, setQuickFilter] = useTabMemory("puzzle.quickFilter", "all");   // (v0.7.5) 탭을 오가도 유지 // "all" | "mine" | "inprogress"
-  // (사용자 요청) 정렬·필터 드롭다운에 전체/PGN/FEN 구분 추가 — PGN은 setupSans(대국 기보)가 있는
-  // 퍼즐, FEN은 fen 필드가 있는 퍼즐(둘 다 있는 퍼즐이 대부분이다, 카드 배지와 같은 기준).
-  const [selectedSources, setSelectedSources] = useState([]); // 예: ["pgn","fen"]
-  const toggleSource = (k) => setSelectedSources((s) => (k === "all" ? [] : s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
-  // (신규 기능) 사용자 요청 — 오프닝/미들게임/엔드게임 국면 구분(다중 선택) 드롭다운.
-  const [selectedPhases, setSelectedPhases] = useState([]); // 예: ["opening","endgame"]
-  const togglePhase = (k) => setSelectedPhases((s) => (k === "all" ? [] : s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
-  // (사용자 요청) 드롭다운 맨 위에 전체/좋아요/리포스트 구획 추가 — 내가 좋아요·리포스트한 퍼즐만 골라 본다.
-  const [selectedEngagement, setSelectedEngagement] = useState([]); // 예: ["liked","reposted"]
-  const toggleEngagement = (k) => setSelectedEngagement((s) => (k === "all" ? [] : s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
-  const [hideSolved, setHideSolved] = useState(false);
+  // (v0.8.5) 필터 상태(테마·빠른 필터·시작 포지션·포지션 단계·좋아요/리포스트·해결 완료 숨기기·정렬·오프닝·생성자)는 공용 훅 usePuzzleFilters로 —
+  //  플레이 탭 퍼즐 허브의 사용자 퍼즐도 같은 훅·같은 드롭다운(PuzzleFilterMenu)을 쓴다. 다중 선택 구획은 배열(빈 배열 = 전체), 빠른 필터만 단일 선택.
+  const pf = usePuzzleFilters("puzzle");
+  const { themes: selectedThemes, quick: quickFilter, sources: selectedSources, phases: selectedPhases, engagement: selectedEngagement, hideSolved } = pf;
   const [feedKind, setFeedKind] = useTabMemory("social.kind", "all");   // (v0.7.6) 소셜 피드 종류: 전체·퍼즐·유산
   const socialWide = !useNarrow(999);
   // (사용자 요청) 퍼즐 만들기 기능을 학습 탭(분석 화면 보드 편집기) 대신 이 탭 안에서 — "퍼즐 풀기"/
@@ -2879,8 +3086,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   // (사용자 요청) 퍼즐 탭 필터 — 오프닝/생성자를 여러 개 골라(다중 태그) 미해결/해결됨 목록을 그
   // 자리에서 좁혀 본다. 자동완성 후보는 지금 목록에 실제로 있는 값만(없는 값을 검색해 봐야 결과가
   // 0개인 게 뻔하므로) 보여준다.
-  const [selectedOpenings, setSelectedOpenings] = useTabMemory("puzzle.openings", []);
-  const [selectedCreators, setSelectedCreators] = useTabMemory("puzzle.creators", []);
+  const { openings: selectedOpenings, setOpenings: setSelectedOpenings, creators: selectedCreators, setCreators: setSelectedCreators } = pf;   // 상태는 usePuzzleFilters(pf)
   // (사용자 요청) 오프닝 검색창 + 생성자 검색창 2개를 하나로 합친다 — 검색어 하나로 오프닝 이름과
   // 생성자 아이디를 동시에 찾고, 결과 드롭다운 안에서 무엇이 오프닝이고 무엇이 생성자인지만
   // 태그 색(브론즈=오프닝/초록=생성자)과 접두사(@)로 구분해 보여준다.
@@ -2890,41 +3096,10 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   // 정렬과 무관한 별도 기능이라 건드리지 않고, 그 아래 미해결/해결됨 목록에만 적용한다.
   // (v0.4.1 기능, item 3) 기본 정렬을 "추천순"(난이도 적합도·약점 보완도·테마 적합도 3요소 점수)으로
   // 바꾼다 — 최신순/레이팅순은 여전히 수동으로 고를 수 있게 남겨 둔다.
-  const [puzzleSortBy, setPuzzleSortBy] = useTabMemory("puzzle.sortBy", "score"); // "score"(추천순) | "recent"(최신순) | "rating"(레이팅순) | "popular"(인기순)
+  const puzzleSortBy = pf.sortBy; // "score"(추천순) | "recent"(최신순) | "rating"(레이팅순) | "popular"(인기순) — 상태는 usePuzzleFilters(pf)
   // (사용자 요청) 정렬 UI가 산만하다는 피드백 — 3분할 세그먼트 박스 대신, 오프닝/생성자 검색창 폭을
   // 줄여 생긴 우측 여백에 깔때기(Filter) 아이콘 버튼 하나만 두고, 누르면 드롭다운으로 정렬 기준을 고른다.
-  const [sortMenuOpen, setSortMenuOpen] = useState(false);
-  const [sortMenuPos, setSortMenuPos] = useState(null);
-  const sortBtnRef = useRef(null);
-  const toggleSortMenu = () => {
-    setSortMenuOpen((v) => {
-      const next = !v;
-      if (next && sortBtnRef.current) {
-        const rect = sortBtnRef.current.getBoundingClientRect();
-        const margin = 10, menuW = 240;
-        const left = Math.max(margin, Math.min(rect.right - menuW, window.innerWidth - menuW - margin));
-        // (버그 수정) 구획이 6개(전체/좋아요/리포스트·정렬·빠른 필터·테마·시작 포지션·해결 완료
-        // 숨기기)로 늘어나 드롭다운이 꽤 길어졌는데, 세로 위치는 "버튼 아래로"만 고정하고 실제
-        // 남은 공간을 재지 않아 버튼이 화면 아래쪽에 있으면 그대로 잘려 나갔다 — 위/아래 중 더
-        // 넓은 쪽으로 열고, 그 남은 공간에 맞춰 최대 높이(스크롤 가능)를 계산한다.
-        const spaceBelow = window.innerHeight - rect.bottom - margin;
-        const spaceAbove = rect.top - margin;
-        const openDown = spaceBelow >= spaceAbove;
-        const maxHeight = Math.max(160, Math.min(480, (openDown ? spaceBelow : spaceAbove) - 6));
-        setSortMenuPos({ left, top: openDown ? rect.bottom + 6 : undefined, bottom: openDown ? undefined : window.innerHeight - rect.top + 6, maxHeight });
-      }
-      return next;
-    });
-  };
-  // (사용자 요청) 열어 둔 채로 화면을 스크롤하면 버튼과의 연결이 끊어져 엉뚱한 자리에 떠 있는
-  // "잔상"처럼 보였다 — 스크롤이 시작되는 즉시 닫는다.
-  useEffect(() => {
-    if (!sortMenuOpen) return;
-    const onScroll = () => setSortMenuOpen(false);
-    window.addEventListener("scroll", onScroll, true);
-    return () => window.removeEventListener("scroll", onScroll, true);
-  }, [sortMenuOpen]);
-  const PUZZLE_SORT_OPTIONS = [["score", t("추천순")], ["recent", t("최신순")], ["rating", t("레이팅순")], ["popular", t("인기순")]];
+  // (v0.8.5) 정렬·필터 드롭다운은 공용 PuzzleFilterMenu(아래)가 열림 상태·위치까지 맡는다
   // (v0.7.8, 사용자 요청) "번호로 풀기" 입력창을 오프닝·생성자 검색창 하나로 합쳤다 — 검색어가 숫자(퍼즐 번호)이거나 날짜(20260729·2026-07-29·2026/07/29·2026.07.29)면 번호 모드.
   const numInput = useMemo(() => { const q = searchQuery.trim().replace(/^#/, ""); return /^[\d\s./-]+$/.test(q) && /\d/.test(q) ? q.replace(/[^\d]/g, "") : ""; }, [searchQuery]);
   const setNumInput = (v) => { if (!v) setSearchQuery(""); };
@@ -3146,57 +3321,13 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   // 갈래를 선택하면 그 위치까지 도달하는 퍼즐만, 상위 이름을 선택하면 그 상위 이름을 지나는 모든
   // (더 깊은 세부 갈래 포함) 퍼즐이 매칭된다. p.setupSans가 없는(레거시) 퍼즐은 p.opening(구
   // 최상위 이름 하나)로 대체 판정한다.
-  const matchesOpeningFilter = (p) => {
-    if (selectedOpenings.length === 0) return true;
-    const names = puzzleOpeningNamesMap.get(p.id) || (p.setupSans ? openingNamesAlong(p.setupSans) : new Set());
-    return selectedOpenings.some((o) => names.has(o) || (!p.setupSans && p.opening === o));
-  };
-  const matchesCreatorFilter = (p) => selectedCreators.length === 0 || selectedCreators.includes((creatorUsernames || {})[puzzleNo(p.id)]);
-  // (v0.4.1 기능, item 3) 빠른 접근 칩 — "내가 만든 퍼즐"은 creatorUsernames(no -> 제작자 아이디)가
-  // myUsername과 같은 퍼즐, "풀고 있는 중"은 라인을 하나 이상 풀었지만(lineSolves에 기록 있음)
-  // 아직 전체 완주(solved)는 아닌 퍼즐로 판정한다.
-  const matchesQuickFilter = (p) => {
-    if (quickFilter === "mine") return !!myUsername && (creatorUsernames || {})[puzzleNo(p.id)] === myUsername;
-    if (quickFilter === "inprogress") return !solved.has(p.id) && !!(lineSolves && lineSolves[p.id] && lineSolves[p.id].length > 0);
-    return true;
-  };
-  // (사용자 요청) 전체/PGN/FEN 구분(다중 선택) — 카드 배지와 같은 기준(setupSans 유무 = PGN, fen
-  // 필드 유무 = FEN). 하나라도 선택돼 있으면 그중 하나라도 해당하면 통과(OR), 선택이 없으면 전체 통과.
-  const matchesSourceFilter = (p) => {
-    if (!selectedSources.length) return true;
-    return selectedSources.some((s) => (s === "pgn" ? !!(p.setupSans && p.setupSans.length) : !!p.fen));
-  };
-  // (신규 기능) 사용자 요청 — 오프닝/미들게임/엔드게임 국면 구분(다중 선택).
-  const matchesPhaseFilter = (p) => !selectedPhases.length || selectedPhases.includes(puzzlePhase(p));
-  // (사용자 요청) 테마 칩 다중 선택 — 선택된 테마 중 하나라도 겹치면 통과.
-  const matchesThemeFilter = (p) => !selectedThemes.length || selectedThemes.some((t) => themesOf(p).includes(t));
-  // (사용자 요청) 드롭다운 맨 위 전체/좋아요/리포스트 구분(다중 선택).
-  const matchesEngagementFilter = (p) => {
-    if (!selectedEngagement.length) return true;
-    return selectedEngagement.some((e) => (e === "liked" ? likedPuzzles.has(p.id) : !!(repostedPuzzles && repostedPuzzles.has(p.id))));
-  };
-  const themed = playablePuzzles.filter((p) => matchesThemeFilter(p) && matchesOpeningFilter(p) && matchesCreatorFilter(p) && matchesQuickFilter(p) && matchesSourceFilter(p) && matchesPhaseFilter(p) && matchesEngagementFilter(p) && (!hideSolved || !solved.has(p.id)));
-  // (v0.4.1 기능, item 3) 사용자 요청 — 미해결/해결 완료 두 목록으로 나누던 것을 없애고 하나의 정렬
-  // 목록으로 합친다. 기본("추천순")은 puzzleExposureScore(난이도 적합도·약점 보완도·테마 적합도
-  // 가중합, 위 참고)가 높은 순 — "해결 여부"는 그 점수 안의 약한 감점 요소로만 반영되고 더는 목록을
-  // 가르는 주 기준이 아니다. "최신순"/"레이팅순"은 그대로 수동으로 고를 수 있게 남겨 둔다.
-  const byOpeningFallback = (a, b) => (a.opening || "").localeCompare(b.opening || "") || (a.name || "").localeCompare(b.name || ""); // (UX4) 동률일 때만 쓰는 보조 기준
-  const myPuzzleRating = puzzleRating || 800;
-  const sortPuzzles = (list) => {
-    const arr = [...list];
-    if (puzzleSortBy === "rating") arr.sort((a, b) => (puzzleRatingMap.get(b.id) ?? -1) - (puzzleRatingMap.get(a.id) ?? -1) || byOpeningFallback(a, b));
-    else if (puzzleSortBy === "recent") arr.sort((a, b) => (puzzleOrderIndex.get(b.id) ?? -1) - (puzzleOrderIndex.get(a.id) ?? -1) || byOpeningFallback(a, b));
-    // (사용자 요청) 인기순 — popularityScores(puzzle_popularity_all RPC, 좋아요·리포스트·공유를
-    // 사람 단위로 결합한 점수)가 높은 순.
-    else if (puzzleSortBy === "popular") arr.sort((a, b) => ((popularityScores && popularityScores[puzzleNo(b.id)]) || 0) - ((popularityScores && popularityScores[puzzleNo(a.id)]) || 0) || byOpeningFallback(a, b));
-    else arr.sort((a, b) => {
-      const sa = puzzleExposureScore(a, { myRating: myPuzzleRating, themeRates, selectedTheme: selectedThemes, puzzleRating: puzzleRatingMap.get(a.id) ?? -1, solved, momentum: puzzleMomentum, solvedCount: solved.size });
-      const sb = puzzleExposureScore(b, { myRating: myPuzzleRating, themeRates, selectedTheme: selectedThemes, puzzleRating: puzzleRatingMap.get(b.id) ?? -1, solved, momentum: puzzleMomentum, solvedCount: solved.size });
-      return sb - sa || byOpeningFallback(a, b);
-    });
-    return arr;
-  };
-  const feed = sortPuzzles(themed);
+  // (v0.8.5) 필터 판정·정렬은 공용 puzzleMatchers/sortPuzzleFeed로 — 플레이 탭 퍼즐 허브의 사용자 퍼즐과 같은 규칙(정의부 주석 참고).
+  const feedCtx = { solved, lineSolves, likedPuzzles, repostedPuzzles, creatorUsernames, myUsername, popularityScores, namesMap: puzzleOpeningNamesMap, orderIndex: puzzleOrderIndex, ratingMap: puzzleRatingMap, themeRates, myRating: puzzleRating || 800, momentum: puzzleMomentum };
+  const mt = puzzleMatchers(pf, feedCtx);
+  const myPuzzleRating = puzzleRating || 800;   // 카드 난이도 배지 기준(puzzleCardProps)
+  const matchesOpeningFilter = mt.opening, matchesCreatorFilter = mt.creator;
+  const themed = playablePuzzles.filter(mt.all);
+  const feed = sortPuzzleFeed(themed, puzzleSortBy, pf.themes, feedCtx);
   const puzzleCardProps = (p) => ({ solveCount: solveCountFor(p), solvedTags: lineSolves ? lineSolves[p.id] : null, friendSolverNames: friendNamesFor(p.id), isLiked: likedPuzzles.has(p.id), likeCount: (likeCounts && likeCounts[puzzleNo(p.id)]) || 0, onToggleLike, isReposted: repostedPuzzles ? repostedPuzzles.has(p.id) : false, repostCount: (repostCounts && repostCounts[puzzleNo(p.id)]) || 0, onToggleRepost, shareCount: (shareCounts && shareCounts[puzzleNo(p.id)]) || 0, onShare, myPuzzleRating });
   const chips = [["all", t("전체")], ...PUZZLE_THEME_KEYS.map((k) => [k, puzzleThemeLabel(k)])];
   // (사용자 요청) 오프닝·생성자 필터가 걸려 있으면 테마 칩의 개수도 그 필터가 적용된 상태를 반영한다.
@@ -3426,100 +3557,14 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
               </div>
             )}
             {searchFocus && !numInput && searchSuggestions.length > 0 && (
-              <div style={{ position: "absolute", left: 0, right: 0, top: "100%", marginTop: 4, background: T.paper, border: "1px solid #DCCBA8", borderRadius: 9, overflow: "hidden", zIndex: 20, boxShadow: "0 8px 20px -6px rgba(0,0,0,.4)", maxHeight: 220, overflowY: "auto" }}>
-                {searchSuggestions.map((it) => (
-                  <button key={it.type + "-" + it.value} onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => { if (it.type === "opening") setSelectedOpenings((s) => [...s, it.value]); else setSelectedCreators((s) => [...s, it.value]); setSearchQuery(""); }}
-                    className="press" style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", textAlign: "left", padding: "7px 10px", background: "transparent", border: "none", borderBottom: "1px solid rgba(196,154,80,.25)", cursor: "pointer", fontSize: 12, color: T.ink, fontWeight: 600 }}>
-                    {/* (버그 수정) 밝은(양피지색) 드롭다운 행 배경 위에서 T.brassHi(어두운 배경용 밝은 금색)를
-                        써서 대비가 거의 없었다 — "생성자" 라벨처럼 밝은 배경에서도 잘 읽히는 진한 색으로. */}
-                    <span style={{ flexShrink: 0, fontSize: 9, fontWeight: 800, padding: "1px 5px", borderRadius: 999, color: it.type === "opening" ? "#8A6A2F" : "#1F6B1F", background: it.type === "opening" ? "rgba(196,154,80,.22)" : "rgba(60,138,60,.18)" }}>{it.type === "opening" ? t("오프닝") : t("생성자")}</span>
-                    <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.type === "creator" ? "@" : ""}{it.value}</span>
-                  </button>
-                ))}
-              </div>
+              <PuzzleSearchSuggest items={searchSuggestions} onPick={(it) => { if (it.type === "opening") setSelectedOpenings((s) => [...s, it.value]); else setSelectedCreators((s) => [...s, it.value]); setSearchQuery(""); }} />
             )}
           </div>
           {/* (사용자 요청) 정렬 기준(추천순/최신순/레이팅순) 3분할 세그먼트 박스와, 그 아래 있던 빠른
               접근 칩(전체/내가 만든 퍼즐/풀고 있는 중)·테마 칩 행을 모두 없애고, 깔때기 아이콘 버튼
               하나의 드롭다운 안에 정렬·빠른 필터·테마 세 구획으로 함께 담는다 — 산만하던 필터 줄
               여러 개를 한 곳으로 모은다. */}
-          <div style={{ position: "relative", flexShrink: 0 }}>
-            <button ref={sortBtnRef} onClick={toggleSortMenu} className="press" title={t("정렬, 필터")} aria-label={t("정렬, 필터 선택")} style={{ width: 36, height: 36, boxSizing: "border-box", borderRadius: 9, background: sortMenuOpen ? T.ebony2 : "rgba(0,0,0,.25)", border: "1px solid " + T.brass, color: T.brassHi, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-              <Filter size={15} />
-            </button>
-            {sortMenuOpen && sortMenuPos && typeof document !== "undefined" && createPortal(
-              <>
-                <div onClick={() => setSortMenuOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
-                {/* (버그 수정, 사용자 제보) position:fixed로만 띄우면 탭 전환 애니메이션(transform이 걸린
-                    조상)이 있을 때 뷰포트가 아니라 그 조상 기준으로 계산돼 모바일에서 잘려 보였다 —
-                    ClickInfoBadge 등과 동일하게 document.body로 포털을 띄운다. */}
-                {/* (사용자 요청) 개발자의 "이름·키워드 편집" 박스와 같은 레이아웃 — 어두운 브라스 톤
-                    카드(진한 그러데이션 배경 + 브라스 테두리) 안에, 구획마다 작은 라벨 밑에
-                    KW_SINGLES 스타일의 줄바꿈 칩 그룹을 둔다. */}
-                <div style={{ position: "fixed", left: sortMenuPos.left, top: sortMenuPos.top, bottom: sortMenuPos.bottom, width: 240, maxHeight: sortMenuPos.maxHeight, overflowY: "auto", borderRadius: 12, background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, boxShadow: "0 8px 20px -6px rgba(0,0,0,.5)", zIndex: 41, padding: 12 }}>
-                  <div className="flex items-center gap-2" style={{ color: T.brassHi, fontWeight: 800, fontSize: 12.5, marginBottom: 10 }}>{tx("{0} 정렬, 필터", <Filter size={14} />)}</div>
-                  {/* (사용자 요청) 맨 위에 전체/좋아요/리포스트 구획 추가. 아래 구획들과 마찬가지로
-                      다중 선택 가능("전체"를 누르면 선택을 모두 해제) — "빠른 필터"만 예외로 단일 선택. */}
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("전체, 좋아요, 리포스트")}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {[["all", t("전체")], ["liked", t("좋아요")], ["reposted", t("리포스트")]].map(([k, lb]) => { const on = k === "all" ? selectedEngagement.length === 0 : selectedEngagement.includes(k); return (
-                        <button key={k} onClick={() => toggleEngagement(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb}</button>
-                      ); })}
-                    </div>
-                  </div>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("정렬")}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {PUZZLE_SORT_OPTIONS.map(([k, lb]) => { const on = puzzleSortBy === k; return (
-                        <button key={k} onClick={() => setPuzzleSortBy(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb}</button>
-                      ); })}
-                    </div>
-                  </div>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("빠른 필터")}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {[["all", t("전체")], ["mine", t("내가 만든 퍼즐")], ["inprogress", t("풀고 있는 중")]].map(([k, lb]) => { const on = quickFilter === k; return (
-                        <button key={k} onClick={() => setQuickFilter(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.best : "rgba(255,255,255,.15)"), background: on ? "rgba(60,138,60,.28)" : "rgba(255,255,255,.06)", color: on ? "#BEEAB0" : T.ivory, cursor: "pointer" }}>{lb}</button>
-                      ); })}
-                    </div>
-                  </div>
-                  {/* (사용자 요청) 테마 칩 다중 선택. */}
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("테마")}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {chips.map(([k, lb]) => { const on = k === "all" ? selectedThemes.length === 0 : selectedThemes.includes(k); return (
-                        <button key={k} onClick={() => toggleTheme(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb} <span style={{ opacity: .65 }}>{count(k)}</span></button>
-                      ); })}
-                    </div>
-                  </div>
-                  {/* (사용자 요청) 전체/PGN/FEN 구분(다중 선택) — 카드에 새로 붙은 PGN/FEN 배지와 같은 기준. */}
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("시작 포지션")}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {[["all", t("전체")], ["pgn", "PGN"], ["fen", "FEN"]].map(([k, lb]) => { const on = k === "all" ? selectedSources.length === 0 : selectedSources.includes(k); return (
-                        <button key={k} onClick={() => toggleSource(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb}</button>
-                      ); })}
-                    </div>
-                  </div>
-                  {/* (신규 기능) 사용자 요청 — 오프닝/미들게임/엔드게임 국면 구분(다중 선택). */}
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 9.5, fontWeight: 800, color: "rgba(244,238,226,.55)", marginBottom: 5 }}>{t("포지션 단계")}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {[["all", t("전체")], ["opening", t("오프닝")], ["middlegame", t("미들게임")], ["endgame", t("엔드게임")]].map(([k, lb]) => { const on = k === "all" ? selectedPhases.length === 0 : selectedPhases.includes(k); return (
-                        <button key={k} onClick={() => togglePhase(k)} className="press" style={{ fontSize: 9.5, fontWeight: 800, padding: "5px 9px", borderRadius: 5, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.15)"), background: on ? "rgba(196,154,80,.28)" : "rgba(255,255,255,.06)", color: on ? T.brassHi : T.ivory, cursor: "pointer" }}>{lb}</button>
-                      ); })}
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => setHideSolved((v) => !v)} className="press" style={{ flex: 1, fontSize: 11, fontWeight: 700, padding: "6px 12px", borderRadius: 7, border: "1px solid " + (hideSolved ? T.brass : "rgba(255,255,255,.2)"), background: hideSolved ? T.brass : "transparent", color: hideSolved ? "#241509" : T.ivory, cursor: "pointer" }}>{hideSolved ? t("해결 완료 숨기는 중") : t("해결 완료 숨기기")}</button>
-                  </div>
-                </div>
-              </>,
-              document.body
-            )}
-          </div>
+          <PuzzleFilterMenu f={pf} chips={chips} count={count} />
         </div>
   );
   const searchNode = (
@@ -3528,23 +3573,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
       {/* (사용자 요청) 퍼즐 필터 — 오프닝/생성자를 자동완성으로 검색해 여러 개(다중 태그) 고르면,
           아래 미해결/해결됨 목록·테마 칩 개수가 그 자리에서 그대로 좁혀진다(별도 결과 화면 없음). */}
       <div style={{ marginBottom: 10 }}>
-        {(selectedOpenings.length > 0 || selectedCreators.length > 0) && (
-          <div className="flex items-center gap-1.5" style={{ flexWrap: "wrap", marginBottom: 6 }}>
-            {selectedOpenings.map((o) => (
-              <span key={"op-" + o} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, background: "rgba(196,154,80,.16)", border: "1px solid " + T.brass, fontSize: 11.5, fontWeight: 700, color: T.brassHi }}>
-                {o}
-                <button onClick={() => setSelectedOpenings((s) => s.filter((x) => x !== o))} aria-label={t("오프닝 필터 해제")} className="press" style={{ background: "none", border: "none", color: T.brassHi, cursor: "pointer", padding: 0, display: "inline-flex" }}><X size={10} /></button>
-              </span>
-            ))}
-            {selectedCreators.map((c) => (
-              <span key={"cr-" + c} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, background: "rgba(60,138,60,.16)", border: "1px solid " + T.best, fontSize: 11.5, fontWeight: 700, color: "#BEEAB0" }}>
-                @{c}
-                <button onClick={() => setSelectedCreators((s) => s.filter((x) => x !== c))} aria-label={t("생성자 필터 해제")} className="press" style={{ background: "none", border: "none", color: "#BEEAB0", cursor: "pointer", padding: 0, display: "inline-flex" }}><X size={10} /></button>
-              </span>
-            ))}
-            <button onClick={() => { setSelectedOpenings([]); setSelectedCreators([]); }} className="press" style={{ fontSize: 11.5, fontWeight: 700, color: T.inkSoft, background: "none", border: "none", cursor: "pointer", padding: "3px 4px" }}>{t("전체 해제")}</button>
-          </div>
-        )}
+        <PuzzleFilterChips openings={selectedOpenings} creators={selectedCreators} setOpenings={setSelectedOpenings} setCreators={setSelectedCreators} />
       </div>
     </>
   );

@@ -6343,7 +6343,8 @@ function FitPuzzleName({ text }) {
     </div>
   );
 }
-export function PuzzleCard({ p, isSolved, onClick, onDelete, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myPuzzleRating }) {
+export function PuzzleCard({ p, isSolved, onClick, onDelete, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myPuzzleRating, compact }) {
+  // (v0.8.5, 사용자 요청) compact: 플레이 탭 퍼즐 허브의 사용자 퍼즐 — 위아래 여백을 줄여 블록 높이를 낮춘다
   // (사용자 요청) 미리보기 체스보드가 카드 폭에 딱 맞는 정사각형이 되도록, 고정 190px 대신 실제
   // 렌더된 폭을 ResizeObserver로 재서 그 값을 그대로 보드 size로 쓴다(DailyPuzzleNoticeModal의
   // boardWrapRef/boardW와 같은 패턴) — 카드가 넓어지면 보드도 그만큼 커지고, 항상 정사각형이다.
@@ -6408,7 +6409,7 @@ export function PuzzleCard({ p, isSolved, onClick, onDelete, solveCount, solvedT
     /* (18차 UI7) 카드 크기 축소 + 도감 탭처럼 정사각형 비율 — 한 화면에 더 많은 퍼즐이 보이도록.
        (18차 UI4) overflow hidden + aspectRatio 고정으로 카드끼리 겹치던 문제도 함께 해결. */
     /* (19차 UI2) 정사각 고정을 풀고(오프닝 이름·"n명이 풀었습니다"가 잘리지 않도록) 내용 높이에 맞춰 늘어나게 한다. */
-    <div onClick={onClick} className="press text-left" style={{ borderRadius: 12, padding: 10, paddingTop: 13, paddingBottom: 16, background: isSolved ? "linear-gradient(180deg,#E7F0DC,#D2E2BC)" : "linear-gradient(180deg," + T.ivoryHi + ",#E2D2B2)", boxShadow: "0 3px 0 " + (isSolved ? "#9DB97E" : "#B59A6E"), border: "1px solid " + (isSolved ? "#A9C589" : "#CDB98E"), cursor: "pointer", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+    <div onClick={onClick} className="press text-left" style={{ borderRadius: 12, padding: compact ? 8 : 10, paddingTop: compact ? 9 : 13, paddingBottom: compact ? 8 : 16, background: isSolved ? "linear-gradient(180deg,#E7F0DC,#D2E2BC)" : "linear-gradient(180deg," + T.ivoryHi + ",#E2D2B2)", boxShadow: "0 3px 0 " + (isSolved ? "#9DB97E" : "#B59A6E"), border: "1px solid " + (isSolved ? "#A9C589" : "#CDB98E"), cursor: "pointer", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
       <div style={{ position: "absolute", top: -1, left: -1, right: -1, height: 3, borderRadius: "12px 12px 0 0", background: themeAccentBg(themes), zIndex: 2 }} />
       {onDelete && <button onClick={(e) => { e.stopPropagation(); onDelete(p.id); }} aria-label={t("삭제")} className="press" style={{ position: "absolute", top: 5, right: 5, zIndex: 10, width: 22, height: 22, borderRadius: 7, background: "rgba(40,24,12,.78)", color: "#F4C8C8", border: "1px solid #000", fontSize: 12, fontWeight: 800, lineHeight: 1, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>✕</button>}
       <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
@@ -6417,7 +6418,7 @@ export function PuzzleCard({ p, isSolved, onClick, onDelete, solveCount, solvedT
             제목 길이와 무관하게 카드 비율이 흔들리지 않는다. 보드는 이 정사각형 자리를 꽉 채우도록
             ResizeObserver로 잰 실제 폭(boardW)을 그대로 size로 써서, 예전 고정 190px보다 카드가
             넓을 때 훨씬 크게 그려진다. */}
-        <div ref={boardWrapRef} style={{ marginBottom: 6, width: "100%", aspectRatio: "1 / 1", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 8, overflow: "hidden", background: hasPreview || fenPreview ? "transparent" : "rgba(0,0,0,.05)" }}>
+        <div ref={boardWrapRef} style={{ marginBottom: compact ? 4 : 6, width: "100%", aspectRatio: "1 / 1", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 8, overflow: "hidden", background: hasPreview || fenPreview ? "transparent" : "rgba(0,0,0,.05)" }}>
           {hasPreview
             ? <AnimatedMove sans={p.setupSans} san={p.mistakeSan} size={boardW} loopMs={2400} flip={cardFenRoot ? cardFenRoot.turn === "w" : flip} fenRoot={cardFenRoot} />
             : fenPreview
@@ -6474,7 +6475,8 @@ export function PuzzleCard({ p, isSolved, onClick, onDelete, solveCount, solvedT
             (v0.4.3 버그 수정, 사용자 제보) 이 줄이 있고 없고에 따라(풀이 정보가 있는 퍼즐만 이 줄이
             생김) 같은 행의 카드끼리 높이가 들쭉날쭉해 보였다 — 텍스트가 없어도 이 줄 자체는 항상
             렌더링해(visibility만 숨김) 자리를 예약하게 바꾼다. */}
-        {(() => { const t = solveCountText(solveCount, friendSolverNames); return (
+        {/* (v0.8.5, 사용자 요청) compact(퍼즐 허브): 풀이 정보가 없으면 빈 줄을 예약하지 않는다 — 블록 높이를 줄인다 */}
+        {(() => { const t = solveCountText(solveCount, friendSolverNames); if (compact && !t) return null; return (
           <div style={{ fontSize: 9.5, color: "#2E6E2E", fontWeight: 700, lineHeight: 1.35, marginTop: 4, wordBreak: "keep-all", minHeight: 13, visibility: t ? "visible" : "hidden" }}>{t || " "}</div>
         ); })()}
         {/* (v0.4.3 버그 수정, 사용자 제보) PGN/국면/FEN/레이팅 배지 개수가 카드마다 달라 이 줄이 1줄
@@ -6493,7 +6495,8 @@ export function PuzzleCard({ p, isSolved, onClick, onDelete, solveCount, solvedT
         {/* (사용자 요청) 좋아요·리포스트·공유 수는 왼쪽에 묶어 두고, 실제 공유하기 버튼만 카드 맨
             아래 줄의 오른쪽 끝(우하단)에 오도록 justify-between으로 분리한다 — 예전엔 넷 다 같은
             줄에 나란히 왼쪽 정렬돼 있어 공유 버튼이 카드 우하단이 아니라 그 옆에 붙어 있었다. */}
-        <div className="flex items-center justify-between" style={{ marginTop: 6, gap: 10, flexShrink: 0 }}>
+        {/* (v0.8.5) compact에서 좋아요·리포스트·공유 동작이 하나도 없으면(퍼즐 허브) 공유 수만 남은 줄은 그리지 않는다 */}
+        {!(compact && !onToggleLike && !onToggleRepost && !onShare) && <div className="flex items-center justify-between" style={{ marginTop: 6, gap: 10, flexShrink: 0 }}>
             <div className="flex items-center" style={{ gap: 10, minWidth: 0 }}>
             {onToggleLike && <button onClick={(e) => { e.stopPropagation(); onToggleLike(p.id); }} aria-label={t("좋아요")} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
               <Heart size={16} color={isLiked ? "#D9534F" : T.inkSoft} fill={isLiked ? "#D9534F" : "none"} />
@@ -6514,7 +6517,7 @@ export function PuzzleCard({ p, isSolved, onClick, onDelete, solveCount, solvedT
                 눈에 더 잘 띄도록 함 — 바로 옆 공유 수 표시(아이콘만)와도 시각적으로 구분됨. */}
             {onShare && <button onClick={(e) => { e.stopPropagation(); onShare(p); }} aria-label={t("공유하기")} title={t("공유하기")} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 13px", borderRadius: 8, border: "1px solid " + T.brass, background: T.ebony2, color: T.brassHi, fontSize: 11.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
               {tx("{0}공유", <Send size={13} color={T.brass} />)}</button>}
-        </div>
+        </div>}
       </div>
     </div>
   );

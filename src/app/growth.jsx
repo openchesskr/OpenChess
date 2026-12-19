@@ -165,7 +165,7 @@ function MasterStyle({ games, bare }) {
   const levelTip = (ks) => levelLabel(worstLevel(ks));
   const dot = (lv, size = 9) => <span aria-hidden style={{ display: "inline-block", width: size, height: size, borderRadius: "50%", background: LEVEL_COLOR[lv], flexShrink: 0 }} />;
   const val = (k, who) => (byKey[k] ? byKey[k][who] : null);
-  const ONE = t("기타"), STACK_COLORS = [T.brass, "#3E7CC4", "#9A8B72"];
+  const ONE = t("기타"), STACK_COLORS = [T.brass, T.boardDark, "#9A8B72"];   // (v0.8.5, 사용자 요청) 파란색 대신 사이트 갈색(보드 어두운 칸)
   const stack = (title, segs, ks, { other = true } = {}) => {
     // segs: [[이름, 키 또는 (who) => 값]…] — other(기본 true)면 마지막에 "기타"(1 − 합)를 붙인다. 합이 정확히 1인 구성(킹사이드+퀸사이드)은 other: false.
     const rowOf = (who) => {
@@ -189,7 +189,7 @@ function MasterStyle({ games, bare }) {
               <span style={{ width: 52, flexShrink: 0, fontSize: 10.5, fontWeight: 800, color: me ? T.ink : T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={who_label}>{who_label}</span>
               <div style={{ flex: 1, minWidth: 0, height: 16, borderRadius: 5, overflow: "hidden", display: "flex", background: "rgba(0,0,0,.07)", opacity: me ? 1 : 0.85 }}>
                 {r ? r.map((v, i) => v > 0.0005 && (
-                  <div key={i} title={names[i] + " " + Math.round(v * 100) + "%"} style={{ flex: v, minWidth: 2, background: STACK_COLORS[i], display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 900, color: i === 2 ? "#fff" : "#241509", whiteSpace: "nowrap", overflow: "hidden" }}>{v >= 0.12 ? Math.round(v * 100) + "%" : ""}</div>
+                  <div key={i} title={names[i] + " " + Math.round(v * 100) + "%"} style={{ flex: v, minWidth: 2, background: STACK_COLORS[i], display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 900, color: i === 0 ? "#241509" : "#fff", whiteSpace: "nowrap", overflow: "hidden" }}>{v >= 0.12 ? Math.round(v * 100) + "%" : ""}</div>
                 )) : <span style={{ fontSize: 10.5, color: T.inkSoft, margin: "auto" }}>–</span>}
               </div>
             </div>

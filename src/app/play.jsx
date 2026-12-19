@@ -991,6 +991,10 @@ const MG_SQ = 50 - MG_GAP / 2;                                        // 버튼 
 const MG_BLEED = 0.6;                                                 // 보드를 버튼 밖으로 살짝 넘겨 그려 가장자리 틈을 없앤다(clip이 잘라 냄)
 const MG_STRIP = { rows: 4, cols: 7 };                               // 버튼마다 4×7 — 위·아래 모두 두 버튼을 이어 4×14 띠
 const MG_STRIP_CELL = (MG_SQ + 2 * MG_BLEED) / MG_STRIP.cols;
+// (v0.8.5, 사용자 요청) 네 버튼마다 전체 8×8 보드(버튼 정사각형 + 번짐). 애니메이션은 이름 반대쪽 절반에서 돈다.
+const MG_BOARD_CELL = (MG_SQ + 2 * MG_BLEED) / 8;
+const MG_KN = { cols: 8, rows: 5 };   // 나이트 레이스가 뛰는 영역(위 버튼, 이름이 있는 아래쪽은 비운다)
+const MG_SCENE_OFF = { attack: [1, 4], rush: [0, 4] };   // 아래 버튼 장면(4×7 창)을 놓는 칸 — 이름 반대쪽(아래 절반), 칸 색 홀짝이 실제 보드와 같게
 const MG_HEX_S = 17;                                                  // 정육각형 한 변(= 중심에서 꼭짓점까지)
 const MG_HEX_A = MG_HEX_S * Math.sqrt(3) / 2;                         // 중심에서 변까지(아포템)
 const MG_HEX_CY = 50;
@@ -1073,14 +1077,14 @@ function MgBoardPiece({ rows, cols, colOffset = 0, rowOffset = 0, cellPx, pieceA
 }
 // (v0.5.5 연출, 사용자 요청) 좌표 인지 게임 띠 — 칸 곳곳에 조준경이 차례로 튀어나왔다 사라지며 그 칸의 좌표를
 // 띄운다(띠 왼쪽 절반을 a–g 파일 × 8–5랭크로 본다). 다섯 칸이 시차를 두고 돌아 늘 한두 개가 떠 있다.
-const MG_PINGS = [{ c: 2, r: 1 }, { c: 5, r: 0 }, { c: 1, r: 3 }, { c: 4, r: 2 }, { c: 5, r: 3 }];
+const MG_PINGS = [{ c: 2, r: 1 }, { c: 6, r: 1 }, { c: 1, r: 3 }, { c: 4, r: 2 }, { c: 5, r: 4 }, { c: 3, r: 0 }];   // 8×8 보드 위쪽(이름 반대편)
 const MG_PING_MS = 4000;
 // (v0.7.5, 사용자 요청) 파셋 규칙으로 다시 그림 — 고리 네 면·쐐기 눈금·가운데 보석(components/facetIcons.jsx FacetCrosshair).
 function MgCrosshair({ size, color = "#fff", flat }) {
   return <FacetCrosshair size={size} color={color} style={{ filter: flat ? undefined : "drop-shadow(0 1px 1.5px rgba(0,0,0,.55))" }} />;
 }
 function MgCoordPings({ cellPx }) {
-  const w = 100 / MG_STRIP.cols, h = 100 / MG_STRIP.rows;
+  const w = 12.5, h = 12.5;
   return (
     <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 3 }}>
       {MG_PINGS.map((pg, i) => {
@@ -1090,7 +1094,7 @@ function MgCoordPings({ cellPx }) {
             <span className="mg-anim" style={{ position: "absolute", inset: 0, background: "rgba(22,181,166,.45)", boxShadow: "inset 0 0 0 2px " + T.brilliant, animation: "mgSqFlash " + MG_PING_MS + "ms ease-out infinite", animationDelay: delay }} />
             <span className="mg-anim" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", animation: "mgPing " + MG_PING_MS + "ms cubic-bezier(.2,.9,.3,1.2) infinite", animationDelay: delay }}>
               <MgCrosshair size={Math.max(12, cellPx * 0.7)} />
-              <span style={{ position: "absolute", right: "6%", bottom: "2%", fontSize: Math.max(8, cellPx * 0.22), fontWeight: 900, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.7)", fontFamily: SITE_FONT }}>{"abcdefg"[pg.c] + (8 - pg.r)}</span>
+              <span style={{ position: "absolute", right: "6%", bottom: "2%", fontSize: Math.max(8, cellPx * 0.22), fontWeight: 900, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.7)", fontFamily: SITE_FONT }}>{"abcdefgh"[pg.c] + (8 - pg.r)}</span>
             </span>
           </div>
         );
@@ -1128,11 +1132,11 @@ function MgArrowSvg({ routes, color = T.arrow, opacity = 0.9, cols = MG_STRIP.co
 // 밟으면 지배하던 기물이 날아와 나이트를 잡고, 라운드가 끝난 듯 띠 전체가 사라졌다가 새로 시작한다. 둥근 버튼 모서리에 걸리는
 // 귀퉁이 칸(위 두 모서리)에는 나이트도 기물도 가지 않는다.
 const MG_KNIGHT_JUMPS = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
-const MG_KNIGHT_AVOID = new Set(["0,0", MG_STRIP.cols - 1 + ",0"]);
+const MG_KNIGHT_AVOID = new Set(["0,0", MG_KN.cols - 1 + ",0"]);
 const MG_HOP_MS = 560;
 const MG_KNIGHT_DOOM_P = 0.3;
 const mgKey = (p) => p[0] + "," + p[1];
-const mgInStrip = (c, r) => c >= 0 && r >= 0 && c < MG_STRIP.cols && r < MG_STRIP.rows;
+const mgInStrip = (c, r) => c >= 0 && r >= 0 && c < MG_KN.cols && r < MG_KN.rows;
 // blocked: 지나갈 수 없는 칸(키 Set) — 상대 기물 칸, 그리고 안전하게 갈 때는 그 기물들이 지배하는 칸까지.
 function mgKnightPath(from, to, blocked) {
   const prev = new Map([[mgKey(from), null]]);
@@ -1172,7 +1176,7 @@ function mgKnightCycle(pos, n) {
     const foes = [];
     const cnt = 1 + rand(2);
     for (let t = 0; t < 40 && foes.length < cnt; t++) {
-      const c = rand(MG_STRIP.cols), r = rand(MG_STRIP.rows);
+      const c = rand(MG_KN.cols), r = rand(MG_KN.rows);
       if (used.has(mgKey([c, r]))) continue;
       used.add(mgKey([c, r])); foes.push({ id: n + "-" + foes.length, t: Math.random() < 0.5 ? "B" : "R", c, r });
     }
@@ -1181,7 +1185,7 @@ function mgKnightCycle(pos, n) {
     const foeSqs = new Set(foes.map((f) => mgKey([f.c, f.r])));
     const safeBlock = new Set([...foeSqs, ...danger]);
     const cands = [];
-    for (let r = 0; r < MG_STRIP.rows; r++) for (let c = 0; c < MG_STRIP.cols; c++) {
+    for (let r = 0; r < MG_KN.rows; r++) for (let c = 0; c < MG_KN.cols; c++) {
       const k = mgKey([c, r]);
       if (MG_KNIGHT_AVOID.has(k) || foeSqs.has(k) || danger.has(k) || (c === pos[0] && r === pos[1])) continue;
       const path = mgKnightPath(pos, [c, r], doom ? foeSqs : safeBlock);
@@ -1196,11 +1200,11 @@ function mgKnightCycle(pos, n) {
 }
 function mgKnightFresh(life) {
   let pos;
-  do { pos = [Math.floor(Math.random() * MG_STRIP.cols), Math.floor(Math.random() * MG_STRIP.rows)]; } while (MG_KNIGHT_AVOID.has(mgKey(pos)));
+  do { pos = [Math.floor(Math.random() * MG_KN.cols), Math.floor(Math.random() * MG_KN.rows)]; } while (MG_KNIGHT_AVOID.has(mgKey(pos)));
   return { pos, ...mgKnightCycle(pos, life * 100), hop: 0, rest: 1, tgt: 0, n: 0, life, phase: "run", catcher: null };
 }
 function MgKnightRun({ cellPx }) {
-  const w = 100 / MG_STRIP.cols, h = 100 / MG_STRIP.rows;
+  const w = 12.5, h = 12.5;   // 8×8 보드 칸
   // rest: 도착 뒤·새 목표를 띄운 뒤 잠깐 멈추는 박자 수. hop: 뛸 때마다 올려 안쪽 요소의 떠오르는 애니메이션을 다시 건다.
   // phase: run(진행) → caught(잡힘: 기물이 날아와 나이트가 사라진다) → fade(띠 전체가 사라진다) → 새 판(life+1).
   const [st, setSt] = useState(() => {
@@ -1231,7 +1235,7 @@ function MgKnightRun({ cellPx }) {
   return (
     <div key={"life" + st.life} aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 3, animation: "mgSceneIn .35s ease-out", opacity: st.phase === "fade" ? 0 : 1, transition: "opacity .45s ease" }}>
       {/* 남은 경로 — 나이트가 뛸 한 수 한 수를 분석 탭 화살표로. */}
-      {trail.length > 1 && <MgArrowSvg routes={trail.slice(0, -1).map((p, i) => [p, trail[i + 1]])} />}
+      {trail.length > 1 && <MgArrowSvg cols={8} rows={8} routes={trail.slice(0, -1).map((p, i) => [p, trail[i + 1]])} />}
       <div key={"t" + st.tgt} style={{ position: "absolute", left: st.target[0] * w + "%", top: st.target[1] * h + "%", width: w + "%", height: h + "%", display: "flex", alignItems: "center", justifyContent: "center", animation: "mgPop .35s cubic-bezier(.2,.9,.3,1.3)", opacity: caught ? 0.35 : 1, transition: "opacity .3s" }}>
         <span className="mg-anim" style={{ position: "absolute", inset: "6%", borderRadius: "50%", boxShadow: "0 0 0 2px " + T.brassHi + ", 0 0 12px 3px rgba(236,203,134,.8)", background: arrived ? "rgba(236,203,134,.6)" : "rgba(236,203,134,.28)", animation: arrived ? "mgBurst .5s ease-out" : "mgTargetPulse 1.4s ease-in-out infinite", transition: "background .2s" }} />
         <Star size={Math.max(10, cellPx * 0.46)} color={T.brassHi} fill={T.brassHi} style={{ position: "relative", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.6))" }} />
@@ -1270,8 +1274,8 @@ function mgSceneStart(sc, n) {
   const heroP = sc.h ? pieces.find((p) => p.c === sc.h[0] && p.r === sc.h[1]) : null;
   return { n, sc, pieces, step: 0, phase: "intro", hold: 1, hero: heroP ? heroP.id : null };
 }
-function MgScenePlayer({ scenes, cellPx }) {
-  const w = 100 / MG_STRIP.cols, h = 100 / MG_STRIP.rows;
+function MgScenePlayer({ scenes, cellPx, off = [0, 0] }) {
+  const w = 12.5, h = 12.5, [oc, or] = off;   // (v0.8.5) 8×8 보드 위 off 칸에 4×7 장면 창을 놓는다
   const pick = (not) => { let i = Math.floor(Math.random() * scenes.length); if (scenes.length > 1 && i === not) i = (i + 1) % scenes.length; return i; };
   const [st, setSt] = useState(() => { const i = pick(-1); return { ...mgSceneStart(scenes[i], 0), idx: i }; });
   useEffect(() => {
@@ -1289,24 +1293,23 @@ function MgScenePlayer({ scenes, cellPx }) {
     }), MG_SCENE_MS);
     return () => clearInterval(id);
   }, [scenes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const remaining = st.sc.m.slice(st.step).map(([a, b, c, d]) => [[a, b], [c, d]]);
+  const remaining = st.sc.m.slice(st.step).map(([a, b, c, d]) => [[a + oc, b + or], [c + oc, d + or]]);
   const mated = st.phase === "mate" || st.phase === "out";
   const [kc, kr] = st.sc.k;
   return (
     <div key={st.n} aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 3, animation: "mgSceneIn .35s ease-out", opacity: st.phase === "out" ? 0 : 1, transition: "opacity .3s ease" }}>
       {mated && (
-        <div style={{ position: "absolute", left: kc * w + "%", top: kr * h + "%", width: w + "%", height: h + "%", display: "flex", alignItems: "flex-start", justifyContent: "flex-end", animation: "mgMateFlash .4s ease-out both" }}>
+        <div style={{ position: "absolute", left: (kc + oc) * w + "%", top: (kr + or) * h + "%", width: w + "%", height: h + "%", display: "flex", alignItems: "flex-start", justifyContent: "flex-end", animation: "mgMateFlash .4s ease-out both" }}>
           <span style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(229,52,42,.75) 0%, rgba(229,52,42,.28) 72%)" }} />
           <span style={{ position: "relative", zIndex: 3, margin: "4% 8% 0 0", fontSize: Math.max(8, cellPx * 0.26), fontWeight: 900, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.8)", fontFamily: SITE_FONT }}>#</span>
         </div>
       )}
-      {!mated && remaining.length > 0 && <MgArrowSvg routes={remaining} />}
+      {!mated && remaining.length > 0 && <MgArrowSvg cols={8} rows={8} routes={remaining} />}
       {st.pieces.map((p) => {
         const isHero = p.id === st.hero;
-        const corner = p.r === MG_STRIP.rows - 1 && (p.c === 0 || p.c === MG_STRIP.cols - 1);
         return (
-          <div key={p.id} style={{ position: "absolute", left: 0, top: 0, width: w + "%", height: h + "%", zIndex: 2, transform: "translate(" + p.c * 100 + "%," + p.r * 100 + "%)", transition: "transform " + Math.round(MG_SCENE_MS * 0.62) + "ms cubic-bezier(.4,.1,.3,1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", transform: corner ? "translate(" + (p.c === 0 ? 9 : -9) + "%,-9%) scale(.86)" : "none" }}>
+          <div key={p.id} style={{ position: "absolute", left: 0, top: 0, width: w + "%", height: h + "%", zIndex: 2, transform: "translate(" + (p.c + oc) * 100 + "%," + (p.r + or) * 100 + "%)", transition: "transform " + Math.round(MG_SCENE_MS * 0.62) + "ms cubic-bezier(.4,.1,.3,1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}>
               {isHero && <span style={{ position: "absolute", inset: "8%", borderRadius: "50%", boxShadow: "0 0 0 2px " + T.brassHi + ", 0 0 10px 2px rgba(236,203,134,.75)" }} />}
               <PieceGlyph type={p.t} color={p.color} size={cellPx * 0.8} style={{ position: "relative", filter: "drop-shadow(0 2px 2px rgba(0,0,0,.3))" }} />
               {isHero && <Crown size={Math.max(7, cellPx * 0.26)} color={T.brassHi} style={{ position: "absolute", top: 1, right: 1, filter: "drop-shadow(0 1px 1px rgba(0,0,0,.7))" }} />}
@@ -1377,17 +1380,100 @@ function MgMasterReplay({ cellPx, onGameChange, onGameEnd }) {
     <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 2 }}>
       {st.last && st.last.map(([r, c], i) => <span key={i} style={{ position: "absolute", left: c * 12.5 + "%", top: r * 12.5 + "%", width: "12.5%", height: "12.5%", background: "rgba(236,203,134,.42)" }} />)}
       {st.pieces.map((p) => {
-        // 카드 왼쪽 둥근 모서리(a8·a1)에 선 기물은 모서리에 잘리지 않게 살짝 안쪽으로.
-        const corner = p.c === 0 && (p.r === 0 || p.r === 7);
+        // (v0.8.5, 사용자 요청) 모서리 칸(a8 등)의 기물도 다른 칸과 같은 크기·위치 — 둥근 모서리에 걸리는 부분은 버튼 밖이라 잘려 보이지 않는다.
         return (
           <div key={p.id} style={{ position: "absolute", left: 0, top: 0, width: "12.5%", height: "12.5%", transform: "translate(" + p.c * 100 + "%," + p.r * 100 + "%)", transition: "transform " + Math.round(MG_REPLAY_MS * 0.6) + "ms cubic-bezier(.4,.1,.3,1)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1 }}>
-            <span style={{ display: "flex", transform: corner ? "translate(9%," + (p.r === 0 ? 9 : -9) + "%) scale(.86)" : "none" }}>
+            <span style={{ display: "flex" }}>
               <PieceGlyph type={p.t} color={p.color} size={cellPx * 0.8} />
             </span>
           </div>
         );
       })}
     </div>
+  );
+}
+// (v0.8.5, 사용자 요청) 퍼즐 블록 보드 — 메인 퍼즐(src/data/puzzlePath.json)에서 고른 여러 포지션을 돌아가며, 정답 수순을 기물이 미끄러지는 모션으로 푼다.
+//  푸는 쪽이 아래에 오게 뒤집고, 푸는 쪽 수 도착 칸에 수 등급 아이콘(희생 첫 수는 탁월, 나머지는 최선)을 띄운다. [FEN, UCI 수순, 희생 퍼즐인가]
+const PUZZLE_SHOWCASE = [
+  ["3rk3/7p/5Q2/1P1p3q/2p3pp/P7/2P4P/5R1K w - - 1 38", "f6e6", false],
+  ["5k2/4rrbQ/p3p3/1ppq2p1/6P1/P1BP1p2/1P5R/6RK w - - 4 40", "h7h8 g7h8 h2h8", true],
+  ["6r1/5prk/2B3b1/3P4/3Q3p/5R1P/4qPPK/8 w - - 0 44", "d4h4 g6h5 h4h5", false],
+  ["4r2r/ppp2pk1/3p2p1/4p2n/3PP1P1/2P1R2q/PP1N1P2/3QR1K1 b - - 0 28", "h5g3 f2g3 h3h1 g1f2 h8h2", true],
+  ["2r4k/p5bp/4Q1p1/8/q7/6P1/5P2/4N1K1 w - - 0 33", "e6c8 a4e8 c8e8 g7f8 e8f8", false],
+  ["5k2/2b2r2/2q2BQ1/p1p3pp/P1N1R3/1P4P1/5PKP/8 w - - 1 45", "g6h6 f7g7 h6g7", false],
+];
+const PZ_STEP_MS = 900, PZ_START_HOLD = 1400, PZ_END_HOLD = 2200;
+function pzPiecesOf(chess) {
+  const out = [];
+  chess.board().forEach((row, r) => row.forEach((p, c) => { if (p) out.push({ id: p.color + p.type + r + c, t: p.type.toUpperCase(), color: p.color, r, c }); }));
+  return out;
+}
+function MgPuzzleReplay({ cellPx }) {
+  const [st, setSt] = useState(() => { const c = new Chess(PUZZLE_SHOWCASE[0][0]); return { pi: 0, flip: c.turn() === "b", pieces: pzPiecesOf(c), last: null, badge: null, fade: false }; });
+  useEffect(() => {
+    let alive = true; const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(() => { if (alive) fn(); }, ms));
+    const play = (pi) => {
+      const [fen, uci, sac] = PUZZLE_SHOWCASE[pi];
+      const chess = new Chess(fen), solver = chess.turn();
+      setSt({ pi, flip: solver === "b", pieces: pzPiecesOf(chess), last: null, badge: null, fade: false });
+      const moves = uci.split(" ");
+      moves.forEach((u, i) => {
+        at(PZ_START_HOLD + i * PZ_STEP_MS, () => {
+          let mv = null;
+          try { mv = chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); } catch { mv = null; }
+          if (!mv) return;
+          setSt((prev) => {
+            const [fr, fc] = mgSqRC(mv.from), [tr, tc] = mgSqRC(mv.to);
+            const capR = mv.flags.includes("e") ? fr : tr;
+            let pieces = prev.pieces.filter((p) => !(mv.captured && p.r === capR && p.c === tc && p.color !== mv.color));
+            pieces = pieces.map((p) => (p.r === fr && p.c === fc ? { ...p, r: tr, c: tc, t: mv.promotion ? mv.promotion.toUpperCase() : p.t } : p));
+            if (mv.flags.includes("k")) pieces = pieces.map((p) => (p.r === fr && p.c === 7 && p.t === "R" ? { ...p, c: 5 } : p));
+            if (mv.flags.includes("q")) pieces = pieces.map((p) => (p.r === fr && p.c === 0 && p.t === "R" ? { ...p, c: 3 } : p));
+            const mine = mv.color === solver;
+            return { ...prev, pieces, last: [[fr, fc], [tr, tc]], badge: mine ? { r: tr, c: tc, kind: sac && i === 0 ? "brilliant" : "best", key: i } : null };
+          });
+        });
+      });
+      const end = PZ_START_HOLD + (moves.length - 1) * PZ_STEP_MS + PZ_END_HOLD;
+      at(end, () => setSt((prev) => ({ ...prev, fade: true })));
+      at(end + 420, () => play((pi + 1) % PUZZLE_SHOWCASE.length));
+    };
+    play(0);
+    return () => { alive = false; timers.forEach(clearTimeout); };
+  }, []);
+  const vr = (r) => (st.flip ? 7 - r : r), vc = (c) => (st.flip ? 7 - c : c);
+  return (
+    <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 2, opacity: st.fade ? 0 : 1, transition: "opacity .4s ease" }}>
+      {st.last && st.last.map(([r, c], i) => <span key={i} style={{ position: "absolute", left: vc(c) * 12.5 + "%", top: vr(r) * 12.5 + "%", width: "12.5%", height: "12.5%", background: "rgba(236,203,134,.42)" }} />)}
+      {st.pieces.map((p) => (
+        <div key={st.pi + ":" + p.id} style={{ position: "absolute", left: 0, top: 0, width: "12.5%", height: "12.5%", transform: "translate(" + vc(p.c) * 100 + "%," + vr(p.r) * 100 + "%)", transition: "transform " + Math.round(PZ_STEP_MS * 0.5) + "ms cubic-bezier(.4,.1,.3,1)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1 }}>
+          <PieceGlyph type={p.t} color={p.color} size={cellPx * 0.8} />
+        </div>
+      ))}
+      {/* 수 등급 아이콘 — 보드 오른쪽 끝, 맨 윗줄이면 잘리지 않게 안쪽으로 */}
+      {st.badge && QCOLOR[st.badge.kind] && (
+        <motion.span key={st.pi + "-" + st.badge.key} initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 20, delay: PZ_STEP_MS * 0.45 / 1000 }}
+          style={{ position: "absolute", zIndex: 3, left: "calc(" + (vc(st.badge.c) + 1) * 12.5 + "% - " + cellPx * (vc(st.badge.c) === 7 ? 0.46 : 0.3) + "px)", top: "calc(" + vr(st.badge.r) * 12.5 + "% " + (vr(st.badge.r) === 0 ? "+ " + cellPx * 0.02 : "- " + cellPx * 0.14) + "px)", width: cellPx * 0.44, height: cellPx * 0.44, borderRadius: "50%", background: QCOLOR[st.badge.kind], display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #fff", boxShadow: "0 2px 5px rgba(0,0,0,.55)", boxSizing: "border-box" }}>
+          {badgeIcon(st.badge.kind, cellPx * 0.34)}
+        </motion.span>
+      )}
+    </div>
+  );
+}
+// (v0.8.5, 사용자 요청) 일반 대국·퍼즐·데크메이트 세 블록의 영문 표지·제목·설명은 블록 안 같은 높이(위에서 PLAY_TEXT_TOP)에 둔다.
+//  세 블록은 높이가 같으므로 같은 비율이면 같은 y다. bottom: 블록 아래쪽에 따로 붙이는 내용(일반 대국의 대국 정보).
+const PLAY_TEXT_TOP = "17%";
+function PlayBlockText({ kicker, title, sub, bottom }) {
+  return (
+    <span style={{ position: "relative", flex: 1, minWidth: 0, alignSelf: "stretch", fontFamily: SITE_FONT, color: T.ink, textAlign: "right" }}>
+      <span data-play-text="" style={{ position: "absolute", top: PLAY_TEXT_TOP, left: "3cqw", right: "4.5cqw", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "1.6cqw" }}>
+        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F", lineHeight: 1.2 }}>{kicker}</span>
+        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{title}</span>
+        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{sub}</span>
+      </span>
+      {bottom && <span style={{ position: "absolute", bottom: "8%", left: "3cqw", right: "4.5cqw", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: "2cqw" }}>{bottom}</span>}
+    </span>
   );
 }
 // (v0.7.8, 사용자 요청) "데크메이트" — 체스 기보 표기를 한 글자씩 잘라 카드 덱으로 만들고, 카드를 뽑아 조합한 기보로 수를 두는 체스 + 카드 게임(출시 예정).
@@ -1399,11 +1485,7 @@ function DeckmateButton({ fill = false, height = null }) {
       <OffscreenPause as="span" style={{ position: "relative", width: PLAY_PANEL_W, flexShrink: 0, display: "flex", background: "radial-gradient(120% 90% at 30% 20%, #F7EEDC 0%, #E7D6B2 70%, #D8C399 100%)" }}>
         <DeckmateAnim />
       </OffscreenPause>
-      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "1.6cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink, textAlign: "right" }}>
-        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F" }}>{modeHeading("deckmate", "").kicker}</span>
-        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{modeHeading("deckmate", t("데크메이트")).title}</span>
-        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{t("기보 카드를 뽑아 조합해 수를 두는 체스 카드 게임")}</span>
-      </span>
+      <PlayBlockText kicker={modeHeading("deckmate", "").kicker} title={modeHeading("deckmate", t("데크메이트")).title} sub={t("카드를 뽑아 수를 조합하는 체스 카드게임")} />
       {/* 출시 예정 — 어두운 반투명 막(왼쪽 애니메이션 쪽은 옅게). (v0.8.0) 배지가 가운데면 제목·설명을 덮는다(BUG-203).
           (v0.8.3) 처음 크기(가로 배치)로 돌아오며 오른쪽 아래 구석이면 설명 줄을 덮어, 애니메이션 쪽 아래 가운데로 옮긴다. */}
       {/*  애니메이션 안쪽 층(zIndex 최대 9)보다 위에 놓는다(OffscreenPause는 새 쌓임 맥락을 만들지 않는다). */}
@@ -1420,7 +1502,6 @@ function DeckmateButton({ fill = false, height = null }) {
 // (v0.8.3, 사용자 요청) "퍼즐" — 데크메이트 아래 남는 칸을 채우는 버튼. 누르면 메인 퍼즐 트리(단계별로 어려워짐)와 사용자 퍼즐을 보여 준다(puzzlePath.jsx).
 //  왼쪽은 실제 마스터 대국의 희생 메이트 포지션(메인 퍼즐 희생 장의 문제), 오른쪽은 일반 대국·데크메이트와 같은 오른쪽 정렬 이름.
 //  fill: 칸 높이를 채운다(데스크톱 격자 — 일일 퀘스트와 아래 끝 맞춤). height: 휴대폰 넘김 페이지에서 PlayPage가 잰 높이.
-const PUZZLE_PREVIEW = parseFenFull("5r2/pp4k1/2p5/4Pq2/3P1np1/8/PPPQ2PP/6K1 b - - 7 32");
 const PUZZLE_BTN_MIN = 130;
 /* (v0.8.4, 사용자 요청) 일반 대국·퍼즐·데크메이트 세 블록은 같은 크기. 칸(일일 퀘스트와 위·아래 끝을 맞추는 영역) 높이는 예전과 같은
    (일반 대국 + 데크메이트 + 퍼즐 최소 높이 + 사이 간격, 아래 playStackMinH)과 일일 퀘스트 높이 중 큰 쪽이고, 그 안을 세 블록이 똑같이 나눈다.
@@ -1445,20 +1526,20 @@ function PlayPuzzleButton({ onClick, fill = false, height = null }) {
   // 왼쪽 칸을 가득 채우는 납작한 보드 창(일반 대국·데크메이트 카드와 같은 모양) — 칸 크기는 짧은 쪽이 8칸이 되게, 남는 쪽은 잘라 낸다.
   //  흑 차례 포지션이라 뒤집어 보여 주고, 메이트가 일어나는 백 킹 쪽(왼쪽 위)부터 보이게 한다.
   const cell = box.w && box.h ? Math.max(box.w, box.h) / 8 : 0;
-  const cols = cell ? Math.min(8, Math.max(1, Math.round(box.w / cell))) : 8, rows = cell ? Math.min(8, Math.max(1, Math.round(box.h / cell))) : 8;
-  const pieceAt = (gr, gc) => { const pc = PUZZLE_PREVIEW.board[7 - gr][7 - gc]; return pc ? [pc.c, pc.t] : null; };
   return (
     <button type="button" onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} className="press" aria-label={t("퍼즐")}
       style={{ containerType: "inline-size", position: "relative", display: "flex", width: "100%", padding: 0, ...playBlockSizing(fill, height), boxSizing: "border-box", border: "1px solid " + (hover ? T.brass : "#DCCBA8"), borderRadius: 14, overflow: "hidden", background: hover ? "#F7EEDC" : T.paper, boxShadow: "0 4px 14px -4px rgba(0,0,0,.45)", cursor: "pointer", textAlign: "right" }}>
-      <span ref={measureRef} style={{ position: "relative", width: PLAY_PANEL_W, flexShrink: 0 }}>
-        {cell > 0 && <MgBoardPiece rows={rows} cols={cols} cellPx={cell} pieceAt={pieceAt} />}
+      <span ref={measureRef} style={{ position: "relative", width: PLAY_PANEL_W, flexShrink: 0, overflow: "hidden" }}>
+        {cell > 0 && (
+          <span style={{ position: "absolute", left: 0, top: 0, width: cell * 8, height: cell * 8 }}>
+            <MgBoardPiece rows={8} cols={8} cellPx={cell}>
+              <OffscreenPause as="span" style={{ position: "absolute", inset: 0 }}><MgPuzzleReplay cellPx={cell} /></OffscreenPause>
+            </MgBoardPiece>
+          </span>
+        )}
       </span>
-      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "1.6cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink }}>
-        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F" }}>PUZZLES</span>
-        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{t("퍼즐")}</span>
-        {/* (v0.8.4, 사용자 요청) "퍼즐 풀기" 버튼은 없애고(블록 전체가 버튼) 문구는 "무한한 탐구의 세계" */}
-        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{t("무한한 탐구의 세계")}</span>
-      </span>
+      {/* (v0.8.4, 사용자 요청) "퍼즐 풀기" 버튼은 없애고(블록 전체가 버튼) 문구는 "무한한 탐구의 세계" */}
+      <PlayBlockText kicker="PUZZLES" title={t("퍼즐")} sub={t("무한한 탐구의 세계")} />
     </button>
   );
 }
@@ -1466,7 +1547,7 @@ function PlayPuzzleButton({ onClick, fill = false, height = null }) {
 //  보드처럼 백이 아래. 승자 왕관은 재생이 끝난 뒤에만(끝나기 전엔 결과를 미리 알려 주지 않는다).
 function PlayShowcasePlayer({ side, name, rating, winner }) {
   return (
-    <span style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, minWidth: 0, maxWidth: "100%", whiteSpace: "nowrap", fontSize: "clamp(11px, 2.7cqw, 14px)", lineHeight: 1.2 }}>
+    <span style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5, minWidth: 0, maxWidth: "100%", whiteSpace: "nowrap", fontSize: "clamp(10px, 2.3cqw, 12.5px)", lineHeight: 1.2 }}>
       <SideSquare side={side} />
       <b style={{ color: T.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{name}</b>
       {rating != null && <span style={{ flexShrink: 0, color: T.inkSoft, fontFamily: SITE_FONT, fontWeight: 700 }}>{rating}</span>}
@@ -1501,33 +1582,34 @@ function PlayNormalButton({ onClick, ratings, fill = false, height = null }) {
           </MgBoardPiece>
         </span>
       </span>
-      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "2cqw", padding: "0 4.5cqw 0 3cqw", fontFamily: SITE_FONT, color: T.ink }}>
-        {/* (v0.8.1, 사용자 요청) 데크메이트 카드의 "DECKMATE"와 같은 디자인·위치의 영문 표지 */}
-        <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F", marginBottom: "-0.6cqw" }}>{modeHeading("standard", "").kicker}</span>
-        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{modeHeading("standard", t("일반 대국")).title}</span>
-        {/* (v0.6.3, 사용자 요청) 분류별 레이팅 — 제목 아래 한 줄, 오른쪽 정렬. 배치 중인 분류는 표시하지 않는다. */}
-        {(() => {
+      {/* (v0.8.5, 사용자 요청) 설명 줄 "정석적인 포지션의 온라인 대국" 추가, 대국 정보(분류별 레이팅·대국자)는 조금 작게 블록 아래쪽에 */}
+      <PlayBlockText kicker={modeHeading("standard", "").kicker} title={modeHeading("standard", t("일반 대국")).title} sub={t("정석적인 포지션의 온라인 대국")}
+        bottom={(() => {
+          // (v0.6.3, 사용자 요청) 분류별 레이팅 — 배치 중인 분류는 표시하지 않는다.
           const placed = TIME_CONTROL_CATS.filter((cat) => { const r = ratings && ratings["chess_" + TC_CAT_KEY[cat]]; return r && r.rated_games >= MINIGAME_PLACEMENT; });
-          if (!placed.length) return null;
+          if (!placed.length && !game) return null;
           return (
-            <span style={{ display: "flex", flexWrap: "nowrap", justifyContent: "flex-end", gap: "1cqw", maxWidth: "100%" }}>
-              {placed.map((cat) => (
-                <span key={cat} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.4cqw", fontSize: "clamp(7px, 1.9cqw, 12px)", fontWeight: 800, color: T.inkSoft, lineHeight: 1.1, whiteSpace: "nowrap" }}>
-                  {tcCatLabel(cat)}
-                  <MgRatingChip style={{ fontSize: "clamp(8px, 2cqw, 13px)", padding: "0.15em 0.4em" }}>{ratings["chess_" + TC_CAT_KEY[cat]].rating}</MgRatingChip>
+            <>
+              {placed.length > 0 && (
+                <span style={{ display: "flex", flexWrap: "nowrap", justifyContent: "flex-end", gap: "1cqw", flexShrink: 0 }}>
+                  {placed.map((cat) => (
+                    <span key={cat} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.4cqw", fontSize: "clamp(7px, 1.7cqw, 11px)", fontWeight: 800, color: T.inkSoft, lineHeight: 1.1, whiteSpace: "nowrap" }}>
+                      {tcCatLabel(cat)}
+                      <MgRatingChip style={{ fontSize: "clamp(8px, 1.8cqw, 12px)", padding: "0.15em 0.4em" }}>{ratings["chess_" + TC_CAT_KEY[cat]].rating}</MgRatingChip>
+                    </span>
+                  ))}
                 </span>
-              ))}
-            </span>
+              )}
+              {/* (v0.8.4, 사용자 요청) /user 대국 통계와 같은 대국자 줄(흑 위, 백 아래) */}
+              {game && (
+                <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3, minWidth: 0, maxWidth: "100%" }}>
+                  <PlayShowcasePlayer side="b" name={game.bn || mgPlayerName(game.b)} rating={game.be} winner={winner === "b"} />
+                  <PlayShowcasePlayer side="w" name={game.wn || mgPlayerName(game.w)} rating={game.we} winner={winner === "w"} />
+                </span>
+              )}
+            </>
           );
-        })()}
-        {/* (v0.8.4, 사용자 요청) 대국 시작 버튼·"이름 – 이름" 줄 대신 /user 대국 통계와 같은 대국자 줄(흑 위, 백 아래) */}
-        {game && (
-          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, maxWidth: "100%", marginTop: "0.6cqw" }}>
-            <PlayShowcasePlayer side="b" name={game.bn || mgPlayerName(game.b)} rating={game.be} winner={winner === "b"} />
-            <PlayShowcasePlayer side="w" name={game.wn || mgPlayerName(game.w)} rating={game.we} winner={winner === "w"} />
-          </span>
-        )}
-      </span>
+        })()} />
     </button>
   );
 }
@@ -1557,8 +1639,7 @@ function MinigameHubBoard({ stats, onPick, maxWidth = PLAY_HUB_MAX_W }) {
   const clip = useMemo(() => "path('" + MG_KEYS.map((k) => mgRoundedPath(shapes[k], MG_RADIUS, u)).join(" ") + "')", [shapes, u]);
   const box = (x, y, w, hgt) => ({ position: "absolute", left: x + "%", top: (y / MG_H * 100) + "%", width: w + "%", height: (hgt / MG_H * 100) + "%" });
   const onKey = (k) => (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(k); } };
-  const stripCell = MG_STRIP_CELL * u, stripW = MG_STRIP.cols * MG_STRIP_CELL, stripH = MG_STRIP.rows * MG_STRIP_CELL;
-  const topY = -MG_BLEED, botY = 100 + MG_BLEED - stripH, leftX = -MG_BLEED, rightX = 50 + MG_GAP / 2 - MG_BLEED;
+  const boardCell = MG_BOARD_CELL * u;
   const labelFont = "clamp(16px, 5.3cqw, 40px)";
   return (
     <div ref={measureRef} style={{ containerType: "inline-size", position: "relative", width: "100%", margin: "0 auto", aspectRatio: "1 / 1",
@@ -1585,28 +1666,26 @@ function MinigameHubBoard({ stats, onPick, maxWidth = PLAY_HUB_MAX_W }) {
       </svg>
       {/* 보드 레이어 — 네 버튼 윤곽으로 잘라 버튼 바깥 모서리에 여백 없이 붙인다. 클릭은 아래 SVG 버튼으로 통과. */}
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", clipPath: clip, WebkitClipPath: clip }}>
-        {/* 위쪽 체스보드 띠 — 두 버튼에 걸쳐 체크 무늬가 이어진다. 조준경(좌표 인지 게임)·나이트(나이트 레이스). */}
-        <div style={box(leftX, topY, stripW, stripH)}>
-          <MgBoardPiece rows={MG_STRIP.rows} cols={MG_STRIP.cols} cellPx={stripCell} roundCorners={{ tl: true, tr: true }}>
-            <MgCoordPings cellPx={stripCell} />
-          </MgBoardPiece>
-        </div>
-        <div style={box(rightX, topY, stripW, stripH)}>
-          <MgBoardPiece rows={MG_STRIP.rows} cols={MG_STRIP.cols} colOffset={MG_STRIP.cols} cellPx={stripCell} roundCorners={{ tl: true, tr: true }}>
-            <MgKnightRun cellPx={stripCell} />
-          </MgBoardPiece>
-        </div>
-        {/* 아래쪽 체스보드 띠 — 위와 같은 4×7 두 개가 이어진다. 무한 체크메이트(b–h 파일)·백랭크 러시아워(a–g 파일). */}
-        <div style={box(leftX, botY, stripW, stripH)}>
-          <MgBoardPiece rows={MG_STRIP.rows} cols={MG_STRIP.cols} colOffset={1} cellPx={stripCell} roundCorners={{ bl: true, br: true }}>
-            <MgScenePlayer scenes={HUB_SCENES.mate} cellPx={stripCell} />
-          </MgBoardPiece>
-        </div>
-        <div style={box(rightX, botY, stripW, stripH)}>
-          <MgBoardPiece rows={MG_STRIP.rows} cols={MG_STRIP.cols} colOffset={MG_STRIP.cols + 1} cellPx={stripCell} roundCorners={{ bl: true, br: true }}>
-            <MgScenePlayer scenes={HUB_SCENES.rush} cellPx={stripCell} />
-          </MgBoardPiece>
-        </div>
+        {/* (v0.8.5, 사용자 요청) 버튼마다 전체 8×8 체스보드 — 버튼 정사각형(가운데 육각형 홈이 잘린 모양)에 꽉 차게. 애니메이션은 이름 반대쪽 절반에서 돌고,
+            그 위에 어두운 반투명 막과 이름 쪽으로 짙어지는 비네트를 덮는다(글자는 밝은 색). */}
+        {MG_KEYS.map((k) => {
+          const right = k === "knight" || k === "rush", bottom = k === "attack" || k === "rush";
+          const x = right ? 50 + MG_GAP / 2 - MG_BLEED : -MG_BLEED, y = bottom ? 50 + MG_GAP / 2 - MG_BLEED : -MG_BLEED, side = MG_SQ + 2 * MG_BLEED;
+          // 비네트 중심 = 이름 자리(위 버튼은 아래쪽, 아래 버튼은 위쪽 · 왼쪽 버튼은 왼쪽, 오른쪽 버튼은 오른쪽)
+          const vx = right ? "84%" : "16%", vy = bottom ? "26%" : "74%";
+          const lit = hover === k;
+          return (
+            <div key={k} data-mg-board={k} style={box(x, y, side, side)}>
+              <MgBoardPiece rows={8} cols={8} cellPx={boardCell}>
+                {k === "coord" && <MgCoordPings cellPx={boardCell} />}
+                {k === "knight" && <MgKnightRun cellPx={boardCell} />}
+                {k === "attack" && <MgScenePlayer scenes={HUB_SCENES.mate} cellPx={boardCell} off={MG_SCENE_OFF.attack} />}
+                {k === "rush" && <MgScenePlayer scenes={HUB_SCENES.rush} cellPx={boardCell} off={MG_SCENE_OFF.rush} />}
+              </MgBoardPiece>
+              <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 5, pointerEvents: "none", background: "radial-gradient(ellipse 95% 70% at " + vx + " " + vy + ", rgba(14,8,3,.88) 0%, rgba(14,8,3,.55) 38%, rgba(14,8,3,0) 78%), rgba(24,14,7," + (lit ? ".14" : ".28") + ")", transition: "background .2s ease" }} />
+            </div>
+          );
+        })}
       </div>
       {/* 글자 레이어 — 가운데 엠블럼과 네 버튼 이름. */}
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: SITE_FONT }}>
@@ -1623,7 +1702,7 @@ function MinigameHubBoard({ stats, onPick, maxWidth = PLAY_HUB_MAX_W }) {
           const chipLine = lb.chip === "line0" ? 0 : lb.chip === undefined ? lb.lines.length - 1 : -1;   // 레이팅을 줄 끝에 붙일 줄(없으면 -1)
           return (
             <Fragment key={lb.gameType}>
-              <div style={{ position: "absolute", ...pos, display: "flex", flexDirection: "row", alignItems: "center", gap: "1.6cqw", color: T.ink }}>
+              <div style={{ position: "absolute", ...pos, display: "flex", flexDirection: "row", alignItems: "center", gap: "1.6cqw", color: T.ivoryHi, textShadow: "0 1px 3px rgba(0,0,0,.7)" }}>
                 {lb.chip === "left" && chip}
                 <span style={{ display: "flex", flexDirection: "column", alignItems: lb.right ? "flex-end" : "flex-start", textAlign: lb.right ? "right" : "left", fontSize: labelFont, fontWeight: 900, lineHeight: 1.15, letterSpacing: "-.03em", whiteSpace: "nowrap" }}>
                   {lb.lines.map((l, i) => (
@@ -5005,7 +5084,7 @@ function AttackModeGame({ myUid, onExit, onOpenProfile, initialGame, myRating, c
       renderSolo={(p) => <AttackBotBoard key={p.runKey} bot={null} myRating={myRating || 800} onExit={p.onExit} onStatusChange={p.onStatusChange} onRematch={p.onRematch} />} />
   );
 }
-export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenReview, profile, username, myUid, onOpenProfile, onPvpActiveChange, specialResume, onConsumeSpecialResume, onResumeSpecial, myPuzzleRating, canEditContent, questActive, dailyQuest, setDailyQuest, recentOpenings, onOpenOpening, hasChesscom, questHighlight, puzzles, puzzleSolved, onOpenPuzzle }) {
+export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenReview, profile, username, myUid, onOpenProfile, onPvpActiveChange, specialResume, onConsumeSpecialResume, onResumeSpecial, myPuzzleRating, canEditContent, questActive, dailyQuest, setDailyQuest, recentOpenings, onOpenOpening, hasChesscom, questHighlight, puzzles, puzzleSolved, onOpenPuzzle, puzzleCtx }) {
   const fenRoot = (seed && seed.fenRoot) || null;
   const seedSans = (seed && seed.sans) || [];
   // (v0.5.0 기능, 사용자 요청) 플레이 페이지 최상단 "일반/스페셜" 토글 — "일반"은 지금까지의 봇/실시간
@@ -5808,7 +5887,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
             {puzzleOpen && (
               <MinigameScreen title={t("퍼즐")} onBack={() => setPuzzleOpen(false)}>
                 <Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: T.ivory, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>}>
-                  <PuzzleHub puzzles={puzzles} solved={puzzleSolved} onOpenPuzzle={(id) => { setPuzzleOpen(false); if (onOpenPuzzle) onOpenPuzzle(id); }} />
+                  <PuzzleHub puzzles={puzzles} solved={puzzleSolved} ctx={puzzleCtx} onOpenPuzzle={(id) => { setPuzzleOpen(false); if (onOpenPuzzle) onOpenPuzzle(id); }} />
                 </Suspense>
               </MinigameScreen>
             )}

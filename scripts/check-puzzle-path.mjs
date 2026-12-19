@@ -48,8 +48,17 @@ for (const [ch, rows] of data) {
   // (v0.8.4, 사용자 요청) 일반 대국·퍼즐·데크메이트 세 블록은 같은 크기(공용 playBlockSizing) — 예전 "데크메이트 처음 크기(1 : 0.42) 고정" 규칙을 대체
   ok(/function DeckmateButton\(\{ fill = false, height = null \}\) \{/.test(deck) && /\.\.\.playBlockSizing\(fill, height\)/.test(deck) && (play.match(/\.\.\.playBlockSizing\(fill, height\)/g) || []).length === 3, "일반 대국·퍼즐·데크메이트가 같은 크기 규칙(playBlockSizing)을 쓰지 않음");
   ok(/<PlayPuzzleButton onClick=\{\(\) => setPuzzleOpen\(true\)\}/.test(play) && /<PuzzleHub puzzles=\{puzzles\} solved=\{puzzleSolved\}/.test(play), "플레이 탭에 퍼즐 버튼·퍼즐 화면 연결 없음");
-  ok(/puzzles=\{puzzles\} puzzleSolved=\{solved\} onOpenPuzzle=\{onOpenPuzzle\}/.test(app), "App이 PlayPage에 퍼즐 목록·푼 퍼즐·퍼즐 열기를 넘기지 않음");
+  ok(/puzzles=\{puzzles\} puzzleSolved=\{solved\} onOpenPuzzle=\{onOpenPuzzle\} puzzleCtx=\{\{/.test(app), "App이 PlayPage에 퍼즐 목록·푼 퍼즐·퍼즐 열기·필터 정보(puzzleCtx)를 넘기지 않음");
   ok(/function UserPuzzles\(/.test(hub) && /function PathView\(/.test(hub) && /levelStatus\(/.test(hub), "퍼즐 화면에 메인 퍼즐 경로 또는 사용자 퍼즐 목록 없음");
+  // (v0.8.5, 사용자 요청) 메인/사용자 전환 토글 없음 — 데스크톱 좌우 두 판, 휴대폰 넘김 페이지 1·2. 메인 경로는 레슨 경로와 같은 판(고정 높이·아래→위),
+  //  사용자 퍼즐은 소셜 탭과 같은 공용 검색·필터 부품, 휴대폰은 한 줄에 1개
+  const pz = read("src/app/puzzle.jsx");
+  ok(!/role="tablist"/.test(hub) && !/setView\(/.test(hub), "퍼즐 허브에 메인/사용자 퍼즐 전환 토글이 남아 있음");
+  ok(/<SwipePager pages=\{\[\{ key: "main", node: path \}, \{ key: "user", node: user \}\]\}/.test(hub) && /gridTemplateColumns: "minmax\(0, 1fr\) minmax\(0, 1fr\)"/.test(hub), "퍼즐 허브가 데스크톱 좌우 두 판, 휴대폰 1·2페이지 배치가 아님");
+  ok(/from "\.\/lessons\.jsx"/.test(hub) && /ProgressRing/.test(hub) && /CtaButton/.test(hub) && /CHECKER/.test(hub) && /\.reverse\(\)/.test(hub) && /overflowY: "auto"/.test(hub), "메인 퍼즐 경로가 레슨 경로와 같은 판(진행 고리·입체 버튼·체크무늬·아래→위 배치)이 아님");
+  ok(/<PuzzleFilterMenu f=\{pf\}/.test(hub) && /<PuzzleFilterMenu f=\{pf\}/.test(pz) && /<PuzzleFilterChips /.test(hub) && /<PuzzleFilterChips /.test(pz) && /<PuzzleSearchSuggest /.test(hub) && /<PuzzleSearchSuggest /.test(pz), "사용자 퍼즐과 소셜 탭이 같은 검색·필터 부품을 쓰지 않음");
+  ok(/puzzleMatchers\(pf, feedCtx\)/.test(hub) && /puzzleMatchers\(pf, feedCtx\)/.test(pz) && /sortPuzzleFeed\(/.test(hub) && /sortPuzzleFeed\(/.test(pz), "사용자 퍼즐과 소셜 탭의 필터 판정·정렬 규칙이 하나가 아님");
+  ok(/narrow \? "minmax\(0, 1fr\)"/.test(hub) && /<PuzzleCard [^>]*\bcompact\b/.test(hub), "휴대폰 사용자 퍼즐이 한 줄에 1개가 아니거나 블록 높이(compact)를 줄이지 않음");
 }
 if (fails.length) { console.error("✘ check-puzzle-path:\n  " + fails.slice(0, 30).join("\n  ")); process.exit(1); }
-console.log("✔ check-puzzle-path: 메인 퍼즐 " + n + "문제(5장 × 6단계 × 5) 합법·체크메이트·장별 수 길이·희생 첫 수, 즉시 메이트 정답 판정, 플레이 탭 연결");
+console.log("✔ check-puzzle-path: 메인 퍼즐 " + n + "문제(5장 × 6단계 × 5) 합법·체크메이트·장별 수 길이·희생 첫 수, 즉시 메이트 정답 판정, 플레이 탭 연결, 허브 배치(좌우/1·2페이지)·레슨형 경로·소셜 탭 공용 필터");

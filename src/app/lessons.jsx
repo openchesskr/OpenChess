@@ -37,7 +37,7 @@ export function stageTheme(stage) {
   return (themeCache[stage.id] = { c, hi: mix(c, "#FFFFFF", 0.42), lo: mix(c, "#000000", 0.32), edge: mix(c, "#000000", 0.58), bg: mix(c, "#0B0704", 0.88), bg2: mix(c, "#0B0704", 0.76), icon: stage.icon || "/move-fx/" + stage.grade + ".png" });
 }
 const stageNo = (id) => STAGES.findIndex((s) => s.id === id) + 1;
-const CHECKER = { backgroundImage: "repeating-conic-gradient(rgba(255,255,255,.035) 0 25%, transparent 0 50%)", backgroundSize: "64px 64px",
+export const CHECKER = { backgroundImage: "repeating-conic-gradient(rgba(255,255,255,.035) 0 25%, transparent 0 50%)", backgroundSize: "64px 64px",
   WebkitMaskImage: "radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 80%)", maskImage: "radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 80%)" };
 
 const pieceImg = (set, p, color = "w") => { const s = (PIECE_IMG_SETS[set] || PIECE_IMG_SETS.classic).images[p]; return s && s[color] ? s[color].src : ""; };   // 오프닝 띠·단계 배경의 실제 보드 기물 그림
@@ -127,10 +127,11 @@ export function GradeBadge({ stage, size = 36, glow = false }) {
     </span>
   );
 }
-function ProgressRing({ done, total, color, size = 46 }) {
+// (v0.8.5) 플레이 탭 퍼즐 허브(puzzlePath.jsx)의 메인 퍼즐 경로도 같은 진행 고리를 쓴다(label: 읽어 줄 문구).
+export function ProgressRing({ done, total, color, size = 46, label }) {
   const r = size / 2 - 4, C = 2 * Math.PI * r, f = total ? done / total : 0;
   return (
-    <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }} aria-label={t("레슨 {0}/{1} 완료", done, total)}>
+    <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }} aria-label={label || t("레슨 {0}/{1} 완료", done, total)}>
       <svg width={size} height={size} style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="4" />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - f)} style={{ transition: "stroke-dashoffset .6s, stroke .6s" }} />
@@ -575,8 +576,8 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
   );
 }
 
-/** 등급 색 입체 버튼(아래 모서리 두께). */
-function CtaButton({ theme, onClick, disabled, children, wide, minWidth = 168 }) {
+/** 등급 색 입체 버튼(아래 모서리 두께). (v0.8.5) 퍼즐 허브 메인 퍼즐 경로도 같이 쓴다. */
+export function CtaButton({ theme, onClick, disabled, children, wide, minWidth = 168 }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} className="press"
       style={{ flexShrink: 0, width: wide ? "100%" : undefined, minWidth: wide ? undefined : minWidth, height: 46, padding: "0 22px", borderRadius: 13, border: "none", cursor: disabled ? "default" : "pointer",
