@@ -1720,7 +1720,7 @@ export default function App() {
     try { seen = window.localStorage.getItem(ATTEND_CELEBRATE_KEY); } catch { }
     if (seen === day) return;
     try { window.localStorage.setItem(ATTEND_CELEBRATE_KEY, day); } catch { }
-    setAttendCelebrate({ ...v, today: day, loggedIn: !!uid });
+    setAttendCelebrate({ ...v, today: day });
   };
   useEffect(() => {
     if (!loaded || attendStreak.lastDate === attendDay) return;
@@ -1745,7 +1745,7 @@ export default function App() {
   const openAttendCelebrate = () => {
     const to = attendShown(attendStreak, attendDay);
     if (to < 1) return;
-    setAttendCelebrate({ from: to - 1, to, gainCoins: 0, today: attendDay, loggedIn: !!uid });
+    setAttendCelebrate({ from: to - 1, to, gainCoins: 0, today: attendDay });
   };
   const closeAttendCelebrate = useCallback(() => { setAttendCelebrate(null); setAttendIgnite((n) => n + 1); }, []);
   // (v0.1.0) 채팅의 퍼즐 공유 카드 "풀러 가기" — 그 번호의 퍼즐을 서버에서 불러와 곧장 퍼즐 풀이

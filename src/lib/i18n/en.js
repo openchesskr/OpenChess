@@ -7145,7 +7145,6 @@ export default {
   "성장 분석 새 디자인": "New growth analysis design",
   "퀘스트 한 줄 표시": "Quests on one line",
   "퍼즐 테마 2종": "2 puzzle themes",
-  "로그인 시 7일째마다 OC 나이트 코인 {0}개": "Log in to get {0} OC Knight Coins every 7th day",
   "7일 출석 보상": "7-day streak reward",
   "하루 첫 접속 때 연속 출석 애니메이션이 나옵니다. 출석 계단을 7일 오르면 OC 나이트 코인 100개를 받습니다.": "A streak animation now plays on your first visit of the day. Climb the 7-day attendance stairs to earn 100 OC Knight Coins.",
   "분석 탭 수 블록에 RELOCATE 키워드가 생겼습니다. 오프닝이 지난 포지션에서 잡기, 체크, 위협 없이 기물을 옮긴 수에 붙습니다.": "Move blocks in the Analysis tab have a new RELOCATE keyword. It marks moves past the opening that reposition a piece without a capture, check or threat.",

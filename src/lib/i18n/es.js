@@ -7145,7 +7145,6 @@ export default {
   "성장 분석 새 디자인": "Nuevo diseño del análisis de crecimiento",
   "퀘스트 한 줄 표시": "Misiones en una línea",
   "퍼즐 테마 2종": "2 temas de puzles",
-  "로그인 시 7일째마다 OC 나이트 코인 {0}개": "Inicia sesión para recibir {0} Monedas OC Caballo cada 7 días",
   "7일 출석 보상": "Recompensa de 7 días",
   "하루 첫 접속 때 연속 출석 애니메이션이 나옵니다. 출석 계단을 7일 오르면 OC 나이트 코인 100개를 받습니다.": "Ahora se muestra una animación de racha en tu primera visita del día. Sube la escalera de 7 días de asistencia para ganar 100 Monedas OC Caballo.",
   "분석 탭 수 블록에 RELOCATE 키워드가 생겼습니다. 오프닝이 지난 포지션에서 잡기, 체크, 위협 없이 기물을 옮긴 수에 붙습니다.": "Los bloques de jugadas de la pestaña Análisis tienen la nueva palabra clave RELOCATE. Marca jugadas en una posición tras la apertura que recolocan una pieza sin captura, jaque ni amenaza.",
