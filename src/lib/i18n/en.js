@@ -7192,7 +7192,7 @@ export default {
   "{0}로 중앙 칸을 겨눠 중앙 장악을 돕습니다.": "{0} aims at a central square and helps control the center.",
   "{0}로 나이트를 상대 폰이 쫓아낼 수 없는 칸에 자리 잡게 합니다.": "{0} places the Knight on a square that enemy Pawns cannot chase it from.",
   "{0}로 룩을 상대 진영 깊숙한 랭크에 올려 상대 폰을 노립니다.": "{0} puts the Rook deep in the enemy camp to attack the opponent's Pawns.",
-  "{0}로 열린 파일을 차지해 기물의 활동성을 높입니다.": "{0} takes the open file and makes your Pieces more active.",
+  "{0}로 폰이 비켜서 {1}의 길을 열어 활동성을 높입니다.": "{0} moves the Pawn aside and opens a line for your {1}.",
   "{0}로 통과폰을 만들어 승격을 노릴 수 있습니다.": "{0} creates a passed Pawn that can aim for Promotion.",
   "{0}로 엔드게임에서 킹을 중앙으로 끌어내 적극적으로 씁니다.": "{0} brings the King toward the center and uses it actively in the Endgame.",
   "{0}로 킹의 숨구멍을 만들어 백랭크 체크메이트를 막습니다.": "{0} gives your King breathing room and prevents a back rank Checkmate.",
@@ -7202,4 +7202,5 @@ export default {
   "{0}가 좋은 수인 이유": "Why {0} is a Good move",
   "저장된 기보 불러오기": "Load saved moves",
   "FEN 포지션": "FEN Position",
+  "엔진이 이 포지션에서 실수한 수보다 좋게 평가한 수입니다.": "In this Position, the Engine rated this move higher than the move you played.",
 };

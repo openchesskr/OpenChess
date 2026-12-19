@@ -337,6 +337,12 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
   const a = explainAltMove({ sansBefore: ["e4", "e5", "Bc4", "Nc6", "Qh5"], san: "Nf6", alt: "g6", winAlt: 50, winAfter: 5 }) || [];
   ok(a.length >= 1 && /체크메이트를 막아/.test(a[0]) && !a.some((x) => /기물 가치/.test(x)), "대신 둘 수 있는 수 설명: 한 수 체크메이트를 막는 수를 설명하지 못함 (" + a.join(" / ") + ")");
   const b = explainAltMove({ sansBefore: ["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6"], san: "Qf3", alt: "Qxf7#" }) || [];
-  ok(b.length === 1 && /바로 체크메이트/.test(b[0]), "대신 둘 수 있는 수 설명: 체크메이트 수"); }
+  ok(b.length === 1 && /바로 체크메이트/.test(b[0]), "대신 둘 수 있는 수 설명: 체크메이트 수");
+  // 최선이 아닌 대안도 이유가 나온다 — 폰이 비켜 길을 연 수(openLine)를 "열린 파일을 차지"로 잘못 말하지 않는다
+  const c = explainAltMove({ sansBefore: ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nd4"], san: "Nxe5", alt: "c3", winAlt: 55, winAfter: 22, best: false }) || [];
+  ok(c.length >= 1 && !c.some((x) => /열린 파일/.test(x)) && c.some((x) => /비켜서 퀸의 길/.test(x)), "대신 둘 수 있는 수 설명: 최선이 아닌 수 c3 (" + c.join(" / ") + ")");
+  const d = explainAltMove({ sansBefore: ["e4", "e5"], san: "Qh5", alt: "a3", winAlt: null, winAfter: 48, best: false }) || [];
+  ok(d.length >= 1 && !d.some((x) => /가장 높게/.test(x)), "대신 둘 수 있는 수 설명: 최선이 아닌 수에 '가장 높게 평가'라고 하면 안 됨 (" + d.join(" / ") + ")");
+  ok(/const fallback = \[altPick\.best/.test(growth), "실수 블록: 설명을 못 만들어도 대안 이유 상자를 채워야 함"); }
 if (fails.length) { console.error("✖ check-growth 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-growth: 최근 5판 자동 리뷰(대국 선택·엔진 분석 연결·게이지), 승률 하락 원인 설명기, 하이라이트 선정, 마스터 스타일 매칭과 화면 연결이 유지된다");

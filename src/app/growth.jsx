@@ -808,7 +808,9 @@ function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
   const altPick = better.find((b) => b.san === alt) || null;
   const altWhy = useMemo(() => {
     if (!altPick) return null;
-    try { return explainAltMove({ sansBefore: g.sans.slice(0, m.ply), san: m.san, alt: altPick.san, winAlt: altPick.win, winAfter: m.winAfter }); } catch { return null; }
+    // (v0.8.5, 사용자 요청) 최선이 아닌 대안도 이유를 보여 준다 — 설명을 못 만들면(수 해석 실패 등) 엔진 평가 문장으로라도 상자를 채운다
+    const fallback = [altPick.best ? t("엔진이 이 포지션에서 가장 높게 평가한 수입니다.") : t("엔진이 이 포지션에서 실수한 수보다 좋게 평가한 수입니다.")];
+    try { const r = explainAltMove({ sansBefore: g.sans.slice(0, m.ply), san: m.san, alt: altPick.san, winAlt: altPick.win, winAfter: m.winAfter, best: !!altPick.best }); return r && r.length ? r : fallback; } catch { return fallback; }
   }, [altPick, g, m]);
   const pickAlt = (san) => {
     setAlt((cur) => (cur === san ? null : san));

@@ -200,7 +200,7 @@ export function explainAltMove(m) {
       centerControl: t("{0}로 중앙 칸을 겨눠 중앙 장악을 돕습니다.", alt),
       outpost: t("{0}로 나이트를 상대 폰이 쫓아낼 수 없는 칸에 자리 잡게 합니다.", alt),
       seventh: t("{0}로 룩을 상대 진영 깊숙한 랭크에 올려 상대 폰을 노립니다.", alt),
-      openLine: t("{0}로 열린 파일을 차지해 기물의 활동성을 높입니다.", alt),
+      openLine: t("{0}로 폰이 비켜서 {1}의 길을 열어 활동성을 높입니다.", alt, pieceLabel(st.piece)),   // 폰이 비켜 비숍, 룩, 퀸의 길을 연다(mecStrategy openLine)
       passedCreated: t("{0}로 통과폰을 만들어 승격을 노릴 수 있습니다.", alt),
       kingActivation: t("{0}로 엔드게임에서 킹을 중앙으로 끌어내 적극적으로 씁니다.", alt),
       luft: t("{0}로 킹의 숨구멍을 만들어 백랭크 체크메이트를 막습니다.", alt),
@@ -210,6 +210,6 @@ export function explainAltMove(m) {
   const reasons = out.slice(0, MAX_ALT_REASONS);
   const a = m.winAlt != null ? Math.round(m.winAlt) : null, b = m.winAfter != null ? Math.round(m.winAfter) : null;
   if (a != null && b != null && a > b) reasons.push(t("엔진 평가로 {0}를 두면 승률 {1}%를 지켜 실수한 수의 {2}%보다 높습니다.", alt, a, b));
-  else if (!reasons.length) reasons.push(t("엔진이 이 포지션에서 가장 높게 평가한 수입니다."));
+  else if (!reasons.length) reasons.push(m.best === false ? t("엔진이 이 포지션에서 실수한 수보다 좋게 평가한 수입니다.") : t("엔진이 이 포지션에서 가장 높게 평가한 수입니다."));   // 최선이 아닌 대안에 "가장 높게"라고 하지 않는다
   return reasons;
 }
