@@ -108,10 +108,10 @@ export function AttendCelebration({ from = 0, to = 1, gainCoins = 0, loggedIn = 
   const litBefore = ladder.steps.filter((w) => w.lit && !w.today).length;
   const embers = useMemo(() => (lite ? [] : Array.from({ length: 9 }, (_, i) => ({ x: Math.round((i - 4) * 13 + (i % 2 ? 5 : -5)), delay: 0.5 + i * 0.27, size: 7 + (i % 3) * 3, drift: (i % 2 ? 1 : -1) * (10 + i * 3) }))), [lite]);
   // (v0.8.5, 사용자 요청) 기록이 끊겼을 때의 "기록이 끊겨 오늘부터 다시 시작" 문구는 띄우지 않는다.
-  const left = 7 - (to % 7);   // 다음 코인 칸까지 남은 날(오늘이 7일째면 7)
+  // (v0.8.5, 사용자 요청) "{0}일 더 출석 시 OC 나이트 코인 {1}개" 문구도 띄우지 않는다. 남은 안내는 게스트의 7일째 날 로그인 안내뿐.
   const sub = gainCoins > 0 ? null
     : to % 7 === 0 && !loggedIn ? tx("로그인 시 7일째마다 OC 나이트 코인 {0}개", ATTEND_WEEK_COINS)
-    : tx("{0}일 더 출석 시 OC 나이트 코인 {1}개", left, ATTEND_WEEK_COINS);
+    : null;
   const rewardAt = WEEK_AT + 0.12 * litBefore + 0.75;
   if (typeof document === "undefined") return null;
   return createPortal(

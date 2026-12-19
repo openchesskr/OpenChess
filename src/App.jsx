@@ -421,14 +421,12 @@ export default function App() {
     el.addEventListener("play", onPlay);
     el.addEventListener("pause", onPause);
     if (loadBgmPref()) el.play().catch(() => { }); // 이전 방문에서 허용됐다면 자동재생, 아니면 조용히 실패
-    // (v0.8.5, 사용자 요청) 휴대폰에서 브라우저를 닫거나 홈으로 나가도 배경음악이 백그라운드로 계속 재생되던 문제.
-    //  휴대폰(터치 전용 기기)은 화면이 숨겨지면 멈추고(설정 값은 그대로), 다시 돌아오면 우리가 멈춘 경우에만 이어서 재생한다.
-    //  페이지를 떠날 때(pagehide)는 기기와 무관하게 멈춘다. 데스크톱은 다른 탭을 보는 동안에도 계속 재생(기존 동작).
-    const isTouchOnly = () => { try { return window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } };
+    // (v0.8.5, 사용자 요청) 휴대폰에서 브라우저를 닫거나 홈으로 나가도, PC에서 다른 탭을 보는 동안에도 배경음악이 계속 재생되던 문제.
+    //  기기와 무관하게 화면이 숨겨지면(visibilitychange) 멈추고(설정 값은 그대로), 다시 돌아오면 우리가 멈춘 경우에만 이어서 재생한다. 페이지를 떠날 때(pagehide)도 멈춘다.
     let pausedByHide = false;
     const hide = () => { if (!el.paused) { pausedByHide = true; el.pause(); } };
     const onVisibility = () => {
-      if (document.hidden) { if (isTouchOnly()) hide(); }
+      if (document.hidden) hide();
       else if (pausedByHide) { pausedByHide = false; if (loadBgmPref()) el.play().catch(() => { }); }
     };
     document.addEventListener("visibilitychange", onVisibility);

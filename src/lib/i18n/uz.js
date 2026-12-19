@@ -6577,7 +6577,6 @@ export default {
   "퍼즐 테마 2종": "2 ta masala mavzusi",
   "연속 출석": "Ketma-ket tashrif",
   "로그인 시 7일째마다 OC 나이트 코인 {0}개": "Kirsangiz, har 7-kuni {0} ta OC Knight Coin",
-  "{0}일 더 출석 시 OC 나이트 코인 {1}개": "Yana {0} kun kirsangiz {1} ta OC Knight Coin",
   "7일 출석 보상": "7 kunlik tashrif mukofoti",
   "하루 첫 접속 때 연속 출석 애니메이션이 나옵니다. 출석 계단을 7일 오르면 OC 나이트 코인 100개를 받습니다.": "Kunning birinchi tashrifida ketma-ket tashrif animatsiyasi chiqadi. 7 kunlik tashrif zinapoyasini bosib oʻtsangiz, 100 ta OC Knight Coin olasiz.",
   "분석 탭 수 블록에 RELOCATE 키워드가 생겼습니다. 오프닝이 지난 포지션에서 잡기, 체크, 위협 없이 기물을 옮긴 수에 붙습니다.": "Tahlil boʻlimidagi yurish bloklariga RELOCATE kalit soʻzi qoʻshildi. U debyutdan keyingi pozitsiyada olish, shoh yoki tahdidsiz donani koʻchirgan yurishlarga beriladi.",

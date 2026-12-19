@@ -71,9 +71,10 @@ const css = read("src/index.css");
 if (!/@keyframes ocFlameLive/.test(css) || !/@keyframes ocFlameIgnite/.test(css)) fails.push("index.css: 불꽃 keyframes가 없음");
 const hdr = (app.match(/<StreakCount [^>]*\/>/) || [""])[0];
 if (!/onClick=\{openAttendCelebrate\}/.test(hdr) || /switchTab\(/.test(hdr)) fails.push("App.jsx: 헤더 연속 출석을 누르면 출석 애니메이션(openAttendCelebrate)을 띄워야 함(v0.8.5, 퍼즐 탭 이동 금지)");
+if (/일 더 출석 시/.test(cel.replace(/\/\/.*$/gm, ""))) fails.push("attendCelebration.jsx: \"n일 더 출석 시 OC 나이트 코인\" 문구를 띄우지 않아야 함(v0.8.5)");
 if (/기록이 끊겨/.test(cel.replace(/\/\/.*$/gm, "")) || /\bbroken\b/.test(cel)) fails.push("attendCelebration.jsx: \"기록이 끊겨 오늘부터 다시 시작\" 문구를 띄우지 않아야 함(v0.8.5)");
 const bgm = app.slice(app.indexOf("const bgmRef = useRef(null);"), app.indexOf("const toggleBgm"));
-if (!/visibilitychange/.test(bgm) || !/pagehide/.test(bgm) || !/el\.pause\(\)/.test(bgm)) fails.push("App.jsx: 휴대폰에서 화면이 숨겨지거나 페이지를 떠날 때 배경음악을 멈추지 않음(v0.8.5)");
+if (!/visibilitychange/.test(bgm) || /isTouchOnly/.test(bgm) || !/pagehide/.test(bgm) || !/el\.pause\(\)/.test(bgm)) fails.push("App.jsx: 화면이 숨겨지거나(휴대폰 백그라운드, PC 다른 탭) 페이지를 떠날 때 배경음악을 멈추지 않음(v0.8.5)");
 
 // ③ 최근 대국 알림
 const shell = read("src/app/shell.jsx");
