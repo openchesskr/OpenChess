@@ -101,5 +101,19 @@ for (const [f, name] of [["src/app/analysis.jsx", "function ClampText("], ["src/
   ok(i > 0 && /new ResizeObserver\(/.test(body) && !/useLayoutEffect\(/.test(body), `${name.replace(/^export /, "")}: 넘침·폭 재기는 ResizeObserver 알림 안에서만(useLayoutEffect에서 바로 읽지 말 것)`);
 }
 
+// ⑬ (v0.8.6, BUG-260) 수를 둔 직후(칠하기 전) 추가 작업 막기
+{
+  const el = read("src/components/engineLines.jsx"); const ei = el.indexOf("function EngineLineRow"); const eb = el.slice(ei, el.indexOf("\n}\n", ei));
+  ok(ei > 0 && /new ResizeObserver\(\(\) => \{\s*if \(reset\)/.test(eb), "EngineLineRow: 포지션이 바뀔 때 scrollLeft 초기화·폭 재기를 effect에서 바로 하지 말고 ResizeObserver 알림 안에서");
+  const si = an.indexOf("const stampQ = useCallback("); const sb = an.slice(si, an.indexOf("}, [", si));
+  ok(si > 0 && !/evalMoveKind\(/.test(sb), "stampQ가 evalMoveKind를 부름 — 마지막 수 재평가 effect와 엔진 채점이 두 번 돈다");
+  const cm = read("src/app/common.jsx");
+  ok(/const \[fxKey, setFxKey\] = useState\(lastQKey\);/.test(cm), "Board 수 이펙트를 렌더 중 상태 조정(fxKey) 대신 layout effect로 다시 설정함(칠하기 전 커밋 추가)");
+  const gr = read("src/app/growth.jsx");
+  ok(/export const GrowthPanel = memo\(GrowthPanelView, growthPanelPropsEqual\);/.test(gr), "GrowthPanel이 memo가 아님 — 분석 탭에서 수를 둘 때마다 성장 분석 패널 전체를 다시 그림");
+  const mk = read("src/lib/moveKeywords.js");
+  ok(/const _factCache = new WeakMap\(\);/.test(mk) && /boardFacts\(board, san, color, ply\)/.test(mk), "autoMoveKeywords의 보드 계산(boardFacts) 캐시 없음 — 같은 포지션의 수 키워드를 매번 다시 계산");
+}
+
 if (fails.length) { console.error("✘ check-render-perf:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-render-perf: 후보 수 평가 모아서 반영·공용 박자, PieceGlyph memo, 렌더마다 강제 레이아웃 없음, 카운트업·수 블록 memo·좁은 화면 CSS 등장·터치 기기 엔진 간격·목록 전환 가드·배경 레이어");
+console.log("✔ check-render-perf: 후보 수 평가 모아서 반영·공용 박자, PieceGlyph memo, 렌더마다 강제 레이아웃 없음, 카운트업·수 블록 memo·좁은 화면 CSS 등장·터치 기기 엔진 간격·목록 전환 가드·배경 레이어, 수 둔 직후 엔진 줄 강제 레이아웃·중복 채점 없음, 성장 패널 memo");

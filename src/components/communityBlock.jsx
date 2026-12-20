@@ -2,10 +2,10 @@
 // 웹 검색 결과와 관련 YouTube 영상을 함께 보여 준다. 웹 검색은 api/youtube.js?web=1(api/_lib/webSearchHandler.js), 영상은 api/youtube.js(기존 "영상" 블록을 bare로 넣음).
 // 서버에 두 키가 모두 없으면 블록 전체를 숨기고, 하나만 있으면 그 칸만 보인다. 링크는 새 창(noopener)으로 연다 — 사이트 안에 끼워 넣지 않는다.
 import React, { useEffect, useState } from "react";
-import { Globe, RefreshCw } from "./ocIcons.jsx";
+import { RefreshCw } from "./ocIcons.jsx";
 import { BrassScrollArea } from "./brassScroll.jsx";
 import { T } from "../lib/theme.js";
-import { t, tx, fmtDateOnly } from "../lib/i18n.js";
+import { t, fmtDateOnly } from "../lib/i18n.js";
 import { searchWeb } from "../lib/webSearch.js";
 import { searchYoutube, YT_MAX_PLIES } from "../lib/youtubeSearch.js";
 import { YoutubeVideosBlock } from "./youtubeVideos.jsx";
@@ -75,14 +75,9 @@ function WebResults({ sans, name }) {
   return (
     <div>
       <style>{SERP_CSS}</style>
-      <div className="flex items-center gap-2" style={{ marginBottom: 2 }}>
-        <Globe size={14} style={{ color: T.brass }} />
-        <span style={{ fontSize: 12.5, fontWeight: 800, color: T.ink }}>{t("웹 검색")}</span>
-        {st.status === "ok" && st.results.length > 0 && <span style={{ fontSize: 11.5, color: T.inkSoft }}>{st.results.length}</span>}
-      </div>
-      {st.query && <div title={st.query} style={{ fontSize: 10.5, color: T.inkSoft, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginBottom: 8 }}>{tx("검색: {0}", st.query)}</div>}
+      {/* (v0.8.6, 사용자 요청) 위의 "웹 검색" 제목·결과 수·검색어 줄을 없애고 기사만 보여 준다. */}
       {st.status === "loading" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 6 }} aria-busy="true">
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }} aria-busy="true">
           {[0, 1, 2].map((i) => (
             <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "0 6px" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 9 }}>

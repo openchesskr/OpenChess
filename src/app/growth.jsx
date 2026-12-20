@@ -1,7 +1,7 @@
 // (v0.7.4) 성장 분석 — 프로필 헤더(/user 상단 정보) + 리뷰 5판 게이트 + 마스터 스타일.
 // 약점 지도·복습 카드·오프닝 실수·실수 요약은 "리뷰하는 대로 약점을 분석하고 성장 가능성을 찾는다"는 방향으로 처음부터 다시 설계하려고 모두 삭제했다(전용 라이브러리 3개 포함).
 // 마스터 스타일 로직은 lib/masterStyle.js(순수 함수, scripts/check-growth.mjs가 검사).
-import { useState, useEffect, useMemo, useRef, Fragment, createContext, useContext } from "react";
+import { memo, useState, useEffect, useMemo, useRef, Fragment, createContext, useContext } from "react";
 import { motion } from "framer-motion";
 import { OC_EASE } from "../components/motionKit.jsx";
 import { isLite } from "../lib/perfMode.js";
@@ -979,13 +979,16 @@ function useAutoReview({ list, gateN, engine, reviewSpeed, quick, paused }) {
     return () => { cancelled = true; };
   }, [sig, ready, reviewSpeed, quick, paused, visTick, failed]);   // eslint-disable-line react-hooks/exhaustive-deps
   const records = useMemo(() => list.map((game) => { const key = reviewKeyOf(game), result = key ? cachedReviewOf(game) : null; return result ? recordOf(game, key, result) : null; }).filter(Boolean), [sig, tick]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const states = {};
-  for (const r of records) states[r.key] = "done";
-  for (const key of failed) if (!states[key]) states[key] = "fail";
-  const gate = list.slice(0, gateN);
-  const gateDone = gate.filter((game) => states[reviewKeyOf(game)] === "done").length;
-  const gateFailed = gate.filter((game) => states[reviewKeyOf(game)] === "fail").length;
-  return { records, done: records.length, gateDone, total: list.length, settled: gate.length > 0 && gateDone + gateFailed >= gate.length, states, activeKey };
+  // (v0.8.6 렉 수정) 결과 객체를 값이 바뀔 때만 새로 만든다 — 분석 탭에서 수를 둘 때마다 새 객체가 돼 화면 밖 성장 분석(2페이지)까지 다시 그렸다.
+  return useMemo(() => {
+    const states = {};
+    for (const r of records) states[r.key] = "done";
+    for (const key of failed) if (!states[key]) states[key] = "fail";
+    const gate = list.slice(0, gateN);
+    const gateDone = gate.filter((game) => states[reviewKeyOf(game)] === "done").length;
+    const gateFailed = gate.filter((game) => states[reviewKeyOf(game)] === "fail").length;
+    return { records, done: records.length, gateDone, total: list.length, settled: gate.length > 0 && gateDone + gateFailed >= gate.length, states, activeKey };
+  }, [records, failed, list, gateN, activeKey]);
 }
 
 /* (v0.7.6) 학습 탭 맞춤 학습(복습·추천 레슨)용 — 엔진을 돌리지 않고, 성장 분석이 이미 리뷰해 둔(캐시) 최근 판만 모아 같은 분석(useGrowthData)을 만든다. */
@@ -1001,6 +1004,7 @@ export { MiniBoard, tacLabel, reviewGameOf };
 // 분석 탭의 실시간 평가와 엔진 대기열을 다투지 않게 한다. 캐시에 있는 판은 그대로 보인다.
 // (v0.7.8, 사용자 요청) 자동 리뷰를 성장 분석 화면 바깥(분석 탭 전체, growthHome.jsx AnalysisWithGrowth)에서 돌린다 — 성장 분석을 스크롤해 보지 않아도,
 //  집중 분석 중이라 성장 분석 영역이 화면에서 빠져 있어도 백그라운드에서 최근 대국을 모아 분석해 둔다. active=false면(접속 직후 엔진 부팅 중 등) 미룬다.
+const EMPTY_LIST = [];
 export function useGrowthAutoReview({ recent = [], pool = null, engine, reviewSpeed, quick, active = true }) {
   const need = GROWTH_RECENT_GAMES;
   const enough = recent.length >= need;
@@ -1013,15 +1017,26 @@ export function useGrowthAutoReview({ recent = [], pool = null, engine, reviewSp
     return lite ? { ...engine, profile: lite.id, urls: lite.urls } : engine;
   }, [engine]);
   const list = pool && pool.length >= recent.length ? pool : recent;
-  const auto = useAutoReview({ list: enough ? list : [], gateN: need, engine: reviewEngine, reviewSpeed, quick, paused: !active });
-  return { ...auto, enough, need };
+  const auto = useAutoReview({ list: enough ? list : EMPTY_LIST, gateN: need, engine: reviewEngine, reviewSpeed, quick, paused: !active });
+  return useMemo(() => ({ ...auto, enough, need }), [auto, enough, need]);   // (v0.8.6 렉 수정) 같은 값이면 같은 객체(GrowthPanel memo)
 }
 
 const GROWTH_SHOWN_KEY = "occ_growth_shown_v1";
 export function growthShownBefore(sig) { try { return !!sig && window.localStorage.getItem(GROWTH_SHOWN_KEY) === sig; } catch { return false; } }
 function markGrowthShown(sig) { try { if (sig) window.localStorage.setItem(GROWTH_SHOWN_KEY, sig); } catch { /* 저장 불가 */ } }
 // visible: 성장 분석이 지금(또는 한 번이라도) 화면에 보였는지 — 이미 다 분석된 뒤 처음 보이면 분석 연출을 SHOWCASE_MS 동안 보여 준 뒤 결과를 낸다.
-export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], pool = null, gamesLoading, engine, auto, visible = true, onOpenGameAnalyze, onOpenGame }) {
+export const GrowthPanel = memo(GrowthPanelView, growthPanelPropsEqual);
+// (v0.8.6 렉 수정, 사용자 요청: 분석 탭 1페이지에서 수를 둘 때 렉 없이) 분석 탭에서 수를 둘 때마다 App이 다시 그려지며 화면 밖 성장 분석까지 통째로 다시 그렸다.
+//  props가 실제로 바뀔 때만 다시 그린다. me는 App이 렌더마다 새로 만드는 객체라 안의 값으로 비교한다.
+function growthPanelPropsEqual(a, b) {
+  for (const k of Object.keys({ ...a, ...b })) {
+    if (a[k] === b[k]) continue;
+    if (k === "me" && a.me && b.me && Object.keys({ ...a.me, ...b.me }).every((m) => a.me[m] === b.me[m])) continue;
+    return false;
+  }
+  return true;
+}
+function GrowthPanelView({ uid, games, me, onOpenTitle, recent = [], pool = null, gamesLoading, engineStatus = "off", auto, visible = true, onOpenGameAnalyze, onOpenGame }) {
   useEffect(() => { purgeLegacyGrowthData(); }, []);
   const { need, enough } = auto;
   const showResults = enough && auto.settled && auto.gateDone >= 1;
@@ -1057,7 +1072,7 @@ export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], pool = n
       <GrowthFxStyle />
       <OpenGameCtx.Provider value={onOpenGame || null}>
       {!showResults ? (
-          <AnalysisScanner phase={gamesLoading && !enough ? "loading" : !enough ? "need" : "analyze"} games={recent.slice(0, need)} states={auto.states} activeKey={auto.activeKey} need={need} engineStatus={engine ? engine.status : "off"} />
+          <AnalysisScanner phase={gamesLoading && !enough ? "loading" : !enough ? "need" : "analyze"} games={recent.slice(0, need)} states={auto.states} activeKey={auto.activeKey} need={need} engineStatus={engineStatus} />
         ) : showcase !== "done" ? (
           <AnalysisScanner phase="analyze" showcase games={recent.slice(0, need)} states={replay.states} activeKey={replay.activeKey} liveOverride={replay.live} need={need} engineStatus="ready" />
         ) : (
@@ -1080,7 +1095,7 @@ export function GrowthPanel({ uid, games, me, onOpenTitle, recent = [], pool = n
                   </ThemeSection>
                 )}
               </>
-            ) : <div style={{ padding: "12px 12px 0" }}><AnalysisScanner phase="analyze" games={recent.slice(0, need)} states={auto.states} activeKey={null} need={need} engineStatus={engine ? engine.status : "off"} /></div>}
+            ) : <div style={{ padding: "12px 12px 0" }}><AnalysisScanner phase="analyze" games={recent.slice(0, need)} states={auto.states} activeKey={null} need={need} engineStatus={engineStatus} /></div>}
             <ThemeSection id="gp-style" no="4" title={t("마스터 스타일")}>
               <MasterStyle games={games} bare />
             </ThemeSection>

@@ -1,6 +1,6 @@
 // (v0.6.7) 퍼포먼스 레이팅. 상대 레이팅이랑 상관없이 보드 위에서 둔 수의 질만 보고 매기는 점수.
 // FIDE Rp처럼 상대 평균 레이팅이나 득점률은 쓰지 않고, 내 레이팅도 입력에 없다.
-//   레이팅 = 기본(S, n) + 이론(T) + 탁월·유일(Q) - 블런더(B) + 오프닝(O), 결과는 [FLOOR, CAP] 안으로 자른다.
+//   레이팅 = 기본(S, n) + 이론(T) + 탁월·유일(Q) - 블런더(B) + 오프닝(O), 결과는 [FLOOR, CAP] 안으로 자르고, SHOW_KNEE 위는 SHOW_CAP을 넘지 않게 부드럽게 누른다(v0.8.6).
 //   · S는 수 질 점수(tierScore). 수 등급별 손실을 TIER_CAP으로 잘라 평균 낸 값이라 블런더 한 수가 점수를 너무 깎지 않는다.
 //   · n은 평가가 끝난 비이론 수 개수. 많을수록 같은 점수를 오래 유지한 거라 기본값이 곡선 값에 가까워진다.
 //   · 이론, 탁월, 유일한 수도 실력으로 본다(사용자 결정). 외운 이론도, 찾기 어려운 수도 점수에 들어간다.
@@ -12,7 +12,12 @@
 
 export const PERF = {
   FLOOR: 100,            // 모델 최저 레이팅(임시값). 점수가 0에 가까운 판의 하한
-  CAP: 3500,             // 모델 최고 레이팅(임시)
+  CAP: 3500,             // 모델 최고 레이팅(곡선 앵커의 상한, 외삽 구간 포함). 화면에 나가는 값의 상한은 아래 SHOW_CAP
+  // (v0.8.6, 사용자 요청 BUG-259) 화면 값 상한. 곡선은 실측 구간(약 2800점) 위를 3400~3500까지 외삽하고 이론·탁월 가산(최대 +180)까지 붙어
+  //  매그너스 칼슨의 온라인 래피드가 3300점대로 나왔다. 최정상 선수의 스탠다드 대국도 퍼포먼스는 보통 3000점대이므로,
+  //  SHOW_KNEE까지는 그대로 두고 그 위는 SHOW_CAP을 넘지 않게 부드럽게 눌러(tanh) 순서는 지키되 3000점대 초반에서 멈추게 한다.
+  SHOW_KNEE: 2500,
+  SHOW_CAP: 3050,
   SOFT_FLOOR: 40,        // (예전 지표 robustAccuracy용) 수별 정확도 하한. 지금 퍼포먼스 레이팅은 TIER_CAP 지표를 쓴다
   SOFT_POWER: 1,         // (예전 지표용) 거듭제곱 평균 지수. -1 조화평균, 0 기하평균, 1 산술평균
   TIER_CAP: 150,         // tierScore에서 한 수가 깎을 수 있는 최대치. 블런더 한 수의 영향을 줄인다
@@ -36,6 +41,11 @@ export const PERF = {
 export const RA_ANCHORS = [[0, 100], [40, 600], [60, 1100], [75, 1700], [85, 2200], [92, 2700], [97, 3100], [100, 3400]];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// (v0.8.6 BUG-259) 화면 상한 — KNEE 이하는 그대로, 그 위는 CAP에 점점 가까워지기만 한다(단조 증가, 기울기 1에서 이어짐).
+export function softCeil(r, knee = PERF.SHOW_KNEE, cap = PERF.SHOW_CAP) {
+  if (!(cap > knee) || r <= knee) return r;
+  return knee + (cap - knee) * Math.tanh((r - knee) / (cap - knee));
+}
 
 export function ratingFromAccuracy(acc, anchors = RA_ANCHORS) {
   const a = clamp(+acc || 0, 0, 100);
@@ -144,7 +154,7 @@ export function performanceRating({ acc, counts, opening = 0, timeShift = 0, for
   const b = counts.blunder;
   const blunder = p.BLUNDER_UNIT * (b + (p.BLUNDER_GROWTH * b * (b - 1)) / 2);
   const o = clamp(opening, -p.OPENING_MAX, p.OPENING_MAX);
-  const rating = clamp(base + time + theory + quality - blunder + o, p.FLOOR, p.CAP);
+  const rating = softCeil(clamp(base + time + theory + quality - blunder + o, p.FLOOR, p.CAP), p.SHOW_KNEE, p.SHOW_CAP);
   return { rating: Math.round(rating), base, time, theory, quality, blunder, opening: o, n: counts.evidence, provisional };
 }
 

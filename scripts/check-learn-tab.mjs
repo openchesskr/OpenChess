@@ -44,7 +44,7 @@ if (/<UserProfilePage embedded/.test(app)) fails.push("App: 학습 탭에 /user 
 if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 박스(RecentGameBoxes)를 쓰지 않음");
 { // (v0.7.4) 성장 분석: 맨 위 /user 프로필 상단 정보(칭호·사진·이름·소개·MID·티어/퍼즐 레이팅) → 리뷰 5판 게이트(게이지 바) 또는 마스터 스타일. 나머지 분석 요소는 삭제했다.
   const gr = rd("src/app/growth.jsx");
-  const gp = (gr.match(/export function GrowthPanel[\s\S]*$/) || [""])[0];
+  const gp = (gr.match(/function GrowthPanelView\(\{[\s\S]*$/) || [""])[0];   // (v0.8.6) memo로 감싼 본체(GrowthPanel = memo(GrowthPanelView))
   if (!gp) fails.push("GrowthPanel을 찾지 못함");
   else {
     // (v0.8.4, 사용자 요청) 프로필 머리(ProfileHead)는 분석 중(AnalysisScanner)에는 안 보이고, 분석이 끝나면 결과 카드(GROWTH_CARD) 맨 위에 함께 묶인다.
@@ -61,7 +61,8 @@ if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 
   for (const [re, what] of [[/me\.photo/, "프로필 사진"], [/me\.nickname/, "이름"], [/me\.bio/, "소개"], [/#\{mid\}/, "MID"]]) if (!re.test(gh)) fails.push("ProfileHead: " + what + " 표시가 없음(/user 상단 정보)");
   if (/TierRatingRow|puzzleRating|TierStatPill/.test(gr)) fails.push("growth.jsx: 성장 분석에는 퍼즐 티어·레이팅을 표시하지 않음");
   if (!/me=\{p\.me\}/.test(home)) fails.push("AnalysisWithGrowth: GrowthPanel에 내 프로필(me)을 넘기지 않음");
-  if (!/recent=\{src\.recent\}/.test(home) || !/engine=\{p\.engine\}/.test(home)) fails.push("AnalysisWithGrowth: GrowthPanel에 최근 대국(recent)과 엔진(engine)을 넘기지 않음 — 자동 리뷰를 못 함");
+  // (v0.8.6) 자동 리뷰는 AnalysisWithGrowth의 useGrowthAutoReview가 엔진을 받아 돌리고, GrowthPanel에는 엔진 상태(engineStatus)만 넘긴다(memo가 렌더마다 새 엔진 객체에 깨지지 않게).
+  if (!/recent=\{src\.recent\}/.test(home) || !/useGrowthAutoReview\(\{[^)]*engine: p\.engine/.test(home) || !/engineStatus=\{p\.engine \? p\.engine\.status : "off"\}/.test(home)) fails.push("AnalysisWithGrowth: 최근 대국(recent)·엔진(useGrowthAutoReview engine, GrowthPanel engineStatus)을 넘기지 않음 — 자동 리뷰를 못 함");
   for (const dead of ["WeaknessMap", "ReviewCards", "OpeningMistakes", "GrowthSummary", "GROWTH_SECTIONS"]) if (new RegExp("function " + dead + "\\b").test(gr)) fails.push("growth.jsx: 삭제한 성장 분석 요소(" + dead + ")가 다시 들어옴");
 }
 { // (v0.7.4) 데스크톱 /learn: 화면 높이 2열 대시보드(왼쪽 프로필·일일 퀘스트 정확히 반반, 오른쪽은 최근 대국만), 일일 퀘스트 compact, 최근 대국 박스 확장, 알림 → 학습 탭.

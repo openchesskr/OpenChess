@@ -10,7 +10,7 @@
  *      보정 당시의 정확도 계산 지문이 지금과 같다(정확도 계산이 바뀌었는데 곡선을 안 맞추면 빌드 실패).
  */
 import { readFileSync } from "node:fs";
-import { PERF, timeProfile, robustAccuracy, tierScore, TIER_LOSS, pooledPerformance, RA_ANCHORS, ratingFromAccuracy, performanceRating, countSideMoves, openingTerm, bookNodesOfLine, openingTermFromLine, isCurveCalibrated } from "../src/lib/performanceRating.js";
+import { PERF, softCeil, timeProfile, robustAccuracy, tierScore, TIER_LOSS, pooledPerformance, RA_ANCHORS, ratingFromAccuracy, performanceRating, countSideMoves, openingTerm, bookNodesOfLine, openingTermFromLine, isCurveCalibrated } from "../src/lib/performanceRating.js";
 import { accuracyFingerprint } from "./lib/accuracyFingerprint.mjs";
 import { sansToFen } from "../src/lib/chessRules.js";
 import { bookPositionKey, ecoHash } from "../src/lib/ecoHash.js";
@@ -141,6 +141,21 @@ ok(performanceRating({ acc: 90, counts: { evidence: 0, book: 10 } }) === null, "
   ok(Math.abs(cl.base + cl.time - (mk({ timeShift: 2.7 }).base + mk({ timeShift: 2.7 }).time)) < 1e-9 && Math.abs((cl.base + cl.time) - base.base) > 100, "시간 규정 보정 크기가 비정상");
   ok(mk({ forceProvisional: true }).provisional === true, "forceProvisional이 무시됨");
   for (let sh = 0; sh < 6; sh += 0.5) ok(mk({ timeShift: sh + 0.5 }).rating <= mk({ timeShift: sh }).rating, `보정량 ${sh}→${sh + 0.5}에서 점수가 올라감`);
+}
+
+// ⑧ (v0.8.6 BUG-259) 화면 상한: 최정상 선수 대국도 3000점대 초반을 넘지 않는다. 상한은 순서를 바꾸지 않는다(단조), KNEE 아래는 그대로.
+{
+  ok(PERF.SHOW_CAP <= 3100 && PERF.SHOW_KNEE < PERF.SHOW_CAP, `화면 상한(SHOW_CAP ${PERF.SHOW_CAP})이 3100을 넘음, 최정상 퍼포먼스는 보통 3000점대`);
+  for (let r = PERF.FLOOR; r < PERF.CAP; r += 5) ok(softCeil(r + 5) >= softCeil(r) && softCeil(r) <= PERF.SHOW_CAP, `softCeil이 ${r}→${r + 5}에서 줄어들거나 상한을 넘음`);
+  ok(softCeil(PERF.SHOW_KNEE - 1) === PERF.SHOW_KNEE - 1 && softCeil(1500) === 1500, "상한 아래 점수가 바뀜");
+  ok(softCeil(2900) > softCeil(2800) + 50, "상한 근처에서 2800과 2900의 차이가 너무 눌림");
+  const file = JSON.parse(readFileSync(new URL("../src/data/performanceCurve.json", import.meta.url), "utf8"));
+  // 실제 곡선 + 매그너스 칼슨 온라인 래피드에 가까운 판(거의 모두 최선, 이론 많음, 탁월·유일 다수, 블런더 없음) 5판
+  const mvk = (kind) => ({ kind, lossWinPct: 0 });
+  const top = () => ({ moves: [...Array(12).fill("book"), ...Array(30).fill("best"), ...Array(4).fill("excellent"), "brilliant", "only", "only"].map(mvk) });
+  const g = pooledPerformance(Array.from({ length: 5 }, top), PERF, file);
+  ok(g && g.rating <= PERF.SHOW_CAP && g.rating >= 2900, `최정상 수준 5판의 퍼포먼스가 ${g && g.rating}점, 2900~${PERF.SHOW_CAP} 안이어야 함`);
+  for (const a of [86, 90, 95, 100]) { const r = performanceRating({ acc: a, counts: { evidence: 40, book: 20, brilliant: 10, only: 10, blunder: 0 }, opening: 10 }, PERF, file); ok(r.rating <= PERF.SHOW_CAP, `정확도 ${a}·가산 최대에서 ${r.rating}점, 상한 ${PERF.SHOW_CAP} 초과`); }
 }
 
 // ⑦ 곡선 파일

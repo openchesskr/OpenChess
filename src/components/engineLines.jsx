@@ -268,12 +268,17 @@ export function EngineLineRow({ l, startPly, slotIdx, posKeyBase, pending, onPla
     setShowFade(overflowing && !atEnd);
   };
   useEffect(() => {
-    if (outerRef.current) outerRef.current.scrollLeft = 0;
-    recompute();
     const inner = innerRef.current;
     // (v0.6.6, 렉 완화) 200ms마다 scrollLeft·scrollWidth를 읽어 줄마다 강제 레이아웃을 일으키던 setInterval을 없앴다 — 크기 변화는 ResizeObserver, 스크롤은 onScroll이 알려 준다.
-    if (!inner || typeof ResizeObserver === "undefined") { const iv = setInterval(recompute, 600); return () => clearInterval(iv); }
-    const ro = new ResizeObserver(recompute);
+    if (!inner || typeof ResizeObserver === "undefined") { if (outerRef.current) outerRef.current.scrollLeft = 0; recompute(); const iv = setInterval(recompute, 600); return () => clearInterval(iv); }
+    // (v0.8.6 렉 수정, 사용자 요청: 분석 탭에서 수를 둘 때 렉 없이) 포지션이 바뀔 때 이 effect 안에서 바로 scrollLeft를 0으로 쓰고 scrollWidth를 읽어,
+    //  수를 둔 직후(칠하기 전) 엔진 줄 3개가 페이지 전체 레이아웃을 강제로 계산했다(CPU 프로파일 1위). ResizeObserver는 observe 직후 한 번
+    //  레이아웃이 끝난 시점에 알려 주므로, 스크롤 되돌리기와 재기는 그 첫 알림에서 한다(레이아웃을 새로 강제하지 않음).
+    let reset = true;
+    const ro = new ResizeObserver(() => {
+      if (reset) { reset = false; if (outerRef.current && outerRef.current.scrollLeft) outerRef.current.scrollLeft = 0; }
+      recompute();
+    });
     ro.observe(inner); if (outerRef.current) ro.observe(outerRef.current);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -60,21 +60,7 @@ const mirror = (san) => strip(san).replace(/[1-8]/g, (d) => String(9 - Number(d)
 export function autoMoveKeywords({ san, color, board, lossCp = null, isBest = false, gapCp = null, nearBest = null, evalCp = null, kind = null, adopt = null, masterAdopt = null, masterTop = false, book = false, name = null, prevSan = null, history = null, ply = null }) {
   if (!san) return ["NORMAL"];
   const out = []; const add = (k) => { if (!out.includes(k)) out.push(k); };
-  let info = null, check = false, sac = false, after = null, captured = null;
-  try {
-    if (board) {
-      info = sanSrc(board, san, color);
-      if (info) {
-        check = /[+#]$/.test(decorateSan(board, san, color));
-        sac = isSacrifice(board, san, color);
-        after = applySan(board, san, color);
-        if (info.isCap && info.to) captured = board[info.to[0]][info.to[1]] || { t: "P", c: color === "w" ? "b" : "w" };   // 빈 칸 잡기 = 앙파상
-      }
-    }
-  } catch { info = null; after = null; }
-  if (!check && /[+#]/.test(san)) check = true;
-  const capture = info ? !!info.isCap : /x/.test(san);
-  const piece = info ? info.piece : (/^[KQRBN]/.test(san) ? san[0] : /^O-O/.test(san) ? "K" : "P");
+  const { info, check, sac, after, captured, capture, piece, afterKey, character } = boardFacts(board, san, color, ply);
   const enemy = color === "w" ? "b" : "w", fwd = color === "w" ? -1 : 1;
   const quiet = !capture && !check;
 
@@ -84,7 +70,7 @@ export function autoMoveKeywords({ san, color, board, lossCp = null, isBest = fa
   if (sac && lossCp != null && lossCp <= 50) add("TRICKY");
   if (kind === "only" || (lossCp != null && lossCp <= 20 && gapCp != null && gapCp >= 80)) add("SHARP");
   if (isBest && (masterTop || (masterAdopt != null && masterAdopt >= 25))) add("TOP LEVEL");
-  if (after && history && history.has(placementKey(after, enemy))) add("DRAWING-WEAPON");
+  if (afterKey && history && history.has(afterKey)) add("DRAWING-WEAPON");
   if (piece === "Q" && captured && captured.t === "Q" && evalCp != null && Math.abs(evalCp) <= 40) add("DRAWING-WEAPON");
   if (name && /\bAnti[-\s]/i.test(name)) add("ANTI-");
   if (captured && ((piece === "B" && captured.t === "N") || (piece === "N" && captured.t === "B"))) add("IMBALANCE");
@@ -104,9 +90,40 @@ export function autoMoveKeywords({ san, color, board, lossCp = null, isBest = fa
   if (book && adopt != null && adopt < 5) add("SIDESTEPPING");
   if (quiet && lossCp != null && lossCp <= 30 && nearBest != null && nearBest >= 3) add("FLEXIBLE");
   if (quiet && lossCp != null && lossCp <= 30) add("QUIET");
-  positionCharacter({ san, color, board, info, after, piece, capture, check, ply, add });
+  character.forEach(add);
   if (out.includes("FLEXIBLE")) return out.filter((k) => k !== "QUIET");   // FLEXIBLE은 "좋은 수가 여럿인 포지션의 조용한 수"라 QUIET을 이미 담고 있다 — 같은 뜻 두 번 표시하지 않음
   return out.length ? out : ["NORMAL"];
+}
+/* (v0.8.6 렉 수정, 사용자 요청: 분석 탭에서 수를 둘 때 렉 없이) 보드와 수만으로 정해지는 사실(희생 여부·둔 뒤 보드·포지션 성격 키워드 등)을
+   보드 객체별로 기억한다. 분석 탭은 엔진 평가가 들어올 때마다(초당 여러 번) 모든 후보 수의 키워드를 다시 매기는데, 평가와 무관한 이 계산
+   (특히 isSacrifice의 교환 계산)이 CPU 프로파일 1위였다. 보드는 포지션마다 한 번 만든 객체를 그대로 쓰므로(useMemo) 같은 포지션에선 다시 계산하지 않는다.
+   보드 객체는 바꾸지 않고 새로 만드는 것이 이 코드베이스의 약속이다(applySan은 새 보드를 돌려준다). */
+const _factCache = new WeakMap();
+function boardFacts(board, san, color, ply) {
+  let byBoard = null;
+  if (board && typeof board === "object") { byBoard = _factCache.get(board); if (!byBoard) { byBoard = new Map(); _factCache.set(board, byBoard); } }
+  const ck = san + "|" + color + "|" + (ply == null ? "" : ply);
+  if (byBoard && byBoard.has(ck)) return byBoard.get(ck);
+  let info = null, check = false, sac = false, after = null, captured = null;
+  try {
+    if (board) {
+      info = sanSrc(board, san, color);
+      if (info) {
+        check = /[+#]$/.test(decorateSan(board, san, color));
+        sac = isSacrifice(board, san, color);
+        after = applySan(board, san, color);
+        if (info.isCap && info.to) captured = board[info.to[0]][info.to[1]] || { t: "P", c: color === "w" ? "b" : "w" };   // 빈 칸 잡기 = 앙파상
+      }
+    }
+  } catch { info = null; after = null; }
+  if (!check && /[+#]/.test(san)) check = true;
+  const capture = info ? !!info.isCap : /x/.test(san);
+  const piece = info ? info.piece : (/^[KQRBN]/.test(san) ? san[0] : /^O-O/.test(san) ? "K" : "P");
+  const character = [];
+  positionCharacter({ san, color, board, info, after, piece, capture, check, ply, add: (k) => { if (!character.includes(k)) character.push(k); } });
+  const facts = { info, check, sac, after, captured, capture, piece, afterKey: after ? placementKey(after, color === "w" ? "b" : "w") : null, character };
+  if (byBoard) { if (byBoard.size > 400) byBoard.clear(); byBoard.set(ck, facts); }
+  return facts;
 }
 export const autoMoveKeyword = (args) => autoMoveKeywords(args)[0];   // 가장 앞선(우선순위 높은) 키워드 하나
 // 수 블록·현재 수 블록·집중 분석·도감이 함께 쓰는 표시용 목록(v0.7.8: 맞는 키워드 전부). assignTiers가 붙인 m.kwAutoAll(없으면 m.kwAuto)만 쓴다 — 예전 m.kw(개발자 지정·정적 데이터)는 보지 않는다.
