@@ -7,7 +7,7 @@ import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_D
 import { T, MOTION_EASE } from "../lib/theme.js";
 import { gmPhotoRingStyle, tierFromXp } from "../lib/tierSystem.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { Check, UserPlus, ArrowLeft, X, UserCheck, Clock, Sparkles, Search, Send, Smile, Gem, Crown, Wrench, Pin, BellOff, PinOff, Bell, Trash2, Eye, Users, MessageCircle, MoreVertical, User, FileText, ChevronRight, Minus, Plus, Globe, Flag, Ban } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Check, UserPlus, ArrowLeft, X, UserCheck, Clock, Sparkles, Search, Send, Smile, Gem, Crown, Wrench, Pin, BellOff, PinOff, Bell, Trash2, Eye, Users, MessageCircle, MoreVertical, User, FileText, ChevronRight, Minus, Plus, Globe, Flag, Ban, Puzzle as PuzzleIcon } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { chesscomChangeDaysLeft } from "../lib/chesscom.js";
 import { chatBlocksFetch, chatBlockSet, userReport, chatFetchPage, CHAT_PAGE, chatFetchByIds, chatReactionsFetch, chatPollVotesFetch, chatReactToggle, chatPollVote, chatQuizAnswersFetch, chatQuizAnswer, chatSendMessage, chatSearch, chatRoomsFetch } from "../lib/chatApi.js";
 import { AnimatePresence, motion } from "framer-motion";
@@ -21,8 +21,9 @@ import { BestMoveJumpButton } from "../components/uiPrimitives.jsx";
 import { SEARCH_BLOCK, SearchBlock, MasterResultInner } from "../components/searchResultRow.jsx";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { badgeIcon, postBadge, QLABEL } from "../components/badges.jsx";
+import { ChatShareCard, ChatGoldMat, ChatGoldPanel, ChatCardHead, CHAT_CARD, chatCardBtn } from "../components/chatShareCard.jsx";   // (v0.8.6) 채팅 공유 카드 통일 디자인
 import { StatsViewToggle } from "../components/statsViewToggle.jsx";
-import { SeriesGlyph, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, LegacyStoneTile, LegacyMiniBoard, LEGACY_FONT, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewedGameFetch, reviewedGameShare, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel } from "./common.jsx";
+import { SeriesGlyph, AnimatedMove, sortedThemesOf, themeAccentColor, puzzleThemeLabel, legacyRootOf, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, LegacyMiniBoard, LEGACY_FONT, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewedGameFetch, reviewedGameShare, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel } from "./common.jsx";
 import { kindOfPost } from "../lib/legacyPosts.js";
 import { AccountChessStats, LegacyRevealScreen, ProfileStatsPanel, PublicProfileStats, TierRatingRow } from "./profile.jsx";
 import { PLAY_SPECIAL_GAMES } from "./playSpecialGames.jsx";
@@ -619,6 +620,42 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
 // 바로 수락/거절할 수 있고 보낸 쪽은 취소할 수 있다. 초대 상태는 이 메시지 행이 아니라 매번
 // pvp_invites를 다시 읽어(+실시간 구독) 확인하므로, 전역 알람 박스에서 먼저 응답해도 여기 카드가
 // 곧바로 같이 갱신된다.
+// (v0.8.6, 사용자 요청) 채팅 퍼즐·유산·대국 공유 — 소셜 게시물과 같은 금색 배경 위 보드 + 키워드 좌하단(components/chatShareCard.jsx)
+const CHAT_SHARE_W = 220, CHAT_SHARE_BOARD = 192;
+function ChatPuzzleShare({ pz, no, solved, onOpen }) {
+  const hasPreview = !!(pz.setupSans && pz.mistakeSan);
+  const fenRoot = useMemo(() => { if (!pz.fen) return null; try { return parseFenFull(pz.fen); } catch { return null; } }, [pz.fen]);
+  const fenOnly = hasPreview && (!pz.setupSans || !pz.setupSans.length) ? fenRoot : null;
+  const setupLen = (pz.setupSans ? pz.setupSans.length : 0) + 1;
+  const themes = sortedThemesOf(pz).slice(0, 2);
+  return (
+    <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }} className="press" style={{ cursor: "pointer" }}>
+      <ChatShareCard width={CHAT_SHARE_W} icon={<PuzzleIcon size={14} color="#8A6C2F" />} label={t("퍼즐")} detail={livePuzzleName(pz) || pz.opening || ""} headRight={<span style={{ fontSize: 10.5, fontWeight: 800, color: T.inkSoft, fontFamily: SITE_FONT }}>#{no}</span>}
+        media={<ChatGoldMat pad={(CHAT_SHARE_W - CHAT_SHARE_BOARD) / 2}>
+          {hasPreview ? <AnimatedMove sans={pz.setupSans} san={pz.mistakeSan} size={CHAT_SHARE_BOARD} loopMs={2400} flip={fenOnly ? fenOnly.turn === "w" : setupLen % 2 !== 0} fenRoot={fenOnly} />
+            : fenRoot ? <Board board={fenRoot.board} flip={fenRoot.turn === "b"} size={CHAT_SHARE_BOARD} showEval={false} showCoords={false} interactive={false} /> : <div style={{ width: CHAT_SHARE_BOARD, height: CHAT_SHARE_BOARD }} />}
+        </ChatGoldMat>}
+        keywords={themes.map((k) => ({ label: puzzleThemeLabel(k), color: themeAccentColor([k]) }))}
+        action={solved ? <span style={{ ...chatCardBtn, background: "rgba(63,122,58,.12)", border: "1px solid " + T.best, color: T.best, cursor: "pointer" }}><Check size={11} />{t("해결함")}</span> : <span style={chatCardBtn}>{t("풀기")}</span>} />
+    </div>
+  );
+}
+function ChatLegacyShare({ lp, onOpen }) {
+  const { entry, typeInfo } = lp;
+  const isGame = typeInfo && typeInfo.kind === "game";
+  const before = useMemo(() => entry.sans.slice(0, entry.moveIndex), [entry]);
+  const root = useMemo(() => legacyRootOf(entry), [entry]);
+  return (
+    <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }} className="press" style={{ cursor: "pointer" }}>
+      <ChatShareCard width={CHAT_SHARE_W} icon={postBadge(typeInfo.kind, 16)} label={isGame ? t("대국") : t("유산")} detail={isGame ? gamePostTitle(entry) : legacyMoveLabel(entry)}
+        media={<ChatGoldMat pad={(CHAT_SHARE_W - CHAT_SHARE_BOARD) / 2}>
+          <AnimatedMove sans={before} san={entry.sans[entry.moveIndex]} size={CHAT_SHARE_BOARD} loopMs={2400} flip={entry.side === "b"} badge={isGame ? null : typeInfo.kind} fenRoot={root} />
+        </ChatGoldMat>}
+        keywords={[isGame ? { label: t("{0}수", Math.ceil(entry.sans.length / 2)) } : { label: typeInfo.label, color: T[typeInfo.kind] || "#2E5A8A" }, entry.opening ? { label: entry.opening.split(":")[0], color: "#8A6C2F" } : null]}
+        action={<span style={chatCardBtn}>{t("보기")}</span>} />
+    </div>
+  );
+}
 function PvpInviteChatCard({ msg, mine, otherUsername, otherPhoto, onAccepted }) {
   const [inv, setInv] = useState(null);
   const load = useCallback(async () => {
@@ -667,7 +704,10 @@ function PvpInviteChatCard({ msg, mine, otherUsername, otherPhoto, onAccepted })
   // 보냈는지가 문장 앞머리에서 바로 드러나도록 한다 — 내가 보냈으면 "OO님에게", 상대가 보냈으면 "OO님이".
   return (
     <div style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start" }}>
-      <div style={{ width: 240, padding: "11px 13px", borderRadius: 12, background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, boxShadow: "0 8px 20px -8px rgba(0,0,0,.5)" }}>
+      {/* (v0.8.6, 사용자 요청) 채팅 공유 카드 통일 — 상아색 틀 + 금색 판 위 신청 내용 */}
+      <div style={{ ...CHAT_CARD, width: 240, overflow: "hidden" }}>
+      <div style={{ padding: "8px 10px" }}><ChatCardHead icon={<Users size={14} color="#8A6C2F" />} label={t("대국 신청")} /></div>
+      <ChatGoldPanel style={{ padding: "11px 13px" }}>
         <div className="flex items-center gap-2" style={{ marginBottom: 9 }}>
           {otherPhoto ? <img src={otherPhoto} alt="" style={{ width: 26, height: 26, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
             : <span style={{ width: 26, height: 26, borderRadius: "50%", background: T.brass, color: "#241509", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 12, flexShrink: 0 }}>{(otherUsername || "?")[0].toUpperCase()}</span>}
@@ -694,6 +734,7 @@ function PvpInviteChatCard({ msg, mine, otherUsername, otherPhoto, onAccepted })
             </div>
           )
         )}
+      </ChatGoldPanel>
       </div>
     </div>
   );
@@ -727,23 +768,7 @@ function formatBlindEval(ev) {
   return (cp >= 0 ? "+" : "") + (cp / 100).toFixed(2) + "(depth=" + depth + ")";
 }
 function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, otherPhoto, onBack, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, fillNarrow, onOpenBoardFen, onOpenBoardSans, myLegacies, myIsGM, myChesscomGames, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
-  // (UI) 사용자 요청 — 채팅에 공유된 퍼즐 블록도 퍼즐 탭(PuzzleCard)과 완전히 같은 UI를 쓴다.
-  // puzzlePreviews에 담긴 pz는 puzzles.data(전체 퍼즐 레코드, id 포함)라 PuzzleCard가 그대로 쓸 수
-  // 있고, 좋아요·리포스트·공유·풀이수는 전역 상태(위 props)에서 puzzle_no로 바로 조회한다.
-  const chatPuzzleCardProps = (no, pz) => ({
-    isSolved: mySolved && pz ? mySolved.has(pz.id) : false,
-    solvedTags: myLineSolves && pz ? myLineSolves[pz.id] : null,
-    friendSolverNames: null,
-    solveCount: Math.max((solveCounts && solveCounts[no]) || 0, (mySolved && pz && mySolved.has(pz.id)) ? 1 : 0),
-    isLiked: likedPuzzles && pz ? likedPuzzles.has(pz.id) : false,
-    likeCount: (likeCounts && likeCounts[no]) || 0,
-    onToggleLike: onToggleLike && pz ? () => onToggleLike(pz.id) : undefined,
-    isReposted: repostedPuzzles && pz ? repostedPuzzles.has(pz.id) : false,
-    repostCount: (repostCounts && repostCounts[no]) || 0,
-    onToggleRepost: onToggleRepost && pz ? () => onToggleRepost(pz.id) : undefined,
-    shareCount: (shareCounts && shareCounts[no]) || 0,
-    onShare: onShare && pz ? () => onShare(pz) : undefined,
-  });
+  // (v0.8.6, 사용자 요청) 채팅에 공유된 퍼즐은 PuzzleCard 대신 소셜 게시물과 같은 금색 배경 카드(ChatPuzzleShare)로 보인다.
   // (사용자 요청) 모바일 전체 화면 모드(ChatsModal이 narrow일 때만 fillNarrow=true로 넘겨준다)에서는
   // 메시지 목록이 고정 320px가 아니라 남은 세로 공간을 채우도록(flex:1) 바꾼다 — 이 루트가 height:100%로
   // 늘어나려면 부모도 그만큼의 높이를 flex로 마련해 둬야 하므로, 그런 부모를 보장하지 않는 다른
@@ -1517,14 +1542,14 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                     onDelete={mine ? () => doDelete(m) : null} />
                 )}
                 <div style={{ position: "relative", transform: "translateX(" + dx + "px)", transition: dx === 0 ? "transform .18s ease" : "none", touchAction: "pan-y" }}>
-                  {/* (v0.3.4 UI) 프로필 카드의 유산 타일(LegacyStoneTile)과 정확히 같은 디자인으로 통일 —
+                  {/* (v0.8.6, 사용자 요청) 소셜 게시물과 같은 금색 배경 카드(ChatLegacyShare)로 통일. 예전(v0.3.4)엔 프로필 유산 타일과 같은 디자인 —
                       예전엔 채팅 전용으로 따로 만든 원형 배지+텍스트 카드였다. 고정 픽셀 크기(size)로
                       재사용하고, 편집·공유 아이콘은 넘기지 않아 "보기 전용"이 된다(누르면 그대로 재생). */}
-                  <div style={{ width: 150, userSelect: "none", WebkitUserSelect: "none" }}>
+                  {lp ? <ChatLegacyShare lp={lp} onOpen={() => setViewLegacy(lp)} /> : <div style={{ width: 150, userSelect: "none", WebkitUserSelect: "none" }}>
                     {lp === undefined ? <div style={{ width: 150, aspectRatio: "1 / 1", boxSizing: "border-box", borderRadius: 14, border: "1.5px solid " + T.brass, background: "linear-gradient(155deg, " + T.ebony3 + " 0%, " + T.ebony2 + " 55%, " + T.ebony + " 100%)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: T.ivory }}>{t("불러오는 중…")}</div>
                       : lp === null ? <div style={{ width: 150, aspectRatio: "1 / 1", boxSizing: "border-box", borderRadius: 14, border: "1.5px solid " + T.brass, background: "linear-gradient(155deg, " + T.ebony3 + " 0%, " + T.ebony2 + " 55%, " + T.ebony + " 100%)", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 10, fontSize: 11, color: T.ivory }}>{t("유산 없음")}</div>
-                      : <LegacyStoneTile typeInfo={lp.typeInfo} entry={lp.entry} onOpen={() => setViewLegacy(lp)} size={150} />}
-                  </div>
+                      : null}
+                  </div>}
                 </div>
                 </div>
               </div>
@@ -1588,7 +1613,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                       1번째 줄에 "PGN"/"FEN" 라벨, 2번째 줄에 그 코드(PGN은 처음 6수만) — PGN이면
                       그 아래 인식되는 오프닝 이름(OpenChess 수 체계, openingNameOf)까지 표시한다.
                       우측 버튼(리뷰 보기)의 동작은 그대로 둔다. */}
-                  <div style={{ width: 248, borderRadius: 14, padding: "9px 10px", border: "1px solid #DCCBA8", background: "#fff", boxShadow: "0 3px 10px -4px rgba(0,0,0,.4)", userSelect: "none", WebkitUserSelect: "none", display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ ...CHAT_CARD, width: 248, padding: "9px 10px", userSelect: "none", WebkitUserSelect: "none", display: "flex", alignItems: "center", gap: 6 }}>
                     {rp === undefined ? <div style={{ fontSize: 11, color: T.inkSoft, padding: "10px 0" }}>{t("불러오는 중…")}</div>
                       : rp === null ? <div style={{ fontSize: 11, color: T.inkSoft, padding: "10px 0" }}>{t("리뷰 로드 실패")}</div>
                       : (() => {
@@ -1694,15 +1719,13 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                 <div style={{ position: "relative", transform: "translateX(" + dx + "px)", transition: dx === 0 ? "transform .18s ease" : "none", touchAction: "pan-y" }}>
                   {/* (UI) 사용자 요청 — 채팅 공유 퍼즐 블록도 퍼즐 탭의 PuzzleCard와 동일한 UI를 그대로 쓴다. */}
                   {(pz === undefined || pz === null) ? (
-                    <div style={{ width: 200, borderRadius: 14, overflow: "hidden", border: "1px solid #DCCBA8", background: "#fff", boxShadow: "0 3px 10px -4px rgba(0,0,0,.4)", userSelect: "none", WebkitUserSelect: "none" }}>
+                    <div style={{ ...CHAT_CARD, width: 220, overflow: "hidden", userSelect: "none", WebkitUserSelect: "none" }}>
                       <div style={{ padding: 10, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
                         <div style={{ fontSize: 11, color: T.inkSoft, padding: "20px 0" }}>{pz === undefined ? t("불러오는 중…") : t("퍼즐 없음")}</div>
                       </div>
                     </div>
                   ) : (
-                    <div style={{ width: 200, userSelect: "none", WebkitUserSelect: "none" }}>
-                      <PuzzleCard p={pz} onClick={() => onOpenSharedPuzzle && onOpenSharedPuzzle(m)} {...chatPuzzleCardProps(m.puzzle_no, pz)} />
-                    </div>
+                    <ChatPuzzleShare pz={pz} no={m.puzzle_no} solved={!!(mySolved && mySolved.has(pz.id))} onOpen={() => onOpenSharedPuzzle && onOpenSharedPuzzle(m)} />
                   )}
                 </div>
                 </div>

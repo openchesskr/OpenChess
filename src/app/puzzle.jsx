@@ -2399,14 +2399,14 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
 // (DailyPuzzleCarouselItem의 scale을 항상 1로) "활성" 표시는 밝기·테두리·그림자만으로 하도록
 // 바꿨다 — 이제 모든 카드가 같은 폭이라 슬롯 간격이 곧 카드 사이 여백이 되고, 어느 쌍이든
 // 정확히 같다.
-const DAILY_CARD_W = 206; // DAILY_BOARD_SIZE(아래) + 좌우 padding 16
-const DAILY_SLOT_W = DAILY_CARD_W + 28; // 카드 폭 + 여백 28px = 카드 사이 여백이 항상 28px로 동일
+const DAILY_CARD_W = 176; // DAILY_BOARD_SIZE(아래) + 좌우 padding 16
+const DAILY_SLOT_W = DAILY_CARD_W + 24; // 카드 폭 + 여백 24px = 카드 사이 여백이 항상 24px로 동일
 // 모든 카드가 항상 같은 폭·모양의 카드(보드+"일일 퍼즐"+오프닝명+풀이수)를 쓰고, 활성이 아닌
 // 카드는 밝기(opacity)만 낮아진다 — 크기가 안 바뀌니 스크롤 중 카드 모양이 바뀌거나 카드끼리
 // 겹치는 일 없이, 슬롯(DAILY_SLOT_W) 간격이 곧 카드 사이 여백이 된다.
 // (기능) 사용자 요청 — 오프닝명·"일일 퍼즐" 라벨 등 텍스트를 다 빼고, 정사각형 블록 안에 체스보드만
 // 기존(68px)보다 약 3배 크게 보여준 뒤, 그 아래에 작게 "N명이 풀었습니다"만 표시한다.
-const DAILY_BOARD_SIZE = 190;
+const DAILY_BOARD_SIZE = 160;   // (v0.8.6, 사용자 요청) 190 → 160 조금 작게(캐러셀은 소셜 탭 맨 위)
 // (v0.7.7, 사용자 요청) 연속 기록 줄(DailyStreakStrip·배지 목록)은 없앴다 — (v0.8.1) 연속 출석(StreakCount)은 사이트 상단 헤더로 옮겼다.
 // (v0.8.0, BUG-200) 일일 퍼즐 카드 상태: loading(스켈레톤) · ready(보드) · none(그 날짜 퍼즐 없음) · failed(불러오기 실패, 눌러서 다시 시도).
 //  예전엔 퍼즐이 아니면 모두 스켈레톤이라 "없음"·"실패"가 끝없는 로딩처럼 보였다.
@@ -2426,7 +2426,7 @@ function DailyPuzzleCarouselItem({ dateStr, isToday, puzzle, isActive, distance,
   // 더 이상 크기가 아니라 밝기·테두리·그림자 차이만으로 한다.
   const opacity = isActive ? 1 : distance === 1 ? 0.72 : 0.5;
   return (
-    <div style={{ position: "relative", flex: "0 0 auto", width: DAILY_SLOT_W, scrollSnapAlign: "center", height: 250 }}>
+    <div style={{ position: "relative", flex: "0 0 auto", width: DAILY_SLOT_W, scrollSnapAlign: "center", height: 220 }}>
       <button onClick={onOpen} aria-label={label} className="press" style={{ position: "absolute", left: "50%", top: 0, transform: "translateX(-50%)", opacity, transition: "opacity .22s ease", zIndex: isActive ? 3 : 1, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: isActive ? T.brassHi : "#C9B58C", whiteSpace: "nowrap" }}>{label}</div>
         {/* (사용자 요청) 다른 퍼즐 블록(PuzzleCard)과 같은 크림색 카드 디자인으로 통일 — 어두운 ebony
@@ -3574,9 +3574,11 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
               접근 칩(전체/내가 만든 퍼즐/풀고 있는 중)·테마 칩 행을 모두 없애고, 깔때기 아이콘 버튼
               하나의 드롭다운 안에 정렬·빠른 필터·테마 세 구획으로 함께 담는다 — 산만하던 필터 줄
               여러 개를 한 곳으로 모은다. */}
-          <PuzzleFilterMenu f={pf} chips={chips} count={count} />
+          {/* (v0.8.6, 사용자 요청) 예전 필터 버튼 자리에 원형 "+" 새 게시물 버튼. 필터 버튼은 한 줄 아래(게시물 종류 줄 오른쪽, filterNode)로 */}
+          <NewPostButton onClick={() => openComposer(composeType)} disabled={!myUid} />
         </div>
   );
+  const filterNode = <PuzzleFilterMenu f={pf} chips={chips} count={count} />;
   const searchNode = (
     <>
       {numMsg && <p style={{ fontSize: 11.5, color: T.blunder, margin: "-4px 0 10px" }}>{numMsg}</p>}
@@ -3587,16 +3589,9 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
       </div>
     </>
   );
-  const headerNode = (
-      <>
-        {/* (v0.7.8, 사용자 요청) 왼쪽 연속 출석 · 오른쪽 새 게시물. (v0.8.0) 검색창·필터는 일일 퍼즐 캐러셀 아래(searchRowNode)로 내렸다 */}
-        <div className="flex items-center justify-end" style={{ marginBottom: 8, paddingLeft: 2, gap: 10 }}>
-          <NewPostButton onClick={() => openComposer(composeType)} disabled={!myUid} />
-        </div>
-      </>
-  );
   // (v0.8.0, 사용자 요청) 검색창·필터 버튼 — 일일 퍼즐 캐러셀 바로 아래, 피드 위
-  const searchRowNode = <div style={{ display: "flex", margin: "4px 0 10px" }}>{searchBarNode}</div>;
+  // (v0.8.6, 사용자 요청) 일일 퍼즐 캐러셀이 맨 위, 그 아래 검색창 + 원형 새 게시물 버튼
+  const searchRowNode = <div style={{ display: "flex", margin: "8px 0 10px" }}>{searchBarNode}</div>;
   // (v0.7.8, 사용자 요청) 오른쪽 영역 — 퍼즐 티어 박스 + 퍼즐 XP·퍼즐 레이팅 리더보드 + 친구 퍼즐 현황(app/puzzleSide.jsx)
   const sideNode = (
     <>
@@ -3612,7 +3607,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   ) : null;
   const feedNode = (
     <SocialFeed puzzles={feed} cardProps={puzzleCardProps} creatorOf={(p) => (creatorUsernames || {})[puzzleNo(p.id)] || null} solved={solved}
-      onOpenPuzzle={(p) => setActive(p)} viewerUid={myUid} viewerName={myUsername} onDeletePuzzle={onDeletePuzzle} onOpenProfile={onOpenProfile} kind={feedKind} setKind={setFeedKind} />
+      onOpenPuzzle={(p) => setActive(p)} viewerUid={myUid} viewerName={myUsername} onDeletePuzzle={onDeletePuzzle} onOpenProfile={onOpenProfile} kind={feedKind} setKind={setFeedKind} tabsRight={filterNode} belowTabs={searchNode} />
   );
   if (socialWide) {
     return (
@@ -3620,10 +3615,8 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
       //  바깥 main 폭 제한과 상관없이 뷰포트 기준 절반이 되도록 폭을 100vw 기준으로 잡고 가운데에 둔다.
       <div className="social-tab" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 0, alignItems: "start", width: "calc(100vw - 32px)", maxWidth: "calc(100vw - 32px)", marginLeft: "calc(50% - 50vw + 16px)" }}>
         <div className="social-left" style={{ minWidth: 0, paddingRight: 18 }}>
-          {headerNode}
           {storiesNode}
           {searchRowNode}
-          {searchNode}
           {feedNode}
         </div>
         <aside style={{ position: "sticky", top: 12, minWidth: 0, maxHeight: "calc(100dvh - 120px)", overflowY: "auto", paddingLeft: 18, paddingRight: 2, maxWidth: 420 }}>
@@ -3637,7 +3630,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   return (
     <div className="social-tab" style={{ maxWidth: 600, margin: "0 auto" }}>
       <SwipePager pages={[
-        { key: "feed", node: <div style={{ minWidth: 0 }}>{headerNode}{storiesNode}{searchRowNode}{searchNode}{feedNode}</div> },
+        { key: "feed", node: <div style={{ minWidth: 0 }}>{storiesNode}{searchRowNode}{feedNode}</div> },
         { key: "side", node: <div style={{ minWidth: 0 }}>{sideNode}</div> },
       ]} />
       {composerNode}

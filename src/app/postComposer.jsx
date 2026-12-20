@@ -397,11 +397,12 @@ export function PostComposer({ type, setType, onClose, engine, onPublish, chessc
 }
 
 /* "+ 새 게시물" 버튼 — 소셜 탭 머리줄 오른쪽. 로그인하지 않으면 누를 수 없다. */
-export function NewPostButton({ onClick, disabled }) {
+// (v0.8.6, 사용자 요청) 새 게시물 버튼 — 글자 없는 원형 "+" 버튼(검색창 오른쪽, 예전 필터 버튼 자리)
+export function NewPostButton({ onClick, disabled, size = 36 }) {
   return (
-    <button type="button" onClick={disabled ? undefined : onClick} disabled={disabled} title={disabled ? t("로그인 후 이용 가능") : undefined} className="press"
-      style={{ display: "inline-flex", alignItems: "center", gap: 5, height: 32, padding: "0 13px", borderRadius: 999, border: "1px solid " + (disabled ? "rgba(255,255,255,.15)" : "#A8842F"), background: disabled ? "rgba(255,255,255,.05)" : "linear-gradient(180deg," + T.brassHi + "," + T.brass + ")", color: disabled ? "rgba(235,221,196,.4)" : "#241509", fontSize: 12.5, fontWeight: 900, cursor: disabled ? "default" : "pointer", fontFamily: SITE_FONT, flexShrink: 0 }}>
-      <Plus size={13} />{t("새 게시물")}
+    <button type="button" onClick={disabled ? undefined : onClick} disabled={disabled} aria-label={t("새 게시물")} title={disabled ? t("로그인 후 이용 가능") : t("새 게시물")} className="press" data-new-post=""
+      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: size, height: size, padding: 0, borderRadius: "50%", border: "1px solid " + (disabled ? "rgba(255,255,255,.15)" : "#A8842F"), background: disabled ? "rgba(255,255,255,.05)" : "radial-gradient(120% 120% at 30% 25%, " + T.brassHi + ", " + T.brass + " 70%)", boxShadow: disabled ? "none" : "0 2px 0 #6E5320, 0 6px 14px -6px rgba(0,0,0,.6)", color: disabled ? "rgba(235,221,196,.4)" : "#241509", cursor: disabled ? "default" : "pointer", flexShrink: 0 }}>
+      <Plus size={Math.round(size * 0.5)} />
     </button>
   );
 }

@@ -4848,6 +4848,7 @@ export function minigameBestLabel(game, v) {
   if (game === "coord") return t("{0}점", (v)); // (v0.5.7) 맞힌 개수 × 난이도 배율
   if (game === "rush") return "★" + v;
   if (game === "attack") return t("{0}회 메이트", (v));
+  if (game === "deckmate") return t("{0}점", (v));   // (v0.8.6) 데크메이트 메이트 러시 점수
   return String(v);
 }
 export async function fetchMinigameStats(uid) {

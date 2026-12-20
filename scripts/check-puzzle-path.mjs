@@ -46,7 +46,7 @@ for (const [ch, rows] of data) {
   const play = read("src/app/play.jsx"), app = read("src/App.jsx"), hub = read("src/app/puzzlePath.jsx");
   const deck = play.slice(play.indexOf("function DeckmateButton("), play.indexOf("function PlayPuzzleButton("));
   // (v0.8.4, 사용자 요청) 일반 대국·퍼즐·데크메이트 세 블록은 같은 크기(공용 playBlockSizing) — 예전 "데크메이트 처음 크기(1 : 0.42) 고정" 규칙을 대체
-  ok(/function DeckmateButton\(\{ fill = false, height = null \}\) \{/.test(deck) && /\.\.\.playBlockSizing\(fill, height\)/.test(deck) && (play.match(/\.\.\.playBlockSizing\(fill, height\)/g) || []).length === 3, "일반 대국·퍼즐·데크메이트가 같은 크기 규칙(playBlockSizing)을 쓰지 않음");
+  ok(/function DeckmateButton\(\{ (onClick, )?fill = false, height = null \}\) \{/.test(deck) && /\.\.\.playBlockSizing\(fill, height\)/.test(deck) && (play.match(/\.\.\.playBlockSizing\(fill, height\)/g) || []).length === 3, "일반 대국·퍼즐·데크메이트가 같은 크기 규칙(playBlockSizing)을 쓰지 않음");
   ok(/<PlayPuzzleButton onClick=\{\(\) => setPuzzleOpen\(true\)\}/.test(play) && /<PuzzleHub puzzles=\{puzzles\} solved=\{puzzleSolved\}/.test(play), "플레이 탭에 퍼즐 버튼·퍼즐 화면 연결 없음");
   ok(/puzzles=\{puzzles\} puzzleSolved=\{solved\} onOpenPuzzle=\{onOpenPuzzle\} puzzleCtx=\{\{/.test(app), "App이 PlayPage에 퍼즐 목록·푼 퍼즐·퍼즐 열기·필터 정보(puzzleCtx)를 넘기지 않음");
   ok(/function UserPuzzles\(/.test(hub) && /function PathView\(/.test(hub) && /levelStatus\(/.test(hub), "퍼즐 화면에 메인 퍼즐 경로 또는 사용자 퍼즐 목록 없음");

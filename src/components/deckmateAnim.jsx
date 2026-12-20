@@ -30,8 +30,10 @@ const OUT_AFTER_MOVE = 2100, OUT_MS = 650;
 const DECK_IVORY = facetRamp("#E9D8B4");
 const pts = (x, y, w, h, c) => [[x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c]];
 const pathOf = (p) => "M" + p.map((q) => q[0].toFixed(2) + " " + q[1].toFixed(2)).join("L") + "Z";
-function DeckCardFace({ label, front }) {
-  const w = 22, h = 31, c = 2.6, R = DECK_IVORY, x = 0, y = 0;
+// (v0.8.6) 데크메이트 게임(app/deckmate.jsx)도 같은 카드 면을 쓴다 — tone: 면 색(ivory 기본, gold 기호 카드, lilac 만능 카드), ink: 글자 색.
+const DECK_TONES = { ivory: DECK_IVORY, gold: facetRamp("#E8C46A"), lilac: facetRamp("#CDB4EA") };
+export function DeckCardFace({ label, front, tone = "ivory", ink = "#3A2516", accent = "#8A6322" }) {
+  const w = 22, h = 31, c = 2.6, R = DECK_TONES[tone] || DECK_IVORY, x = 0, y = 0;
   const face = pts(x, y, w, h, c);
   const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
   const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
@@ -40,9 +42,27 @@ function DeckCardFace({ label, front }) {
       <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
       <path d={pathOf(upper)} fill={R.hi} />
       <path d={pathOf(lower)} fill={R.l1} />
-      <text x={3.4} y={10.5} fontSize="9.5" fontWeight="900" fontFamily={SITE_FONT} fill="#3A2516">{label}</text>
-      <text x={w / 2} y={h * 0.72} textAnchor="middle" fontSize="15" fontWeight="900" fontFamily={SITE_FONT} fill="#8A6322">{label}</text>
+      <text x={3.4} y={10.5} fontSize="9.5" fontWeight="900" fontFamily={SITE_FONT} fill={ink}>{label}</text>
+      <text x={w / 2} y={h * 0.72} textAnchor="middle" fontSize="15" fontWeight="900" fontFamily={SITE_FONT} fill={accent}>{label}</text>
       {front && <FacetDiamond cx={w - 4} cy={4.5} r={2.6} />}
+    </svg>
+  );
+}
+// (v0.8.6) 카드 뒷면 — 흑단 면(왼쪽 위 밝음 / 오른쪽 아래 어두움) 위에 금빛 마름모 하나(하이라이트), 받침은 가장 어두운 톤.
+const DECK_EBONY = facetRamp("#5A3A20");
+export function DeckCardBack() {
+  const w = 22, h = 31, c = 2.6, R = DECK_EBONY, x = 0, y = 0;
+  const face = pts(x, y, w, h, c);
+  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
+  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
+  const inner = pts(x + 3, y + 3, w - 6, h - 6, 1.6);
+  return (
+    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
+      <path d={pathOf(upper)} fill={R.l2} />
+      <path d={pathOf(lower)} fill={R.l3} />
+      <path d={pathOf(inner)} fill={R.l4} />
+      <FacetDiamond cx={w / 2} cy={h / 2} r={5} />
     </svg>
   );
 }

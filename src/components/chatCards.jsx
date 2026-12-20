@@ -12,8 +12,9 @@ import { t, tx } from "../lib/i18n.js";
 import { parseQuizInput, buildQuizOptions, normalizeQuiz, quizEvalText, scoreForMover } from "../lib/chatQuiz.js";
 import { rouletteCounts, makeRoulette, normalizeRoulette, ROULETTE_MIN_PLY, ROULETTE_MAX_PLY } from "../lib/openingRoulette.js";
 import { Sheet, ChatMoveBoard, primaryBtn, stop } from "./chatPlus.jsx";
+import { CHAT_CARD, ChatCardHead, ChatGoldMat, ChatGoldPanel } from "./chatShareCard.jsx";
 
-const CARD = { padding: 8, borderRadius: 14, background: "#fff", border: "1px solid #E4D5B6", boxShadow: "0 3px 10px -5px rgba(0,0,0,.4)" };
+const CARD = { ...CHAT_CARD, padding: 8 };   // (v0.8.6) 채팅 공유 카드 공통 틀(components/chatShareCard.jsx)
 const sideName = (turn) => (turn === "w" ? t("백") : t("흑"));
 // 백 기준 평가 → 둘 차례 기준 점수(비교용). 퀴즈 결과를 "좋은 수 → 나쁜 수" 순으로 늘어놓는 데 쓴다.
 const moverScore = (ev, turn) => { const sg = turn === "w" ? 1 : -1; return scoreForMover(ev.mate != null ? { mate: ev.mate * sg } : { cp: ev.cp * sg }); };
@@ -64,15 +65,10 @@ export function QuizCard({ Board, msg, answers, myUid, mine, nameOf, onAnswer })
   const answer = async (san) => { if (pending) return; setPending(true); try { await onAnswer(san); } finally { setPending(false); } };
   return (
     <div onMouseDown={stop} onTouchStart={stop} style={{ width: 236, ...CARD, padding: 0, overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 10px", background: "linear-gradient(135deg,#3D2616,#1B1009)" }}>
-        <span style={{ width: 24, height: 24, borderRadius: 8, background: "linear-gradient(150deg," + T.brilliant + "," + T.brilliant + "99)", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Brain size={14} strokeWidth={2.2} /></span>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 12, fontWeight: 900, color: "#FFF6DE", lineHeight: 1.2 }}>{t("최선의 수 퀴즈")}</div>
-          <div style={{ fontSize: 10.5, fontWeight: 700, color: "rgba(255,246,222,.7)" }}>{tx("{0} 차례", sideName(root.turn))}</div>
-        </div>
-      </div>
+      {/* (v0.8.6, 사용자 요청) 채팅 공유 카드 통일 — 상아색 머리줄 + 금색 매트 위 보드 */}
+      <div style={{ padding: "8px 10px" }}><ChatCardHead icon={<Brain size={14} color={T.brilliant} />} label={t("최선의 수 퀴즈")} detail={tx("{0} 차례", sideName(root.turn))} /></div>
+      <ChatGoldMat pad={8}><ChatMoveBoard Board={Board} root={root} sans={[]} size={220} interactive={false} flip={root.turn === "b"} /></ChatGoldMat>
       <div style={{ padding: 8 }}>
-        <ChatMoveBoard Board={Board} root={root} sans={[]} size={220} interactive={false} flip={root.turn === "b"} />
         {answering ? (
           <div style={{ marginTop: 8 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft, margin: "0 0 5px 2px" }}>{t("이 포지션의 최선의 수는?")}</div>
@@ -233,13 +229,10 @@ export function RouletteCard({ msg, onOpen }) {
   if (!r) return <div style={{ ...CARD, fontSize: 11.5, color: T.inkSoft }}>{t("읽을 수 없는 룰렛")}</div>;
   const replay = () => { setDone(false); setSpinning(true); setSpinKey((k) => k + 1); };
   return (
-    <div onMouseDown={stop} onTouchStart={stop} style={{ width: 236, padding: 10, borderRadius: 14, background: "linear-gradient(160deg,#3D2616,#1B1009)", border: "1.5px solid " + T.brass, boxShadow: "0 6px 16px -8px rgba(0,0,0,.6)", color: T.ivoryHi }}>
+    <div onMouseDown={stop} onTouchStart={stop} style={{ ...CHAT_CARD, width: 236, overflow: "hidden" }}>
+      <div style={{ padding: "8px 10px" }}><ChatCardHead icon={<Dices size={14} color="#8A6C2F" />} label={t("오프닝 룰렛")} detail={t("{0}수까지", r.ply)} /></div>
+      <ChatGoldPanel style={{ padding: 10 }}>
       <style>{ROULETTE_CSS}</style>
-      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
-        <span style={{ width: 24, height: 24, borderRadius: 8, background: "linear-gradient(150deg," + T.brassHi + "," + T.brass + ")", color: "#241509", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Dices size={14} strokeWidth={2.2} /></span>
-        <div style={{ fontSize: 12, fontWeight: 900, lineHeight: 1.2 }}>{t("오프닝 룰렛")}</div>
-        <span style={{ marginLeft: "auto", fontSize: 10.5, fontWeight: 800, color: "rgba(255,246,222,.75)" }}>{t("{0}수까지", r.ply)}</span>
-      </div>
       <div style={{ position: "relative", marginBottom: 8 }}>
         <div aria-hidden="true" style={{ position: "absolute", left: 14, right: 14, top: -4, display: "flex", justifyContent: "space-between", pointerEvents: "none", zIndex: 2 }}>
           {Array.from({ length: 9 }).map((_, i) => <span key={i} style={{ width: 4, height: 4, borderRadius: "50%", background: T.brassHi, animation: spinning && !done ? "ocBulb .5s ease-in-out " + (i % 2 ? "0s" : ".25s") + " infinite" : "none", opacity: done ? 0.85 : 0.35, boxShadow: done ? "0 0 6px " + T.brassHi : "none" }} />)}
@@ -261,6 +254,7 @@ export function RouletteCard({ msg, onOpen }) {
           </motion.div>
         )}
       </AnimatePresence>
+      </ChatGoldPanel>
     </div>
   );
 }

@@ -18,8 +18,7 @@ import { SB_ON, sbRpc, sbSelect } from "../lib/supabaseClient.js";
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
 import { kindOfPost, isSaved } from "../lib/legacyPosts.js";
 import { LegacyActionsCtx } from "./legacyFeed.jsx";
-import { LegacyFrame } from "../components/legacyFrame.jsx";
-import { POST_BG, PuzzlePostBackdrop, LegacyPostBackdrop, GamePostBackdrop } from "../components/postBackdrops.jsx";   // (v0.7.9) 퍼즐·유산·대국별 배경(테마별 효과 대신)
+import { POST_BG_GOLD, GoldPostBackdrop } from "../components/postBackdrops.jsx";   // (v0.8.6, 사용자 요청) 퍼즐·유산·대국 공통 금색 배경
 import { legacyLikeToggle } from "./profile.jsx";
 import { mixFeed, FEED_KINDS } from "../lib/socialMix.js";
 import { t, fmtDateOnly } from "../lib/i18n.js";
@@ -223,7 +222,8 @@ async function uidOfUsername(username) {
   if (!SB_ON || !username) return null;
   try { const rows = await sbSelect("profiles?username=eq." + encodeURIComponent(username) + "&select=id&limit=1"); return rows && rows[0] ? rows[0].id : null; } catch { return null; }
 }
-// (v0.7.8, 사용자 요청) 모든 게시물 맨 아래 줄 — 왼쪽에 게시 날짜, 그 오른쪽에 키워드 박스를 차례대로(퍼즐 테마도 # 대신 박스).
+// (v0.7.8, 사용자 요청) 모든 게시물 맨 아래 줄 — 키워드 박스(퍼즐 테마도 # 대신 박스)와 게시 날짜.
+// (v0.8.6, 사용자 요청) 키워드 박스는 좌하단, 게시 날짜는 우하단.
 function PostShell({ head, media, actions, children, onOpen, label, date, keywords }) {
   return (
     <article aria-label={label} style={{ contain: "inline-size", minWidth: 0, background: T.ivoryHi, borderRadius: 16, border: "1px solid " + LINE, boxShadow: "0 3px 0 #B59A6E", overflow: "hidden" }}>
@@ -232,9 +232,9 @@ function PostShell({ head, media, actions, children, onOpen, label, date, keywor
       <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 8px 0" }}>{actions}</div>
       <div style={{ padding: "2px 14px 12px", display: "flex", flexDirection: "column", gap: 4 }}>
         {children}
-        <div className="post-foot" style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginTop: 4 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: SOFT, fontFamily: SITE_FONT, marginRight: 3, whiteSpace: "nowrap" }}>{date || "\u00A0"}</span>
-          {(keywords || []).filter(Boolean).map((k, i) => <KwBox key={i} {...k} />)}
+        <div className="post-foot" style={{ display: "flex", alignItems: "flex-end", gap: 8, marginTop: 4 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", flex: 1, minWidth: 0 }}>{(keywords || []).filter(Boolean).map((k, i) => <KwBox key={i} {...k} />)}</div>
+          <span data-post-date style={{ fontSize: 11, fontWeight: 700, color: SOFT, fontFamily: SITE_FONT, whiteSpace: "nowrap", lineHeight: "20px", flexShrink: 0 }}>{date || "\u00A0"}</span>
         </div>
       </div>
     </article>
@@ -248,11 +248,12 @@ function KwBox({ label, color = SOFT, title }) {
 // (v0.7.9, 사용자 요청 "보드 크기를 75% 정도 키울 것") 0.6 → 0.8 — 면적 1.78배. 폭 1.75배(1.05)는 칸을 넘어, 면적 기준으로 키우고 둘레에 종류별 배경 효과가 보일 여백을 남긴다.
 // (v0.8.0, 사용자 요청 "보드를 더 키울 것") 0.8 → 0.9
 const POST_BOARD_FRAC = 0.95;   // (v0.8.1, 사용자 요청) 0.9 → 0.95 조금 더 크게
-function PostMedia({ bg, backdrop, children }) {
+// (v0.8.6, 사용자 요청) 배경은 게시물 종류와 상관없이 금색 배경 하나(GoldPostBackdrop), 보드 둘레에 얇은 금빛 테.
+function PostMedia({ children }) {
   return (
-    <div style={{ position: "relative", width: "100%", aspectRatio: PUZZLE_MEDIA_RATIO, background: bg, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-      {backdrop}
-      <div style={{ position: "relative", width: POST_BOARD_FRAC * 100 + "%", zIndex: 1 }}>{children}</div>
+    <div style={{ position: "relative", width: "100%", aspectRatio: PUZZLE_MEDIA_RATIO, background: POST_BG_GOLD, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      <GoldPostBackdrop />
+      <div style={{ position: "relative", width: POST_BOARD_FRAC * 100 + "%", zIndex: 1, borderRadius: 6, boxShadow: "0 0 0 1px rgba(235,198,99,.55), 0 12px 28px -10px rgba(0,0,0,.85)" }}>{children}</div>
     </div>
   );
 }
@@ -300,9 +301,8 @@ export function PuzzlePost({ p, creator, viewerName, onDelete, isSolved, onOpen,
       head={<PostHead username={creator} photo={photo} kindLabel={t("퍼즐")} detail={opening} onOpenProfile={onOpenProfile}
         menu={<PostMenu isMine={!!viewerName && creator === viewerName} postKey={"p:" + p.id} targetName={creator} resolveTargetUid={() => uidOfUsername(creator)} refLabel={t("퍼즐 #{0}", puzzleNo(p.id))} onDelete={onDelete ? () => onDelete(p.id) : null} />}
         right={<span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 800, color: themeAccentColor(themes), fontFamily: SITE_FONT }}><PuzzleIcon size={14} color={themeAccentColor(themes)} />#{puzzleNo(p.id)}</span>} />}
-      media={<PostMedia bg={POST_BG.puzzle} backdrop={<PuzzlePostBackdrop />}>
-        {/* (v0.7.9, 사용자 요청) 테마별 효과 대신 퍼즐 게시물 공통 배경(호두나무·체크 무늬·금빛 광택) */}
-        <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 6, overflow: "hidden", boxShadow: "0 10px 26px -10px rgba(0,0,0,.8)" }}>
+      media={<PostMedia>
+        <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 6, overflow: "hidden" }}>
           {hasPreview ? <AnimatedMove sans={p.setupSans} san={p.mistakeSan} size={w} loopMs={2400} flip={fenOnly ? fenOnly.turn === "w" : setupLen % 2 !== 0} fenRoot={fenOnly} />
             : fenRoot ? <Board board={fenRoot.board} flip={fenRoot.turn === "b"} size={w} showEval={false} showCoords={false} interactive={false} /> : null}
         </div>
@@ -335,14 +335,10 @@ export function LegacyPost({ post, actions: A, onOpenProfile, isOwn }) {
     <PostShell label={isGame ? t("대국 {0}", gamePostTitle(entry)) : t("유산 {0}", legacyMoveLabel(entry))} onOpen={open} date={dateOrToday(post.savedAt)}
       keywords={isGame ? [{ label: t("대국"), color: "#2E5A8A" }, { label: t("{0}수", Math.ceil(entry.sans.length / 2)), color: SOFT }] : [info ? { label: info.label, color: T[info.kind] || "#2E5A8A" } : null, entry.opening ? { label: entry.opening.split(":")[0], color: "#8A6C2F", title: entry.opening } : null]}
       head={<PostHead menu={<PostMenu isMine={!!isOwn} postKey={"l:" + post.owner + ":" + post.id} targetName={name} resolveTargetUid={async () => post.owner} refLabel={isGame ? t("대국 {0}", gamePostTitle(entry)) : t("유산 {0}", legacyMoveLabel(entry))} onDelete={isOwn && A.removeMine ? () => A.removeMine(post.id) : null} />} username={name} photo={ownerInfo.photo || cachedPhoto} kindLabel={isGame ? t("대국") : t("유산")} detail={isGame ? t("{0}수", Math.ceil(entry.sans.length / 2)) : info ? info.label : ""} onOpenProfile={onOpenProfile} right={postBadge(kind, 22)} />}
-      media={<PostMedia bg={isGame ? POST_BG.game : POST_BG.legacy} backdrop={isGame ? <GamePostBackdrop /> : <LegacyPostBackdrop accent={info && T[info.kind] ? T[info.kind] : undefined} />}>
-        {/* (v0.7.7, 사용자 요청) 유산 미리보기는 남색 바탕 + 금색 액자를 유지한다. (v0.7.8) 보드를 퍼즐과 같은 크기로 줄였다.
-            (v0.7.9, 사용자 요청) 배경을 종류별로 — 유산: 별자리·윤곽선 브래킷(유산 재생처럼), 대국: 녹색 펠트·조명(액자 없이) */}
-        <div style={{ position: "relative", padding: isGame ? 0 : 10, ...(isGame ? { borderRadius: 6, boxShadow: "0 14px 30px -12px rgba(0,0,0,.85)" } : null) }}>
-          {!isGame && <LegacyFrame />}
-          <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 6, overflow: "hidden" }}>
-            <AnimatedMove sans={before} san={entry.sans[entry.moveIndex]} size={w} loopMs={2400} flip={entry.side === "b"} badge={isGame ? null : kind} fenRoot={root} />
-          </div>
+      media={<PostMedia>
+        {/* (v0.8.6, 사용자 요청) 유산 액자·종류별 배경을 없애고 퍼즐과 같은 금색 배경·같은 보드 크기. 유산은 보드 위 배지로 구분한다 */}
+        <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 6, overflow: "hidden" }}>
+          <AnimatedMove sans={before} san={entry.sans[entry.moveIndex]} size={w} loopMs={2400} flip={entry.side === "b"} badge={isGame ? null : kind} fenRoot={root} />
         </div>
       </PostMedia>}
       actions={<>
@@ -358,7 +354,7 @@ export function LegacyPost({ post, actions: A, onOpenProfile, isOwn }) {
 
 /* puzzles: 정렬·필터가 끝난 퍼즐 목록, cardProps(p): PuzzleCard와 같은 좋아요·리포스트·공유 속성, creatorOf(p): 만든 사람 아이디
    onOpenPuzzle(p), onOpenProfile(username). 유산 열기·리포스트함은 LegacyActionsCtx(App)에서 받는다. */
-export function SocialFeed({ puzzles, cardProps, creatorOf, solved, onOpenPuzzle, viewerUid, viewerName, onDeletePuzzle, onOpenProfile, kind, setKind }) {
+export function SocialFeed({ puzzles, cardProps, creatorOf, solved, onOpenPuzzle, viewerUid, viewerName, onDeletePuzzle, onOpenProfile, kind, setKind, tabsRight, belowTabs }) {
   const lf = useLegacyFeed(kind !== "puzzle");
   const la = useLegacyActions(viewerUid, lf.posts);
   // (v0.7.8) "관심 없음"으로 숨긴 게시물은 빼고 — 이번에 막 숨긴 것은 자리에 "숨김 · 되돌리기" 줄을 남긴다
@@ -386,12 +382,17 @@ export function SocialFeed({ puzzles, cardProps, creatorOf, solved, onOpenPuzzle
   return (
     <ViewerUidCtx.Provider value={viewerUid || null}>
     <div>
-      <div role="tablist" aria-label={t("게시물 종류")} style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+      {/* (v0.8.6, 사용자 요청) 게시물 종류 줄 오른쪽 끝에 필터 버튼(tabsRight), 그 아래 고른 필터 칩(belowTabs) */}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
+      <div role="tablist" aria-label={t("게시물 종류")} style={{ display: "flex", gap: 6, flex: 1, minWidth: 0, flexWrap: "wrap" }}>
         {FEED_KINDS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className="press"
             style={{ height: 32, padding: "0 14px", borderRadius: 999, border: kind === k ? "none" : "1px solid #5A4630", background: kind === k ? T.brass : "rgba(0,0,0,.25)", color: kind === k ? "#241509" : T.ivory, fontSize: 12.5, fontWeight: 800, cursor: "pointer", fontFamily: SITE_FONT }}>{kindLabel[k]}</button>
         ))}
       </div>
+      {tabsRight}
+      </div>
+      {belowTabs}
       {!list.length ? (
         <div style={{ background: T.paper, border: "1px dashed #C9B58C", borderRadius: 14, padding: 22, textAlign: "center", color: T.inkSoft, fontSize: 13 }}>{lf.loading ? t("불러오는 중…") : t("표시할 게시물 없음")}</div>
       ) : (
