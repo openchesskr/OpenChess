@@ -66,3 +66,9 @@ export function playMoveSfx(san) { playSfx(san && san.includes("x") ? "capture" 
 export const UGC_TRANSLATE_PREF_KEY = "occ_ugc_translate";
 export function loadUgcTranslatePref() { try { return window.localStorage.getItem(UGC_TRANSLATE_PREF_KEY) !== "0"; } catch { return true; } }
 export function saveUgcTranslatePref(v) { try { window.localStorage.setItem(UGC_TRANSLATE_PREF_KEY, v ? "1" : "0"); } catch { } try { window.dispatchEvent(new Event("occ-ugc-translate")); } catch { } }
+
+// (v0.8.5, 사용자 요청) 메인 퍼즐 경로·레슨 경로에 친구 프로필(친구가 지금 하는 칸) 표시 — 설정 탭 소셜 카드에서 켜고 끈다. 기본은 켜짐.
+//  바뀌면 "occ-friend-progress" 이벤트로 열려 있는 경로 화면이 바로 따라온다(components/friendPill.jsx useFriendProgressPref).
+export const FRIEND_PROGRESS_PREF_KEY = "occ_friend_progress";
+export function loadFriendProgressPref() { try { return window.localStorage.getItem(FRIEND_PROGRESS_PREF_KEY) !== "0"; } catch { return true; } }
+export function saveFriendProgressPref(v) { try { window.localStorage.setItem(FRIEND_PROGRESS_PREF_KEY, v ? "1" : "0"); } catch { } try { window.dispatchEvent(new Event("occ-friend-progress")); } catch { } }

@@ -162,5 +162,25 @@ if (/const hits = new Map\(\)/.test(api)) fails.push("api/translate.js: 인스�
     if (alterCheck && !codesOf(alterCheck).includes(c)) fails.push("supabase-setup.sql text_translations_target_check(다시 거는 제약)에 " + c + "가 없음");
   }
 }
+// ⑥ (v0.8.5, 사용자 요청) 내가 쓴 글은 번역하지 않는다 — 사용자 글(note·bio)을 그리는 모든 <UgcText>에 작성자(authorUid) 또는 mine이 있어야 하고,
+//    UgcText가 그 값으로 번역을 끄며, App이 지금 계정(setUgcSelf)을 알려 준다.
+{
+  const { readdirSync } = await import("node:fs");
+  const files = readdirSync(new URL("../src/app/", import.meta.url)).filter((f) => f.endsWith(".jsx")).map((f) => "src/app/" + f).concat(["src/App.jsx"]);
+  for (const f of files) {
+    const src = rd(f); if (!/<UgcText/.test(src)) continue;
+    const ast = parser.parse(src, { sourceType: "module", plugins: ["jsx"] });
+    traverse(ast, { JSXOpeningElement(p) {
+      if (p.node.name.name !== "UgcText") return;
+      const attrs = p.node.attributes.map((a) => a.name && a.name.name);
+      const kind = p.node.attributes.find((a) => a.name && a.name.name === "kind");
+      const v = kind && kind.value && kind.value.type === "StringLiteral" ? kind.value.value : null;
+      if ((v === "note" || v === "bio") && !attrs.includes("authorUid") && !attrs.includes("mine")) fails.push(f + ":" + p.node.loc.start.line + " <UgcText kind=\"" + v + "\">에 작성자(authorUid·mine)가 없음 — 내가 쓴 글도 번역됨");
+    } });
+  }
+  const ut = rd("src/components/UgcText.jsx");
+  if (!/export function setUgcSelf/.test(ut) || !/isMine\(authorUid, mine\)/.test(ut) || !/&& !own/.test(ut)) fails.push("UgcText가 내가 쓴 글의 번역을 끄지 않음");
+  if (!/setUgcSelf\(uid\)/.test(rd("src/App.jsx"))) fails.push("App.jsx가 지금 계정(setUgcSelf)을 알려 주지 않음");
+}
 if (fails.length) { console.error("✖ check-ugc-translate 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-ugc-translate: 번역은 수 설명·소개글·분석 탭 주요 분기점/추천 이유만(채팅 거부·격리), 서버 로그인·수순 표지 보호·저장 재사용, 설정 토글 연결이 유지된다");

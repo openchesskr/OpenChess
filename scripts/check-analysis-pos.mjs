@@ -4,19 +4,35 @@
 //  ③ 근본 원인 — 리뷰 결과 캐시가 쌓이기만 해 저장 한도를 채움: 최근 REVIEW_CACHE_MAX판만 유지, 공간이 모자라면 오래된 리뷰 결과부터 비우고 다시 저장(lib/storageRoom.js)
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos } from "../src/lib/analysisPos.js";
+import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos, consumeFreshVisit, restoreOfferOf, saveRestoreOffer, loadRestoreOffer, RESTORE_WINDOW_MS } from "../src/lib/analysisPos.js";
 import { setItemRoomy, pruneReviewCache, REVIEW_CACHE_MAX, REVIEW_RESULT_PREFIX } from "../src/lib/storageRoom.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const fails = [];
 const ok = (c, m) => { if (!c) fails.push(m); };
 
-const pos = { sans: ["e4", "e5", "Nf3"], future: ["Nc6", "Bb5!?"], fenRoot: { fen: "8/8/8/8/8/8/8/K6k w - - 0 1" }, extra: { "e4 e5": ["d4"] }, focus: { sans: ["e4"], san: "e5" } };
+const pos = { sans: ["e4", "e5", "Nf3"], future: ["Nc6", "Bb5!?"], fenRoot: { fen: "8/8/8/8/8/8/8/K6k w - - 0 1" }, extra: { "e4 e5": ["d4"] }, focus: { sans: ["e4"], san: "e5" }, t: 1700000000000 };
 const back = parseAnalysisPos(serializeAnalysisPos(pos));
 ok(back && JSON.stringify(back) === JSON.stringify(pos), "분석 포지션 저장→복원 왕복이 같지 않음");
 ok(parseAnalysisPos("{bad") === null && parseAnalysisPos(null) === null && parseAnalysisPos(JSON.stringify({ v: 1, sans: "e4" })) === null, "깨진 값·수순이 배열 아닌 값을 거르지 않음");
 const partial = parseAnalysisPos(JSON.stringify({ v: 1, sans: ["d4"], future: 3, fenRoot: [], extra: null, focus: "x" }));
 ok(partial && partial.sans[0] === "d4" && partial.future.length === 0 && partial.fenRoot === null && partial.focus === null, "값 하나가 이상할 때 나머지(수순)를 살리지 않음");
+// ④ (v0.8.5) 새로 접속 / 새로고침 구분과 6시간 불러오기 제안
+{ const mem = () => { const d = new Map(); return { getItem: (k) => (d.has(k) ? d.get(k) : null), setItem: (k, v) => d.set(k, String(v)), removeItem: (k) => d.delete(k) }; };
+  const ss = mem();
+  ok(consumeFreshVisit(ss) === true && consumeFreshVisit(ss) === false, "새로 접속(첫 번째)과 새로고침(두 번째)을 구분하지 못함");
+  const now = 1800000000000, p = parseAnalysisPos(serializeAnalysisPos({ sans: ["e4", "e5"], t: now - 3600e3 }));
+  ok(!!restoreOfferOf(p, now), "6시간 안에 바뀐 포지션을 불러오기로 제안하지 않음");
+  ok(restoreOfferOf({ ...p, t: now - RESTORE_WINDOW_MS - 1 }, now) === null, "6시간이 지난 포지션을 제안함");
+  ok(restoreOfferOf(parseAnalysisPos(serializeAnalysisPos({ sans: [], t: now })), now) === null, "둔 수가 없는 포지션을 제안함");
+  saveRestoreOffer(restoreOfferOf(p, now), ss);
+  ok(JSON.stringify((loadRestoreOffer(now, ss) || {}).sans) === JSON.stringify(["e4", "e5"]), "새로고침하면 불러오기 제안이 사라짐");
+  ok(loadRestoreOffer(now + RESTORE_WINDOW_MS, ss) === null, "기한이 지난 제안을 새로고침 뒤에도 보여 줌");
+  const appSrc = readFileSync(path.join(ROOT, "src/App.jsx"), "utf8");
+  ok(/const fresh = consumeFreshVisit\(\);/.test(appSrc) && /if \(fresh && posHasMoves\(pos\)\) \{/.test(appSrc), "App: 새로 접속이면 분석 포지션을 복원하지 않는 처리가 없음");
+  ok(/t: posChangedAtRef\.current/.test(appSrc), "App: 분석 포지션 저장에 마지막 변경 시각(t)이 없음");
+  // 새로고침으로 복원된 포지션은 '변경'이 아니다 — loaded 전에는 기준점을 비우고, 처음 켜질 때의 포지션을 기준점으로 삼아야 한다(아니면 새로고침마다 t가 지금으로 덮여 6시간 창이 늘어남).
+  ok(/if \(!loaded\) \{ posSigRef\.current = null; return; \}\s*if \(posSigRef\.current === null\) \{ posSigRef\.current = sig; return; \}/.test(appSrc), "App: 새로고침 복원을 포지션 변경으로 세어 t가 덮임"); }
 ok(analysisPosKey(null) !== analysisPosKey("u1") && analysisPosKey("u1").endsWith("u1"), "분석 포지션 키가 계정별로 나뉘지 않음");
 
 const app = readFileSync(path.join(ROOT, "src/App.jsx"), "utf8");

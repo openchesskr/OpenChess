@@ -1,0 +1,73 @@
+// (v0.8.5, 사용자 요청) 일일 퍼즐 = 퍼즐 번호 하나 + 그 퍼즐의 라인 하나.
+//  예전엔 날짜로 라인 하나를 고른다면서도 원래 퍼즐의 라인 전체(lines·tree)를 그대로 담아 일반 퍼즐 풀이 화면으로 열었다
+//  (그날 고른 라인과 무관하게 모든 라인을 풀 수 있었고, 그 복사본이 공개 퍼즐 목록과 각자의 퍼즐 목록에 섞여 들어갔다).
+//  이제 일일 퍼즐 객체는 고른 라인 하나(line)와 시작 국면(startFen)만 담고, 전용 화면(app/dailyPuzzle.jsx)에서만 푼다.
+//  이 파일은 화면·네트워크와 무관한 순수 함수만 둔다(scripts/check-daily-line.mjs가 그대로 불러 검사한다).
+import { Chess } from "chess.js";
+
+export const DAILY_LINE_V = 2;   // 이 형식의 버전 — 옛 일일 퍼즐 객체(서버 캐시·저장된 화면 상태)는 이 값이 없어 버린다
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+// 날짜 → 라인 번호(0부터). common.jsx seedRand("daily-line:" + 날짜)와 같은 수열이라 예전과 같은 날짜엔 같은 자리의 라인을 고른다.
+export function dailyLineIndex(dateStr, n) {
+  if (!(n > 0)) return -1;
+  const s = "daily-line:" + dateStr;
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h << 13; h ^= h >>> 17; h ^= h << 5; h |= 0;
+  return Math.floor((((h >>> 0) % 100000) / 100000) * n);
+}
+
+// 칸이 모자란 FEN(차례·캐슬링 등 생략)을 chess.js가 받는 6칸으로 채운다
+function fullFen(fen) {
+  const f = String(fen).trim().split(/\s+/);
+  const def = ["", "w", "-", "-", "0", "1"];
+  for (let i = f.length; i < 6; i++) f.push(def[i]);
+  return f.slice(0, 6).join(" ");
+}
+const clean = (san) => String(san || "").replace(/[!?]+$/g, "");
+
+// 시작 국면에서 수순이 전부 합법이면 마지막 FEN, 아니면 null
+function playAll(fen, sans) {
+  let c;
+  try { c = new Chess(fen); } catch { return null; }
+  for (const s of sans) { let m = null; try { m = c.move(clean(s)); } catch { m = null; } if (!m) return null; }
+  return c;
+}
+
+/** 일일 퍼즐 객체를 만든다. 고를 수 있는 라인이 없거나 수순이 합법이 아니면 null.
+ *  lines: [{ tag, sans }] — 풀이자 수로 시작하고 풀이자 수로 끝나는(홀수 길이) 라인들(common.jsx treeLinesOf와 같은 형식)
+ *  fen: FEN 퍼즐의 시작 FEN(없으면 표준 시작 위치), startSans: 그 위치에서 풀이 시작 국면까지 둔 수순. */
+export function buildDailyLine({ dateStr, lines, startSans = null, fen = null, srcNo = null, srcId = null, name = "", opening = "", themes = [], setupSans = null, mistakeSan = null }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return null;
+  const ok = (lines || []).filter((l) => l && Array.isArray(l.sans) && l.sans.length % 2 === 1);
+  if (!ok.length) return null;
+  // FEN 퍼즐은 그 FEN에서, PGN 퍼즐은 표준 시작 위치에서 startSans를 둔 국면이 풀이 시작 국면이다.
+  const c0 = playAll(fen ? fullFen(fen) : START_FEN, startSans || []);
+  const startFen = c0 ? c0.fen() : null;
+  if (!startFen) return null;
+  const idx = dailyLineIndex(dateStr, ok.length);
+  const pick = ok[idx];
+  if (!playAll(startFen, pick.sans)) return null;
+  return {
+    v: DAILY_LINE_V, id: "daily:" + dateStr, isDaily: true, date: dateStr,
+    srcNo: srcNo == null ? null : Number(srcNo), srcId: srcId || null, srcTag: pick.tag || null,
+    lineNo: idx + 1, startFen, line: pick.sans.slice(),
+    name: name || "", opening: opening || "", themes: Array.isArray(themes) ? themes.slice() : [],
+    setupSans: Array.isArray(setupSans) ? setupSans.slice() : null, mistakeSan: mistakeSan || null,
+  };
+}
+
+/** 지금 형식의 일일 퍼즐인가 — 서버 캐시·저장된 화면 상태처럼 밖에서 들어온 값은 이걸 통과해야 쓴다. */
+export function isDailyLine(p) {
+  if (!p || p.v !== DAILY_LINE_V || !p.isDaily || typeof p.date !== "string" || p.id !== "daily:" + p.date) return false;
+  if (typeof p.startFen !== "string" || !Array.isArray(p.line) || !p.line.length || p.line.length % 2 !== 1) return false;
+  return !!playAll(p.startFen, p.line);
+}
+
+/** 일일 퍼즐 연속 해결 기록 — (v0.8.5, 사용자 요청) 일일 퍼즐 데이터를 한 번 초기화했다. 버전 표시(v)가 없는 옛 기록은 비운다. */
+export const DAILY_STREAK_EMPTY = Object.freeze({ count: 0, best: 0, lastDate: null, v: DAILY_LINE_V });
+export function normalizeDailyStreak(s) {
+  if (!s || typeof s !== "object" || s.v !== DAILY_LINE_V) return { ...DAILY_STREAK_EMPTY };
+  return { count: Math.max(0, s.count | 0), best: Math.max(0, s.best | 0), lastDate: typeof s.lastDate === "string" ? s.lastDate : null, v: DAILY_LINE_V };
+}

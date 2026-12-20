@@ -11,7 +11,7 @@ import { OffscreenPause } from "./offscreenPause.jsx";
 
 const PAGER_SEEN_KEY = "oc_learn_pager_seen";
 const HINT_MS = 4500;   // (v0.8.0) 안내를 보여 주는 시간
-export function SwipePager({ pages, onIndexChange, stretch = false }) {   // (v0.8.0) stretch: 페이지 내용이 페이지 높이(가장 긴 페이지)를 채운다 — 플레이 탭 퀘스트 페이지 아래 끝 맞춤   // (v0.7.6) onIndexChange(i): 지금 보이는 페이지가 바뀔 때(분석 탭 성장 분석이 보일 때만 자동 리뷰를 돌리려고)
+export function SwipePager({ pages, onIndexChange, stretch = false, apiRef = null }) {   // (v0.8.0) stretch: 페이지 내용이 페이지 높이(가장 긴 페이지)를 채운다 — 플레이 탭 퀘스트 페이지 아래 끝 맞춤   // (v0.7.6) onIndexChange(i): 지금 보이는 페이지가 바뀔 때(분석 탭 성장 분석이 보일 때만 자동 리뷰를 돌리려고)
   const scRef = useRef(null), pageRefs = useRef([]);
   const [idx, setIdx] = useState(0);
   const [hint, setHint] = useState(() => { try { return window.localStorage.getItem(PAGER_SEEN_KEY) !== "1"; } catch { return true; } });
@@ -33,6 +33,10 @@ export function SwipePager({ pages, onIndexChange, stretch = false }) {   // (v0
     });
   };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  // (v0.8.5) 바깥에서 페이지를 옮길 수 있게(분석 탭 2·3페이지의 대국 보기 → 1페이지). apiRef.current.go(i, smooth)
+  if (apiRef) apiRef.current = {
+    go: (i, smooth = true) => { const sc = scRef.current, el = pageRefs.current[i]; if (!sc || !el) return; try { sc.scrollTo({ left: Math.max(0, el.offsetLeft - 18), behavior: smooth ? "smooth" : "auto" }); } catch { sc.scrollLeft = Math.max(0, el.offsetLeft - 18); } },
+  };
   return (
     <div>
       <div style={{ position: "relative" }}>

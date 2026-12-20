@@ -12,9 +12,9 @@ import { FacetSpark, GOLD, facetRamp } from "./facetIcons.jsx";
 import { FacetPieceShape } from "./pieceIcons.jsx";
 import { SITE_FONT } from "./engineLines.jsx";
 import { T } from "../lib/theme.js";
-import { t, tx } from "../lib/i18n.js";
+import { t } from "../lib/i18n.js";
 import { isLite } from "../lib/perfMode.js";
-import { attendLadder, ATTEND_WEEK_COINS } from "../lib/attendance.js";
+import { attendLadder } from "../lib/attendance.js";
 
 const EMBER = facetRamp("#E8742F");
 const CORE = facetRamp("#F5C04A");
@@ -90,7 +90,7 @@ function LadderStep({ step, index, delay }) {
 const NUM_AT = 1.15;     // 숫자가 넘어가는 시각(초)
 const WEEK_AT = 1.55;    // 요일 칸이 불붙기 시작하는 시각
 
-export function AttendCelebration({ from = 0, to = 1, broken = false, gainCoins = 0, loggedIn = false, onClose }) {
+export function AttendCelebration({ from = 0, to = 1, gainCoins = 0, onClose }) {
   const lite = isLite();
   const [shown, setShown] = useState(from);
   const [ready, setReady] = useState(false);
@@ -107,11 +107,8 @@ export function AttendCelebration({ from = 0, to = 1, broken = false, gainCoins 
   const ladder = useMemo(() => attendLadder(to), [to]);
   const litBefore = ladder.steps.filter((w) => w.lit && !w.today).length;
   const embers = useMemo(() => (lite ? [] : Array.from({ length: 9 }, (_, i) => ({ x: Math.round((i - 4) * 13 + (i % 2 ? 5 : -5)), delay: 0.5 + i * 0.27, size: 7 + (i % 3) * 3, drift: (i % 2 ? 1 : -1) * (10 + i * 3) }))), [lite]);
-  const left = 7 - (to % 7);   // 다음 코인 칸까지 남은 날(오늘이 7일째면 7)
-  const sub = gainCoins > 0 ? null
-    : broken ? t("기록이 끊겨 오늘부터 다시 시작")
-    : to % 7 === 0 && !loggedIn ? tx("로그인 시 7일째마다 OC 나이트 코인 {0}개", ATTEND_WEEK_COINS)
-    : tx("{0}일 더 출석 시 OC 나이트 코인 {1}개", left, ATTEND_WEEK_COINS);
+  // (v0.8.5, 사용자 요청) 기록이 끊겼을 때의 "기록이 끊겨 오늘부터 다시 시작" 문구는 띄우지 않는다.
+  // (v0.8.5, 사용자 요청) 계단 아래 안내 문구("기록이 끊겨…", "n일 더 출석 시 코인…", "로그인 시 7일째마다 코인…")는 모두 띄우지 않는다. 7일째 실제 보상(+금액)만 표시.
   const rewardAt = WEEK_AT + 0.12 * litBefore + 0.75;
   if (typeof document === "undefined") return null;
   return createPortal(
@@ -154,8 +151,6 @@ export function AttendCelebration({ from = 0, to = 1, broken = false, gainCoins 
           <div className="flex" style={{ gap: 3, alignItems: "flex-end" }}>
             {ladder.steps.map((w, i) => <LadderStep key={w.n} step={w} index={i} delay={w.today ? WEEK_AT + 0.12 * litBefore + 0.2 : w.lit ? WEEK_AT + 0.12 * i : 0} />)}
           </div>
-          {sub && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay: WEEK_AT + 0.6 }}
-            style={{ marginTop: 12, textAlign: "center", fontSize: 13.5, fontWeight: 700, color: "rgba(250,242,226,.82)" }}>{sub}</motion.div>}
           {/* 7일째 보상: 코인과 +금액이 튀어 오른다 */}
           {gainCoins > 0 && (
             <motion.div initial={{ opacity: 0, y: 10, scale: 0.6 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 360, damping: 14, delay: rewardAt }}

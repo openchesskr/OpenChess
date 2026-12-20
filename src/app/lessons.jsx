@@ -3,6 +3,7 @@
 //  경로: 입체 마름모 타일이 점선 길로 이어지며 아래에서 위로 올라간다(끝낸 구간은 등급 색으로 채워진다). 단계가 바뀌는 곳에는 등급 배지가 있는 장 제목.
 //        배경은 보이는 단계의 색으로 부드럽게 바뀌고, 은은한 체스판 결·기물 실루엣이 깔린다. 위는 코치 말풍선·진행 링, 아래는 단계 정보·다음 레슨(반투명 유리 막대).
 //  학습 화면: 보드 + 코치 + 진행 막대 + 하단 피드백 시트(정답은 등급 배지, 오답은 붉은 시트). 판정은 lib/lessons/engine.js(검사 스크립트와 같은 코드).
+import { FriendPill, useFriendProgressPref } from "../components/friendPill.jsx";
 import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -37,7 +38,7 @@ export function stageTheme(stage) {
   return (themeCache[stage.id] = { c, hi: mix(c, "#FFFFFF", 0.42), lo: mix(c, "#000000", 0.32), edge: mix(c, "#000000", 0.58), bg: mix(c, "#0B0704", 0.88), bg2: mix(c, "#0B0704", 0.76), icon: stage.icon || "/move-fx/" + stage.grade + ".png" });
 }
 const stageNo = (id) => STAGES.findIndex((s) => s.id === id) + 1;
-const CHECKER = { backgroundImage: "repeating-conic-gradient(rgba(255,255,255,.035) 0 25%, transparent 0 50%)", backgroundSize: "64px 64px",
+export const CHECKER = { backgroundImage: "repeating-conic-gradient(rgba(255,255,255,.035) 0 25%, transparent 0 50%)", backgroundSize: "64px 64px",
   WebkitMaskImage: "radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 80%)", maskImage: "radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 80%)" };
 
 const pieceImg = (set, p, color = "w") => { const s = (PIECE_IMG_SETS[set] || PIECE_IMG_SETS.classic).images[p]; return s && s[color] ? s[color].src : ""; };   // 오프닝 띠·단계 배경의 실제 보드 기물 그림
@@ -127,10 +128,11 @@ export function GradeBadge({ stage, size = 36, glow = false }) {
     </span>
   );
 }
-function ProgressRing({ done, total, color, size = 46 }) {
+// (v0.8.5) 플레이 탭 퍼즐 허브(puzzlePath.jsx)의 메인 퍼즐 경로도 같은 진행 고리를 쓴다(label: 읽어 줄 문구).
+export function ProgressRing({ done, total, color, size = 46, label }) {
   const r = size / 2 - 4, C = 2 * Math.PI * r, f = total ? done / total : 0;
   return (
-    <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }} aria-label={t("레슨 {0}/{1} 완료", done, total)}>
+    <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }} aria-label={label || t("레슨 {0}/{1} 완료", done, total)}>
       <svg width={size} height={size} style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="4" />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - f)} style={{ transition: "stroke-dashoffset .6s, stroke .6s" }} />
@@ -336,23 +338,9 @@ function ChapterMark({ stage, done, total }) {
 }
 
 /** 도감 탭의 레슨 경로. height: 이 판의 높이(CSS 값). coins: 로그인해 코인을 받을 수 있는지. */
-/** (v0.7.8, 사용자 요청) 친구 진척도 — 친구들의 프로필 사진을 그 친구가 지금 할 레슨 칸 옆에 띄운다(같은 칸에 여럿이면 겹쳐 쌓고 +N).
+/** (v0.7.8, 사용자 요청) 친구 진척도 — 친구들의 프로필 사진을 그 친구가 지금 할 레슨 칸 옆에 띄운다.
+ *  (v0.8.5, 사용자 요청) 알약 하나에 사진 최대 3개 + 오른쪽 +N(components/friendPill.jsx, 메인 퍼즐 경로와 같은 부품). 설정 탭 소셜 카드에서 끌 수 있다.
  *  friends: [{ id, username, photo, nextId }] (learn.jsx useFriendLessons — 친구 공개 프로필의 lessonsDone으로 계산). */
-function FriendStack({ list, side, size }) {
-  const shown = list.slice(0, 3), more = list.length - shown.length, A = size;
-  return (
-    <div style={{ display: "flex", flexDirection: side < 0 ? "row-reverse" : "row", alignItems: "center", pointerEvents: "auto" }}>
-      {shown.map((f, i) => (
-        <span key={f.id} title={t("{0}님이 학습 중", f.username)} style={{ width: A, height: A, marginLeft: side > 0 && i ? -A * 0.34 : 0, marginRight: side < 0 && i ? -A * 0.34 : 0, borderRadius: "50%", overflow: "hidden", flexShrink: 0,
-          border: "2px solid " + PAPER, boxShadow: "0 3px 8px rgba(0,0,0,.5)", background: "linear-gradient(160deg,#5A3A22,#2A1B0E)", display: "inline-flex", alignItems: "center", justifyContent: "center", zIndex: 3 - i }}>
-          {f.photo ? <img src={f.photo} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <span style={{ fontFamily: SITE_FONT, fontSize: A * 0.42, fontWeight: 900, color: "#F1E6D0" }}>{(f.username || "?").slice(0, 1).toUpperCase()}</span>}
-        </span>
-      ))}
-      {more > 0 && <span style={{ marginLeft: side > 0 ? 4 : 0, marginRight: side < 0 ? 4 : 0, fontFamily: SITE_FONT, fontSize: 11, fontWeight: 900, color: PAPER, textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>+{more}</span>}
-    </div>
-  );
-}
 
 export function LessonPath({ lessonState, onComplete, height, coins, friends = [] }) {
   const lessons = allLessons();
@@ -422,6 +410,7 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
   // (v0.7.8, 사용자 요청) 말풍선 문구는 "<다음 레슨명>에 대해 배워보세요!" 하나로 통일
   const coach = nxt ? t("{0}에 대해 배워보세요!", nxt.title()) : t("모든 레슨을 끝냈습니다. 원하는 레슨을 다시 복습해 보세요.");
   // 친구들: 지금 할 레슨 id별로 묶는다(다 끝낸 친구는 마지막 레슨에)
+  const showFriends = useFriendProgressPref();   // (v0.8.5) 설정 탭 소셜 카드의 "친구 프로필 표시"
   const friendsAt = useMemo(() => {
     const m = {}; const last = lessons[lessons.length - 1];
     for (const f of friends || []) { const k = f.nextId || (last && last.id); if (!k) continue; (m[k] = m[k] || []).push(f); }
@@ -491,8 +480,8 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
             return (
               <div key={it.lesson.id} ref={(el) => { tileRefs.current[it.lesson.id] = el; }} style={{ position: "absolute", left: "50%", top: it.y - D / 2, marginLeft: it.x - D / 2, width: D, height: D, zIndex: lessonStatus(lessonState, it.lesson.id) === "current" ? 2 : 1 }}>
                 <LessonTile lesson={it.lesson} status={lessonStatus(lessonState, it.lesson.id)} stage={it.stage} size={D} onOpen={openLesson} flashLock={lockFlash === it.lesson.id} />
-                {friendsAt[it.lesson.id] && (() => { const sd = it.subSide ? -it.subSide : it.x > 0 ? -1 : 1;   // 경로 바깥이 아니라 안쪽(가운데) 쪽 빈자리에
-                  return <div style={{ position: "absolute", top: D / 2 - (narrow ? 13 : 15), [sd > 0 ? "left" : "right"]: D * 0.86 }}><FriendStack list={friendsAt[it.lesson.id]} side={sd} size={narrow ? 26 : 30} /></div>; })()}
+                {showFriends && friendsAt[it.lesson.id] && (() => { const sd = it.subSide ? -it.subSide : it.x > 0 ? -1 : 1, A = narrow ? 24 : 28;   // 경로 바깥이 아니라 안쪽(가운데) 쪽 빈자리에
+                  return <div style={{ position: "absolute", top: D / 2 - (A + 8) / 2, [sd > 0 ? "left" : "right"]: D * 0.9, zIndex: 3 }}><FriendPill list={friendsAt[it.lesson.id]} size={A} title={(n) => t("{0}님이 학습 중", n)} /></div>; })()}
               </div>
             );
           })}
@@ -575,8 +564,8 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
   );
 }
 
-/** 등급 색 입체 버튼(아래 모서리 두께). */
-function CtaButton({ theme, onClick, disabled, children, wide, minWidth = 168 }) {
+/** 등급 색 입체 버튼(아래 모서리 두께). (v0.8.5) 퍼즐 허브 메인 퍼즐 경로도 같이 쓴다. */
+export function CtaButton({ theme, onClick, disabled, children, wide, minWidth = 168 }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} className="press"
       style={{ flexShrink: 0, width: wide ? "100%" : undefined, minWidth: wide ? undefined : minWidth, height: 46, padding: "0 22px", borderRadius: 13, border: "none", cursor: disabled ? "default" : "pointer",

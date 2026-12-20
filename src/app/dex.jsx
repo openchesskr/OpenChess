@@ -11,18 +11,19 @@ import { Lock, Check, X, RotateCcw, ChevronRight, ChevronLeft, Cpu, Save, BookOp
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { KeywordChip } from "../components/keywordScroll.jsx";
-import { SCHEMATIC_DRAG_MULT, DEX_SELECT_FLOW_SPEED, SCHEMATIC_ELECTRIC, DEX_ELECTRIC_FLOW_SPEED, SCHEMATIC_BOX_W, SCHEMATIC_BOX_H, schematicCoord, SCHEMATIC_ZOOM_LABEL_BASE, snapSchematicZoom, clampSchematicPan, anchoredZoomPan, SCHEMATIC_TOP_INSET, SCHEMATIC_ZOOM_STEP, schematicZoomLabel, DIR_OF_ROOT } from "../lib/schematicGeometry.js";
+import { SCHEMATIC_DRAG_MULT, DEX_SELECT_FLOW_SPEED, SCHEMATIC_ELECTRIC, SCHEMATIC_SELECT_GOLD, SCHEMATIC_SELECT_GLOW, DEX_ELECTRIC_FLOW_SPEED, SCHEMATIC_BOX_W, SCHEMATIC_BOX_H, schematicCoord, SCHEMATIC_ZOOM_LABEL_BASE, snapSchematicZoom, clampSchematicPan, anchoredZoomPan, SCHEMATIC_TOP_INSET, SCHEMATIC_ZOOM_STEP, schematicZoomLabel, DIR_OF_ROOT } from "../lib/schematicGeometry.js";
 import { badgeIcon } from "../components/badges.jsx";
 import { peekMasterNav } from "../lib/masterNav.js";
 import { peekTitleNav, takeTitleNav } from "../lib/titleNav.js";
 import { GachaSection } from "./gacha.jsx";
 import { SkinBook, ownedSetCount, bookSets } from "./skinbook.jsx";
 import { DEX_PATH, dexViewFromPath, loadDexView, saveDexView } from "../lib/dexRoutes.js";
-import { BRASS_SCROLLBAR, BrassScrollStyle } from "../components/brassScroll.jsx";
+import { BRASS_SCROLLBAR, BrassScrollStyle, BrassRail } from "../components/brassScroll.jsx";
 import { useTabMemory, readTabMemory, writeTabMemory } from "../lib/tabMemory.js";
 import { SEQ_FONT } from "../components/engineLines.jsx";
 import { DexSectionNav } from "../components/dexHub.jsx";
-import { INTRO_FROM, INTRO_HOLD_MS, INTRO_ZOOM_MS, introDelay, introEase, introReach } from "../lib/treeIntro.js";
+import { INTRO_FROM, INTRO_HOLD_MS, INTRO_ZOOM_MS, INTRO_CLOSE, INTRO_GO_MS, introDelay, introEase, introReach } from "../lib/treeIntro.js";
+import { IntroDirArrows } from "../components/introArrows.jsx";
 import { DEX_LAYOUT } from "../lib/dexTreeLayout.js";
 import { playSfx } from "../lib/prefs.js";
 import { useFitPanelHeight } from "../lib/dexPanel.js";
@@ -203,7 +204,7 @@ const DexEdgesLayer = React.memo(function DexEdgesLayer({ edges, selectedKeySet,
     // 거리에 비례한 delay로 전기 서지 애니메이션을 얹는다(선택된 선은 평소대로 흐름 유지).
     const surge = electric && !isSel;
     const wStroke = (isSel || surge) ? 3 : 2;
-    const eStroke = (isSel || surge) ? SCHEMATIC_ELECTRIC : c.unlocked ? (c.kind === "book" ? T.book : T.brass) : "#C9B58C";
+    const eStroke = surge ? SCHEMATIC_ELECTRIC : isSel ? SCHEMATIC_SELECT_GOLD : c.unlocked ? (c.kind === "book" ? T.book : T.brass) : "#C9B58C";
     const selDelay = isSel && selectedTargetR ? (c.r / selectedTargetR) * selDuration : 0;
     const surgeDelay = surge ? c.r / DEX_ELECTRIC_FLOW_SPEED : 0;
     // (v0.6.6) 시작 연출: 부모 블록이 나타날 즈음 칩에서 바깥으로 선이 그려진다(화면 밖은 건너뜀).
@@ -237,7 +238,7 @@ const DexNodesLayer = React.memo(function DexNodesLayer({ items, openKey, select
     return (
       <div key={it.key} className={introD == null ? undefined : "dex-intro-node"} style={{ position: "absolute", left: x, top: y, width: boxW, height: boxH, ...(introD == null ? null : { animationDelay: introD + "s" }) }}>
         <span style={{ position: "absolute", left: (boxW - w) / 2 - 6, top: (boxH - h) / 2 - 6, width: 17, height: 17, borderRadius: "50%", background: isOpen ? "#241509" : sub, color: isOpen ? T.brassHi : "#fff", border: "1.5px solid " + (it.unlocked ? "#fff" : "#8A7458"), display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 3px rgba(0,0,0,.4)", zIndex: (isOpen ? 40 : 1) + 1, pointerEvents: "none" }}>{badgeIcon(kind, 14)}</span>
-        <button onClick={() => onSelect(it.key)} className={"press" + (electric ? " dex-surge-node" : "")} style={{ position: "absolute", left: (boxW - w) / 2, top: (boxH - h) / 2, width: w, height: h, borderRadius: 8, border: isSel ? "2px solid " + SCHEMATIC_ELECTRIC : (isBook && it.unlocked && !isOpen ? "2px" : "1.5px") + " solid " + (isOpen ? T.brass : it.unlocked ? (isBook ? T.book : "#CDB98E") : "#00000055"), background: isOpen ? "linear-gradient(180deg," + T.brass + "," + T.book + ")" : it.unlocked ? (isBook ? "linear-gradient(160deg,#F3E6CC,#E2C89A)" : "linear-gradient(160deg,#F8F1E1,#EEE1C4)") : "repeating-linear-gradient(45deg,#2A1B10,#2A1B10 6px,#33261A 6px,#33261A 12px)", boxShadow: isSel ? "0 0 9px 1px rgba(34,211,240,.65)" : isBook && it.unlocked && !isOpen ? "inset 0 0 0 1px rgba(138,90,43,.35)" : "none", color: isOpen ? "#241509" : it.unlocked ? (isBook ? T.book : T.ink) : "#8A7458", fontFamily: SITE_FONT, fontWeight: 800, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1, padding: "2px 3px", zIndex: isOpen ? 40 : 1, boxSizing: "border-box", transition: isSel ? "border-color .25s ease " + selDelay + "s, box-shadow .25s ease " + selDelay + "s" : undefined, animationDelay: electric ? surgeDelay + "s" : undefined }}>
+        <button onClick={() => onSelect(it.key)} className={"press" + (electric ? " dex-surge-node" : "")} style={{ position: "absolute", left: (boxW - w) / 2, top: (boxH - h) / 2, width: w, height: h, borderRadius: 8, border: isSel ? "2px solid " + SCHEMATIC_SELECT_GOLD : (isBook && it.unlocked && !isOpen ? "2px" : "1.5px") + " solid " + (isOpen ? T.brass : it.unlocked ? (isBook ? T.book : "#CDB98E") : "#00000055"), background: isOpen ? "linear-gradient(180deg," + T.brass + "," + T.book + ")" : it.unlocked ? (isBook ? "linear-gradient(160deg,#F3E6CC,#E2C89A)" : "linear-gradient(160deg,#F8F1E1,#EEE1C4)") : "repeating-linear-gradient(45deg,#2A1B10,#2A1B10 6px,#33261A 6px,#33261A 12px)", boxShadow: isSel ? "0 0 9px 1px " + SCHEMATIC_SELECT_GLOW : isBook && it.unlocked && !isOpen ? "inset 0 0 0 1px rgba(138,90,43,.35)" : "none", color: isOpen ? "#241509" : it.unlocked ? (isBook ? T.book : T.ink) : "#8A7458", fontFamily: SITE_FONT, fontWeight: 800, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1, padding: "2px 3px", zIndex: isOpen ? 40 : 1, boxSizing: "border-box", transition: isSel ? "border-color .25s ease " + selDelay + "s, box-shadow .25s ease " + selDelay + "s" : undefined, animationDelay: electric ? surgeDelay + "s" : undefined }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 12 }}>
             {!it.unlocked && <Lock size={10} />}
             {moveNumber(it.path.length - 1)}{it.san}
@@ -367,7 +368,9 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
   const [introOn, setIntroOn] = useState(!savedView);
   const introTimerRef = useRef(null), introStartedRef = useRef(!!savedView);
   useEffect(() => { if (!introOn) writeTabMemory("dex.openings.view", { pan, zoom }); }, [pan, zoom, introOn]);
-  const endIntro = () => { if (introTimerRef.current) { clearTimeout(introTimerRef.current); introTimerRef.current = null; } introStartedRef.current = true; setIntroOn(false); };
+  // (v0.8.5, 사용자 요청) 시작 연출 끝의 클로즈업 화면에서 칩 둘레에 갈래 방향 화살표를 띄운다(arrowsOn). 화면을 건드리면(stopMotion → endIntro) 사라진다.
+  const [arrowsOn, setArrowsOn] = useState(false);
+  const endIntro = () => { if (introTimerRef.current) { clearTimeout(introTimerRef.current); introTimerRef.current = null; } introStartedRef.current = true; setIntroOn(false); setArrowsOn(false); };
   const dragRef = useRef(null);
   const boxRef = useRef(null);
   const userPannedRef = useRef(!!savedView);   // (v0.7.7) 저장된 위치로 돌아왔으면 가운데로 다시 맞추지 않는다
@@ -453,7 +456,8 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
     introStartedRef.current = true;
     introTimerRef.current = setTimeout(() => {
       introTimerRef.current = null;
-      const rect = viewRect(), z = SCHEMATIC_ZOOM_LABEL_BASE;
+      const rect = viewRect(), z = SCHEMATIC_ZOOM_LABEL_BASE * INTRO_CLOSE;
+      setArrowsOn(true);
       animateView({ x: rect.width / 2 - centerRef.current.x * z, y: rect.height / 2 - centerRef.current.y * z }, z, INTRO_ZOOM_MS, () => setIntroOn(false), introEase);
     }, INTRO_HOLD_MS);
     return undefined;
@@ -469,10 +473,19 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
       introStartedRef.current = true;
       introTimerRef.current = setTimeout(() => {
         introTimerRef.current = null;
-        const r = viewRect(), bz = SCHEMATIC_ZOOM_LABEL_BASE;
+        const r = viewRect(), bz = SCHEMATIC_ZOOM_LABEL_BASE * INTRO_CLOSE;
+        setArrowsOn(true);
         animateView({ x: r.width / 2 - centerRef.current.x * bz, y: r.height / 2 - centerRef.current.y * bz }, bz, INTRO_ZOOM_MS, () => setIntroOn(false), introEase);
       }, INTRO_HOLD_MS);
     });
+  };
+  // (v0.8.5, 사용자 요청) 칩 둘레 화살표를 누르면 그 방향 갈래의 첫 수 블록(N: 1.e4, S: 1.d4)으로 100% 배율까지 빠르게 날아간다.
+  const goIntroDir = (dir) => {
+    const it = itemByKeyRef.current.get(dir === "N" ? "e4" : "d4");
+    stopMotion(); userPannedRef.current = true; selectionLockRef.current = false;
+    if (!it) return;
+    const c = coord(it), r = viewRect(), z = SCHEMATIC_ZOOM_LABEL_BASE;
+    animateView({ x: r.width / 2 - (c.x + boxW / 2) * z, y: r.height / 2 - (c.y + boxH / 2) * z }, z, INTRO_GO_MS, null, introEase);
   };
   // (v0.6.6) 박스 크기가 바뀌면(전체 화면 전환 등) 보던 중심 지점을 그대로 유지한다 — 예전엔 팬이 그대로여서 중심이 좌상단으로 밀렸다.
   useEffect(() => {
@@ -1137,6 +1150,7 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
             stopMotion();
             userPannedRef.current = false;
             selectionLockRef.current = false;
+            setQuery("");   // (v0.8.5, 사용자 요청) 되돌리기 버튼은 검색어도 지워 처음 상태로
             replayIntro();
           }} title={t("화면 가운데로 되돌리기")} className="press" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.brassHi, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
             <RotateCcw size={14} />
@@ -1166,6 +1180,8 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
     <div>
     {searchHeader}
     <div ref={boxRef} className={fsv.boxClass} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onClickCapture={onClickCapture} onDoubleClick={onDoubleClick}
+      // (v0.8.5, 사용자 요청) 배경의 빈 곳을 누르면 선택 점선(selectedPath)만 지운다 — 시점(pan·zoom)은 그대로 둔다. 끌기 뒤의 클릭은 onClickCapture가 이미 막는다.
+      onClick={(e) => { if (e.target !== e.currentTarget && e.target !== canvasRef.current) return; if (!selectedPathRef.current) return; selectionLockRef.current = false; setSelectedPath(null); }}
       // (디자인) 양피지 단색 배경이 밋밋해 보여, 다른 화면의 브라스 와이어프레임 장식과 같은 톤의
       // 옅은 마름모 격자 무늬(대각 크로스해치)를 깔아 모식도 캔버스의 디자인 밀도를 높인다.
       style={{ position: "relative", overflow: "hidden", overscrollBehavior: "contain", height: panelH, borderRadius: 12, border: "1px solid #DCCBA8", background: "repeating-linear-gradient(45deg, rgba(196,154,80,.09) 0, rgba(196,154,80,.09) 1px, transparent 1px, transparent 26px), repeating-linear-gradient(-45deg, rgba(196,154,80,.09) 0, rgba(196,154,80,.09) 1px, transparent 1px, transparent 26px), #FBF5E8", touchAction: "none", userSelect: "none", WebkitUserSelect: "none", cursor: dragRef.current ? "grabbing" : "grab" }}>
@@ -1182,8 +1198,10 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
         {/* (v0.3.2 개편) 칭호(이름)가 붙은 오프닝을 점선 테두리로 묶어 보여주던 것을 없애고, 이름
             라벨만 그 오프닝에 진입하는 첫 수(그룹 뿌리) 블록 바로 위쪽에 남겨 둔다. */}
         {culledGroups.map((g) => (
-          <div key={"grouplabel-" + g.key} className={introAt(g.left, g.top) == null ? undefined : "dex-intro-fade"} style={{ position: "absolute", left: g.left, top: g.top, display: "flex", alignItems: "center", gap: 3, pointerEvents: "none", zIndex: 3, ...(introAt(g.left, g.top) == null ? null : { animationDelay: introAt(g.left, g.top) + "s" }) }}>
+          <div key={"grouplabel-" + g.key} className={introAt(g.left, g.top) == null ? undefined : "dex-intro-fade"} style={{ position: "absolute", left: g.center ? g.ax : g.left, top: g.top, transform: g.center ? "translateX(-50%)" : undefined, display: "flex", alignItems: "center", gap: 3, pointerEvents: "none", zIndex: 3, ...(introAt(g.left, g.top) == null ? null : { animationDelay: introAt(g.left, g.top) + "s" }) }}>
             {/* (사용자 요청) 이름을 자르지 않고 풀네임을 그대로 다 보여준다 — maxWidth·ellipsis 제거. */}
+            {/* (v0.8.5) 첫 수 이름은 블록과 x 가운데를 정확히 맞춘다 — 오른쪽 화살표만큼 왼쪽에 빈 자리를 둬 글자가 정중앙에 온다 */}
+            {g.center && <span aria-hidden="true" style={{ width: 13, flexShrink: 0 }} />}
             <FacetSpark size={11} style={{ marginRight: 6 }} /><span style={{ fontFamily: "Georgia,'Noto Serif KR',serif", fontStyle: "italic", fontWeight: 700, fontSize: 13, letterSpacing: .2, whiteSpace: "nowrap", background: "linear-gradient(180deg,#F3DFAE,#C49A50 55%,#8A6C2F)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.35))" }}>
               {g.name}
             </span><FacetSpark size={11} style={{ marginLeft: 6 }} />
@@ -1221,7 +1239,7 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
               const selDelay = isSelArm && selectedTargetR ? (ROOT_GAP / selectedTargetR) * selDuration : 0;
               const surgeDelay = electric ? ROOT_GAP / DEX_ELECTRIC_FLOW_SPEED : 0;
               if (!active && introProp) return <line key={"chip-trace-" + dir} className="dex-intro-line" pathLength={1} x1={x1} y1={y1} x2={x2} y2={y2} stroke={T.brass} strokeWidth={2} opacity={0.5} strokeLinecap="round" style={{ animationDelay: "0s" }} />;
-              return <line key={"chip-trace-" + dir} className={electric ? "dex-surge-line" : undefined} x1={x1} y1={y1} x2={x2} y2={y2} stroke={active ? SCHEMATIC_ELECTRIC : T.brass} strokeWidth={active ? 3 : 2} opacity={active ? 1 : 0.5} strokeLinecap="round"
+              return <line key={"chip-trace-" + dir} className={electric ? "dex-surge-line" : undefined} x1={x1} y1={y1} x2={x2} y2={y2} stroke={electric ? SCHEMATIC_ELECTRIC : active ? SCHEMATIC_SELECT_GOLD : T.brass} strokeWidth={active ? 3 : 2} opacity={active ? 1 : 0.5} strokeLinecap="round"
                 style={active ? { strokeDasharray: "7 5", transition: isSelArm ? "stroke .25s ease " + selDelay + "s, opacity .25s ease " + selDelay + "s" : undefined, animationDelay: electric ? surgeDelay + "s" : undefined } : undefined} />;
             });
           })()}
@@ -1247,6 +1265,8 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
             <Cpu size={26} strokeWidth={1.6} />
           </div>
         </div>
+        <IntroDirArrows cx={centerX} cy={centerY} gap={CHIP_SIZE / 2 + 40} show={arrowsOn} onGo={goIntroDir}
+          dirs={[{ dir: "N", label: t("{0} 쪽으로 이동", "1.e4") }, { dir: "S", label: t("{0} 쪽으로 이동", "1.d4") }]} />
         <DexNodesLayer items={culledItems} openKey={openKey} selectedKeySet={selectedKeySet} onSelect={onSelectNode} electric={electric} selectedTargetR={selectedTargetR} intro={introProp} />
       </div>
       {/* (버그 수정) 카드는 위 frozenCard(useMemo, dep=[openKey])가 "연 순간"에 딱 한 번 계산해 둔
@@ -1306,18 +1326,39 @@ function AchievementsPane({ backBtn, earned, seenTitles, onSeeTitle, currentTitl
   const [q, setQ] = useState("");
   const ql = q.trim().toLowerCase();
   const seen = seenTitles || earned;
+  const [onlyEarned, setOnlyEarned] = useTabMemory("dex.ach.onlyEarned", false);   // (v0.8.5, 사용자 요청) 달성한 업적만 보기
   const catOf = { opening: titleCategoryText("opening"), activity: titleCategoryText("activity"), game: titleCategoryText("game"), rare: titleCategoryText("rare") };   // (v0.7.8) 한국어는 다듬은 표기
   const earnedOf = (s) => s.mins.filter((_, i) => earned.has(s.key + ":" + (i + 1))).length;
   const freshOf = (s) => s.mins.some((_, i) => earned.has(s.key + ":" + (i + 1)) && !seen.has(s.key + ":" + (i + 1)));
-  const cur = TITLE_SERIES.find((x) => x.key === sel) || TITLE_SERIES[0];
+  // 갈래 목록 거르기: 검색어 + (달성한 업적만 보기) 하나라도 달성한 갈래만
+  const visibleIn = (catKey) => TITLE_SERIES.filter((x) => x.cat === catKey && (!onlyEarned || earnedOf(x) > 0) && (!ql || seriesDisplayLabel(x, earnedOf(x)).toLowerCase().includes(ql) || (!(x.cat === "rare" && !earnedOf(x)) && x.label.toLowerCase().includes(ql))));
+  const visibleAll = TITLE_CATEGORIES.flatMap((c) => visibleIn(c.key));
+  const cur0 = TITLE_SERIES.find((x) => x.key === sel) || TITLE_SERIES[0];
+  // 달성한 것만 보기로 지금 갈래가 목록에서 빠지면 보이는 첫 갈래를 보여 준다
+  const cur = onlyEarned && !earnedOf(cur0) && visibleAll.length ? visibleAll[0] : cur0;
+  // (v0.8.5, 사용자 요청) 달성한 업적이 있는 갈래로 바로 이동 — 확인하지 않은 새 업적이 있는 갈래가 먼저, 없으면 지금 갈래 다음의 달성 갈래로 차례로 돈다.
+  const earnedSeries = TITLE_SERIES.filter((x) => earnedOf(x) > 0);
+  const jumpToEarned = () => {
+    const fresh = earnedSeries.filter(freshOf);
+    let target = fresh.find((x) => x.key !== cur.key) || null;
+    if (!target && earnedSeries.length) { const i = earnedSeries.findIndex((x) => x.key === cur.key); target = earnedSeries[(i + 1) % earnedSeries.length]; }
+    if (!target) return;
+    if (ql && !visibleAll.some((x) => x.key === target.key)) setQ("");
+    setSel(target.key);
+    setTimeout(() => {   // 넓은 화면: 왼쪽 갈래 목록도 그 갈래가 보이게 내린다(좁은 화면은 아래 effect가 갈래 띠를 맞춘다)
+      const box = asideRef.current, el = box && box.querySelector(`[data-ach="${target.key}"]`);
+      if (box && el) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2, behavior: "smooth" });
+    }, 30);
+  };
+  const asideRef = useRef(null);
   const nextIdx = cur.mins.findIndex((_, i) => !earned.has(cur.key + ":" + (i + 1)));
   const asideW = 228;
   const chipsRef = useRef(null);
   useEffect(() => {   // 선택한 칩이 가로 띠 가운데로 오도록 스크롤
     if (!narrow || !chipsRef.current) return;
-    const el = chipsRef.current.querySelector(`[data-ach="${sel}"]`);
+    const el = chipsRef.current.querySelector(`[data-ach="${cur.key}"]`);
     if (el) chipsRef.current.scrollTo({ left: el.offsetLeft - chipsRef.current.clientWidth / 2 + el.offsetWidth / 2, behavior: "smooth" });
-  }, [sel, narrow]);
+  }, [cur.key, narrow]);   // eslint-disable-line react-hooks/exhaustive-deps
   const curN = seriesProgress(cur, titleMetrics || {}, earned.size);
   const curCc = cur.metric === "opening" ? (((titleMetrics || {}).openingCc || {})[cur.key] || 0) : null;
   return (
@@ -1327,15 +1368,32 @@ function AchievementsPane({ backBtn, earned, seenTitles, onSeeTitle, currentTitl
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("업적 검색")} aria-label={t("업적 검색")}
           style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "6px 11px", borderRadius: 9, border: "1px solid #5A4630", background: "rgba(0,0,0,.25)", color: T.ivoryHi, fontSize: 12.5 }} />
       </div>
+      {/* (v0.8.5, 사용자 요청) 달성한 업적만 보기 + 달성한 업적이 있는 갈래로 바로 이동 + 빠른 이동 황동 레일 */}
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, margin: "0 0 8px" }}>
+        <label className="press" style={{ display: "inline-flex", alignItems: "center", gap: 7, cursor: "pointer", fontSize: 12, fontWeight: 800, color: T.ivory, userSelect: "none" }}>
+          <input type="checkbox" checked={!!onlyEarned} onChange={(e) => setOnlyEarned(e.target.checked)} style={{ position: "absolute", opacity: 0, width: 1, height: 1, pointerEvents: "none" }} />
+          <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: 5, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid " + (onlyEarned ? "#7A5A20" : "#5A4630"), background: onlyEarned ? "linear-gradient(180deg," + T.brassHi + "," + T.brass + ")" : "rgba(0,0,0,.3)", boxShadow: onlyEarned ? "0 1px 0 #7A5A20" : "inset 0 1px 2px rgba(0,0,0,.5)", color: "#241509" }}>
+            {onlyEarned && <Check size={12} />}
+          </span>
+          {t("달성한 업적만 보기")}
+        </label>
+        <button type="button" onClick={jumpToEarned} disabled={!earnedSeries.length} className="press"
+          style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 11px", borderRadius: 9, border: "1px solid " + (earnedSeries.length ? T.brass : "#5A4630"), background: earnedSeries.length ? "linear-gradient(180deg,rgba(196,154,80,.32),rgba(196,154,80,.1))" : "rgba(255,255,255,.03)", color: earnedSeries.length ? T.brassHi : "rgba(235,221,196,.4)", fontSize: 12, fontWeight: 800, cursor: earnedSeries.length ? "pointer" : "default", whiteSpace: "nowrap" }}>
+          <Trophy size={14} />{t("달성한 업적으로 이동")}
+          {earnedSeries.some(freshOf) && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, background: "#E8453C", boxShadow: "0 0 0 1.5px #1B0F08" }} />}
+        </button>
+      </div>
+      <BrassRail targetRef={narrow ? chipsRef : asideRef} axis={narrow ? "x" : "y"} deps={[narrow, onlyEarned, ql]} ariaLabel={t("업적 목록 빠른 이동")} />
+      {onlyEarned && !visibleAll.length && <p style={{ margin: "6px 4px 12px", fontSize: 12.5, fontWeight: 700, color: "rgba(235,221,196,.6)" }}>{t("아직 달성한 업적이 없습니다.")}</p>}
       {/* 좁은 화면: 갈래 목록을 위쪽 가로 띠로 올려 좌우로 민다(선택한 칩이 가운데로 오도록 따라간다). 배너는 화면 폭을 다 쓴다. */}
       {narrow && (
         <div ref={chipsRef} className="hide-scrollbar" style={{ display: "flex", alignItems: "center", gap: 6, overflowX: "auto", margin: "0 -2px 12px", padding: "2px 2px 6px", scrollSnapType: "x proximity", WebkitOverflowScrolling: "touch" }}>
           {TITLE_CATEGORIES.map((cat) => {
-            const list = TITLE_SERIES.filter((x) => x.cat === cat.key && (!ql || seriesDisplayLabel(x, earnedOf(x)).toLowerCase().includes(ql) || (!(x.cat === "rare" && !earnedOf(x)) && x.label.toLowerCase().includes(ql))));
+            const list = visibleIn(cat.key);
             if (!list.length) return null;
             return (
               <React.Fragment key={cat.key}>
-                <span style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 900, color: T.brassHi, padding: "0 4px 0 8px", whiteSpace: "nowrap", borderLeft: "2px solid rgba(196,154,80,.55)" }}>{catOf[cat.key]}</span>
+                <span data-rail-mark={catOf[cat.key]} data-rail-key={cat.key} style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 900, color: T.brassHi, padding: "0 4px 0 8px", whiteSpace: "nowrap", borderLeft: "2px solid rgba(196,154,80,.55)" }}>{catOf[cat.key]}</span>
                 {list.map((x) => {
                   const on = x.key === cur.key, n = earnedOf(x);
                   return (
@@ -1356,17 +1414,17 @@ function AchievementsPane({ backBtn, earned, seenTitles, onSeeTitle, currentTitl
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
         {/* (v0.7.8, 사용자 요청) 업적 목록 스크롤바 — 분석 탭과 같은 사이트 자체 황동 스크롤바(components/brassScroll.jsx) */}
         {!narrow && <BrassScrollStyle />}
-        {!narrow && <aside className="oc-brass-scroll" style={{ width: asideW, flexShrink: 0, position: "sticky", top: 8, maxHeight: "calc(100dvh - 230px)", overflowY: "auto", overscrollBehavior: "contain", paddingRight: 8, ...BRASS_SCROLLBAR }}>
+        {!narrow && <aside ref={asideRef} className="oc-brass-scroll" style={{ width: asideW, flexShrink: 0, position: "sticky", top: 8, maxHeight: "calc(100dvh - 230px)", overflowY: "auto", overscrollBehavior: "contain", paddingRight: 8, ...BRASS_SCROLLBAR }}>
           {TITLE_CATEGORIES.map((cat) => {
-            const list = TITLE_SERIES.filter((x) => x.cat === cat.key && (!ql || seriesDisplayLabel(x, earnedOf(x)).toLowerCase().includes(ql) || (!(x.cat === "rare" && !earnedOf(x)) && x.label.toLowerCase().includes(ql))));
+            const list = visibleIn(cat.key);
             if (!list.length) return null;
             return (
               <div key={cat.key} style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: ".04em", color: T.brassHi, margin: "2px 4px 5px" }}>{catOf[cat.key]}</div>
+                <div data-rail-mark={catOf[cat.key]} data-rail-key={cat.key} style={{ fontSize: 11, fontWeight: 900, letterSpacing: ".04em", color: T.brassHi, margin: "2px 4px 5px" }}>{catOf[cat.key]}</div>
                 {list.map((x) => {
                   const on = x.key === cur.key, n = earnedOf(x);
                   return (
-                    <button key={x.key} onClick={() => setSel(x.key)} className="press" aria-pressed={on}
+                    <button key={x.key} data-ach={x.key} onClick={() => setSel(x.key)} className="press" aria-pressed={on}
                       style={{ position: "relative", display: "flex", alignItems: "center", gap: narrow ? 6 : 9, width: "100%", textAlign: "left", padding: narrow ? "6px 6px" : "7px 9px", marginBottom: 3, borderRadius: 8, border: "1px solid " + (on ? T.brass : "transparent"), borderLeft: "3px solid " + (on ? T.brassHi : "transparent"), background: on ? "linear-gradient(90deg,rgba(196,154,80,.3),rgba(196,154,80,.08))" : "rgba(255,255,255,.03)", cursor: "pointer", color: T.ivory }}>
                       <SeriesGlyph series={x} size={narrow ? 26 : 32} masked={x.cat === "rare" && !n} />
                       <span style={{ minWidth: 0, flex: 1 }}>
@@ -1390,7 +1448,7 @@ function AchievementsPane({ backBtn, earned, seenTitles, onSeeTitle, currentTitl
             <span style={{ fontSize: 11.5, fontWeight: 800, color: T.brassHi, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{earnedOf(cur)}/{cur.mins.length}</span>
           </div>
           <div className="flex flex-col" style={{ gap: 0 }}>
-            {cur.mins.map((_, i) => { const id = cur.key + ":" + (i + 1); return (
+            {cur.mins.map((_, i) => { const id = cur.key + ":" + (i + 1); if (onlyEarned && !earned.has(id)) return null; return (
               <TitleBadge key={id} id={id} compact={narrow} earned={earned.has(id)} locked={nextIdx !== -1 && i > nextIdx} equipped={currentTitle === id}
                 progress={curN} progress2={curCc} spot={spot === id} fresh={earned.has(id) && !seen.has(id)} onSeen={onSeeTitle} onEquip={onEquipTitle} />
             ); })}
@@ -1467,13 +1525,15 @@ export function CollectionTab({ unlockAll, liveOn, contentVer, chesscom, earnedT
   }, [unlockStats0, treeData, treeVersion, contentVer, chesscom, ccReady, unlockAll]);   // eslint-disable-line react-hooks/exhaustive-deps
   const unlockStats = unlockStats0 || hubUnlockStats;
   const totalTitles = TITLE_SERIES.reduce((a, x) => a + x.mins.length, 0);
+  // (v0.8.5, 사용자 요청) 확인하지 않은 새 업적이 있으면 위쪽 구획 전환 줄의 업적 칸에 빨간 점(업적 목록의 갈래 점과 같은 기준: 달성 && 아직 안 봄)
+  const hasFreshTitle = !!seenTitles && [...earned].some((id) => !seenTitles.has(id));
   const totalSkins = bookSets().length;   // (v0.6.9) 스킨은 세트 단위로 센다(기본 세트 포함)
   const ownedSkinN = ownedSetCount(ownedSkins);
   const hubItems = [
     // (v0.7.6, BUG-168) 해금률은 오프닝 모식도가 한 번 계산해야 알 수 있다 — 아직 모르면 0% 대신 "탐색 전"으로(예전엔 첫 화면에서 늘 0%로 보였다)
     { key: "openings", label: t("오프닝"), Icon: BookOpen, accent: "#7A5A34", percent: unlockStats && unlockStats.total ? (100 * unlockStats.unlocked) / unlockStats.total : null, detail: unlockStats && unlockStats.total ? fmtFull(unlockStats.unlocked) + "/" + fmtFull(unlockStats.total) : t("탐색 전") },   // (v0.7.8, 사용자 요청) 해금률(%) 대신 해금 수/전체 수
     { key: "masters", label: t("마스터"), Icon: Crown, accent: "#2A4F9A", percent: null, detail: t("선수 {0}명", fmtFull(masterPlayerCount())) },   // (v0.7.5) 수록 선수 수
-    { key: "titles", label: t("업적"), Icon: Trophy, accent: "#7A3E8A", percent: (100 * earned.size) / totalTitles, detail: fmtFull(earned.size) + "/" + fmtFull(totalTitles) },
+    { key: "titles", label: t("업적"), Icon: Trophy, accent: "#7A3E8A", percent: (100 * earned.size) / totalTitles, detail: fmtFull(earned.size) + "/" + fmtFull(totalTitles), dot: hasFreshTitle },
     { key: "skins", label: t("스킨"), Icon: Palette, accent: "#2A7A6A", percent: (100 * ownedSkinN) / totalSkins, detail: ownedSkinN + "/" + totalSkins },
   ];
   // (v0.6.8) 위쪽 테마 알약 버튼(오프닝·마스터·업적·스킨)은 없앴다 — 테마는 첫 화면 카드에서 고른다. ‹ 버튼은 각 페이지 검색창 왼쪽에 놓여 첫 화면으로 돌아간다.

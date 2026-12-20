@@ -94,10 +94,13 @@ const sourceLabel = (p) => (p.source === "lichess" ? "Lichess"   // (v0.8.1, 사
     : "OpenChess #" + p.no);
 
 /* ── 퍼즐 하나 풀기 ── (v0.8.3) 플레이 탭 메인 퍼즐 트리(puzzlePath.jsx)도 같은 풀이 화면을 쓴다 */
-export function PuzzleSolver({ p, onSolved, onNext }) {
+//  (v0.8.5) 일일 퍼즐 전용 화면(dailyPuzzle.jsx)도 쓴다 — label: 아래 출처 표기 대신 쓸 글, onStep(찾은 내 수 개수, 상태): 진행 표시용,
+//  onNext가 없으면 "다음 퍼즐" 버튼을 숨긴다.
+export function PuzzleSolver({ p, onSolved, onNext, label, onStep }) {
   const [fen, setFen] = useState(p.fen), [i, setI] = useState(0), [sel, setSel] = useState(null), [state, setState] = useState("idle"), [wrongAt, setWrongAt] = useState(null), [lastTo, setLastTo] = useState(null);
   const timer = useRef(null);
   useEffect(() => { setFen(p.fen); setI(0); setSel(null); setState("idle"); setWrongAt(null); setLastTo(null); return () => clearTimeout(timer.current); }, [p.id, p.fen]);
+  useEffect(() => { if (onStep) onStep(Math.ceil(i / 2), state); }, [i, state]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [size, setRef] = useBoardSize(560, 0);
   const board = useMemo(() => { try { return boardOf(fen); } catch { return null; } }, [fen]);
   const me = useMemo(() => { try { return turnOf(p.fen); } catch { return "w"; } }, [p.fen]);
@@ -156,9 +159,9 @@ export function PuzzleSolver({ p, onSolved, onNext }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {state !== "ok" && state !== "shown" && <button type="button" onClick={() => setState("shown")} className="press" style={pill(false)}><Eye size={14} />{t("정답 보기")}</button>}
         {(state === "ok" || state === "shown" || state === "bad") && <button type="button" onClick={() => { clearTimeout(timer.current); setFen(p.fen); setI(0); setState("idle"); setLastTo(null); }} className="press" style={pill(false)}><RotateCcw size={14} />{t("다시 풀기")}</button>}
-        <button type="button" onClick={onNext} className="press" style={pill(true)}>{t("다음 퍼즐")}<ChevronRight size={14} /></button>
+        {onNext && <button type="button" onClick={onNext} className="press" style={pill(true)}>{t("다음 퍼즐")}<ChevronRight size={14} /></button>}
         <span style={{ marginLeft: "auto", fontSize: 11, color: SOFT, fontWeight: 700 }}>
-          {sourceLabel(p)}{p.rating ? ", " + p.rating : ""}
+          {label != null ? label : <>{sourceLabel(p)}{p.rating ? ", " + p.rating : ""}</>}
         </span>
       </div>
     </div>

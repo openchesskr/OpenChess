@@ -69,9 +69,9 @@ const DEMO = "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5
 const KIND_TINT = { brilliant: T.brilliant, only: T.only, best: T.best, excellent: T.excellent, good: T.good, book: T.book, inaccuracy: T.inaccuracy, miss: T.mistake, mistake: T.mistake, blunder: T.blunder };
 const oppOf = (g) => { const w = g.white && g.white.username, b = g.black && g.black.username; return (g.color === "w" ? b : w) || "?"; };
 
-/* 상태 노드 — 완료(금빛)·분석 중(맥동)·대기(어두운 면) 나이트 (v0.8.4 마름모 → 기물) */
+/* 상태 노드 — 완료(최선 수 초록)·분석 중(금빛 맥동)·대기(어두운 면) 나이트 (v0.8.4 마름모 → 기물) */
 function StateNode({ state, size = 22 }) {
-  const R = state === "done" ? GOLD : state === "active" ? facetRamp("#16B5A6") : state === "fail" ? facetRamp("#C8453B") : facetRamp("#6B5A45");
+  const R = state === "done" ? facetRamp(T.best) : state === "active" ? GOLD : state === "fail" ? facetRamp("#C8453B") : facetRamp("#6B5A45");
   return (
     <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-flex" }}>
       {state === "active" && <span aria-hidden className="gx-ring" />}
@@ -207,7 +207,7 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px 4px 7px", borderRadius: 8, background: T.ebony, border: "1px solid rgba(236,203,134,.18)", color: T.brassHi, fontSize: 11.5, fontWeight: 800 }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><g className={running ? "gx-pulse" : undefined}><FacetPieceShape type="N" R={running ? facetRamp("#16B5A6") : GOLD} /></g></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><g className={running ? "gx-pulse" : undefined}><FacetPieceShape type="N" R={running ? GOLD : facetRamp(T.best)} /></g></svg>
               {t("자동 리뷰")}
             </span>
             <div style={{ marginTop: 9, fontSize: 15.5, fontWeight: 800, color: T.ivoryHi, lineHeight: 1.4, wordBreak: "keep-all" }}>{msg}</div>
@@ -228,7 +228,8 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
               const st = !g ? "wait" : phase !== "analyze" ? "done" : states[key] === "done" ? "done" : states[key] === "fail" ? "fail" : key === activeKey ? "active" : "wait";
               const pctRow = st === "done" ? 1 : st === "active" ? activePct : 0;
               const label = !g ? t("대기") : phase !== "analyze" ? t("수집됨") : st === "done" ? t("완료") : st === "fail" ? t("실패") : st === "active" ? t("분석 중") : t("대기");
-              const tint = st === "done" ? T.brass : st === "active" ? T.brilliant : st === "fail" ? T.blunder : "#B59A6E";
+              const tint = st === "done" ? T.best : st === "active" ? T.brass :   // (v0.8.5, 사용자 요청) 분석 중은 사이트 금색, 완료는 최선 수 아이콘의 초록
+               st === "fail" ? T.blunder : "#B59A6E";
               return (
                 <motion.div key={i} initial={{ opacity: 0, x: 18 }} animate={{ opacity: g ? 1 : 0.62, x: 0 }} transition={{ duration: 0.4, delay: 0.15 + i * 0.08, ease: OC_EASE }}
                   style={{ position: "relative", overflow: "hidden", borderRadius: 10, background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.ivory + " 60%,#DFD0B2 100%)", borderLeft: "5px solid " + tint, boxShadow: "0 3px 0 #B59A6E, 0 8px 14px -9px rgba(0,0,0,.55)", padding: "8px 10px", display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>

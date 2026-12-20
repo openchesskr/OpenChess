@@ -21,6 +21,7 @@ const LAZY_ONLY = [
   "src/app/play.jsx", "src/app/puzzle.jsx", "src/app/learn.jsx", "src/app/dex.jsx", "src/app/settings.jsx", "src/app/review.jsx",
   "src/app/masterPage.jsx", "src/app/social.jsx", "src/app/profileEdit.jsx", "src/app/legacyFeed.jsx", "src/app/lessons.jsx",
   "src/lib/lessons/curriculum.js", "src/lib/recentPerformance.js", "src/AboutPage.jsx", "src/FaqPage.jsx",
+  "src/app/changelogHistory.js",   // (v0.8.5, BUG-258) 지난 버전 공지 약 28KB(gzip): 공지 모달은 afterFullCatalog로 받는다
 ];
 const IMPORT_RE = /^[ \t]*(?:import|export)\b[^;]*?\bfrom\s*["'](\.{1,2}\/[^"']+)["']|^[ \t]*import\s*["'](\.{1,2}\/[^"']+)["']/gm;
 function resolve(from, spec) {

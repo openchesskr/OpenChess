@@ -351,5 +351,9 @@
     "uid",
     "day",
     "created_at"
+  ],
+  "oc_once": [
+    "key",
+    "done_at"
   ]
 }

@@ -560,7 +560,7 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
                           올라오지 않는다). */}
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: 17, fontWeight: 800, color: T.ink }}>{pub.nickname || pub.displayId || pubUsername}</div>
-                        <div style={{ fontSize: 12, color: T.ink, marginTop: 5, minHeight: 15 }}>{pub.bio ? <UgcText text={pub.bio} kind="bio" inline render={(shown, tg) => <>{tg}{shown}</>} /> : ""}</div>
+                        <div style={{ fontSize: 12, color: T.ink, marginTop: 5, minHeight: 15 }}>{pub.bio ? <UgcText text={pub.bio} kind="bio" authorUid={pubUid} mine={!!myUid && pubUid === myUid} inline render={(shown, tg) => <>{tg}{shown}</>} /> : ""}</div>
                         {presenceLabel(selPresence[pubUid]) && <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 3 }}>OpenChess {presenceLabel(selPresence[pubUid])}</div>}
                       </div>
                     </div>
@@ -2092,7 +2092,7 @@ function userSearchRow(r, onClick, right, opts) {
         <div className="flex items-center gap-1"><span style={{ fontSize: 13, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nickname || (p.displayId || r.username)}</span>{isGM && <Crown size={12} style={{ color: "#9B6BFF", flexShrink: 0 }} />}{isMe && <span style={{ fontSize: 9.5, fontWeight: 800, color: T.brass, flexShrink: 0 }}>{t("나")}</span>}</div>
         {/* (사용자 요청) 소개 — 닉네임 바로 밑, @핸들 위. 촘촘한 리더보드(compact)에서는 줄 수를
             늘리지 않도록 생략한다. */}
-        {!compact && p.bio && <div style={{ fontSize: 11, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><UgcText text={p.bio} kind="bio" inline render={(shown, tg) => <>{tg}{shown}</>} /></div>}
+        {!compact && p.bio && <div style={{ fontSize: 11, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><UgcText text={p.bio} kind="bio" authorUid={r.id} mine={!!isMe} inline render={(shown, tg) => <>{tg}{shown}</>} /></div>}
         <div className="flex items-center gap-1" style={{ fontSize: 10.5, color: T.inkSoft, fontFamily: SITE_FONT, overflow: "hidden" }}>
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{(p.displayId || r.username)}</span>
           <SearchRoleIcon username={r.username} />

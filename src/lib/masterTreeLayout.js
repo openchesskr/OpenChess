@@ -185,8 +185,10 @@ export function layoutMasters(champions, transfers, splitRows, upcoming, tournam
   // 열 이름 라벨 — 오프닝 트리의 금색 오프닝 이름처럼 해당 회로선 옆에 놓는다.
   const labels = [];
   labels.push({ id: "champs", key: "champs", align: "left", x: chip.cx + 16, y: chip.cy - half - MT.CHIP_GAP / 2 - MT.LABEL_H / 2, w: MT.LABEL_W, h: MT.LABEL_H });
-  if (rail) labels.push({ id: "tours", key: "tours", align: "center", x: (chip.cx + half + rail.x) / 2 - MT.LABEL_W / 2, y: chip.cy - 8 - MT.LABEL_H, w: MT.LABEL_W, h: MT.LABEL_H });
-  if (wrail) labels.push({ id: "db", key: "db", align: "center", x: (chip.cx - half + wrail.x) / 2 - MT.LABEL_W / 2, y: chip.cy - 8 - MT.LABEL_H, w: MT.LABEL_W, h: MT.LABEL_H });
+  // (v0.8.5, 사용자 요청) '주요 대회'·'주요 그랜드마스터'는 칩과 세로선의 한가운데보다 칩(도감 중앙) 쪽으로 더 당긴다. 칩 가장자리에서 LABEL_NEAR 비율 지점이 글자 가운데(칩과는 겹치지 않게).
+  const LABEL_NEAR = 0.36, nearX = (edge, far, dir) => edge + dir * Math.max(MT.LABEL_W / 2 + 18, Math.abs(far - edge) * LABEL_NEAR);
+  if (rail) labels.push({ id: "tours", key: "tours", align: "center", x: nearX(chip.cx + half, rail.x, 1) - MT.LABEL_W / 2, y: chip.cy - 8 - MT.LABEL_H, w: MT.LABEL_W, h: MT.LABEL_H });
+  if (wrail) labels.push({ id: "db", key: "db", align: "center", x: nearX(chip.cx - half, wrail.x, -1) - MT.LABEL_W / 2, y: chip.cy - 8 - MT.LABEL_H, w: MT.LABEL_W, h: MT.LABEL_H });
   if (south) labels.push({ id: "rank", key: "rank", align: "left", x: chip.cx + 16, y: chip.cy + half + MT.S_LEN / 2 - MT.LABEL_H / 2, w: MT.LABEL_W, h: MT.LABEL_H });
   if (south) for (const c of south.cols) labels.push({ id: "fide-" + c.key, key: "fide-" + c.key, align: "center", plaque: true, x: c.cx - MT.FIDE_W / 2, y: c.drop.y1 + (MT.S_DROP - 52) / 2, w: MT.FIDE_W, h: 52 });
   for (const l of labels) { minX = Math.min(minX, l.x); maxX = Math.max(maxX, l.x + l.w); minY = Math.min(minY, l.y); }

@@ -29,7 +29,13 @@ for (const f of files) {
 }
 if (!indexRaw) fails.push("진입 파일(assets/index-*.js)을 찾지 못함");
 if (!files.some((f) => /data-snap-/.test(f))) fails.push("data-snap 청크가 첫 화면 목록에 없음 — SNAP이 index에 다시 합쳐졌는지 확인(check-bundle-split)");
-if (gz > BUDGET_GZIP) fails.push("첫 화면 스크립트 gzip " + Math.round(gz / 1024) + "KB > 예산 " + Math.round(BUDGET_GZIP / 1024) + "KB");
+// (v0.8.5, BUG-258) 배포(Vercel)는 Supabase 환경변수가 있어 Supabase 라이브러리가 첫 화면에 들어가고(gzip 약 60KB),
+// 환경변수 없는 로컬 빌드는 SB_ON=false로 그 코드가 통째로 빠진다. 그래서 로컬에선 예산이 남는데 배포에서만 넘쳐 빌드가 깨졌다.
+// 진입 파일에 Supabase 클라이언트 코드가 없으면(로컬 빌드) 그만큼을 더해 배포와 같은 기준으로 잰다.
+const SUPABASE_GZIP_ALLOWANCE = 64 * 1024;
+const hasSupabase = files.some((f) => /supabase|realtime-js|postgrest/i.test(readFileSync(join(DIST, f), "utf8").slice(0, 4e6)) && /createClient|GoTrueClient/.test(readFileSync(join(DIST, f), "utf8")));
+const gzJudged = gz + (hasSupabase ? 0 : SUPABASE_GZIP_ALLOWANCE);
+if (gzJudged > BUDGET_GZIP) fails.push("첫 화면 스크립트 gzip " + Math.round(gzJudged / 1024) + "KB" + (hasSupabase ? "" : "(로컬 빌드라 배포 때 들어가는 Supabase " + Math.round(SUPABASE_GZIP_ALLOWANCE / 1024) + "KB 포함)") + " > 예산 " + Math.round(BUDGET_GZIP / 1024) + "KB");
 if (indexRaw > BUDGET_INDEX_RAW) fails.push("index 파일 " + Math.round(indexRaw / 1024) + "KB > 예산 " + Math.round(BUDGET_INDEX_RAW / 1024) + "KB");
 if (fails.length) { console.error("✗ check-bundle-size 실패:\n  " + fails.join("\n  ") + "\n  첫 화면 파일: " + rows.join(", ")); process.exit(1); }
-console.log("✔ check-bundle-size: 첫 화면 스크립트 " + files.length + "개 " + Math.round(raw / 1024) + "KB(gzip " + Math.round(gz / 1024) + "KB / 예산 " + Math.round(BUDGET_GZIP / 1024) + "KB), index " + Math.round(indexRaw / 1024) + "KB / " + Math.round(BUDGET_INDEX_RAW / 1024) + "KB");
+console.log("✔ check-bundle-size: 첫 화면 스크립트 " + files.length + "개 " + Math.round(raw / 1024) + "KB(gzip " + Math.round(gz / 1024) + "KB" + (hasSupabase ? "" : ", 배포 기준 " + Math.round(gzJudged / 1024) + "KB") + " / 예산 " + Math.round(BUDGET_GZIP / 1024) + "KB), index " + Math.round(indexRaw / 1024) + "KB / " + Math.round(BUDGET_INDEX_RAW / 1024) + "KB");

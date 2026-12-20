@@ -19,13 +19,14 @@ import { SITE_FONT } from "../components/engineLines.jsx";
 import { motion, AnimatePresence, useMotionValue, useTransform, animate as animateMv } from "framer-motion";
 import { drawKindLabel } from "../lib/chessRules.js";
 import { BestMoveJumpButton } from "../components/uiPrimitives.jsx";
+import { DailyPreviewBoard } from "../components/dailyPreviewBoard.jsx";
 import { ALNUM, ANALYSIS_ENGINE_IDS, AnimatedMove, AppleLogo, CONTENT, CoinIcon, DEFAULT_QUEST_OPENINGS, ENGINE_PROFILES, FacebookLogo, isConstrainedDevice, FadeIn, GoogleG, MASCOT_ART, Mascot, MascotBubble, MgOppBadge, SNAP, SequenceBar, TIME_CLASS_LABEL, OPENING_FAMILIES, ALL_TITLE_IDS as _ALL_TITLE_IDS, titleDef, titleNameText, seriesLabelText, TitleBadge, fetchChesscomProfile, fetchLichess, fxEase, hasBatchim, isBookMoveAt, livePuzzleName, mergeDevAdds, notifySetResult, openingNameOf, questLabel, questLabelNode, questOpeningMovesText, questOpeningSide, relTime, resolveDailyPuzzleCached, roleIcon, seedRand, snapNode, solveCountText, timeControlFromKey, todayStr, useNarrow, useRealtimeTable, usersProfiles, tcCatLabel } from "./common.jsx";
-import { CHANGELOG } from "./changelog.js";
+import { CHANGELOG_LATEST } from "./changelog.js";
 import { PublicProfileStats } from "./profile.jsx";
 import { PLAY_SPECIAL_GAMES } from "./playSpecialGames.jsx";
 import { useOAuthProviders } from "../lib/authProviders.js";
 
-import { t, tx } from "../lib/i18n.js";
+import { t, tx, afterFullCatalog } from "../lib/i18n.js";
 import { lichessForegroundBusy, whenLichessIdle } from "../lib/lichessApi.js";
 // (17차) 배경 장식의 기하학적 밀도 강화 — 저폴리곤 기물 아이콘과 어울리도록 와이어프레임 큐브·정팔면체·
 // 육각형 등을 페이지 전반(상단뿐 아니라 하단까지)에 흩뿌려 첨부 레퍼런스 이미지의 "떠있는 도형들" 느낌을 낸다.
@@ -525,6 +526,7 @@ export const economyLineSolved = (no, tag, shareMsgId) => ecoCall("economy_line_
 export const economyClaimQuest = (slot) => ecoCall("economy_claim_quest", { p_slot: slot });
 export const attendCheckIn = () => ecoCall("attend_check_in");   // (v0.8.4) 하루 첫 접속 출석(서버가 날짜·연속 일수·7일째 코인 보상을 정함)
 export const economyClaimChapter = (key) => ecoCall("economy_claim_chapter", { p_key: key });
+export const economyClaimTitles = (ids) => ecoCall("economy_claim_titles", { p_ids: ids });   // (v0.8.5) 업적 달성 보상, 칭호마다 1회(하루 한도·이전 단계 확인은 서버, BUG-255)
 export const economyClaimPlayQuest = (key) => ecoCall("economy_claim_play_quest", { p_key: key });   // (v0.7.6) 플레이 퀘스트 보상(서버가 진행을 다시 확인)
 export const playQuestStatus = () => ecoCall("play_quest_status");
 export const economyClaimNotification = (id) => ecoCall("economy_claim_notification", { p_id: id });
@@ -696,8 +698,12 @@ export function findOpeningPathByName(name) {   // (UX2) 이름이 같은 첫(�
 // 무관하게 항상 이 버전을 "봤음"으로 확정해야 한다 — 같은 내용은 설정 탭의 "개발자 기록"에 항상
 // 그대로 남아 있으니(DeveloperLogCard) 다시 보고 싶으면 언제든 거기서 볼 수 있어, 체크박스 자체를
 // 없애도 정보가 사라지지 않는다.
+// (v0.8.5, BUG-258) 지난 버전 목록은 첫 화면 번들에 넣지 않고 모달이 열린 뒤 받는다(번역 나머지와 함께, afterFullCatalog).
+const loadChangelogHistory = afterFullCatalog(() => import("./changelogHistory.js"));
 export function AnnouncementModal({ onClose }) {
-  const latest = CHANGELOG[0];
+  const latest = CHANGELOG_LATEST;
+  const [CHANGELOG, setChangelog] = useState([CHANGELOG_LATEST]);
+  useEffect(() => { let off = false; loadChangelogHistory().then((m) => { if (!off && m && m.CHANGELOG) setChangelog(m.CHANGELOG); }).catch(() => { }); return () => { off = true; }; }, []);
   return (
     <div className="oc-modal-bg" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 96, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "40px 16px", overflowY: "auto" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ position: "relative", width: "100%", maxWidth: 440, background: T.paper, borderRadius: 16, border: "1px solid #DCCBA8", padding: 18, boxShadow: "0 20px 50px -10px rgba(0,0,0,.6)" }}>
@@ -747,7 +753,6 @@ export function DailyPuzzleNoticeModal({ puzzle, solveCount, onOpen, onClose, on
   // (스케치 개편) 격자는 더 이상 장식용 달력 모식이 아니라, 캐러셀 카드와 같은 실제 오늘의 퍼즐
   // 포지션 미리보기(AnimatedMove)다 — 사용자 스케치의 "정사각형 격자 = 미니 체스보드" 의도를
   // 그대로 반영한다.
-  const flip = ((puzzle.setupSans ? puzzle.setupSans.length : 0) + 1) % 2 !== 0;
   const puzzleSans = (puzzle.setupSans || []).concat(puzzle.mistakeSan ? [puzzle.mistakeSan] : []);
   const narrow = useNarrow(640);
   // (버그 수정) 모바일 보드 상자를 width:100%로 키워도 AnimatedMove의 size는 고정 220px이라 상자
@@ -791,7 +796,7 @@ export function DailyPuzzleNoticeModal({ puzzle, solveCount, onOpen, onClose, on
             /* 모바일 — 보드를 상단에 별도의 큰 정사각형 구획으로 두고, 그 아래로 텍스트·버튼이 이어진다. */
             <>
               <div ref={boardWrapRef} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 12, border: "2px solid " + T.brass, background: "linear-gradient(135deg,#3A2516,#241509)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
-                <AnimatedMove sans={puzzle.setupSans} san={puzzle.mistakeSan} size={boardW} loopMs={2400} flip={flip} />
+                <DailyPreviewBoard puzzle={puzzle} size={boardW} />
               </div>
               {dateRow}
               {labelRow}
@@ -807,7 +812,7 @@ export function DailyPuzzleNoticeModal({ puzzle, solveCount, onOpen, onClose, on
               <div style={{ flexShrink: 0, width: 300 }}>
                 {dateRow}
                 <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 10, border: "1.5px solid " + T.brass, background: "linear-gradient(135deg,#3A2516,#241509)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <AnimatedMove sans={puzzle.setupSans} san={puzzle.mistakeSan} size={296} loopMs={2400} flip={flip} />
+                  <DailyPreviewBoard puzzle={puzzle} size={296} />
                 </div>
               </div>
               <div style={{ minWidth: 0, flex: 1, paddingTop: 2, borderLeft: "1px dashed #DCCBA8", paddingLeft: 16 }}>
