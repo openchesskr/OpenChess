@@ -41,7 +41,7 @@ const ZONES = [
   ["src/components/introArrows.jsx", null, null],   // (v0.8.5) 도감 시작 연출: 칩 둘레 방향 화살표(FacetArrow 부품)   // (v0.8.5) 일일 퍼즐 전용 화면: 찾을 수 진행 보석·완료 왕관
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패
   ["src/AboutPage.jsx", "function Diamond(", "\n}\n"],
-  ["src/AboutPage.jsx", "function AchievementCoins(", "\n}\n"],   // (v0.8.5) /about 새 소식: 업적 메달(파셋 원판·리본·보석)   // (v0.7.8) /about 배경 마름모(예전 선 마름모 → 파셋)   // (v0.7.5) 학습 탭 자동 분석 진행 화면의 상태 마름모
+  ["src/AboutPage.jsx", "function CrownSwap(", "\n}\n"],   // (v0.8.6) /about 새 소식: 승자 파셋 왕관(빛은 왼쪽 위, 보석 하나)   // (v0.8.5 업적 메달 AchievementCoins는 삭제)
 ];
 let n = 0;
 for (const [file, from, to] of ZONES) {

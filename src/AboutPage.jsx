@@ -7,6 +7,8 @@ import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
+import { DeckCardFace } from "./components/deckmateAnim.jsx";
+import { POST_BG_GOLD, GoldPostBackdrop } from "./components/postBackdrops.jsx";
 import { QCOLOR } from "./lib/moveKinds.js";
 import { PieceIcon, PIECE_TYPES, FacetPieceShape } from "./components/pieceIcons.jsx";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
@@ -482,143 +484,110 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.8.5) 이번 버전(최신)의 핵심: "모은 만큼 돌아온다". 업적이 코인이 되고, 일일 퍼즐은 한 줄로, 친구는 같은 길 위에 보인다.
-//  왼쪽 큰 카드: 한 업적 계열의 I~V단계 메달이 차례로 켜지고, 켜질 때마다 OC 나이트 코인이 떠오르며 합계가 오른다(하루 한도 300).
-//  오른쪽 위: 퍼즐 번호 하나에서 라인 여러 개 중 하나만 남는다. 오른쪽 아래: 경로 칸 옆 친구 알약이 1명 → 3명 → +N으로 찬다.
-//  아래 줄 전체: 도감 모식도에서 칩부터 고른 블록까지 금색 점선 경로가 흐르고, 이번 버전의 작은 변화 칩. 장식은 모두 채운 면(CLAUDE.md 파셋 규칙).
-const MEDAL_TIERS = [{ c: "#B98A5E", coin: 20 }, { c: "#B8BCC4", coin: 40 }, { c: "#E2B24F", coin: 60 }, { c: "#8FD3C8", coin: 80 }, { c: "#C9A2FF", coin: 100 }];
-function AchievementCoins() {
-  const ref = useRef(null);
-  const inView = useInView(ref, { amount: 0.4 });
-  const [lit, setLit] = useState(0);
-  useEffect(() => {
-    if (!inView) { setLit(0); return undefined; }
-    let k = 0; setLit(0);
-    const id = setInterval(() => { k = (k + 1) % 8; setLit(Math.min(k, 5)); }, 900);
-    return () => clearInterval(id);
-  }, [inView]);
-  const W = 420, H = 150, n = MEDAL_TIERS.length, sw = W / n, roman = ["I", "II", "III", "IV", "V"];
-  const total = MEDAL_TIERS.slice(0, lit).reduce((a, m) => a + m.coin, 0);
+// (v0.8.6) 이번 버전(최신)의 핵심: "카드 한 장이 한 수". 카드 체스 데크메이트가 열리고, 소셜과 채팅이 금색 한 벌로 맞춰졌다.
+//  왼쪽 큰 카드: 손패에서 N, f, 3 카드가 차례로 떠올라 기보 칸에 모이고, 다 모이면 금색 Nf3이 뜬 뒤 다시 손패로 돌아간다.
+//  오른쪽 위: 퍼즐, 유산, 대국 세 게시물이 같은 금색 배경으로 넘어간다. 오른쪽 아래: 채팅에 공유 카드가 하나씩 올라온다.
+//  아래 줄 전체: 일반 대국 버튼 두 줄 — 대국이 끝나면 진영 정사각형이 사라지고 이긴 쪽 자리에 파셋 왕관이 솟는다.
+const DM_DEMO_CARDS = ["N", "f", "3"];
+const DM_DEMO_HAND = ["Q", "x", "e", "5", "+"];
+function DeckmateHandDemo() {
+  const [k, cycRef] = useAutoCycle(5, 950);
+  const placed = Math.min(3, k), done = k >= 3;
+  const CW = 60;
   return (
-    <div ref={ref} className="flex flex-wrap items-end" style={{ gap: 20, marginTop: 16 }}>
-      <svg viewBox={"0 -46 " + W + " " + (H + 46)} style={{ width: 420, maxWidth: "100%", height: "auto", flex: "0 1 420px" }} aria-hidden="true">
-        {MEDAL_TIERS.map((m, i) => {
-          const on = i < lit, cx = i * sw + sw / 2, cy = 70, r = 30;
-          const R = on ? facetRamp(m.c) : facetRamp("#5A4636");
-          // 메달: 팔각 원판을 네 면(왼쪽 위 밝음 → 오른쪽 아래 어두움)으로 나누고, 가운데 마름모 보석 하나가 하이라이트
-          const pts = Array.from({ length: 8 }, (_, k) => { const a = (Math.PI / 8) + (k * Math.PI) / 4; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
-          const tri = (k) => `M${cx} ${cy} L${pts[k][0]} ${pts[k][1]} L${pts[(k + 1) % 8][0]} ${pts[(k + 1) % 8][1]}Z`;
-          const shade = [R.l3, R.base, R.l4, R.l3, R.l2, R.l1, R.l1, R.l2];
-          return (
-            <g key={i}>
-              {/* 리본: 끝이 갈라진 두 띠(왼쪽 밝음, 오른쪽 어두움) */}
-              <path d={`M${cx - 15} ${cy + 18} L${cx - 4} ${cy + 22} L${cx - 9} ${cy + 58} L${cx - 15} ${cy + 50} L${cx - 21} ${cy + 56}Z`} fill={R.l3} />
-              <path d={`M${cx + 15} ${cy + 18} L${cx + 4} ${cy + 22} L${cx + 9} ${cy + 58} L${cx + 15} ${cy + 50} L${cx + 21} ${cy + 56}Z`} fill={R.base} />
-              {shade.map((f, k) => <path key={k} d={tri(k)} fill={f} />)}
-              <path d={`M${cx} ${cy - 11} L${cx + 9} ${cy} L${cx} ${cy + 11} L${cx - 9} ${cy}Z`} fill={on ? R.gem : R.l1} />
-              <path d={`M${cx} ${cy - 11} L${cx - 9} ${cy} L${cx} ${cy}Z`} fill={on ? R.hi : R.l2} />
-              <text x={cx} y={cy + 4} textAnchor="middle" fontSize="9" fontWeight="900" fill={on ? R.base : "rgba(255,255,255,.3)"}>{roman[i]}</text>
-              <AnimatePresence>
-                {on && i === lit - 1 && (
-                  <motion.g key={"c" + lit} initial={{ opacity: 0, y: 10 }} animate={{ opacity: [0, 1, 1, 0], y: [10, -18, -26, -34] }} transition={{ duration: 1.1, times: [0, 0.25, 0.7, 1] }}>
-                    <image href="/oc-coin.png" x={cx - 22} y={-6} width="20" height="20" />
-                    <text x={cx + 2} y={10} fontSize="13" fontWeight="900" fill={T.brassHi}>{"+" + m.coin}</text>
-                  </motion.g>
-                )}
-              </AnimatePresence>
-            </g>
-          );
-        })}
-      </svg>
-      <div style={{ flex: "1 1 140px", minWidth: 0 }}>
-        <div className="flex items-center" style={{ gap: 8 }}>
-          <img src="/oc-coin.png" alt="" style={{ width: 34, height: 34 }} />
-          <span style={{ fontFamily: "Georgia,serif", fontSize: 50, fontWeight: 900, color: T.brassHi, lineHeight: 1 }}>{total}</span>
-        </div>
-        <div style={{ fontSize: 12, fontWeight: 800, color: T.inkSoft, marginTop: 8 }}>{t("업적 보상")}</div>
-        <div style={{ height: 6, marginTop: 10, background: "rgba(255,255,255,.08)", clipPath: para(3) }}>
-          <motion.div animate={{ width: Math.min(100, (total / 300) * 100) + "%" }} transition={{ duration: 0.5 }} style={{ height: "100%", background: "linear-gradient(90deg," + T.brass + "," + T.brassHi + ")" }} />
-        </div>
-        <div style={{ fontSize: 11, fontWeight: 700, color: T.inkSoft, marginTop: 6 }}>{t("하루 최대 {0}", 300)}</div>
+    <div ref={cycRef} style={{ marginTop: 18 }}>
+      <div className="flex items-center justify-center" style={{ gap: 10, minHeight: 110, padding: "14px 12px", clipPath: octagon(10), background: "rgba(236,203,134,.08)", border: "1px dashed rgba(236,203,134,.35)" }}>
+        {DM_DEMO_CARDS.map((c, i) => (
+          <div key={c} style={{ width: CW, height: CW * 1.4 }}>
+            <AnimatePresence>{i < placed && (
+              <motion.div initial={{ y: 70, opacity: 0, rotate: -12 }} animate={{ y: 0, opacity: 1, rotate: 0 }} exit={{ y: 70, opacity: 0 }} transition={{ duration: 0.45, ease: [0.22, 0.9, 0.32, 1] }} style={{ width: "100%", height: "100%" }}>
+                <DeckCardFace label={c} />
+              </motion.div>
+            )}</AnimatePresence>
+          </div>
+        ))}
+        <motion.span animate={{ opacity: done ? 1 : 0, scale: done ? 1 : 0.6 }} transition={{ duration: 0.35 }}
+          style={{ marginLeft: 10, fontSize: 30, fontWeight: 900, fontStyle: "italic", color: GOLD.l2, textShadow: "0 0 18px rgba(232,196,106,.55)", fontFamily: "ui-monospace,monospace" }}>Nf3</motion.span>
       </div>
-    </div>
-  );
-}
-// 일일 퍼즐 — 퍼즐 번호 하나에서 라인 여러 개가 보이다가 오늘의 한 줄만 남는다
-const DAILY_LINES = ["1. Qh5+ Kf8 2. Qf7#", "1. Rxe6 fxe6 2. Bxe6+", "1. Nf6+ gxf6 2. Qg4+"];
-function DailyOneLine() {
-  const [k, cycRef] = useAutoCycle(4, 1300);
-  const pick = 1, narrowed = k >= 2;
-  return (
-    <div ref={cycRef} style={{ marginTop: 14 }}>
-      <div className="flex items-center" style={{ gap: 8, marginBottom: 10 }}>
-        <span style={{ fontSize: 11, fontWeight: 900, color: "#1B1009", background: "#E8B86A", padding: "3px 9px", clipPath: octagon(4) }}>#128</span>
-        <span style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft }}>{narrowed ? t("오늘의 한 줄") : t("라인 {0}개", DAILY_LINES.length)}</span>
-      </div>
-      <div style={{ display: "grid", gap: 6 }}>
-        {DAILY_LINES.map((l, i) => {
-          const keep = i === pick;
+      <div className="flex justify-center" style={{ marginTop: 26, height: 110 }}>
+        {[...DM_DEMO_CARDS.filter((_, i) => i >= placed), ...DM_DEMO_HAND].slice(0, 8).map((c, i, arr) => {
+          const mid = (arr.length - 1) / 2, a = (i - mid) * 7;
           return (
-            <motion.div key={i} animate={{ opacity: narrowed && !keep ? 0.12 : 1, x: narrowed && keep ? 6 : 0, scale: narrowed && keep ? 1.03 : 1 }} transition={{ duration: 0.45 }}
-              style={{ padding: "7px 10px", clipPath: octagon(6), fontFamily: "ui-monospace,monospace", fontSize: 11.5, fontWeight: 700, color: narrowed && keep ? "#1B1009" : T.ivoryHi, background: narrowed && keep ? "linear-gradient(90deg,#E8B86A,#F3D9A4)" : "rgba(255,255,255,.06)" }}>{l}</motion.div>
+            <motion.div key={c} layout transition={{ duration: 0.4 }} style={{ width: CW, height: CW * 1.4, marginLeft: i ? -10 : 0, rotate: a, y: Math.abs(i - mid) * 4, transformOrigin: "50% 120%" }}>
+              <DeckCardFace label={c} tone={c === "x" || c === "+" ? "gold" : "ivory"} />
+            </motion.div>
           );
         })}
       </div>
     </div>
   );
 }
-// 친구 알약 — 경로 칸 옆에 친구 사진이 하나씩 늘고, 넷째부터는 +N
-const PILL_FRIENDS = [{ c: "#8FB55E", ch: "M" }, { c: "#6FA8DC", ch: "J" }, { c: "#E0995F", ch: "S" }, { c: "#C9A2FF", ch: "H" }, { c: "#D9736A", ch: "Y" }];
-function FriendPillDemo() {
-  const [k, cycRef] = useAutoCycle(PILL_FRIENDS.length + 1, 1000);
-  const count = Math.max(1, k), shown = PILL_FRIENDS.slice(0, Math.min(3, count)), more = count - shown.length, A = 26;
-  const R = facetRamp("#B98A5E");
+// 게시물 금색 배경 — 종류 표가 넘어가도 배경은 그대로 같은 금색
+const POST_KINDS_DEMO = [{ label: t("퍼즐"), c: "#E8B86A" }, { label: t("유산"), c: "#7FD6D2" }, { label: t("대국"), c: "#6FA8DC" }];
+function GoldPostDemo() {
+  const [k, cycRef] = useAutoCycle(POST_KINDS_DEMO.length, 1500);
+  const cur = POST_KINDS_DEMO[k];
   return (
-    <div ref={cycRef} className="flex items-center" style={{ gap: 14, marginTop: 16 }}>
-      <svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
-        {/* 경로 칸: 윗면(밝음) · 앞면 · 옆면(어두움) 세 면, 왼쪽 위 빛 */}
-        <path d="M6 18 L16 8 H50 L40 18Z" fill={R.l1} /><path d="M6 18 H40 V50 H6Z" fill={R.l3} /><path d="M40 18 L50 8 V40 L40 50Z" fill={R.base} />
-        <path d="M23 26 L30 33 L23 40 L16 33Z" fill={GOLD.l2} /><path d="M23 26 L16 33 L23 33Z" fill={GOLD.hi} />
-      </svg>
-      <span style={{ display: "inline-flex", alignItems: "center", height: A + 6, padding: 3, paddingRight: more > 0 ? 9 : 3, borderRadius: 999, background: "rgba(24,15,8,.86)", border: "1px solid rgba(255,246,226,.16)" }}>
-        <AnimatePresence initial={false}>
-          {shown.map((f, i) => (
-            <motion.span key={f.ch} initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} transition={{ duration: 0.3 }}
-              style={{ width: A, height: A, marginLeft: i ? -A * 0.3 : 0, borderRadius: "50%", zIndex: 3 - i, position: "relative", boxShadow: "0 0 0 2px rgba(24,15,8,.86)", background: "linear-gradient(150deg," + facetRamp(f.c).l1 + " 0 50%," + facetRamp(f.c).l3 + " 50%)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 900, color: "#1B1009" }}>{f.ch}</motion.span>
-          ))}
-        </AnimatePresence>
-        {more > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 900, color: "#F1E6D0" }}>{"+" + more}</span>}
-      </span>
+    <div ref={cycRef} style={{ position: "relative", marginTop: 16, height: 150, clipPath: octagon(10), background: POST_BG_GOLD, overflow: "hidden" }}>
+      <GoldPostBackdrop />
+      <div style={{ position: "absolute", left: "50%", top: "50%", width: 92, height: 92, transform: "translate(-50%,-50%)", display: "grid", gridTemplateColumns: "repeat(4,1fr)", boxShadow: "0 0 0 1px rgba(235,198,99,.55), 0 10px 22px -8px rgba(0,0,0,.85)" }}>
+        {Array.from({ length: 16 }).map((_, i) => <span key={i} style={{ background: (Math.floor(i / 4) + i) % 2 ? "#B58863" : "#F0D9B5" }} />)}
+      </div>
+      <AnimatePresence mode="wait">
+        <motion.span key={cur.label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3 }}
+          style={{ position: "absolute", left: 10, bottom: 8, padding: "2px 8px", borderRadius: 5, border: "1px solid " + cur.c + "88", background: cur.c + "26", color: cur.c, fontSize: 11, fontWeight: 800 }}>{cur.label}</motion.span>
+      </AnimatePresence>
     </div>
   );
 }
-// 도감 금색 경로 — 칩에서 고른 블록까지 금색 점선이 흐르고, 다른 갈래는 그대로 남는다(선택 경로 선은 그래프 선 예외)
-const ROUTE_NODES = [[40, 70], [130, 40], [130, 100], [230, 22], [230, 62], [230, 104], [330, 46], [330, 84]];
-const ROUTE_EDGES = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [4, 6], [4, 7]];
-const ROUTE_PICK = [0, 1, 4, 7];
-function GoldRoute() {
-  const W = 380, H = 126;
-  const onPath = (a, b) => ROUTE_PICK.includes(a) && ROUTE_PICK.includes(b) && ROUTE_PICK.indexOf(b) === ROUTE_PICK.indexOf(a) + 1;
+// 채팅 공유 카드 — 말풍선 사이로 같은 틀의 카드가 차례로 올라온다
+const CHAT_DEMO = [{ who: 0, kind: t("퍼즐") }, { who: 1, kind: t("유산") }, { who: 0, kind: t("대국 신청") }];
+function ChatCardsDemo() {
+  const [k, cycRef] = useAutoCycle(CHAT_DEMO.length + 1, 1100);
   return (
-    <svg viewBox={"0 0 " + W + " " + H} style={{ width: "100%", maxWidth: 520, height: "auto", display: "block", marginTop: 14 }} aria-hidden="true">
-      {ROUTE_EDGES.map(([a, b], i) => {
-        const [x1, y1] = ROUTE_NODES[a], [x2, y2] = ROUTE_NODES[b], mx = (x1 + x2) / 2;
-        const d = `M${x1} ${y1} C${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
-        return onPath(a, b)
-          ? <motion.path key={i} d={d} fill="none" stroke="#D4A23A" strokeWidth="3" strokeDasharray="7 6" animate={{ strokeDashoffset: [0, -26] }} transition={{ duration: 1.1, repeat: LOOP(), ease: "linear" }} style={{ filter: "drop-shadow(0 0 4px rgba(181,134,50,.6))" }} />
-          : <path key={i} d={d} fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="2" />;
-      })}
-      {ROUTE_NODES.map(([x, y], i) => {
-        const sel = i === ROUTE_PICK[ROUTE_PICK.length - 1], on = ROUTE_PICK.includes(i), R = on ? GOLD : facetRamp("#6B5642");
-        return (
-          <g key={i}>
-            <path d={`M${x - 16} ${y - 9} H${x + 16} L${x + 12} ${y} H${x - 16}Z`} fill={R.l1} />
-            <path d={`M${x - 16} ${y} H${x + 12} L${x + 16} ${y - 9} V${y + 9} H${x - 16}Z`} fill={R.l3} />
-            {sel && <path d={`M${x - 12} ${y - 6} h6 v4 h-6Z`} fill={GOLD.hi} />}
-          </g>
-        );
-      })}
+    <div ref={cycRef} className="flex flex-col" style={{ gap: 7, marginTop: 14, minHeight: 132 }}>
+      <AnimatePresence initial={false}>
+        {CHAT_DEMO.slice(0, k).map((m) => (
+          <motion.div key={m.kind} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}
+            style={{ alignSelf: m.who ? "flex-start" : "flex-end", display: "flex", alignItems: "center", gap: 7, padding: "5px 8px 5px 5px", borderRadius: 10, background: "#FBF3E2", border: "1px solid #D6C29A", boxShadow: "0 2px 0 #B59A6E" }}>
+            <span style={{ width: 30, height: 30, borderRadius: 6, background: POST_BG_GOLD, boxShadow: "inset 0 0 0 1px rgba(235,198,99,.55)" }} />
+            <span style={{ fontSize: 11, fontWeight: 900, color: "#8A6C2F" }}>{m.kind}</span>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
+// 승자 왕관 — 두 진영 줄에서 정사각형이 사라지고 이긴 쪽 자리에 파셋 왕관(빛은 왼쪽 위, 보석 하나)
+function CrownSwap({ on }) {
+  return (
+    <svg viewBox="0 0 24 20" width="22" height="18" aria-hidden="true" style={{ display: "block" }}>
+      <motion.g initial={false} animate={{ scale: on ? 1 : 0, opacity: on ? 1 : 0 }} transition={{ type: "spring", stiffness: 320, damping: 18 }} style={{ transformOrigin: "12px 12px" }}>
+        <path d="M2 6 L7 10 L12 2 L12 15 L3 15Z" fill={GOLD.l1} />
+        <path d="M12 2 L17 10 L22 6 L21 15 L12 15Z" fill={GOLD.l3} />
+        <path d="M3 15 H21 L20.5 18.5 H3.5Z" fill={GOLD.base} />
+        <path d="M12 7.5 L13.8 10 L12 12.5 L10.2 10Z" fill={GOLD.gem} />
+      </motion.g>
     </svg>
+  );
+}
+function WinnerCrownDemo() {
+  const [k, cycRef] = useAutoCycle(4, 1200);
+  const ended = k >= 2;
+  const row = (side, name, rating, win) => (
+    <div className="flex items-center" style={{ gap: 8, height: 22 }}>
+      <span style={{ width: 22, display: "inline-flex", justifyContent: "center" }}>
+        {ended ? (win ? <CrownSwap on /> : null) : <span style={{ width: 13, height: 13, borderRadius: 2, background: side === "w" ? "#F4EAD5" : "#2A1B0E", boxShadow: "0 0 0 1px rgba(236,203,134,.5)" }} />}
+      </span>
+      <span style={{ fontSize: 13, fontWeight: 800, color: T.ivoryHi }}>{name}</span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace" }}>{rating}</span>
+    </div>
+  );
+  return (
+    <div ref={cycRef} className="flex flex-col" style={{ gap: 6, marginTop: 16, padding: "12px 14px", clipPath: octagon(8), background: "rgba(255,255,255,.04)", maxWidth: 260 }}>
+      {row("b", "Hikaru", 2810, false)}
+      {row("w", "Magnus", 2830, true)}
+    </div>
   );
 }
 function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, children }) {
@@ -643,21 +612,21 @@ function WhatsNew({ version }) {
   const chip = (Icon, label, c) => <span key={label} className="inline-flex items-center" style={{ gap: 6, padding: "6px 12px", clipPath: octagon(6), background: c + "26", color: T.ivoryHi, fontSize: 12, fontWeight: 800 }}><Icon size={14} color={c} />{label}</span>;
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("모은 만큼 돌아온다")} desc={t("업적을 달성하면 OC 나이트 코인을 받고, 일일 퍼즐은 한 줄로, 친구는 같은 길 위에서 보입니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("카드 한 장이 한 수")} desc={t("카드 체스 데크메이트가 열리고, 소셜 게시물과 채팅 카드가 금색 한 벌로 맞춰졌습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={2} rows={2} color={T.brassHi} Icon={Trophy} tag={t("업적")} title={t("업적이 코인이 됩니다")}
-          desc={t("업적 단계를 하나씩 달성할 때마다 OC 나이트 코인을 받습니다. 새 업적이 생기면 도감 탭 업적 버튼에 빨간 점이 뜹니다.")}>
-          <AchievementCoins />
+        <NewPanel i={0} span={2} rows={2} color="#E8C46A" Icon={Gem} tag={t("데크메이트")} title={t("카드로 기보를 만들어 둡니다")}
+          desc={t("손패에서 기물, 출발 칸, 도착 칸 카드를 골라 수를 만듭니다. 봇 대전 3단계와 2분 동안 한 수 메이트를 만드는 메이트 러시를 즐길 수 있습니다.")}>
+          <DeckmateHandDemo />
         </NewPanel>
-        <NewPanel i={1} color="#E8B86A" Icon={Puzzle} tag={t("일일 퍼즐")} title={t("오늘은 한 줄만")} desc={t("퍼즐 하나에서 라인 하나만 골라 전용 화면에서 풉니다.")}>
-          <DailyOneLine />
+        <NewPanel i={1} color="#D4A23A" Icon={Sparkles} tag={t("소셜")} title={t("게시물은 같은 금색 배경")} desc={t("퍼즐, 유산, 대국 게시물이 같은 배경을 쓰고, 키워드는 왼쪽 아래, 날짜는 오른쪽 아래에 둡니다.")}>
+          <GoldPostDemo />
         </NewPanel>
-        <NewPanel i={2} color="#8FB55E" Icon={Users} tag={t("소셜")} title={t("같은 길 위의 친구")} desc={t("메인 퍼즐과 레슨 경로에서 친구가 있는 단계에 프로필 알약이 뜹니다.")}>
-          <FriendPillDemo />
+        <NewPanel i={2} color="#C9A2FF" Icon={MessageCircle} tag={t("채팅")} title={t("공유 카드도 한 디자인")} desc={t("채팅에 보낸 퍼즐, 유산, 퀴즈, 투표, 대국 신청이 소셜 게시물과 같은 틀로 보입니다.")}>
+          <ChatCardsDemo />
         </NewPanel>
-        <NewPanel i={3} span={3} color="#D4A23A" Icon={Library} tag={t("도감")} title={t("고른 블록까지 금색 길")} desc={t("오프닝, 마스터 도감에서 블록을 누르면 칩에서 그 블록까지 금색 점선이 흐르고, 빈 곳을 누르면 사라집니다.")}>
-          <GoldRoute />
-          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Check, t("달성한 업적만 보기"), "#8FD3C8")}{chip(Shield, t("업적 코인 서버 확인"), "#D9736A")}{chip(MessageCircle, t("내 글은 번역하지 않음"), "#6FA8DC")}{chip(Settings, t("설정 탭 소셜 블록"), "#A9C589")}</div>
+        <NewPanel i={3} span={3} color="#8FB55E" Icon={Crown} tag={t("플레이")} title={t("이긴 쪽 자리에 왕관")} desc={t("일반 대국 버튼은 대국이 끝나면 진영 표시를 지우고 이긴 쪽 자리에 왕관을 올립니다.")}>
+          <WinnerCrownDemo />
+          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Search, t("대국 보기는 첫 수부터"), "#6FA8DC")}{chip(TrendingUp, t("퍼포먼스 레이팅 상한"), "#E0995F")}{chip(Zap, t("수 둘 때 렉 감소"), "#8FD3C8")}{chip(Users, t("원형 새 게시물 버튼"), "#E8B86A")}</div>
         </NewPanel>
       </div>
     </section>
@@ -1232,6 +1201,32 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.8.6", date: "2026.12.20",
+    summary: t("카드 체스 데크메이트가 열리고, 소셜 게시물과 채팅 카드가 금색 디자인으로 통일됐습니다."),
+    highlight: { kind: "icon", Icon: Gem, color: T.brassHi, label: t("카드 한 장이 한 수, 데크메이트.") },
+    sections: [
+      { cat: "feature", items: [
+        t("카드로 기보를 만들어 두는 카드 체스 데크메이트가 열렸습니다. 봇 대전 3단계와 2분 동안 한 수 메이트를 만드는 메이트 러시를 즐길 수 있습니다."),
+      ] },
+      { cat: "ui", items: [
+        t("소셜 탭 퍼즐, 유산, 대국 게시물이 금색을 쓴 같은 배경으로 바뀌었습니다. 키워드는 왼쪽 아래, 게시 날짜는 오른쪽 아래에 표시합니다."),
+        t("소셜 탭 맨 위에 일일 퍼즐이 오고, 새 게시물은 검색창 옆 원형 + 버튼으로, 필터는 게시물 종류 줄 오른쪽으로 옮겼습니다."),
+        t("채팅에 공유한 퍼즐, 유산, 리뷰, 퀴즈, 투표, 대국 신청 카드를 소셜 게시물과 같은 디자인으로 맞췄습니다."),
+        t("플레이 탭 일반 대국 버튼은 대국이 끝나면 이긴 쪽 자리에 왕관을 보여 주고, 버튼 글자를 가운데로 옮겼습니다."),
+      ] },
+      { cat: "ux", items: [
+        t("집중 분석 밖에서 대국 보기로 불러온 대국은 첫 수부터 보드에 놓입니다."),
+        t("집중 분석 커뮤니티 웹 검색은 기사만 보여 주고, 성장 분석 애니메이션 화면을 정리했습니다."),
+      ] },
+      { cat: "perf", items: [
+        t("분석 탭에서 수를 둘 때 생기던 렉을 줄였습니다."),
+      ] },
+      { cat: "fix", items: [
+        t("성장 분석 퍼포먼스 레이팅이 지나치게 높게 나오던 문제를 고쳤습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.8.5", date: "2026.12.19",
     summary: t("업적을 달성하면 코인을 받고, 일일 퍼즐과 플레이 탭, 도감이 새로워졌습니다."),

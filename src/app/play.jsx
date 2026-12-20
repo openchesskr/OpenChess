@@ -1472,7 +1472,8 @@ function PlayBlockText({ kicker, title, sub, bottom }) {
     <span style={{ position: "relative", flex: 1, minWidth: 0, alignSelf: "stretch", fontFamily: SITE_FONT, color: T.ink, textAlign: "right" }}>
       <span data-play-text="" style={{ position: "absolute", top: PLAY_TEXT_TOP, transform: "translateY(-50%)", left: "3cqw", right: "4.5cqw", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "1.6cqw" }}>
         <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F", lineHeight: 1.2 }}>{kicker}</span>
-        <span style={{ fontSize: "clamp(20px, 7.2cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05 }}>{title}</span>
+        {/* (v0.8.6, BUG-261) 휴대폰에서 "데크메이트"가 "데크메이/트"로 끊기던 문제: 글자 크기를 오른쪽 칸 폭에 맞게 낮추고, 낱말 중간에서 줄을 바꾸지 않는다 */}
+        <span data-play-title="" style={{ fontSize: "clamp(18px, 6cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05, wordBreak: "keep-all", overflowWrap: "normal" }}>{title}</span>
         <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{sub}</span>
       </span>
       {bottom && <span style={{ position: "absolute", bottom: "5%", left: "3cqw", right: "4.5cqw", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: "2cqw" }}>{bottom}</span>}

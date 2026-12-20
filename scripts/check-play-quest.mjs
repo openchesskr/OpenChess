@@ -72,6 +72,8 @@ ok(/playQuestStatus\(\)/.test(app) && /economyClaimPlayQuest\(key\)/.test(app) &
     ok(/if \(lang === "en" && MODE_TITLES_EN\[mode\]\) return \{ kicker: MODE_TAGLINES_EN\[mode\], title: MODE_TITLES_EN\[mode\] \};/.test(mh) && /\{head\.kicker\}/.test(mh) && /\{head\.title\}/.test(mh), "모드 소개 박스: 영어 머리글 규칙(modeHeading)이 없음");
     ok((play.match(/modeHeading\(/g) || []).length >= 5, "플레이 탭 카드·매칭 화면이 영어 머리글 규칙(modeHeading)을 쓰지 않음"); }
   ok(!/장의 퀘스트를 모두 클리어하면/.test(dq), "플레이 퀘스트 설명 문구가 다시 들어감(v0.8.1 사용자 요청으로 삭제)");
+  // (v0.8.6, BUG-261) 블록 제목이 휴대폰 오른쪽 칸에 들어가는 크기이고, 낱말 중간에서 줄을 바꾸지 않는다("데크메이/트" 재발 방지)
+  ok(/data-play-title="" style=\{\{ fontSize: "clamp\(18px, 6cqw, 52px\)"[^}]*wordBreak: "keep-all"/.test(play), "플레이 블록 제목 크기·낱말 단위 줄바꿈(BUG-261)이 없음");
   // (v0.8.6, 사용자 요청) 데크메이트 출시: 출시 예정 막이 사라지고 버튼이 게임 허브를 연다.
   ok(!/t\("출시 예정"\)/.test(play.slice(play.indexOf("function DeckmateButton"), play.indexOf("function DeckmateButton") + 4000)) && /<button[^>]*data-deckmate/.test(play), "데크메이트 버튼이 출시 예정 상태로 남아 있거나 눌러서 열 수 없음");
   ok(/gridTemplateAreas: '"hub dq" "mg pq"'/.test(play) && /alignItems: "stretch"/.test(play), "데스크톱 2×2 격자(일반 대국+데크메이트↔일일 퀘스트, 미니게임↔플레이 퀘스트)가 없음");
