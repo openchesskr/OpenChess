@@ -26,6 +26,8 @@ const split = computeI18nSplit(ROOT);
 const expected = new Set([
   ...[...lazySrc.matchAll(/import\("(\.\.?\/[\w./]+)"\)/g)].map((m) => posix.join("src/app", m[1])),
   ...[...mainSrc.matchAll(/import\("\.\/([\w.]+)"\)/g)].map((m) => "src/" + m[1]),
+  // (v0.8.5, BUG-258) 지난 버전 업데이트 공지 — 첫 화면 공지 모달(shell.jsx AnnouncementModal)이 열린 뒤 번역 나머지와 함께 받는다(첫 화면 번들 예산)
+  ...(/afterFullCatalog\(\(\) => import\("\.\/changelogHistory\.js"\)\)/.test(rd("src/app/shell.jsx")) ? ["src/app/changelogHistory.js"] : []),
 ]);
 const got = new Set(split.gatedStarts);
 for (const f of expected) if (!got.has(f)) fails.push("게이트 시작점에 없음: " + f);

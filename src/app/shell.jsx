@@ -21,12 +21,12 @@ import { drawKindLabel } from "../lib/chessRules.js";
 import { BestMoveJumpButton } from "../components/uiPrimitives.jsx";
 import { DailyPreviewBoard } from "../components/dailyPreviewBoard.jsx";
 import { ALNUM, ANALYSIS_ENGINE_IDS, AnimatedMove, AppleLogo, CONTENT, CoinIcon, DEFAULT_QUEST_OPENINGS, ENGINE_PROFILES, FacebookLogo, isConstrainedDevice, FadeIn, GoogleG, MASCOT_ART, Mascot, MascotBubble, MgOppBadge, SNAP, SequenceBar, TIME_CLASS_LABEL, OPENING_FAMILIES, ALL_TITLE_IDS as _ALL_TITLE_IDS, titleDef, titleNameText, seriesLabelText, TitleBadge, fetchChesscomProfile, fetchLichess, fxEase, hasBatchim, isBookMoveAt, livePuzzleName, mergeDevAdds, notifySetResult, openingNameOf, questLabel, questLabelNode, questOpeningMovesText, questOpeningSide, relTime, resolveDailyPuzzleCached, roleIcon, seedRand, snapNode, solveCountText, timeControlFromKey, todayStr, useNarrow, useRealtimeTable, usersProfiles, tcCatLabel } from "./common.jsx";
-import { CHANGELOG } from "./changelog.js";
+import { CHANGELOG_LATEST } from "./changelog.js";
 import { PublicProfileStats } from "./profile.jsx";
 import { PLAY_SPECIAL_GAMES } from "./playSpecialGames.jsx";
 import { useOAuthProviders } from "../lib/authProviders.js";
 
-import { t, tx } from "../lib/i18n.js";
+import { t, tx, afterFullCatalog } from "../lib/i18n.js";
 import { lichessForegroundBusy, whenLichessIdle } from "../lib/lichessApi.js";
 // (17차) 배경 장식의 기하학적 밀도 강화 — 저폴리곤 기물 아이콘과 어울리도록 와이어프레임 큐브·정팔면체·
 // 육각형 등을 페이지 전반(상단뿐 아니라 하단까지)에 흩뿌려 첨부 레퍼런스 이미지의 "떠있는 도형들" 느낌을 낸다.
@@ -698,8 +698,12 @@ export function findOpeningPathByName(name) {   // (UX2) 이름이 같은 첫(�
 // 무관하게 항상 이 버전을 "봤음"으로 확정해야 한다 — 같은 내용은 설정 탭의 "개발자 기록"에 항상
 // 그대로 남아 있으니(DeveloperLogCard) 다시 보고 싶으면 언제든 거기서 볼 수 있어, 체크박스 자체를
 // 없애도 정보가 사라지지 않는다.
+// (v0.8.5, BUG-258) 지난 버전 목록은 첫 화면 번들에 넣지 않고 모달이 열린 뒤 받는다(번역 나머지와 함께, afterFullCatalog).
+const loadChangelogHistory = afterFullCatalog(() => import("./changelogHistory.js"));
 export function AnnouncementModal({ onClose }) {
-  const latest = CHANGELOG[0];
+  const latest = CHANGELOG_LATEST;
+  const [CHANGELOG, setChangelog] = useState([CHANGELOG_LATEST]);
+  useEffect(() => { let off = false; loadChangelogHistory().then((m) => { if (!off && m && m.CHANGELOG) setChangelog(m.CHANGELOG); }).catch(() => { }); return () => { off = true; }; }, []);
   return (
     <div className="oc-modal-bg" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 96, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "40px 16px", overflowY: "auto" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ position: "relative", width: "100%", maxWidth: 440, background: T.paper, borderRadius: 16, border: "1px solid #DCCBA8", padding: 18, boxShadow: "0 20px 50px -10px rgba(0,0,0,.6)" }}>
