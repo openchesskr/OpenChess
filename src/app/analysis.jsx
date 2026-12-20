@@ -3931,7 +3931,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
     // (18차 UX8) 전체 기보를 불러오되, 보드는 집중분석에서 보던 수까지만 진행된 상태로 열고
     // 이후 수들은 future로 보존 — 기보에는 전체 수순이 흐리게 표시되고 클릭/▶로 이어볼 수 있다.
     // (v0.6.6) atPly(그 대국에서 n번째 수까지)가 오면 거기까지 진행된 상태로 연다 — 이 수 직후 진행 미리보기에서 고른 수.
-    const upto = atPly != null ? Math.max(1, Math.min(atPly, gameSans.length)) : focus ? Math.min(focus.ply + 1, gameSans.length) : gameSans.length;
+    const upto = atPly != null ? Math.max(1, Math.min(atPly, gameSans.length)) : focus ? Math.min(focus.ply + 1, gameSans.length) : 1;   // (v0.8.6, 사용자 요청) 집중 분석 밖 검색 버튼은 첫 수부터
     setFocus(null); setFocusStack([]); setSans(gameSans.slice(0, upto)); setFuture(gameSans.slice(upto)); setSel(null); setLastQ(null);
     revealBoard();
   };
@@ -3951,7 +3951,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // (v0.7.9) atPly: 그 대국에서 n번째 수까지 진행된 보드로 연다(전체 통계 기보에서 수를 눌렀을 때, 마스터 onOpenMasterGame과 같음).
   const onOpenMyGame = (gameSans, atPly) => {
     if (!gameSans || !gameSans.length) return;
-    const upto = atPly != null ? Math.max(1, Math.min(atPly, gameSans.length)) : focus ? Math.min(focus.ply + 1, gameSans.length) : gameSans.length;
+    const upto = atPly != null ? Math.max(1, Math.min(atPly, gameSans.length)) : focus ? Math.min(focus.ply + 1, gameSans.length) : 1;   // (v0.8.6, 사용자 요청) 집중 분석 밖 검색 버튼은 첫 수부터
     setFocus(null); setFocusStack([]); setSans(gameSans.slice(0, upto)); setFuture(gameSans.slice(upto)); setSel(null); setLastQ(null);
     revealBoard();
   };

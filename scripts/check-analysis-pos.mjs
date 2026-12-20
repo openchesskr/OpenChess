@@ -75,5 +75,14 @@ const quotaStore = (limit) => { const m = new Map(); const used = () => [...m].r
   ok(/setItemRoomy\(window\.localStorage, k, v\)/.test(st) && !/localStorage\.setItem\(/.test(st), "앱 상태 저장(store.set)이 공간 부족 시 리뷰 캐시를 비우고 다시 저장하지 않음");
 }
 
+// (v0.8.6, 사용자 요청) 집중 분석 밖 검색(대국 보기) 버튼은 첫 수까지 둔 보드로 연다 — 나머지는 future. 채팅 공유 포지션은 끝 포지션.
+{
+  ok(/const onOpenGame = useCallback\(\(moves\) => openSansOnBoard\(moves, 1\)/.test(app), "App onOpenGame(검색 버튼)이 첫 수가 아닌 위치로 대국을 엶");
+  ok(/setAnalysisSansStd\(moves\.slice\(0, upto\)\); setAnalysisFuture\(moves\.slice\(upto\)\)/.test(app), "openSansOnBoard가 나머지 수를 future로 남기지 않음");
+  ok(!/onOpenBoardSans(: |=\{)onOpenGame\b/.test(app), "채팅 공유 포지션(onOpenBoardSans)이 대국 열기(첫 수)로 연결됨 — 공유한 포지션이 아니라 첫 수가 보임");
+  const an = readFileSync(path.join(ROOT, "src/app/analysis.jsx"), "utf8");
+  ok((an.match(/: focus \? Math\.min\(focus\.ply \+ 1, gameSans\.length\) : 1;/g) || []).length === 2, "분석 탭 대국 보기(내 대국·마스터 대국)가 집중 분석 밖에서 첫 수가 아닌 위치로 엶");
+}
+
 if (fails.length) { console.error("✘ check-analysis-pos:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-analysis-pos: 분석 포지션 전용 키 왕복·검증, 먼저 저장, 따로 복원, 리뷰 캐시 개수 제한·공간 부족 시 확보");
+console.log("✔ check-analysis-pos: 분석 포지션 전용 키 왕복·검증, 먼저 저장, 따로 복원, 리뷰 캐시 개수 제한·공간 부족 시 확보, 검색 버튼은 첫 수부터");
