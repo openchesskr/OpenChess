@@ -605,7 +605,7 @@ export function applyQuizVerdict(node, v) {
 /** (v0.8.7 4단계) 만들기 화면 "자동 정리" — 편집한 트리를 생성기와 같은 규칙(puzzleQuizPrune)으로 정리하고,
  *  새로 리프가 된 노드에 라인 태그를 이어 붙인다(기존 태그는 그대로, 리프가 아니게 된 노드의 태그는 뗀다).
  *  ctx는 puzzleQuizPrune과 같고 userColor·startMat은 비우면 preSans·fenRoot로 계산한다. 반환 { tree, seq } 또는 null(정리하면 남는 라인이 없음) */
-export function puzzleTidyTree(tree, ctx, seq = 0) {
+export function puzzleTidyTree(tree, ctx, seq = 0, opts = {}) {
   const c = { ...(ctx || {}) };
   const pre = c.preSans || [];
   if (!c.userColor) c.userColor = plyIsWhite(pre.length, c.fenRoot ? c.fenRoot.turn : "w") ? "w" : "b";
@@ -613,14 +613,36 @@ export function puzzleTidyTree(tree, ctx, seq = 0) {
   const children = puzzleQuizPrune(JSON.parse(JSON.stringify((tree && tree.children) || [])), c);
   if (!children.length) return null;
   let next = seq;
-  (function retag(ns) {
+  // opts.inheritTags(옛 퍼즐 다시 분류): 새로 리프가 된 노드는 원래 트리에서 그 아래 첫 리프의 태그를 물려받는다 —
+  //  잘린 라인은 원래 라인의 앞부분이므로 그 라인을 이미 푼 기록(태그 기준)이 그대로 이어지고, 서버도 원래 태그만 받는다.
+  const firstLeafTag = (path) => {
+    let n = { children: (tree && tree.children) || [] };
+    for (const san of path) { n = (n.children || []).find((k) => k && k.pass !== false && stripSuffix(k.san) === stripSuffix(san)); if (!n) return null; }
+    while (n) { const k = (n.children || []).filter((x) => x && x.pass !== false); if (!k.length) return n.tag || null; n = k[0]; }
+    return null;
+  };
+  const used = new Set();
+  (function retag(ns, path) {
     for (const n of ns) {
+      const p2 = [...path, n.san];
       const kids = (n.children || []).filter((k) => k && k.pass !== false);
-      if (kids.length) { delete n.tag; retag(kids); }
-      else if (!n.tag) n.tag = "L" + (++next);
+      if (kids.length) { delete n.tag; retag(kids, p2); continue; }
+      if (opts.inheritTags) { const tg = n.tag || firstLeafTag(p2); if (tg && !used.has(tg)) { n.tag = tg; used.add(tg); continue; } }
+      if (!n.tag || used.has(n.tag)) n.tag = "L" + (++next);
+      used.add(n.tag);
     }
-  })(children);
+  })(children, []);
   return { tree: { ...tree, children }, seq: next };
+}
+/** (v0.8.7 퍼즐 개편 5단계) 옛 퍼즐(문제 표시 없음) 다시 분류 — 내 수를 전부 판정기로 판정하고 같은 규칙으로 정리한다.
+ *  원본 트리는 그대로 두고 정리본(qtree)을 돌려준다. 태그는 원래 태그만 쓴다(inheritTags). 반환 { tree, before, after } 또는 null(문제 수가 하나도 없음). */
+export async function puzzleClassifyLegacy(engine, tree, preSans, fenRoot, opts = {}) {
+  const j = await puzzleJudgeTree(engine, tree, preSans, fenRoot, { themeFirst: !!opts.themeFirst, isCancelled: opts.isCancelled });
+  if (opts.isCancelled && opts.isCancelled()) return null;
+  const td = puzzleTidyTree(j.tree, { preSans, fenRoot, recovery: !!opts.themeFirst, keepTail: !!opts.checkmate }, 0, { inheritTags: true });
+  if (!td) return null;
+  const count = (t) => treeLinesOf(t).length;
+  return { tree: td.tree, before: { lines: count(tree) }, after: { lines: count(td.tree), quiz: puzzleQuizCount(td.tree) } };
 }
 /** (v0.8.7 4단계) 아직 판정하지 않은(qv 없는) 내 수 노드를 엔진으로 판정한다 — 마법사에서 손으로 넣은 수·옛 퍼즐 편집용.
  *  tree는 바꾸지 않고 새 트리를 돌려준다. opts.themeFirst: 첫 수(희생 테마)는 유일성 예외. 반환 { tree, judged(판정한 노드 수) } */
@@ -5395,6 +5417,7 @@ export function puzzleTreeOf(p) {
   const ov = (CONTENT.puzzleOverrides || {})[puzzleNo(p.id)] || {};
   if (ov.tree) return ov.tree;
   if (ov.lines && ov.lines.length) return linesToTree(ov.lines);
+  if (p.qtree && typeof p.qtree === "object" && (p.qtree.children || []).length) return p.qtree;   // (v0.8.7 5단계) 옛 퍼즐 다시 분류본 — 서버 _puzzle_line_count도 같은 순서로 센다
   if (p.tree) return p.tree;
   return linesToTree(p.lines && p.lines.length ? p.lines : [{ tag: "best", solution: p.solution || [] }]);
 }

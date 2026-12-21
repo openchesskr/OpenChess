@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** (v0.8.7) 퍼즐 라인 편집 구조 검사 — prebuild에서 자동 실행.
+ *  ⑤ BUG-267 재발 방지: 화면 라인과 서버 라인 수가 같은 트리(재조정 > qtree > tree)를 보고, 풀이 화면은 서버 본문을 받아 쓴다.
  *  ④ BUG-266 재발 방지: 생성자 편집 저장은 서버 검증 경로(creator_save)만 — 브라우저 직접 RPC 금지, 검증 RPC는 service_role 전용.
  *  ① BUG-265 재발 방지: FEN 포지션 퍼즐의 라인 편집은 그 FEN 기준으로 수를 검사·제안해야 한다.
  *     extendPuzzleLeaf는 fenRoot를 받아 boardOfRoot로 보드를 만들고(boardFromSans 금지), puzzle.jsx의 모든 puzzleCandidatesAt 호출은 fenRoot를 넘긴다.
@@ -51,6 +52,21 @@ if (!/firstBranches > 1 \? 2 : 1/.test(common)) fails.push("genPuzzleTree가 fir
   if (/grant execute on function public\.puzzle_creator_save_verified\([^)]*\) to [^;]*authenticated/.test(sql)) fails.push("puzzle_creator_save_verified가 authenticated에 열림(BUG-266)");
   const nA = (api.match(/NOTE_MAX\s*=\s*(\d+)/) || [])[1], nQ = (quiz.match(/NOTE_MAX\s*=\s*(\d+)/) || [])[1];
   if (!nA || nA !== nQ) fails.push("제작자 설명 길이 한도가 서버(" + nA + ")와 화면(" + nQ + ")에서 다름");
+}
+// ⑤ (v0.8.7 5단계, BUG-267) 화면 라인 = 서버 라인 수: 같은 우선순위(재조정 > 다시 분류본 qtree > 원본 tree)로 고르고, 풀이 화면은 서버 본문을 받아 쓴다.
+{
+  const sql = readFileSync(new URL("../supabase-setup.sql", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../api/puzzle-share.js", import.meta.url), "utf8");
+  const lc = sql.slice(sql.indexOf("create or replace function public._puzzle_line_count"), sql.indexOf("end; $$;", sql.indexOf("create or replace function public._puzzle_line_count")));
+  const iq = lc.indexOf("v_data -> 'qtree'"), it = lc.indexOf("jsonb_typeof(v_data -> 'tree')");
+  if (iq < 0 || it < 0 || iq > it) fails.push("서버 _puzzle_line_count가 다시 분류본(qtree)을 원본 tree보다 먼저 보지 않음(BUG-267: 화면과 라인 수 어긋남)");
+  const pto = common.slice(common.indexOf("export function puzzleTreeOf"), common.indexOf("export function treeLinesOf"));
+  if (!(pto.indexOf("p.qtree") > 0 && pto.indexOf("p.qtree") < pto.indexOf("if (p.tree)"))) fails.push("puzzleTreeOf가 qtree를 원본 tree보다 먼저 보지 않음(BUG-267)");
+  if (!/puzzleFetch\(puzzleNo\(puzzle\.id\)\)/.test(src) || !/overrideTree \|\| remoteTree \|\| puzzleTreeOf\(puzzle\)/.test(src)) fails.push("풀이 화면이 서버 본문 트리를 받아 쓰지 않음(BUG-267: 로컬 사본이 옛 트리)");
+  if (!/p_data := p_data - 'qtree'/.test(sql) || !/delete d\.qtree/.test(api)) fails.push("퍼즐 올리기가 qtree를 걸러내지 않음(올리는 사람이 임의 정리본으로 라인 수를 정할 수 있음)");
+  if (!/data = \(data - 'qtree'\)/.test(sql)) fails.push("생성자 트리 편집이 옛 다시 분류본(qtree)을 버리지 않음");
+  if (!/grant execute on function public\.puzzle_quiz_save_verified\([^)]*\) to service_role;/.test(sql) || /puzzle_quiz_save_verified\([^)]*\) to [^;]*authenticated/.test(sql)) fails.push("puzzle_quiz_save_verified가 service_role 전용이 아님");
+  if (!/function qtreeVerdict\(/.test(api) || !/qtreeVerdict\(stored\.tree, qtree\)/.test(api)) fails.push("quiz_classify가 qtree를 원본의 부분 트리로 검증하지 않음");
 }
 // ③ 실제 동작(BUG-265): puzzle.jsx를 노드용으로 묶어 흑 차례 FEN 퍼즐에 수를 추가해 본다 — 그 FEN 기준이면 받아들이고, fenRoot 없이(옛 동작)면 거부된다.
 if (!fails.length) {

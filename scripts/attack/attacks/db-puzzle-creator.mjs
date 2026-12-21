@@ -37,6 +37,11 @@ const treeOf = (sb) => { const r = sb.admin(`select data->'tree' from public.puz
 const ILLEGAL = { children: [{ san: "e4", children: [{ san: "Ke7" }, { san: "Qxh8" }] }] };
 const GOOD = { children: [{ san: "e4", q: 1, why: ["threat:P"], note: "중앙 장악", children: [{ san: "e5", children: [{ san: "Nf3", q: 1 }] }] }] };
 const GOOD_LINES = [{ tag: "L1", solution: ["e4", "e5", "Nf3"] }];
+// (v0.8.7 5단계, BUG-267) 옛 퍼즐: 문제 표시 없는 2라인 트리와, 그 부분 트리인 다시 분류본(1라인, 문제 수 1)
+const LEGACY = { children: [{ san: "e4", children: [{ san: "e5", children: [{ san: "Nf3", tag: "L1" }] }, { san: "c5", children: [{ san: "Nf3", tag: "L2" }] }] }] };
+const QGOOD = { children: [{ san: "e4", q: 1, children: [{ san: "e5", children: [{ san: "Nf3", tag: "L1" }] }] }] };
+// 클라이언트 treeLinesOf와 같은 규칙: 통과 가능한 가지의 끝 중 내 수(홀수 길이)로 끝나는 것
+const clientLines = (t) => { let n = 0; (function w(node, d) { const k = (node.children || []).filter((x) => x && x.pass !== false); if (!k.length) { if (d % 2 === 1) n++; return; } for (const x of k) w(x, d + 1); })(t, 0); return n; };
 
 export default [
   { id: "BUG-266a", kind: "attack", title: "퍼즐 생성자가 편집 저장 RPC를 브라우저에서 직접 불러 검증 없이 불법 트리로 바꾸는가",
@@ -64,6 +69,39 @@ export default [
         const good = illegal.code === 400 && longNote.code === 400 && badWhy.code === 400 && other.code === 403 && guest.code === 401 && unchanged
           && ok.code === 200 && /"note": "중앙 장악"/.test(saved) && again.code === 429;
         return { breached: !good, evidence: `불법 수 ${illegal.code} · 긴 설명 ${longNote.code} · 잘못된 이유 키 ${badWhy.code} · 남의 퍼즐 ${other.code} · 게스트 ${guest.code} · 거부 동안 트리 ${unchanged ? "그대로" : "바뀜"} · 생성자 합법 편집 ${ok.code}(${/"note": "중앙 장악"/.test(saved) ? "저장됨" : "안 됨"}) · 곧바로 다시 ${again.code}` };
+      });
+    } },
+  { id: "BUG-267a", kind: "attack", title: "옛 퍼즐 다시 분류본(qtree): 남의 퍼즐·게스트·새 수 끼워 넣기·가짜 태그·문제 수 없는 라인·직접 RPC 호출 거부",
+    async run({ sb, U }) {
+      sb.admin(`update public.puzzles set data = jsonb_set(data, '{tree}', '${JSON.stringify(LEGACY)}'::jsonb) where no=111111;`);
+      return withApi(sb, async (call) => {
+        const cls = (uid, qtree) => call(uid, { mode: "quiz_classify", no: 111111, qtree });
+        const guest = await cls(null, QGOOD);
+        const other = await cls(U.mallory, QGOOD);
+        const added = await cls(U.victim, { children: [{ san: "e4", q: 1, children: [{ san: "e5", children: [{ san: "Nc3", tag: "L1" }] }] }] });
+        const forged = await cls(U.victim, { children: [{ san: "e4", q: 1, children: [{ san: "e5", children: [{ san: "Nf3", tag: "L99" }] }] }] });
+        const noQuiz = await cls(U.victim, { children: [{ san: "e4", children: [{ san: "e5", children: [{ san: "Nf3", tag: "L1" }] }] }] });
+        const direct = sb.as("authenticated", U.victim, `select public.puzzle_quiz_save_verified('${U.victim}', 111111, '${JSON.stringify(QGOOD)}'::jsonb);`);
+        const q = sb.admin(`select coalesce(data ? 'qtree', false) from public.puzzles where no=111111;`);
+        const none = q.ok && /f/.test(q.out.trim());
+        const good = guest.code === 401 && other.code === 403 && added.code === 400 && forged.code === 400 && noQuiz.code === 400 && !direct.ok && none;
+        return { breached: !good, evidence: `게스트 ${guest.code} · 남의 퍼즐 ${other.code} · 새 수 ${added.code} · 가짜 태그 ${forged.code} · 문제 수 없는 라인 ${noQuiz.code} · 직접 RPC ${direct.ok ? "성공" : "거부"} · qtree ${none ? "없음" : "생김"}` };
+      });
+    } },
+  { id: "BUG-267b", kind: "hold", title: "다시 분류본 저장 뒤 서버 라인 수 = 클라이언트 라인 수(treeLinesOf 규칙), 생성자가 트리를 고치면 다시 분류본은 버려짐",
+    async run({ sb, U }) {
+      sb.admin(`update public.puzzles set data = jsonb_set(data, '{tree}', '${JSON.stringify(LEGACY)}'::jsonb) where no=111111;`);
+      return withApi(sb, async (call) => {
+        const cnt = () => { const r = sb.admin(`select public._puzzle_line_count(111111);`); return r.ok ? Number(r.out.trim()) : -1; };
+        const before = cnt();
+        const ok = await call(U.victim, { mode: "quiz_classify", no: 111111, qtree: QGOOD });
+        const after = cnt();
+        const client = clientLines(QGOOD);
+        const save = await call(U.dev, { mode: "creator_save", no: 111111, tree: GOOD, lines: GOOD_LINES });
+        const q = sb.admin(`select coalesce(data ? 'qtree', false) from public.puzzles where no=111111;`);
+        const dropped = q.ok && /f/.test(q.out.trim());
+        const good = before === 2 && ok.code === 200 && after === 1 && client === after && save.code === 200 && dropped;
+        return { breached: !good, evidence: `원본 라인 ${before} · 다시 분류 저장 ${ok.code} · 서버 라인 ${after} / 클라이언트 ${client} · 트리 편집 ${save.code} 뒤 다시 분류본 ${dropped ? "버려짐" : "남음"}` };
       });
     } },
 ];

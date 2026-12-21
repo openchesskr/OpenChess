@@ -23,6 +23,7 @@
     "check:puzzle-intent": "node scripts/check-puzzle-intent.mjs",
     "check:puzzle-solve": "node scripts/check-puzzle-solve.mjs",
     "measure:puzzle-intent": "node scripts/measure-puzzle-intent.mjs",
+    "puzzles:reclassify": "node scripts/reclassify-legacy-puzzles.mjs",
     "check:bundle-split": "node scripts/check-bundle-split.mjs",
     "check:bundle-size": "node scripts/check-bundle-size.mjs",
     "check:oauth-providers": "node scripts/check-oauth-providers.mjs",

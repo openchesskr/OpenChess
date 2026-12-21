@@ -1473,7 +1473,7 @@ begin
     if v_last is not null and now() < v_last + interval '1 hour' then raise exception 'edit_cooldown'; end if;
   end if;
   update public.puzzles set
-    data = data
+    data = (data - 'qtree')   -- (v0.8.7 5단계) 트리를 고치면 옛 다시 분류본은 버린다(새 트리는 문제 표시를 직접 담는다)
       || jsonb_build_object('tree', p_tree, 'lines', p_lines)
       || case when p_tag_seq is null then '{}'::jsonb else jsonb_build_object('tagSeq', p_tag_seq) end
       || case when p_target is null then '{}'::jsonb else jsonb_build_object('target', p_target) end
@@ -1485,6 +1485,23 @@ begin
 end; $$;
 revoke all on function public.puzzle_creator_save_verified(uuid, bigint, jsonb, jsonb, int, int, text) from public, anon, authenticated;
 grant execute on function public.puzzle_creator_save_verified(uuid, bigint, jsonb, jsonb, int, int, text) to service_role;
+
+-- (v0.8.7 퍼즐 개편 5단계) 옛 퍼즐 다시 분류본(qtree) 저장 — 원본 tree는 그대로 두고, 판정기로 문제 수를 표시하고 같은 규칙으로 정리한 트리를 따로 둔다.
+--  풀이 화면(puzzleTreeOf)과 라인 수(_puzzle_line_count)는 qtree가 있으면 그걸 쓴다. /api/puzzle-share(mode: quiz_classify)가 qtree가 원본의
+--  부분 트리인지(같은 수만, 원래 태그만, 라인마다 문제 수)를 검증한 뒤 이 함수를 부른다. 생성자 본인·개발자만, p_actor null은 서버 일괄 작업(service_role 키).
+--  p_qtree가 null이면 다시 분류본을 지운다(개발자·생성자가 되돌리기).
+create or replace function public.puzzle_quiz_save_verified(p_actor uuid, p_no bigint, p_qtree jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_creator uuid;
+begin
+  if p_qtree is not null and (jsonb_typeof(p_qtree) is distinct from 'object' or length(p_qtree::text) > 300000) then raise exception 'invalid_tree'; end if;
+  select creator_uid into v_creator from public.puzzles where no = p_no for update;
+  if not found then raise exception 'puzzle_not_found'; end if;
+  if p_actor is not null and not public.is_content_editor(p_actor) and (v_creator is null or v_creator <> p_actor) then raise exception 'not_puzzle_creator'; end if;
+  update public.puzzles set data = case when p_qtree is null then data - 'qtree' else data || jsonb_build_object('qtree', p_qtree) end where no = p_no;
+end; $$;
+revoke all on function public.puzzle_quiz_save_verified(uuid, bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.puzzle_quiz_save_verified(uuid, bigint, jsonb) to service_role;
 
 -- 생성자 재지정 — 개발자/공동개발자 전용. p_target_username이 비어 있으면 개발자 계정(DEV_ACCOUNT,
 -- src/App.jsx와 동일한 값) 명의로 회수하고, 값이 있으면 그 아이디의 유저에게 생성 권한을 양도한다
@@ -2342,6 +2359,7 @@ begin
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'invalid data'; end if;
   if length(p_data::text) > 300000 then raise exception 'data too large'; end if;
   if public.puzzle_no_of(p_data ->> 'id') is distinct from p_no then raise exception 'puzzle number does not match id'; end if;
+  p_data := p_data - 'qtree';   -- (v0.8.7 5단계) 다시 분류본은 puzzle_quiz_save_verified로만 쓴다(올리는 사람이 임의 정리본으로 라인 수를 정하지 못하게)
   if p_actor is null then p_public := true; end if;   -- 비로그인은 비공개로 올릴 수 없다(비공개 지정으로 남의 번호를 숨겨 선점하는 것 방지)
   -- (v0.7.0 BUG-112) 올리기 속도 제한: 로그인 사용자당 분당 30회, 비로그인은 전체 합쳐 분당 30회.
   if public.rate_limit_hit(case when p_actor is null then 'share:anon' else 'share:' || p_actor end, 30, 60) then raise exception 'rate limited'; end if;
@@ -4562,7 +4580,7 @@ begin
   return jsonb_build_object('xp', v_xp, 'coins', v_coins, 'owned', to_jsonb(v_owned), 'tierUp', nullif(v_reward, 0), 'tierIndex', v_after);
 end; $$;
 
--- 퍼즐의 실제 라인 수(루트에서 사용자 수로 끝나는 잎, 클라이언트 treeLinesOf와 같은 규칙). 개발자 재조정(puzzleOverrides)이 있으면 그걸 따른다.
+-- 퍼즐의 실제 라인 수(루트에서 사용자 수로 끝나는 잎, 클라이언트 treeLinesOf와 같은 규칙). 개발자 재조정(puzzleOverrides) > 다시 분류본(qtree) > 원본 tree 순(클라이언트 puzzleTreeOf와 같은 순서).
 create or replace function public._puzzle_line_count(p_no bigint)
 returns int language plpgsql stable security definer set search_path = public as $$
 declare v_data jsonb; v_ov jsonb; v_tree jsonb; v_n int;
@@ -4572,6 +4590,7 @@ begin
   select value -> 'puzzleOverrides' -> p_no::text into v_ov from public.app_content where key = 'global';
   if v_ov is not null and jsonb_typeof(v_ov -> 'tree') = 'object' then v_tree := v_ov -> 'tree';
   elsif v_ov is not null and jsonb_typeof(v_ov -> 'lines') = 'array' and jsonb_array_length(v_ov -> 'lines') > 0 then return jsonb_array_length(v_ov -> 'lines');
+  elsif jsonb_array_length(case when jsonb_typeof(v_data -> 'qtree' -> 'children') = 'array' then v_data -> 'qtree' -> 'children' else '[]'::jsonb end) > 0 then v_tree := v_data -> 'qtree';   -- (v0.8.7 5단계) 다시 분류본(클라이언트 puzzleTreeOf와 같은 순서)
   elsif jsonb_typeof(v_data -> 'tree') = 'object' then v_tree := v_data -> 'tree';
   elsif jsonb_typeof(v_data -> 'lines') = 'array' and jsonb_array_length(v_data -> 'lines') > 0 then return jsonb_array_length(v_data -> 'lines');
   elsif v_data ? 'solution' then return 1;

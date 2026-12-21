@@ -106,6 +106,7 @@ export function validatePuzzle(no, d) {
   if (typeof d.id !== "string" || d.id.length > 400 || puzzleNoOf(d.id) !== no) return "number does not match id";
   if (d.name != null && (typeof d.name !== "string" || d.name.length > 120)) return "invalid name";
   if (JSON.stringify(d).length > 300000) return "too large";
+  delete d.qtree;   // (v0.8.7 5단계) 다시 분류본은 quiz_classify로만(올리는 사람이 임의 정리본으로 라인 수를 정하지 못하게)
   // (v0.8.3, 사용자 요청) 퍼즐 테마는 기물 희생하기(sacrifice)·게임 끝내기(checkmate) 두 가지만 — 그 밖의 테마(없앤 advantage·punish 포함)가
   //  붙었거나 테마가 하나도 없으면 받지 않는다. 옛 단수 필드(theme)도 같은 규칙.
   if (!Array.isArray(d.themes) || !d.themes.length || d.themes.length > PUZZLE_THEMES.length || d.themes.some((x) => !PUZZLE_THEMES.includes(x))) return "unsupported theme";
@@ -169,6 +170,71 @@ async function creatorSave(env, user, body, res) {
   } catch { res.status(502).json({ error: "unavailable" }); }
 }
 
+// (v0.8.7 퍼즐 개편 5단계) 옛 퍼즐 다시 분류본(qtree) 검증 — 원본 트리의 부분 트리여야 한다(새 수·통과 불가 수 없음),
+//  라인 끝(내 수)의 태그는 원본 라인 끝 태그 중 하나이고 겹치지 않으며, 라인마다 문제 수(q)가 하나 이상. 반환: 오류 문자열 또는 null.
+const keyOf = (san) => String(san || "").replace(/[+#!?]+$/g, "");
+export function qtreeVerdict(base, qtree) {
+  if (!base || typeof base !== "object" || !qtree || typeof qtree !== "object" || Array.isArray(qtree)) return "invalid tree";
+  const baseTags = new Set();
+  (function w(n) { const k = (n.children || []).filter((x) => x && x.pass !== false); if (!k.length) { if (n.tag) baseTags.add(n.tag); return; } for (const x of k) w(x); })(base);
+  if ((base.children || []).some((function hasQ(n) { return n && (n.q || (n.children || []).some(hasQ)); }))) return "not legacy";
+  const used = new Set();
+  let nodes = 0, leaves = 0, err = null;
+  const walk = (q, b, depth, qSeen) => {
+    if (err) return;
+    if (!Array.isArray(q.children == null ? [] : q.children)) { err = "invalid tree"; return; }
+    const kids = q.children || [];
+    if (!kids.length) {
+      if (depth === 0) { err = "empty"; return; }
+      if (depth % 2 === 0) { err = "line must end with a user move"; return; }
+      if (typeof q.tag !== "string" || !baseTags.has(q.tag) || used.has(q.tag)) { err = "bad tag"; return; }
+      if (!qSeen) { err = "line without quiz move"; return; }
+      used.add(q.tag); leaves++; return;
+    }
+    if (depth > MAX_DEPTH) { err = "too deep"; return; }
+    for (const k of kids) {
+      if (!k || typeof k.san !== "string" || k.pass === false || ++nodes > MAX_NODES || !nodeFieldsOk(k)) { err = "invalid node"; return; }
+      const bk = (b.children || []).find((x) => x && x.pass !== false && keyOf(x.san) === keyOf(k.san));
+      if (!bk || bk.san !== k.san) { err = "not a subtree"; return; }
+      if (k.q && depth % 2 === 1) { err = "quiz mark on opponent move"; return; }
+      walk(k, bk, depth + 1, qSeen || !!k.q);
+      if (err) return;
+    }
+  };
+  walk(qtree, base, 0, false);
+  if (!err && !leaves) err = "empty";
+  return err;
+}
+async function quizClassify(env, user, body, res) {
+  if (!user) { res.status(401).json({ error: "login_required" }); return; }
+  const { no, qtree } = body;
+  if (!Number.isInteger(no) || no < 100000 || no > 999999) { res.status(400).json({ error: "invalid" }); return; }
+  if (qtree != null && (typeof qtree !== "object" || JSON.stringify(qtree).length > 300000)) { res.status(400).json({ error: "invalid tree" }); return; }
+  let stored;
+  try {
+    const q = await fetch(env.url + "/rest/v1/puzzles?no=eq." + no + "&select=data", { headers: { apikey: env.service, Authorization: "Bearer " + env.service } });
+    const rows = q.ok ? await q.json() : null;
+    stored = Array.isArray(rows) && rows[0] ? rows[0].data : null;
+  } catch { res.status(502).json({ error: "unavailable" }); return; }
+  if (!stored) { res.status(404).json({ error: "not_found" }); return; }
+  if (qtree != null) {
+    if (!stored.tree || typeof stored.tree !== "object") { res.status(400).json({ error: "no tree" }); return; }
+    const why = qtreeVerdict(stored.tree, qtree);
+    if (why) { res.status(400).json({ error: why }); return; }
+    const themes = Array.isArray(stored.themes) ? stored.themes : stored.theme ? [stored.theme] : [];
+    if (themes.includes("checkmate")) { const root = rootPosition(stored); if (!root || !mateInfo(root, qtree)) { res.status(400).json({ error: "checkmate puzzle must end in checkmate" }); return; } }
+  }
+  try {
+    const r = await fetch(env.url + "/rest/v1/rpc/puzzle_quiz_save_verified", {
+      method: "POST", headers: { apikey: env.service, Authorization: "Bearer " + env.service, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_actor: user.id, p_no: no, p_qtree: qtree ?? null }),
+    });
+    const text = await r.text();
+    if (!r.ok) { res.status(/not_puzzle_creator/.test(text) ? 403 : 502).json({ error: /not_puzzle_creator/.test(text) ? "not_puzzle_creator" : "rejected" }); return; }
+    res.status(200).json({ ok: true });
+  } catch { res.status(502).json({ error: "unavailable" }); }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
@@ -178,6 +244,10 @@ export default async function handler(req, res) {
   if (req.body && req.body.mode === "creator_save") {
     if (await rateLimited(env, user ? [["pcsave:u:" + user.id, 20, 60]] : [["pcsave:ip:" + clientIp(req), 10, 60]])) { res.status(429).json({ error: "rate_limited" }); return; }
     await creatorSave(env, user, req.body, res); return;
+  }
+  if (req.body && req.body.mode === "quiz_classify") {
+    if (await rateLimited(env, user ? [["pqclass:u:" + user.id, 30, 60]] : [["pqclass:ip:" + clientIp(req), 10, 60]])) { res.status(429).json({ error: "rate_limited" }); return; }
+    await quizClassify(env, user, req.body, res); return;
   }
   const rules = user ? [["pshare:u:" + user.id, 60, 60]] : [["pshare:ip:" + clientIp(req), 30, 60]];
   if (await rateLimited(env, rules)) { res.status(429).json({ error: "rate_limited" }); return; }
