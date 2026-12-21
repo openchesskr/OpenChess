@@ -7,7 +7,8 @@ import { useRef, useMemo, useState, useEffect, useContext, useLayoutEffect } fro
 import { DRAG_SCROLL_MULT, T, BOARD_SKINS, BOARD_GLOSS, boardSquareBg } from "../lib/theme.js";
 import { SEQ_FONT, SITE_FONT, EvalBar } from "../components/engineLines.jsx";
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
-import { SB_ON, sbSelect, sbRpc, sbInsert } from "../lib/supabaseClient.js";
+import { SB_ON, SB_TOKEN, sbSelect, sbRpc, sbInsert } from "../lib/supabaseClient.js";
+import { apiUrl } from "../lib/siteConfig.js";
 import { SkinContext, PieceGlyph, TierLogoDisc } from "../components/pieces.jsx";
 import { tierFromXp, tierDisplayLabelArabic, tierGradientCss } from "../lib/tierSystem.js";
 import { tierTheme, TierBackdrop, TIER_BACKDROP_CSS } from "../components/tierJourney.jsx";
@@ -24,12 +25,12 @@ import { AnimatePresence } from "framer-motion";
 import { DailyPuzzleScreen } from "./dailyPuzzle.jsx";
 import { DailyPreviewBoard } from "../components/dailyPreviewBoard.jsx";
 import { isDailyLine } from "../lib/dailyLine.js";
-import { PUZZLE_THEME_KEYS, puzzleThemeLabel, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
+import { PUZZLE_THEME_KEYS, puzzleThemeLabel, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleJudgeTree, puzzleTidyTree, PUZZLE_MAX_REPLIES, PUZZLE_MAX_BRANCH_POINTS, PUZZLE_MAX_LINES, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
 import { PostComposer, NewPostButton, PostGamePicker } from "./postComposer.jsx";
 
 import { t, tx } from "../lib/i18n.js";
 import { FacetDiamond } from "../components/facetIcons.jsx";
-import { treeHasQuiz, autoMoveAt, matchUserMove, quizProgress, whyLines, whyHint } from "../lib/puzzleQuiz.js";
+import { treeHasQuiz, autoMoveAt, matchUserMove, quizProgress, whyLines, whyHint, NOTE_MAX, quizStatusText, setQuizNote as quizTreeSetNote, setQuizOn as quizTreeSetOn, quizTreeStats, quizPublishBlock } from "../lib/puzzleQuiz.js";
 import { useSchematicFullscreen, SchematicFsButton } from "../components/schematicFullscreen.jsx";
 import { SocialFeed } from "./socialFeed.jsx";
 import { mateCandidates, mateKeyOfFen, mateDuplicateVerdict, MATE_PUZZLE_MIN_PLIES } from "../lib/matePuzzle.js";
@@ -419,18 +420,18 @@ async function puzzleCreatorInfo(no) {
     return { uid: r.creator_uid, username: r.creator_username || "", editedAt: r.creator_edited_at || null };
   } catch { return null; }
 }
-// (v0.3.4 기능) 퍼즐 생성자 본인(또는 개발자/공동개발자)의 라인 추가/삭제·재생성 저장 — 실제 권한·
-// 1시간 주기 검사는 서버(puzzle_creator_save RPC, SECURITY DEFINER)가 한다. extra는 { tagSeq,
+// (v0.3.4 기능) 퍼즐 생성자 본인(또는 개발자/공동개발자)의 라인 추가/삭제·재생성 저장. extra는 { tagSeq,
 // target, puzzleType } 중 있는 값만 골라 보낸다(없으면 서버가 기존 값을 그대로 둔다).
+// (v0.8.7 보안, BUG-266) DB 함수를 직접 부르지 않는다 — 서버 API가 트리·라인 합법성과 노드 필드를 검증한 뒤 서버 전용 RPC로 저장하고,
+//  생성자 본인·1시간 주기 검사도 그 RPC가 한다. 실패하면 던진다(오류 코드: edit_cooldown·not_puzzle_creator 등).
 async function puzzleCreatorSave(no, tree, lines, extra) {
   if (!SB_ON) throw new Error("offline");
   const e = extra || {};
-  await sbRpc("puzzle_creator_save", {
-    p_no: no, p_tree: tree, p_lines: lines,
-    p_tag_seq: e.tagSeq != null ? e.tagSeq : null,
-    p_target: e.target != null ? e.target : null,
-    p_puzzle_type: e.puzzleType != null ? e.puzzleType : null,
+  const r = await fetch(apiUrl("/api/puzzle-share"), {
+    method: "POST", headers: { "Content-Type": "application/json", ...(SB_TOKEN ? { Authorization: "Bearer " + SB_TOKEN } : {}) },
+    body: JSON.stringify({ mode: "creator_save", no, tree, lines, tagSeq: e.tagSeq ?? null, target: e.target ?? null, puzzleType: e.puzzleType ?? null }),
   });
+  if (!r.ok) { let code = ""; try { code = (await r.json()).error || ""; } catch { } throw new Error("puzzle-creator-save " + r.status + " " + code); }
 }
 // (v0.3.4 기능) 개발자/공동개발자 전용 — 이 퍼즐의 생성자를 재지정한다. targetUsername이 없으면
 // 개발자 계정 명의로 회수, 있으면 그 아이디의 유저에게 양도한다(서버 puzzle_reassign_creator가
@@ -666,7 +667,7 @@ function LineEditAssist({ engine, fenRoot, sans, cands, onPick, busy, pickLabel 
 // (v0.7.8, 사용자 요청) 모식도 노드 옆 편집 버튼 — 아이콘만 있던 점선 칸에 이름을 붙이고 옅은 색 면을 깔아 눈에 잘 띄게
 const nodeActBtn = (c) => ({ width: 69, height: 69, flexShrink: 0, borderRadius: 10, border: "1.5px solid " + c, background: c + "1f", color: c, cursor: "pointer", display: "inline-flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: 0 });
 const nodeActLbl = { fontSize: 10.5, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap" };
-function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, exploredKeys, setupSans, setupLen, onPick, canEdit, revealAll, onAddMove, onDeleteMove, onCutSubtree, engine, onSuggestSiblings, onAddSibling, celebrateTag, shakeTag, fenRoot, onAutoExtend }) {
+function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, exploredKeys, setupSans, setupLen, onPick, canEdit, revealAll, onAddMove, onDeleteMove, onCutSubtree, engine, onSuggestSiblings, onAddSibling, celebrateTag, shakeTag, fenRoot, onAutoExtend, onQuizEdit, quizBusy }) {
   const fsv = useSchematicFullscreen();   // (v0.6.4) 전체 화면 보기
   const quizTree = useMemo(() => treeHasQuiz(tree), [tree]);   // (v0.8.7) 문제 수(보석)·진행 수(자동 진행) 구분 표시
   // (기능) 라인 레이팅 — 각 라인 끝(리프)의 "라인 N" 옆에 그 라인의 기본 레이팅을 함께 보여준다.
@@ -890,6 +891,18 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
   // 함께 붙는다)를 재사용해 아래 형제 갈래 추가 패널과 동일한 "후보 목록에서 고르기" 방식으로
   // 바꿨다 — 직접 입력은 그 후보 중 원하는 수가 없을 때 쓰는 마지막 선택지로 목록 맨 아래에 남겨 둔다.
   const [addAt, setAddAt] = useState(null);   // path(array)|null
+  // (v0.8.7 퍼즐 개편 4단계) 문제 설정 패널 — 내 수 하나를 문제 수/진행 수로 바꾸고 제작자 설명을 단다
+  const [quizAt, setQuizAt] = useState(null);   // { path, key }|null
+  const [quizNote, setQuizNote] = useState("");
+  const [quizErr, setQuizErr] = useState("");
+  const quizNode = quizAt ? findTreeNode(tree, quizAt.path) : null;
+  const openQuiz = (it) => { setAddAt(null); setQuizAt({ path: it.path, key: it.key }); setQuizNote((it.node && it.node.note) || ""); setQuizErr(""); };
+  const runQuizEdit = (action, value) => {
+    if (!quizAt || !onQuizEdit) return;
+    if (action === "note" && value && containsBannedWord(value)) { setQuizErr(t("부적절한 표현 포함")); return; }
+    const err = onQuizEdit(quizAt.path, action, value);
+    setQuizErr(err || "");
+  };
   const [addCands, setAddCands] = useState(null); // null=불러오는 중
   const [sanIn, setSanIn] = useState("");
   const [err, setErr] = useState("");
@@ -1082,6 +1095,7 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
                   )}
                   {/* (20차 기능1) 개발자 전용 — 이 라인 끝에 수를 하나 직접 추가(전체 재생성 없이 라인별 1수 연장) */}
                   {canEdit && incomplete && onAutoExtend && <button onClick={() => submitAutoExtend(it)} disabled={!!delBusyKey} className="press no-pan" title={t("엔진이 이 갈래를 자동으로 이어 만들기")} style={nodeActBtn(T.best)}><Cpu size={18} /><span style={nodeActLbl}>{delBusyKey === it.key ? t("만드는 중…") : t("자동 이어 가기")}</span></button>}
+                  {canEdit && onQuizEdit && quizTree && !isRoot && it.depth % 2 === 1 && <button onClick={() => openQuiz(it)} className="press no-pan" title={t("이 수를 문제 수로 낼지, 자동으로 둘지 정하고 설명 쓰기")} style={nodeActBtn(T.brassHi)}><Pencil size={18} /><span style={nodeActLbl}>{t("문제 설정")}</span></button>}
                   {canAddHere && <button onClick={() => openAdd(it.path)} className="press no-pan" title={t("이 라인에 수 추가")} style={nodeActBtn(T.brass)}><span style={{ fontSize: 22, fontWeight: 900, lineHeight: 1 }}>+</span><span style={nodeActLbl}>{t("수 추가")}</span></button>}
                   {/* (20차 기능3) 개발자 전용 — 이 라인의 마지막 수를 하나 삭제(라인 길이 단축, 한 번에 한 수씩) */}
                   {canDeleteHere && <button onClick={() => submitDelete(it)} disabled={delBusyKey === it.key} className="press no-pan" title={t("이 라인의 마지막 수 삭제")} style={nodeActBtn(T.blunder)}><Trash2 size={18} /><span style={nodeActLbl}>{t("한 수 삭제")}</span></button>}
@@ -1099,6 +1113,36 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
             (onSuggestSiblings)를 재사용한다. 후보는 puzzleCandidatesAt이 엔진 MultiPV 순위(=평가치
             순)로 이미 정렬해 오고, 실전 채택률 %도 함께 붙는다 — 그중 골라 누르면 바로 추가되고,
             원하는 수가 후보에 없을 때만 목록 맨 아래 직접 입력을 쓴다. */}
+        {quizAt && quizNode && (
+          <div className="no-pan" onPointerDown={(e) => e.stopPropagation()} style={{ position: "absolute", top: 10, left: "50%", transform: "translateX(-50%)", zIndex: 30, width: "min(520px, calc(100% - 20px))", maxHeight: "min(440px, calc(100% - 20px))", overflowY: "auto", padding: 12, borderRadius: 10, border: "1px solid " + T.brass, background: "#fff", boxShadow: "0 10px 24px -8px rgba(0,0,0,.4)" }}>
+            <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 7, fontFamily: SITE_FONT, fontSize: 15, fontWeight: 800, color: T.ink }}>
+                {quizNode.q && <svg width="15" height="15" viewBox="0 0 14 14" aria-hidden="true"><FacetDiamond cx={7} cy={7} r={6.5} /></svg>}
+                {moveNumber(setupLen + quizAt.path.length - 1) + quizNode.san}
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: quizNode.q ? T.best : "#A08A5C" }}>{quizNode.q ? t("문제 수") : t("진행 수")}</span>
+              </div>
+              <button onClick={() => setQuizAt(null)} className="press" style={{ padding: "2px 8px", borderRadius: 6, border: "1px solid #C9B58C", background: "transparent", color: T.inkSoft, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{t("닫기")}</button>
+            </div>
+            <div style={{ fontSize: 12, color: T.inkSoft, marginBottom: 8, lineHeight: 1.5 }}>{quizStatusText(quizNode)}</div>
+            {whyLines({ ...quizNode, note: null }).length > 0 && (
+              <div style={{ marginBottom: 8 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: T.ink, marginBottom: 3 }}>{t("엔진이 찾은 이유")}</div>
+                {whyLines({ ...quizNode, note: null }).map((w, j) => <div key={j} style={{ fontSize: 12, color: T.ink, lineHeight: 1.5 }}>{w}</div>)}
+              </div>
+            )}
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.ink, marginBottom: 3 }}>{t("내 설명 (풀이 뒤 이유 카드에 표시)")}</div>
+            <textarea value={quizNote} onChange={(e) => setQuizNote(e.target.value.slice(0, NOTE_MAX))} rows={2} maxLength={NOTE_MAX} placeholder={t("이 수를 둬야 하는 이유를 한 줄로")}
+              style={{ width: "100%", boxSizing: "border-box", resize: "vertical", padding: "7px 9px", borderRadius: 8, border: "1px solid #C9B58C", fontSize: 12.5, fontFamily: "inherit", color: T.ink }} />
+            <div className="flex items-center gap-2" style={{ flexWrap: "wrap", marginTop: 6 }}>
+              <span style={{ fontSize: 11, color: T.inkSoft, marginRight: "auto" }}>{quizNote.length} / {NOTE_MAX}</span>
+              {quizNode.q
+                ? <button onClick={() => runQuizEdit("off")} disabled={quizBusy} className="press" style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 800, fontSize: 11.5, cursor: "pointer" }}>{t("진행 수로 바꾸기")}</button>
+                : quizNode.qOff && <button onClick={() => runQuizEdit("on")} disabled={quizBusy} className="press" style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 800, fontSize: 11.5, cursor: "pointer" }}>{t("문제 수로 되돌리기")}</button>}
+              {(quizNote.trim() || quizNode.note) && <button onClick={() => runQuizEdit("note", quizNote)} disabled={quizBusy || quizNote.trim() === String(quizNode.note || "").trim()} className="press" style={{ padding: "5px 12px", borderRadius: 8, border: "none", background: T.brass, color: "#241509", fontWeight: 800, fontSize: 11.5, cursor: "pointer", opacity: quizNote.trim() === String(quizNode.note || "").trim() ? 0.45 : 1 }}>{quizNote.trim() ? t("설명 저장") : t("설명 지우기")}</button>}
+            </div>
+            {quizErr && <div style={{ fontSize: 12, color: T.blunder, marginTop: 6 }}>{quizErr}</div>}
+          </div>
+        )}
         {addAt && (
           <div className="no-pan" onPointerDown={(e) => e.stopPropagation()} style={{ position: "absolute", top: 10, left: "50%", transform: "translateX(-50%)", zIndex: 30, width: "min(520px, calc(100% - 20px))", maxHeight: "min(420px, calc(100% - 20px))", overflowY: "auto", padding: 10, borderRadius: 10, border: "1px solid " + T.brass, background: "#fff", boxShadow: "0 10px 24px -8px rgba(0,0,0,.4)" }}>
             <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
@@ -1370,7 +1414,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   // 개발자는 항상, 생성자 본인은 주기가 지났을 때만 이 퍼즐을 편집할 수 있다.
   const canEditPuzzle = canEdit || (isMyPuzzle && creatorCooldownMs <= 0);
   // (기능) 생성자 본인의 편집은 CONTENT.puzzleOverrides(개발자/공동개발자만 쓸 수 있는 공유
-  // app_content 블롭)가 아니라 puzzles.data에 직접 저장된다(puzzle_creator_save RPC) — 아래
+  // app_content 블롭)가 아니라 puzzles.data에 저장된다(api/puzzle-share creator_save가 수 합법성을 검증, BUG-266) — 아래
   // persistEdit이 편집 주체에 따라 저장 창구를 나눠 준다.
   const tree = useMemo(() => overrideTree || puzzleTreeOf(puzzle), [puzzle.id, overrideTree]);
   const allLines = useMemo(() => treeLinesOf(tree), [tree]);
@@ -1940,7 +1984,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   // (v0.3.4 기능) 사용자 요청 — 이 아래 편집 함수들은 이제 개발자/공동개발자뿐 아니라 그 퍼즐의
   // 생성자 본인(1시간 편집 주기 안에서)도 호출할 수 있다. 저장 창구만 둘로 나뉜다 — 개발자는
   // 예전 그대로 CONTENT.puzzleOverrides(app_content, is_content_editor 전용 공유 블롭)에, 생성자는
-  // puzzles.data에 직접(puzzle_creator_save RPC, 서버가 생성자 본인·1시간 주기를 다시 검증한다).
+  // puzzles.data에(api/puzzle-share creator_save, 서버가 수 합법성·생성자 본인·1시간 주기를 다시 검증한다, BUG-266).
   // creatorTagSeq는 그 RPC 경로 전용 tagSeq 시작값 — CONTENT.puzzleOverrides에는 생성자 편집
   // 이력이 없으므로 puzzle 자신의 data.tagSeq(RPC가 매번 저장해 둔 값, 없으면 0)에서 이어간다.
   const [creatorTagSeq, setCreatorTagSeq] = useState(() => puzzle.tagSeq || 0);
@@ -3204,7 +3248,44 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   const wizReset = () => { if (pcGenOrig && pcGen !== pcGenOrig) { setPcGenHist((h) => [...h.slice(-29), pcGen]); setPcGen(pcGenOrig); } };
   // 체크메이트 유형은 편집 뒤에도 모든 라인이 체크메이트로 끝나야 만들 수 있다
   const wizMateBroken = !!(pcGen && pcTheme === "checkmate" && pcGen.lines.some((l) => !/#$/.test(l.solution[l.solution.length - 1] || "")));
-  const pcCanSubmit = !!(pcParsed && pcTheme && pcGen && !pcGenerating && !pcCreating && !wizMateBroken);
+  // (v0.8.7 퍼즐 개편 4단계) 문제 수/진행 수 — 손으로 넣은 수는 엔진이 판정할 때까지 기다리고, 문제 수가 2개 미만이면 만들지 않는다
+  const [pcJudging, setPcJudging] = useState(false);
+  const pcGenRef = useRef(null); pcGenRef.current = pcGen;
+  const pcGenOrigRef = useRef(null); pcGenOrigRef.current = pcGenOrig;
+  useEffect(() => {
+    const g = pcGenRef.current;
+    if (!g || !g.tree || !engine || pcGenerating || !quizTreeStats(g.tree).unjudged) return;
+    let dead = false;
+    const wasOrig = g === pcGenOrigRef.current;
+    setPcJudging(true);
+    puzzleJudgeTree(engine, g.tree, wizSetup, wizFen, { themeFirst: !!puzzleThemeOpts(pcTheme).requireMaterialRecovery, isCancelled: () => dead })
+      .then((r) => {
+        if (dead || !r) return;
+        const ng = { ...g, tree: r.tree };
+        setPcGen((cur) => (cur === g ? ng : cur));
+        if (wasOrig) setPcGenOrig((o) => (o === g ? ng : o));   // 처음 생성 상태도 판정이 끝난 트리로(되돌리면 다시 판정하지 않게)
+      })
+      .catch(() => {})
+      .finally(() => { if (!dead) setPcJudging(false); });
+    return () => { dead = true; setPcJudging(false); };
+  }, [pcGen && pcGen.tree, engine, pcGenerating]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const wizStats = pcGen ? quizTreeStats(pcGen.tree) : null;
+  const wizQuizBlock = pcGen ? quizPublishBlock(wizStats) : null;
+  const wizOver = !!(wizStats && (wizStats.noQuizLines > 0 || wizStats.lines > PUZZLE_MAX_LINES || wizStats.points > PUZZLE_MAX_BRANCH_POINTS || wizStats.maxReplies > PUZZLE_MAX_REPLIES));
+  const wizQuizEdit = (path, action, value) => {
+    if (!pcGen) return t("편집 실패");
+    const tr = action === "note" ? quizTreeSetNote(pcGen.tree, path, value) : quizTreeSetOn(pcGen.tree, path, action === "on");
+    if (!tr) return t("비슷하게 좋은 수가 여럿이라 문제로 낼 수 없음. 자동으로 두어짐");
+    return wizApply({ tree: tr, seq: pcGen.seq });
+  };
+  const wizTidy = () => {
+    if (!pcGen) return;
+    const r = puzzleTidyTree(pcGen.tree, { preSans: wizSetup, fenRoot: wizFen, recovery: !!puzzleThemeOpts(pcTheme).requireMaterialRecovery, keepTail: pcTheme === "checkmate" }, wizSeq());
+    if (!r) { setPcGenErr(t("정리하면 남는 라인이 없음. 문제 수를 더 만든 뒤 다시 시도")); return; }
+    setPcGenErr("");
+    wizApply(r);
+  };
+  const pcCanSubmit = !!(pcParsed && pcTheme && pcGen && !pcGenerating && !pcCreating && !wizMateBroken && !pcJudging && !wizQuizBlock);
   // (사용자 요청) 3개 박스(PGN/FEN 입력·유형 선택·라인 미리보기)가 모두 끝나야 눌리는 "퍼즐 만들기"
   // 버튼 — 저장과 동시에 방금 만든 퍼즐을 바로 열어(setActive) 결과를 확인·이어서 라인을 조정할 수
   // 있게 한다(퍼즐 솔버 화면의 기존 "생성자 권한" 편집 도구를 그대로 이어서 쓸 수 있다).
@@ -3654,6 +3735,27 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
                 <button onClick={wizReset} disabled={!pcGenOrig || pcGen === pcGenOrig} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 800, fontSize: 11.5, cursor: "pointer", opacity: !pcGenOrig || pcGen === pcGenOrig ? 0.45 : 1 }}><RotateCcw size={13} />{t("처음 생성 상태로")}</button>
               </div>
               {wizMateBroken && <div style={{ fontSize: 11.5, fontWeight: 700, color: T.blunder, marginBottom: 8 }}>{t("체크메이트 퍼즐은 모든 라인이 체크메이트로 끝나야 함")}</div>}
+              {/* (v0.8.7 퍼즐 개편 4단계) 문제 수 요약 + 저장 전 경고·자동 정리 */}
+              {wizStats && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8, padding: "7px 10px", borderRadius: 9, background: "rgba(196,154,80,.10)", border: "1px solid #E2D3B0" }}>
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><FacetDiamond cx={7} cy={7} r={6.5} /></svg>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: T.ink }}>{tx("문제 수 {0}개", wizStats.quiz)}</span>
+                  <span style={{ fontSize: 11.5, color: T.inkSoft }}>{tx("라인 {0}개", wizStats.lines)}</span>
+                  {pcJudging && <span style={{ fontSize: 11.5, color: T.inkSoft }}>{t("수 판정 중")}</span>}
+                  <span style={{ fontSize: 11, color: T.inkSoft, flexBasis: "100%" }}>{t("보석 표시는 풀이자가 직접 찾는 문제 수. 나머지는 자동으로 두어짐. 수마다 문제 설정에서 바꾸거나 설명을 달 수 있음")}</span>
+                </div>
+              )}
+              {wizQuizBlock && !pcJudging && <div style={{ fontSize: 11.5, fontWeight: 700, color: T.blunder, marginBottom: 8 }}>{wizQuizBlock}</div>}
+              {wizOver && !pcJudging && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8, padding: "7px 10px", borderRadius: 9, background: "rgba(215,154,47,.12)", border: "1px solid #D79A2F" }}>
+                  <div style={{ flex: "1 1 220px", fontSize: 11.5, color: "#7A5212", lineHeight: 1.5 }}>
+                    {wizStats.noQuizLines > 0 && <div>{tx("문제 수가 없는 라인 {0}개", wizStats.noQuizLines)}</div>}
+                    {wizStats.lines > PUZZLE_MAX_LINES && <div>{tx("라인이 {0}개로 권장({1}개)보다 많음", wizStats.lines, PUZZLE_MAX_LINES)}</div>}
+                    {(wizStats.points > PUZZLE_MAX_BRANCH_POINTS || wizStats.maxReplies > PUZZLE_MAX_REPLIES) && <div>{t("상대 응수 갈래가 권장보다 많음")}</div>}
+                  </div>
+                  <button onClick={wizTidy} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: "none", background: "#D79A2F", color: "#241509", fontWeight: 800, fontSize: 11.5, cursor: "pointer" }}><Scissors size={13} />{t("자동 정리")}</button>
+                </div>
+              )}
               {/* (버그 수정, 사용자 제보) 기물 희생하기 테마는 선택한 수 자체가 풀이자가 찾아야 할
                   첫 수(firstSan)라 시작 포지션을 그 수 이전(직전 수까지)으로 둬야 하는데, 이 미리보기가
                   다른 테마와 똑같이 선택한 수까지 이미 둔 위치를 시작 포지션으로 보여주고 있었다. */}
@@ -3663,7 +3765,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
                 setupLen={pcParsed.kind === "pgn" && pcSelectedMove ? (firstMoveTheme(pcTheme) ? pcSelectedMove.ply : pcSelectedMove.ply + 1) : 0}
                 onPick={() => {}} canEdit revealAll engine={engine}
                 onAddMove={wizAddMove} onDeleteMove={wizDeleteMove} onCutSubtree={wizCut} onSuggestSiblings={wizSuggest} onAddSibling={wizAddSibling} onAutoExtend={wizAutoExtend}
-                fenRoot={wizFen} />
+                onQuizEdit={wizQuizEdit} quizBusy={pcJudging} fenRoot={wizFen} />
               <button onClick={() => (pcParsed.kind === "fen" ? runPcGenerate(pcTheme, [], "", pcParsed.fenRoot) : pcSelectedMove && pickPcMove(pcTheme, pcSelectedMove))} className="press" style={{ marginTop: 8, padding: "6px 12px", borderRadius: 9, background: "transparent", border: "1px solid #C9B58C", color: T.inkSoft, fontWeight: 700, fontSize: 11.5, cursor: "pointer" }}>{t("다시 생성")}</button>
             </div>
           )}

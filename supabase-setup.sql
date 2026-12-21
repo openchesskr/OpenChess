@@ -1452,18 +1452,24 @@ grant execute on function public.puzzle_claim_creator(bigint) to authenticated;
 -- 만들어 둔 재조정이 있으면 puzzleTreeOf가 그 override를 이 data보다 항상 우선시켜, 생성자가
 -- 여기서 저장한 내용이 다음 로드 때 가려질 수 있다 — 그 충돌을 막기 위해 이 함수가 그 override
 -- 항목이 있으면 함께 지운다(SECURITY DEFINER라 app_content RLS와 무관하게 가능).
-create or replace function public.puzzle_creator_save(
-  p_no bigint, p_tree jsonb, p_lines jsonb,
+-- (v0.8.7 보안, BUG-266) 예전엔 브라우저가 puzzle_creator_save를 직접 불러 정답 트리를 검증 없이 바꿀 수 있었다(불법 수·초대형 트리·임의 필드).
+--  이제 /api/puzzle-share(mode: creator_save)가 chess.js로 트리·라인 합법성, 노드 필드(문제 표시·이유·제작자 설명) 형식을 검증한 뒤
+--  서버 전용 puzzle_creator_save_verified(p_actor = 로그인 사용자)로만 저장한다. 옛 함수는 지운다.
+drop function if exists public.puzzle_creator_save(bigint, jsonb, jsonb, int, int, text);
+create or replace function public.puzzle_creator_save_verified(
+  p_actor uuid, p_no bigint, p_tree jsonb, p_lines jsonb,
   p_tag_seq int default null, p_target int default null, p_puzzle_type text default null
 ) returns void language plpgsql security definer set search_path = public as $$
 declare
   v_creator uuid; v_last timestamptz; v_is_editor boolean;
 begin
+  if p_actor is null then raise exception 'not_puzzle_creator'; end if;
+  if jsonb_typeof(p_tree) is distinct from 'object' or jsonb_typeof(p_lines) is distinct from 'array' or length(p_tree::text) > 300000 then raise exception 'invalid_tree'; end if;
   select creator_uid, creator_edited_at into v_creator, v_last from public.puzzles where no = p_no for update;
   if not found then raise exception 'puzzle_not_found'; end if;
-  v_is_editor := public.is_content_editor(auth.uid());
+  v_is_editor := public.is_content_editor(p_actor);
   if not v_is_editor then
-    if v_creator is null or v_creator <> auth.uid() then raise exception 'not_puzzle_creator'; end if;
+    if v_creator is null or v_creator <> p_actor then raise exception 'not_puzzle_creator'; end if;
     if v_last is not null and now() < v_last + interval '1 hour' then raise exception 'edit_cooldown'; end if;
   end if;
   update public.puzzles set
@@ -1477,7 +1483,8 @@ begin
   update public.app_content set value = value #- array['puzzleOverrides', p_no::text]
   where key = 'global' and (value -> 'puzzleOverrides') ? p_no::text;
 end; $$;
-grant execute on function public.puzzle_creator_save(bigint, jsonb, jsonb, int, int, text) to authenticated;
+revoke all on function public.puzzle_creator_save_verified(uuid, bigint, jsonb, jsonb, int, int, text) from public, anon, authenticated;
+grant execute on function public.puzzle_creator_save_verified(uuid, bigint, jsonb, jsonb, int, int, text) to service_role;
 
 -- 생성자 재지정 — 개발자/공동개발자 전용. p_target_username이 비어 있으면 개발자 계정(DEV_ACCOUNT,
 -- src/App.jsx와 동일한 값) 명의로 회수하고, 값이 있으면 그 아이디의 유저에게 생성 권한을 양도한다
@@ -5375,7 +5382,7 @@ declare
     'friend_request', 'friend_request_by_mid', 'friend_suggestions', 'game_analysis_put',
     'knight_forfeit', 'knight_move_ping', 'knight_report',
     'knight_resolve_round', 'knight_start_round', 'minigame_my_best', 'legacy_like_toggle', 'legacy_repost_toggle', 'minigame_submit_best',
-    'move_note_vote', 'move_notes_cap', 'puzzle_claim_creator', 'puzzle_creator_save',
+    'move_note_vote', 'move_notes_cap', 'puzzle_claim_creator',
     'puzzle_delete', 'puzzle_like_toggle', 'puzzle_reassign_creator', 'puzzle_repost_toggle',
     'puzzle_set_name', 'puzzle_set_visibility', 'puzzle_share_inc',
     'economy_claim_chapter', 'economy_claim_titles', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',

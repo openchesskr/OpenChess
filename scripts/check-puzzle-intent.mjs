@@ -81,6 +81,11 @@ try {
   let pts = 0, maxR = 0; (function w(ns) { for (const n of ns) { const r = n.children || []; maxR = Math.max(maxR, r.length); if (r.length > 1) pts++; for (const x of r) w(x.children || []); } })(t4);
   ok(pts <= 2 && maxR <= 2 && leaves(t4) <= 4, `정리: 상한 위반(가지점 ${pts}, 최대 갈래 ${maxR}, 라인 ${leaves(t4)})`);
   ok(C.puzzleQuizCount({ children: t1 }) === 3, "문제 수 세기가 틀림");
+  // (4단계) 만들기 화면 자동 정리: 정리 + 새 리프에 태그, 리프가 아니게 된 노드의 태그는 뗌, 기존 태그 유지
+  const tt = { children: [U_("e4", 1, R_("e5", U_("Nf3", 0, R_("Nc6", { ...U_("Bb5", 0), tag: "L1" }))), R_("c5", { ...U_("d4", 0), tag: "L2" }))] };
+  const td = C.puzzleTidyTree(tt, { preSans: [], fenRoot: null }, 2);
+  ok(td && td.tree.children.length === 1 && td.tree.children[0].children.length === 0 && td.tree.children[0].tag === "L3" && td.seq === 3, "자동 정리: 문제 수 없는 라인을 버리고 새 리프에 태그를 이어 붙이지 않음: " + JSON.stringify(td));
+  ok(C.puzzleTidyTree({ children: [U_("e4", 0, R_("e5", U_("Nf3", 0)))] }, {}, 0) === null, "자동 정리: 문제 수 없는 트리에서 null을 돌려주지 않음");
 } catch (e) { fails.push("판정기 실행 실패: " + (e && e.stack || e)); }
 finally { rmSync(dir, { recursive: true, force: true }); }
 if (fails.length) { console.error("✘ check-puzzle-intent 실패:\n  " + fails.join("\n  ")); process.exit(1); }

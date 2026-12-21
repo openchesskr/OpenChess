@@ -10,6 +10,7 @@ OpenChess 개발 과정에서 발견된 모든 버그를 기록한다. 규칙은
 
 | ID | 등급 | 제목 | 상태 | 발견일 |
 |---|---|---|---|---|
+| BUG-266 | P1 | 퍼즐 생성자가 puzzle_creator_save RPC를 직접 불러 불법 수·임의 필드가 든 트리를 검증 없이 저장할 수 있음(공개 퍼즐 오염, 풀이 화면 고장) | 수정 완료(v0.8.7, 퍼즐 개편 4단계 설계 중 코드 확인으로 발견) · 서버 검증 경로(creator_save)로만 저장 / check-puzzle-edit ④, attack BUG-266a·b | 2026-12-21 |
 | BUG-265 | P2 | FEN 포지션 퍼즐의 라인 편집(생성자 권한·개발자)에서 수 추가가 표준 시작 포지션 기준으로 검사돼 합법 수가 "불법 수"로 거부되고, 후보 수 제안도 엉뚱한 포지션에서 계산됨 | 수정 완료(v0.8.7, 마법사 갈래 편집 작업 중 발견) · 그 FEN 기준으로 검사·제안 | 2026-12-21 |
 | BUG-264 | P2 | 데크메이트 손패가 좁은 휴대폰 화면(폭 390px 안팎)에서 오른쪽으로 넘쳐, 끝 카드가 버린 더미를 가리고 테이블 밖으로 나감. 부채꼴 끝 카드가 아래 버튼 위로 내려앉음 | 수정 완료(v0.8.7, 데크메이트 연출 작업 중 발견) · 손패 칸 실제 폭으로 간격 계산 | 2026-12-21 |
 | BUG-263 | P3 | 모의 공격 하네스 BUG-111c(일일 퍼즐 캐시 정상 경로) 검사가 v0.8.5(BUG-251) 이전의 옛 내용 형식(id 해시)으로 저장을 시도해 항상 실패로 나옴 | 수정 완료(v0.8.7, BUG-262 검증 중 발견) · 새 형식(id 'daily:날짜', srcNo)으로 | 2026-12-21 |
@@ -279,6 +280,16 @@ OpenChess 개발 과정에서 발견된 모든 버그를 기록한다. 규칙은
 ---
 
 ## 상세 기록
+
+### BUG-266 · [P1] 퍼즐 생성자 편집이 수 검증 없이 저장됨
+- **상태**: 수정 완료(v0.8.7)
+- **발견일**: 2026-12-21 (퍼즐 개편 4단계: 만들기 화면에서 제작자 설명(note)을 저장하는 경로를 설계하다가 `puzzleCreatorSave`를 읽고 발견)
+- **위치**: `supabase-setup.sql` `puzzle_creator_save`, `src/app/puzzle.jsx` `puzzleCreatorSave`
+- **증상**: 퍼즐을 만든 사람은 1시간마다 라인을 편집할 수 있는데, 브라우저가 `puzzle_creator_save` RPC로 트리를 `puzzles.data`에 그대로 넣었다. 개발자 도구로 이 RPC를 부르면 불법 수, 다른 시작 포지션과 맞지 않는 수, 아주 긴 글자, 임의 필드를 넣은 트리를 공개 퍼즐에 저장할 수 있었다. 그 퍼즐을 푸는 사람의 화면이 고장 나거나 레이팅이 걸린 풀이가 엉뚱하게 판정된다. 새로 생기는 제작자 설명(note)도 길이 제한 없이 들어갈 수 있었을 것이다(금칙어는 다른 사용자 글과 같이 화면에서 검사하고 사후 삭제로 대응).
+- **근본 원인**: 새 퍼즐 공개는 `api/puzzle-share`가 서버에서 수 합법성(treeLegal·linesLegal·mateInfo)을 검사한 뒤 service_role 전용 RPC로 저장하는데, 생성자 편집은 v0.8.x에 따로 생기면서 이 검증을 거치지 않고 authenticated에 열린 RPC로 바로 저장했다.
+- **수정 내용**: `puzzle_creator_save`를 지우고(`drop function`) service_role 전용 `puzzle_creator_save_verified(p_actor, ...)`로 바꿨다(생성자 본인·개발자 확인과 1시간 주기는 그대로, 형식·크기 검사 추가). `api/puzzle-share`에 `mode: "creator_save"`를 추가해 로그인 확인 → 저장된 퍼즐의 시작 포지션 기준 treeLegal·linesLegal(체크메이트 유형은 mateInfo) → 노드 필드 검사(`nodeFieldsOk`: q·note ≤140자·why·rule·accept·alts 형식) 뒤에 그 RPC를 부른다. 사용자·IP 단위 횟수 제한도 걸었다. 브라우저 `puzzleCreatorSave`는 이 API로 저장한다. 함수 수는 늘지 않았다(12/12).
+- **안전장치**: `check-puzzle-edit` ④(prebuild) — 브라우저의 puzzle_creator_save 직접 호출, creator_save 경로·검증 누락, 옛 RPC 부활, 검증 RPC의 authenticated 개방, 서버·화면 설명 길이 한도 불일치를 빌드에서 막는다. 모의 공격 하네스에 BUG-266a(옛 RPC·검증 RPC 직접 호출 거부)·BUG-266b(API: 불법 수·긴 설명·잘못된 이유 키 400, 남의 퍼즐 403, 게스트 401, 합법 편집 200, 곧바로 다시 429) 추가.
+- **검증**: 수정 전 SQL에서 BUG-266a 뚫림(옛 RPC로 불법 트리 저장됨) → 수정 후 막힘. 전체 하네스 107건 모두 막힘. check-sql-function-acl·check-sql-grants·check-serverless-count 통과. check-puzzle-edit가 검증 RPC를 authenticated에 열면 실패하는 것 확인. **운영 DB 반영은 버전 종료 때 `supabase-setup.sql` 실행 필요(그 전에는 운영에서 생성자 편집 저장이 실패한다).**
 
 ### BUG-265 · [P2] FEN 퍼즐 라인 편집이 표준 시작 포지션 기준으로 동작
 - **상태**: 수정 완료(v0.8.7)

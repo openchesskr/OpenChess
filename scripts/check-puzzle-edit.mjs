@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** (v0.8.7) 퍼즐 라인 편집 구조 검사 — prebuild에서 자동 실행.
+ *  ④ BUG-266 재발 방지: 생성자 편집 저장은 서버 검증 경로(creator_save)만 — 브라우저 직접 RPC 금지, 검증 RPC는 service_role 전용.
  *  ① BUG-265 재발 방지: FEN 포지션 퍼즐의 라인 편집은 그 FEN 기준으로 수를 검사·제안해야 한다.
  *     extendPuzzleLeaf는 fenRoot를 받아 boardOfRoot로 보드를 만들고(boardFromSans 금지), puzzle.jsx의 모든 puzzleCandidatesAt 호출은 fenRoot를 넘긴다.
  *  ② 퍼즐 마법사 3단계(라인 편집, 사용자 요청): 초안 트리를 서버 저장 없이 편집 — 편집 켜짐, 자동 이어 가기·되돌리기·처음 생성 상태로 연결,
@@ -32,9 +33,25 @@ else {
   for (const k of ["onAddMove={wizAddMove}", "onDeleteMove={wizDeleteMove}", "onCutSubtree={wizCut}", "onAddSibling={wizAddSibling}", "onAutoExtend={wizAutoExtend}", "onClick={wizUndo}", "onClick={wizReset}"])
     if (!wizBlock.includes(k)) fails.push("마법사 3단계에 " + k + " 연결이 없음");
 }
-if (!/const wizMateBroken = /.test(src) || !/!wizMateBroken\);/.test(src)) fails.push("체크메이트 유형 편집 뒤 라인이 체크메이트로 끝나는지 확인(wizMateBroken)이 만들기 버튼 조건에 없음");
+if (!/const wizMateBroken = /.test(src) || !/const pcCanSubmit = [^;]*!wizMateBroken/.test(src)) fails.push("체크메이트 유형 편집 뒤 라인이 체크메이트로 끝나는지 확인(wizMateBroken)이 만들기 버튼 조건에 없음");
 if (!/firstBranches: 1/.test(fnBody("PuzzleTab") || src)) fails.push("자동 이어 가기가 내 수를 한 갈래로 제한하지 않음(firstBranches: 1)");
 if (!/firstBranches > 1 \? 2 : 1/.test(common)) fails.push("genPuzzleTree가 firstBranches 옵션을 따르지 않음");
+// ④ BUG-266 재발 방지: 생성자 편집 저장은 서버 검증 경로(api/puzzle-share creator_save → service_role 전용 puzzle_creator_save_verified)만.
+{
+  const api = readFileSync(new URL("../api/puzzle-share.js", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../supabase-setup.sql", import.meta.url), "utf8");
+  const quiz = readFileSync(new URL("../src/lib/puzzleQuiz.js", import.meta.url), "utf8");
+  if (/sbRpc\(\s*["']puzzle_creator_save/.test(src)) fails.push("브라우저가 puzzle_creator_save RPC를 직접 부름(BUG-266: 수 검증 없이 트리 저장)");
+  if (!/mode:\s*"creator_save"/.test(src)) fails.push("puzzleCreatorSave가 api/puzzle-share creator_save로 저장하지 않음(BUG-266)");
+  if (!/mode === "creator_save"/.test(api) || !/function creatorSave\(/.test(api)) fails.push("api/puzzle-share에 creator_save 경로가 없음(BUG-266)");
+  const cs = api.slice(api.indexOf("function creatorSave("), api.indexOf("function creatorSave(") + 4000);
+  for (const k of ["treeLegal(", "linesLegal(", "rootPosition("]) if (!cs.includes(k)) fails.push("creator_save가 " + k + ") 검증을 하지 않음(BUG-266)");
+  if (/create or replace function public\.puzzle_creator_save\(/.test(sql)) fails.push("supabase-setup.sql에 옛 puzzle_creator_save(브라우저 직접 호출)가 되살아남(BUG-266)");
+  if (!/grant execute on function public\.puzzle_creator_save_verified\([^)]*\) to service_role/.test(sql)) fails.push("puzzle_creator_save_verified가 service_role 전용으로 grant되지 않음(BUG-266)");
+  if (/grant execute on function public\.puzzle_creator_save_verified\([^)]*\) to [^;]*authenticated/.test(sql)) fails.push("puzzle_creator_save_verified가 authenticated에 열림(BUG-266)");
+  const nA = (api.match(/NOTE_MAX\s*=\s*(\d+)/) || [])[1], nQ = (quiz.match(/NOTE_MAX\s*=\s*(\d+)/) || [])[1];
+  if (!nA || nA !== nQ) fails.push("제작자 설명 길이 한도가 서버(" + nA + ")와 화면(" + nQ + ")에서 다름");
+}
 // ③ 실제 동작(BUG-265): puzzle.jsx를 노드용으로 묶어 흑 차례 FEN 퍼즐에 수를 추가해 본다 — 그 FEN 기준이면 받아들이고, fenRoot 없이(옛 동작)면 거부된다.
 if (!fails.length) {
   const { build } = await import("esbuild");

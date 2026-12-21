@@ -100,3 +100,74 @@ export function whyHint(node) {
   }
   return null;
 }
+
+// ═══════════ (v0.8.7 퍼즐 개편 4단계) 만들기 화면: 제작자가 문제/진행을 고치기 ═══════════
+export const NOTE_MAX = 140;   // api/puzzle-share.js NOTE_MAX와 같아야 한다(check-puzzle-solve가 확인)
+const cloneT = (tree) => JSON.parse(JSON.stringify(tree || { children: [] }));
+function nodeAt(tree, path) {
+  let n = tree;
+  for (const san of path) { n = (n.children || []).find((k) => key(k.san) === key(san)); if (!n) return null; }
+  return n === tree ? null : n;
+}
+/** 이 내 수를 제작자가 문제 수로 올릴 수 있는가 — 유일성은 판정기가 이미 통과시킨 수(uq)만. 이유가 없어 진행 수가 된 수는 설명을 달면 문제 수가 된다. */
+export function canPromote(node) { return !!(node && !node.q && (node.uq || node.qOff)); }
+/** 제작자 설명을 달거나 지운다. 설명이 있고 유일성을 통과한 진행 수면 문제 수로 올리고(rule "note"), 설명을 지우면 그렇게 올린 수는 다시 진행 수. */
+export function setQuizNote(tree, path, note) {
+  const out = cloneT(tree);
+  const n = nodeAt(out, path);
+  if (!n) return null;
+  const text = String(note || "").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX);
+  if (text) {
+    n.note = text;
+    if (!n.q && (n.uq || n.qOff)) { n.q = 1; n.rule = n.rule || "note"; delete n.qOff; if (!n.why) n.why = []; }
+  } else {
+    delete n.note;
+    if (n.rule === "note") { delete n.q; delete n.rule; }
+  }
+  return out;
+}
+/** 문제 수를 진행 수로 내리거나(on=false, qOff) 다시 문제 수로(on=true). 올릴 때는 유일성을 통과했거나 원래 문제였던 수만. */
+export function setQuizOn(tree, path, on) {
+  const out = cloneT(tree);
+  const n = nodeAt(out, path);
+  if (!n) return null;
+  if (!on) { if (!n.q) return out; delete n.q; n.qOff = 1; return out; }
+  if (n.q) return out;
+  if (n.qOff) { delete n.qOff; n.q = 1; if (!n.rule) n.rule = "unique"; return out; }
+  return null;   // 유일성을 통과하지 못한 수는 버튼으로 올릴 수 없다(설명을 달아도 마찬가지)
+}
+/** 저장 전 경고용 트리 통계 — 문제 수·라인·문제 수 없는 라인·상대 응수 최대 갈래·갈라지는 지점·판정 안 된 내 수 */
+export function quizTreeStats(tree) {
+  let quiz = 0, lines = 0, noQuizLines = 0, maxReplies = 0, points = 0, unjudged = 0;
+  (function w(ns, depth, qSeen) {
+    for (const n of live(ns)) {
+      const kids = live(n.children);
+      const qs = qSeen || !!n.q;
+      if (depth % 2 === 0) { if (n.q) quiz++; if (!n.qv) unjudged++; if (kids.length) { maxReplies = Math.max(maxReplies, kids.length); if (kids.length > 1) points++; } }
+      if (!kids.length) { if (depth % 2 === 0) { lines++; if (!qs) noQuizLines++; } }
+      w(kids, depth + 1, qs);
+    }
+  })(tree && tree.children, 0, false);
+  return { quiz, lines, noQuizLines, maxReplies, points, unjudged };
+}
+/** 공개 조건(PUZZLE_PLAN 4절): 문제 수 2개 이상. 반환: 막는 이유 문장 또는 null */
+export function quizPublishBlock(stats) {
+  if (!stats) return null;
+  if (stats.unjudged > 0) return t("수 판정 중");
+  if (stats.quiz < 2) return t("문제 수가 2개 이상이어야 만들 수 있음 (지금 {0}개)", stats.quiz);
+  return null;
+}
+/** 문제 설정 패널의 상태 설명 — 왜 문제 수/진행 수인지 */
+export function quizStatusText(node) {
+  if (!node) return "";
+  if (!node.qv && !node.q) return t("엔진이 이 수를 판정하는 중");
+  if (node.q) {
+    if (node.rule === "note") return t("내 설명으로 문제 수가 된 수. 설명을 지우면 진행 수로 돌아감");
+    if (node.rule === "anyMate") return t("문제 수. 체크메이트로 이어지는 다른 수도 정답");
+    if (node.rule === "themeFirst") return t("문제 수. 테마의 첫 수라 다른 좋은 수를 두면 이 퍼즐의 답은 아니라고 안내");
+    return t("문제 수. 풀이자가 직접 찾아야 함");
+  }
+  if (node.qOff) return t("내가 진행 수로 바꾼 수. 자동으로 두어짐");
+  if (node.uq) return t("이 수 하나만 정답이지만 이유 문장이 없어 진행 수. 설명을 쓰면 문제 수가 됨");
+  return t("비슷하게 좋은 수가 여럿이라 문제로 낼 수 없음. 자동으로 두어짐");
+}

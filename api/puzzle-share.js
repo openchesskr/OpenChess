@@ -16,6 +16,18 @@ export function puzzleNoOf(id) {
 }
 
 const MAX_DEPTH = 60, MAX_NODES = 3000;
+// (v0.8.7 퍼즐 개편, BUG-266) 정답 트리 노드의 문자 필드 형식 — 문제 표시(q)·이유 키(why)·정답 인정(accept)·대안 수(alts)·판정 규칙(rule)·제작자 설명(note).
+//  제작자 설명은 다른 사람의 풀이 화면에 그대로 보이므로 길이를 제한한다(화면은 React가 글자로만 그린다).
+export const NOTE_MAX = 140;
+const strArr = (v, n, len) => v == null || (Array.isArray(v) && v.length <= n && v.every((x) => typeof x === "string" && x.length <= len));
+export function nodeFieldsOk(k) {
+  if (k.q != null && k.q !== 1 && k.q !== true) return false;
+  if (k.note != null && (typeof k.note !== "string" || k.note.length > NOTE_MAX)) return false;
+  if (k.rule != null && (typeof k.rule !== "string" || k.rule.length > 16)) return false;
+  if (k.kind != null && (typeof k.kind !== "string" || k.kind.length > 16)) return false;
+  if (k.tag != null && (typeof k.tag !== "string" || k.tag.length > 24)) return false;
+  return strArr(k.why, 12, 40) && strArr(k.accept, 16, 14) && strArr(k.alts, 16, 14);
+}
 function rootPosition(d) {
   // 클라이언트(genPuzzleTree)와 동일: setupSans가 비어 있을 때만 fen을 시작 위치로 쓰고, 그 뒤에 setupSans·mistakeSan을 순서대로 둔다.
   if (d.fen != null && typeof d.fen !== "string") return null;
@@ -38,7 +50,7 @@ function treeLegal(root, tree) {
     const kids = node.children == null ? [] : node.children;
     if (!Array.isArray(kids)) return false;
     for (const k of kids) {
-      if (!k || typeof k.san !== "string" || k.san.length > 14 || ++nodes > MAX_NODES) return false;
+      if (!k || typeof k.san !== "string" || k.san.length > 14 || ++nodes > MAX_NODES || !nodeFieldsOk(k)) return false;
       const c = new Chess(fen);
       try { c.move(k.san); } catch { return false; }
       if (!walk(k, c.fen(), depth + 1)) return false;
@@ -115,12 +127,58 @@ export function validatePuzzle(no, d) {
   return null;
 }
 
+// (v0.8.7 보안, BUG-266) 생성자(또는 개발자)의 라인 편집 저장 — 예전엔 브라우저가 puzzle_creator_save RPC로 트리를 검증 없이 바꿨다.
+//  저장된 퍼즐의 시작 위치에서 새 트리·라인이 합법인지, 노드 필드 형식이 맞는지, 게임 끝내기 퍼즐이면 모든 라인이 체크메이트로 끝나는지 확인한 뒤
+//  서버 전용 RPC(puzzle_creator_save_verified)로 저장한다. 생성자 본인·1시간 주기 검사는 그 RPC가 한다.
+async function creatorSave(env, user, body, res) {
+  if (!user) { res.status(401).json({ error: "login_required" }); return; }
+  const { no, tree, lines, tagSeq, target, puzzleType } = body;
+  if (!Number.isInteger(no) || no < 100000 || no > 999999) { res.status(400).json({ error: "invalid" }); return; }
+  if (!tree || typeof tree !== "object" || Array.isArray(tree) || !Array.isArray(lines) || JSON.stringify({ tree, lines }).length > 300000) { res.status(400).json({ error: "invalid tree" }); return; }
+  if (tagSeq != null && !(Number.isInteger(tagSeq) && tagSeq >= 0 && tagSeq < 100000)) { res.status(400).json({ error: "invalid" }); return; }
+  if (target != null && !(Number.isInteger(target) && target >= 0 && target <= 5000)) { res.status(400).json({ error: "invalid" }); return; }
+  if (puzzleType != null && !(typeof puzzleType === "string" && puzzleType.length <= 16)) { res.status(400).json({ error: "invalid" }); return; }
+  let stored;
+  try {
+    const q = await fetch(env.url + "/rest/v1/puzzles?no=eq." + no + "&select=data", { headers: { apikey: env.service, Authorization: "Bearer " + env.service } });
+    const rows = q.ok ? await q.json() : null;
+    stored = Array.isArray(rows) && rows[0] ? rows[0].data : null;
+  } catch { res.status(502).json({ error: "unavailable" }); return; }
+  if (!stored) { res.status(404).json({ error: "not_found" }); return; }
+  const root = rootPosition(stored);
+  if (!root) { res.status(400).json({ error: "illegal start" }); return; }
+  if (!treeLegal(root, tree)) { res.status(400).json({ error: "illegal tree" }); return; }
+  if (!linesLegal(root, lines)) { res.status(400).json({ error: "illegal lines" }); return; }
+  const themes = Array.isArray(stored.themes) ? stored.themes : stored.theme ? [stored.theme] : [];
+  if (themes.includes("checkmate")) {
+    const mi = mateInfo(root, tree);
+    if (!mi || mi.mateLen < MATE_PUZZLE_MIN_PLIES || mi.mateLen > MATE_PUZZLE_MAX_PLIES) { res.status(400).json({ error: "checkmate puzzle must end in checkmate" }); return; }
+  }
+  try {
+    const r = await fetch(env.url + "/rest/v1/rpc/puzzle_creator_save_verified", {
+      method: "POST", headers: { apikey: env.service, Authorization: "Bearer " + env.service, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_actor: user.id, p_no: no, p_tree: tree, p_lines: lines, p_tag_seq: tagSeq ?? null, p_target: target ?? null, p_puzzle_type: puzzleType ?? null }),
+    });
+    const text = await r.text();
+    if (!r.ok) {
+      if (/edit_cooldown/.test(text)) { res.status(429).json({ error: "edit_cooldown" }); return; }
+      if (/not_puzzle_creator/.test(text)) { res.status(403).json({ error: "not_puzzle_creator" }); return; }
+      res.status(502).json({ error: "rejected" }); return;
+    }
+    res.status(200).json({ ok: true });
+  } catch { res.status(502).json({ error: "unavailable" }); }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const env = supabaseEnv();
   if (!env) { res.status(500).json({ error: "서버에 아직 설정되지 않았어요." }); return; }
   const user = await authUser(env, req);
+  if (req.body && req.body.mode === "creator_save") {
+    if (await rateLimited(env, user ? [["pcsave:u:" + user.id, 20, 60]] : [["pcsave:ip:" + clientIp(req), 10, 60]])) { res.status(429).json({ error: "rate_limited" }); return; }
+    await creatorSave(env, user, req.body, res); return;
+  }
   const rules = user ? [["pshare:u:" + user.id, 60, 60]] : [["pshare:ip:" + clientIp(req), 30, 60]];
   if (await rateLimited(env, rules)) { res.status(429).json({ error: "rate_limited" }); return; }
   const { no, data, public: isPublic } = req.body || {};

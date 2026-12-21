@@ -589,6 +589,66 @@ export function puzzleQuizCount(tree) {
   (function w(ns) { for (const n of ns || []) { if (n.pass === false) continue; if (n.q) c++; w(n.children); } })(tree && tree.children);
   return c;
 }
+/** (v0.8.7 퍼즐 개편 4단계) 판정 결과를 내 수 노드에 적는다. qv: 판정함(다시 판정하지 않음). uq: 유일성은 통과(이유만 없음 — 제작자 설명으로 문제 수로 올릴 수 있음).
+ *  문제 수면 q·why·rule(+accept·alts). 제작자가 직접 정한 것(qOff: 문제에서 뺌, rule "note": 설명으로 올림)은 덮어쓰지 않는다. */
+export function applyQuizVerdict(node, v) {
+  if (!node || !v) return node;
+  node.qv = 1;
+  if (v.uniq && v.uniq.unique) node.uq = 1; else delete node.uq;
+  if (node.qOff || node.rule === "note") return node;
+  if (!v.q) { delete node.q; delete node.why; delete node.rule; delete node.accept; delete node.alts; return node; }
+  node.q = 1; node.why = v.why; node.rule = v.rule;
+  if (v.accept && v.accept.length > 1) node.accept = v.accept; else delete node.accept;
+  if (v.alts && v.alts.length) node.alts = v.alts; else delete node.alts;
+  return node;
+}
+/** (v0.8.7 4단계) 만들기 화면 "자동 정리" — 편집한 트리를 생성기와 같은 규칙(puzzleQuizPrune)으로 정리하고,
+ *  새로 리프가 된 노드에 라인 태그를 이어 붙인다(기존 태그는 그대로, 리프가 아니게 된 노드의 태그는 뗀다).
+ *  ctx는 puzzleQuizPrune과 같고 userColor·startMat은 비우면 preSans·fenRoot로 계산한다. 반환 { tree, seq } 또는 null(정리하면 남는 라인이 없음) */
+export function puzzleTidyTree(tree, ctx, seq = 0) {
+  const c = { ...(ctx || {}) };
+  const pre = c.preSans || [];
+  if (!c.userColor) c.userColor = plyIsWhite(pre.length, c.fenRoot ? c.fenRoot.turn : "w") ? "w" : "b";
+  if (c.startMat == null) c.startMat = materialDiff(boardOfRoot(c.fenRoot || null, pre), c.userColor);
+  const children = puzzleQuizPrune(JSON.parse(JSON.stringify((tree && tree.children) || [])), c);
+  if (!children.length) return null;
+  let next = seq;
+  (function retag(ns) {
+    for (const n of ns) {
+      const kids = (n.children || []).filter((k) => k && k.pass !== false);
+      if (kids.length) { delete n.tag; retag(kids); }
+      else if (!n.tag) n.tag = "L" + (++next);
+    }
+  })(children);
+  return { tree: { ...tree, children }, seq: next };
+}
+/** (v0.8.7 4단계) 아직 판정하지 않은(qv 없는) 내 수 노드를 엔진으로 판정한다 — 마법사에서 손으로 넣은 수·옛 퍼즐 편집용.
+ *  tree는 바꾸지 않고 새 트리를 돌려준다. opts.themeFirst: 첫 수(희생 테마)는 유일성 예외. 반환 { tree, judged(판정한 노드 수) } */
+export async function puzzleJudgeTree(engine, tree, preSans, fenRoot, opts = {}) {
+  const out = JSON.parse(JSON.stringify(tree || { children: [] }));
+  const todo = [];
+  (function walk(ns, path) {
+    for (const n of ns || []) {
+      if (!n || n.pass === false) continue;
+      if (path.length % 2 === 0 && !n.qv) todo.push({ n, path });
+      walk(n.children, [...path, n.san]);
+    }
+  })(out.children, []);
+  let judged = 0;
+  for (const { n, path } of todo) {
+    if (opts.isCancelled && opts.isCancelled()) break;
+    const before = [...preSans, ...path];
+    let cands = null;
+    try { cands = await puzzleCandidatesAt(engine, before, undefined, fenRoot); } catch { cands = null; }
+    if (!cands || !cands.length) { applyQuizVerdict(n, { q: false, uniq: null }); judged++; continue; }   // 후보를 못 얻으면 진행 수로(판정 대기에 묶이지 않게)
+    const k = stripSuffix(n.san);
+    const mine = cands.find((c) => stripSuffix(c.san) === k) || { san: n.san, ev: n.ev };
+    const ordered = [mine, ...cands.filter((c) => stripSuffix(c.san) !== k)];
+    applyQuizVerdict(n, puzzleQuizVerdict(ordered, before, n.san, fenRoot, { themeFirst: !!opts.themeFirst && path.length === 0 }));
+    judged++;
+  }
+  return { tree: out, judged };
+}
 // (UX) onProgress(0~1) — 트리 확장 중 지금까지 만든 노드 수를 maxNodes 대비 대략적인 진행률로
 // 알려준다. 최종 노드 수는 미리 알 수 없어(재귀적으로 조건에 따라 가지치기) 정확한 %는 아니지만,
 // "퍼즐을 생성하는 중입니다" 게이지가 완전히 멈춰 있지 않고 자연스럽게 움직이는 정도로는 충분하다.
@@ -656,11 +716,7 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
     const k = stripSuffix(node.san);
     const mine = cands.find((c) => stripSuffix(c.san) === k) || { san: node.san, ev: node.ev };
     const ordered = [mine, ...cands.filter((c) => stripSuffix(c.san) !== k)];
-    const v = puzzleQuizVerdict(ordered, before, node.san, fenRoot, { themeFirst });
-    if (!v.q) return;
-    node.q = 1; node.why = v.why; node.rule = v.rule;
-    if (v.accept && v.accept.length > 1) node.accept = v.accept;
-    if (v.alts && v.alts.length) node.alts = v.alts;
+    applyQuizVerdict(node, puzzleQuizVerdict(ordered, before, node.san, fenRoot, { themeFirst }));
   };
   async function expand(cur, depth, sawUserCapture, forceMate, pvsIn, settling = false) {
     const isUserTurn = depth % 2 === 0;
