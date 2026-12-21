@@ -7343,6 +7343,7 @@ export default {
   "상대가 카드를 교체함": "Opponent swapped cards",
   "상태가 바뀜. 다시 확인": "The game changed. Check again",
   "연결 실패. 다시 시도": "Connection failed. Try again",
+  "카드 정렬": "Sort cards",
   "카드를 섞는 중…": "Shuffling cards…",
   "상대 차례": "Opponent's turn",
   "로그인하면 실시간 대전, 레이팅, 랭킹": "Log in for live matches, rating and rankings",

@@ -51,9 +51,15 @@ const SOUNDS = {
   whoosh: () => play([[300, 0, 0.18, "sine", 0.35, 900]]),
   capture: () => play([[180, 0, 0.12, "square", 0.45, 90]]),
   warn: () => play([[988, 0, 0.07, "square", 0.35]]),
+  // (v0.8.7 데크메이트 연출) 카드 집기·카드 한 장 돌리기·말 내려놓기
+  card: () => play([[1180, 0, 0.035, "triangle", 0.35, 820]]),
+  deal: () => play([[1600, 0, 0.045, "sine", 0.28, 520]]),
+  place: () => play([[230, 0, 0.06, "square", 0.32, 150]]),
 };
 
 export function fx(name) { try { const s = SOUNDS[name]; if (s) s(); } catch { } }
+/** 같은 효과음을 gapMs 간격으로 n번(카드 여러 장 돌리기 등). 최대 6번. */
+export function fxSeq(name, n, gapMs = 70) { for (let i = 0; i < Math.min(6, n); i++) setTimeout(() => fx(name), i * gapMs); }
 
 export function buzz(pattern) {
   if (!loadSfxPref()) return;

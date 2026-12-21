@@ -6775,6 +6775,7 @@ export default {
   "상대가 카드를 교체함": "Raqib kartalarni almashtirdi",
   "상태가 바뀜. 다시 확인": "Holat oʻzgardi. Qayta tekshiring",
   "연결 실패. 다시 시도": "Ulanish xatosi. Qayta urinib koʻring",
+  "카드 정렬": "Kartalarni saralash",
   "카드를 섞는 중…": "Kartalar aralashtirilmoqda…",
   "상대 차례": "Raqib navbati",
   "로그인하면 실시간 대전, 레이팅, 랭킹": "Jonli bellashuv, reyting va reyting jadvali uchun tizimga kiring",

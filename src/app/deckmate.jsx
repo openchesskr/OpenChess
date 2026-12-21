@@ -12,8 +12,8 @@ import { t } from "../lib/i18n.js";
 import { PieceGlyph, SkinContext } from "../components/pieces.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { DeckCardFace, DeckCardBack } from "../components/deckmateAnim.jsx";
-import { RefreshCw, Play as PlayIcon, SkipForward, X } from "../components/ocIcons.jsx";
-import { fx, buzz } from "../lib/minigameFx.js";
+import { RefreshCw, Play as PlayIcon, SkipForward, X, ArrowUpDown } from "../components/ocIcons.jsx";
+import { fx, fxSeq, buzz } from "../lib/minigameFx.js";
 import PUZZLE_PATH from "../data/puzzlePath.json";
 import { useRealtimeTable } from "./common.jsx";
 import { sbRpc, sbSelect, deckmateAction } from "../lib/supabaseClient.js";
@@ -60,7 +60,17 @@ function applyMove(pieces, mv) {
 }
 
 // ── 보드 ──
-function DmBoard({ pieces, size, flip, last, preview, checkSq, mateSq }) {
+function DmBoard({ pieces, size, flip, last, preview, checkSq, mateSq, sfx }) {
+  // (v0.8.7 연출) sfx: 수가 놓일 때 소리 — 잡으면 capture, 아니면 place, 체크면 경고음을 덧붙인다
+  const lastKey = last ? last.join("-") + ":" + pieces.length : "";
+  const prevRef = useRef({ key: lastKey, n: pieces.length });
+  useEffect(() => {
+    const prev = prevRef.current;
+    prevRef.current = { key: lastKey, n: pieces.length };
+    if (!sfx || !lastKey || lastKey === prev.key) return;
+    fx(pieces.length < prev.n ? "capture" : "place");
+    if (checkSq) setTimeout(() => fx("warn"), 140);
+  }, [lastKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const sk = BOARD_SKINS[useContext(SkinContext).boardSkin] || BOARD_SKINS.classic;
   const skCtx = useContext(SkinContext);
   const cell = size / 8;
@@ -85,13 +95,15 @@ function DmBoard({ pieces, size, flip, last, preview, checkSq, mateSq }) {
 }
 
 // ── 카드 ──
-function DmCard({ card, w, onClick, selected, disabled, back, fresh, layoutId, order }) {
+// deal: { dx, i } — 덱 더미 쪽(dx px 왼쪽)에서 i번째로 날아오는 새 카드(v0.8.7 연출)
+function DmCard({ card, w, onClick, selected, disabled, back, deal, layoutId, order }) {
   const st = back ? null : CARD_STYLE[dmCardKind(card.ch)];
   const label = back ? "" : card.ch === DM_WILD ? "?" : card.ch;
   return (
     <motion.button type="button" layoutId={layoutId} onClick={onClick} disabled={disabled || !onClick} aria-label={back ? t("카드 뒷면") : label} aria-pressed={onClick ? !!selected : undefined}
-      initial={fresh ? { y: -60, opacity: 0, scale: 0.6 } : false} animate={{ y: 0, opacity: disabled ? 0.55 : 1, scale: 1 }}
-      whileHover={onClick && !disabled ? { y: -6 } : undefined} transition={{ type: "spring", stiffness: 420, damping: 30 }}
+      initial={deal ? { x: deal.dx, y: -w * 0.2, rotate: -28, opacity: 0, scale: 0.55 } : false} animate={{ x: 0, y: 0, rotate: 0, opacity: disabled ? 0.55 : 1, scale: 1 }}
+      whileHover={onClick && !disabled ? { y: -8 } : undefined} whileTap={onClick && !disabled ? { scale: 0.94 } : undefined}
+      transition={{ type: "spring", stiffness: 420, damping: 30, delay: deal ? 0.08 + deal.i * 0.075 : 0 }}
       style={{ position: "relative", width: w, aspectRatio: "22 / 31", padding: 0, border: "none", background: "transparent", cursor: onClick && !disabled ? "pointer" : "default", flexShrink: 0, filter: selected ? "drop-shadow(0 0 7px rgba(232,196,106,.95))" : "drop-shadow(0 3px 4px rgba(20,12,6,.45))" }}>
       {back ? <DeckCardBack /> : <DeckCardFace label={label} tone={st.tone} ink={st.ink} accent={st.accent} front={card.ch === DM_WILD} />}
       {order != null && <span style={{ position: "absolute", top: -7, left: -5, minWidth: 16, height: 16, borderRadius: 8, background: T.ebony2, border: "1px solid " + T.brassHi, color: T.brassHi, fontSize: 10, fontWeight: 900, lineHeight: "14px", textAlign: "center" }}>{order}</span>}
@@ -161,10 +173,30 @@ function useTableFit() {
 }
 
 // 기보 슬롯 + 손패 + 버튼 — 두 모드가 함께 쓴다
-function DmHandArea({ hand, sel, setSel, myTurn, cardW, fresh, read, actions, deckCount, discardCount, comboHint }) {
+// 손패 정렬 순서 — 기물 → 열 → 행 → 기호 → 와일드(기보를 읽는 순서). 화면 표시만 바꾼다(카드 id는 그대로라 서버·규칙과 무관).
+const DM_SORT_ORDER = "KQRBNabcdefgh12345678x+";
+const DM_KIND_RANK = { piece: 0, file: 1, rank: 2, sym: 3, wild: 4 };
+const dmSortKey = (ch) => DM_KIND_RANK[dmCardKind(ch)] * 100 + Math.max(0, DM_SORT_ORDER.indexOf(ch));
+const HAND_SORT_KEY = "oc.deckmate.handSort";
+function loadHandSort() { try { return window.localStorage.getItem(HAND_SORT_KEY) !== "0"; } catch { return true; } }
+function DmHandArea({ hand: rawHand, sel, setSel, myTurn, cardW, fresh, read, actions, deckCount, discardCount, comboHint }) {
+  const [sorted, setSorted] = useState(loadHandSort);
+  const hand = useMemo(() => (sorted ? [...rawHand].sort((a, b) => dmSortKey(a.ch) - dmSortKey(b.ch)) : rawHand), [rawHand, sorted]);
+  const toggleSort = () => setSorted((v) => { try { window.localStorage.setItem(HAND_SORT_KEY, v ? "0" : "1"); } catch { } return !v; });
   const selCards = sel.map((id) => hand.find((c) => c.id === id)).filter(Boolean);
-  const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const n = hand.length, spread = Math.min(cardW * 0.92, 520 / Math.max(1, n));
+  const toggle = (id) => { fx("card"); setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
+  // (v0.8.7 BUG-264) 카드 간격은 손패 칸의 실제 폭으로 — 예전엔 520px 고정 기준이라 좁은 휴대폰에서 끝 카드가 버린 더미·화면 밖으로 넘쳤다
+  const [fanRef, fan] = useBoxSize({ w: 520, h: 100 });
+  const n = hand.length, fanDrop = ((n - 1) / 2) ** 2 * 1.6, spread = n > 1 ? Math.max(cardW * 0.3, Math.min(cardW * 0.92, (fan.w - cardW * 1.1) / (n - 1))) : 0;
+  // 새로 받은 카드는 한 번만 덱에서 날아온다(선택했다 되돌린 카드가 다시 날아오지 않게) + 장수만큼 카드 소리
+  const dealtRef = useRef(new Set());
+  const dealing = hand.filter((c) => fresh.has(c.id) && !dealtRef.current.has(c.id)).map((c) => c.id);
+  const dealKey = dealing.join(",");
+  useEffect(() => {
+    if (!dealing.length) return;
+    dealing.forEach((id) => dealtRef.current.add(id));
+    fxSeq("deal", dealing.length, 75);
+  }, [dealKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
       {/* 기보 슬롯 */}
@@ -178,18 +210,25 @@ function DmHandArea({ hand, sel, setSel, myTurn, cardW, fresh, read, actions, de
             {read && read.ok ? <>{read.move.san}{read.bonus ? <span style={{ color: "#F8E2A0" }}> {t("+{0}장 보너스", read.bonus)}</span> : null}</> : read ? REASON[read.reason]() : null}
           </div>
         )}
+        {rawHand.length > 1 && (
+          <button type="button" onClick={toggleSort} aria-pressed={sorted} aria-label={t("카드 정렬")} title={t("카드 정렬")} className="press"
+            style={{ marginLeft: "auto", alignSelf: "flex-start", flexShrink: 0, width: 28, height: 28, borderRadius: 8, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+              border: "1px solid " + (sorted ? T.brassHi : "rgba(232,196,106,.35)"), background: sorted ? "rgba(232,196,106,.18)" : "rgba(20,12,6,.55)", color: sorted ? T.brassHi : "rgba(250,242,226,.6)" }}>
+            <ArrowUpDown size={14} />
+          </button>
+        )}
       </div>
       {/* 손패 + 덱·버린 더미 */}
       <div style={{ width: "100%", maxWidth: 600, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 8 }}>
         {deckCount != null && <DmPile count={deckCount} label={t("덱")} back w={cardW * 0.62} />}
-        <div style={{ position: "relative", flex: 1, minWidth: 0, height: cardW * 1.41 + 18, display: "flex", justifyContent: "center" }}>
+        <div ref={fanRef} style={{ position: "relative", flex: 1, minWidth: 0, height: cardW * 1.41 + fanDrop + 10, display: "flex", justifyContent: "center" }}>
           <div style={{ position: "relative", width: spread * (n - 1) + cardW, height: "100%" }}>
             {hand.map((c, i) => {
               const picked = sel.includes(c.id);
               const mid = (n - 1) / 2, rot = (i - mid) * 4, dy = Math.abs(i - mid) * Math.abs(i - mid) * 1.6;
               return (
-                <div key={c.id} style={{ position: "absolute", left: i * spread, bottom: 0, transform: "translateY(" + dy + "px) rotate(" + rot + "deg)", transformOrigin: "50% 120%", zIndex: i, visibility: picked ? "hidden" : "visible" }}>
-                  {!picked && <DmCard layoutId={"dm-" + c.id} card={c} w={cardW} fresh={fresh.has(c.id)} onClick={myTurn ? () => toggle(c.id) : null} disabled={!myTurn} />}
+                <div key={c.id} style={{ position: "absolute", left: i * spread, bottom: 0, transition: "left 260ms cubic-bezier(.4,.1,.3,1)", transform: "translateY(" + (dy - fanDrop) + "px) rotate(" + rot + "deg)", transformOrigin: "50% 120%", zIndex: i, visibility: picked ? "hidden" : "visible" }}>
+                  {!picked && <DmCard layoutId={"dm-" + c.id} card={c} w={cardW} deal={dealing.includes(c.id) ? { dx: -(i * spread + cardW * 0.9), i: dealing.indexOf(c.id) } : null} onClick={myTurn ? () => toggle(c.id) : null} disabled={!myTurn} />}
                 </div>
               );
             })}
@@ -322,7 +361,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
       {/* 보드 — 남는 높이를 다 차지하는 칸 가운데 */}
       <div ref={fit.slotRef} style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div style={{ position: "relative" }}>
-        <DmBoard pieces={g.pieces} size={fit.board} last={g.last} checkSq={kingSq} preview={read && read.ok ? { from: read.move.from, to: read.move.to, ok: true } : null} />
+        <DmBoard sfx pieces={g.pieces} size={fit.board} last={g.last} checkSq={kingSq} preview={read && read.ok ? { from: read.move.from, to: read.move.to, ok: true } : null} />
         <DmReveal reveal={reveal} cardW={fit.cardW * 0.8} />
         <AnimatePresence>{turn === BOT && !reveal && !g.outcome && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: "absolute", left: "50%", top: 10, transform: "translateX(-50%)", zIndex: 4, padding: "4px 12px", borderRadius: 999, background: "rgba(20,12,6,.8)", border: "1px solid rgba(232,196,106,.45)", fontSize: 12, fontWeight: 800, color: T.brassHi }}>{t("봇이 카드를 고르는 중")}</motion.div>
@@ -378,7 +417,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
   }, [id]), true, 4000);
   const viewSeq = useRef(-1);
   const loadView = useCallback(async () => {
-    try { const v = await sbRpc("deckmate_view", { p_game_id: id }); if (v && v.seq >= viewSeq.current) { viewSeq.current = v.seq; setView(v); } } catch { }
+    try { const v = await sbRpc("deckmate_view", { p_game_id: id }); if (v && v.seq >= viewSeq.current) { if (viewSeq.current < 0 && Array.isArray(v.hand)) setFresh(new Set(v.hand.map((c) => c.id))); viewSeq.current = v.seq; setView(v); } } catch { }
   }, [id]);
   // 처음: 서버에 상태가 없으면 만들게 한 뒤(dm_sync) 읽는다. 상태가 늦게 생기면 몇 번 더 읽는다.
   useEffect(() => { deckmateAction("dm_sync", id).then(loadView); }, [id, loadView]);
@@ -503,7 +542,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
       </div>
       <div ref={fit.slotRef} style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <div style={{ position: "relative" }}>
-          {pieces ? <DmBoard pieces={pieces} size={fit.board} flip={myColor === "b"} last={last} checkSq={kingSq} preview={read && read.ok ? { from: read.move.from, to: read.move.to, ok: true } : null} />
+          {pieces ? <DmBoard sfx pieces={pieces} size={fit.board} flip={myColor === "b"} last={last} checkSq={kingSq} preview={read && read.ok ? { from: read.move.from, to: read.move.to, ok: true } : null} />
             : <div style={{ width: fit.board, height: fit.board, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(250,242,226,.7)", fontWeight: 800, fontSize: 13 }}>{t("카드를 섞는 중…")}</div>}
           <DmReveal reveal={reveal} cardW={fit.cardW * 0.8} />
           <AnimatePresence>{view && turn !== myColor && !reveal && !finished && (

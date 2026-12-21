@@ -121,6 +121,13 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
 
 // ⑥ 화면 연결
 {
+  // (v0.8.7 BUG-264) 손패 부채꼴 간격은 실제 손패 칸 폭(fanRef)으로 — 고정 폭 기준이면 좁은 화면에서 카드가 넘친다
+  const dm = readFileSync(new URL("../src/app/deckmate.jsx", import.meta.url), "utf8");
+  const area = dm.slice(dm.indexOf("function DmHandArea("), dm.indexOf("function DmButton("));
+  ok(/useBoxSize\(/.test(area) && /ref=\{fanRef\}/.test(area) && /fan\.w/.test(area), "손패 카드 간격이 손패 칸의 실제 폭을 재지 않음(BUG-264: 좁은 화면에서 넘침)");
+  ok(!/\b520 \/ Math\.max/.test(area), "손패 카드 간격이 고정 폭(520px) 기준으로 돌아감(BUG-264)");
+}
+{
   const play = readFileSync(new URL("../src/app/play.jsx", import.meta.url), "utf8");
   ok(/const DeckmateScreen = lazy\(\(\) => import\("\.\/deckmate\.jsx"\)\)/.test(play), "플레이 탭이 데크메이트 화면(deckmate.jsx)을 지연 로딩하지 않음");
   ok(/<DeckmateButton [^>]*onClick=/.test(play) && !/출시 예정"\)\}/.test(play.slice(play.indexOf("function DeckmateButton("), play.indexOf("function DeckmateButton(") + 3000)), "데크메이트 블록이 아직 출시 예정(누를 수 없음)");
