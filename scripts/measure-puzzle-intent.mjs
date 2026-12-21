@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/** (v0.8.7 퍼즐 개편 1단계, 개발 도구) 지금 생성기(genPuzzleTree)가 만든 퍼즐 트리를 새 판정기(puzzleQuizVerdict)로 재서
- *  "이유 없는 문제 수"와 "쓸데없는 라인"이 얼마나 되는지, 새 규칙을 적용하면 라인이 얼마나 줄어드는지 숫자로 보여 준다.
+/** (v0.8.7 퍼즐 개편, 개발 도구) 같은 포지션으로 개편 전 생성기(quiz:false·첫 수 2갈래)와 개편 후 생성기(판정 정리)를 둘 다 돌려
+ *  라인 수·문제 수·진행 수·응수 갈래·문제 수 없는 라인을 비교한다.
  *  사용법: node scripts/measure-puzzle-intent.mjs [최대 사례 수]   (DEPTH=12 등으로 엔진 깊이 조절, 느림: 사례당 수십 초)
  *  엔진은 npm stockfish18(lite single)을 노드에서 직접 쓴다(analyze-puzzle-gen.mjs와 같은 방식). Lichess 채택률은 이 환경에서 못 받을 수 있다(없으면 엔진 평가만으로 갈래 선택).
  */
@@ -50,63 +50,50 @@ const MAX = +(process.argv[2] || 99);
 const cases = [...OPENING, ...pathCases].slice(0, MAX);
 
 const rows = [];
+// 트리 모양 재기: 라인 수·문제 수·문제 수 없는 라인·상대 노드 최대 갈래·응수 가지점
+function shape(tree) {
+  let lines = 0, noQ = 0, maxRep = 0, points = 0, q = 0, auto = 0;
+  (function w(ns, depth, qSeen) {
+    for (const n of ns) {
+      if (n.pass === false) continue;
+      const kids = (n.children || []).filter((k) => k.pass !== false);
+      const qs = qSeen || !!n.q;
+      if (depth % 2 === 0) { if (n.q) q++; else auto++; }
+      if (depth % 2 === 0 && kids.length) { maxRep = Math.max(maxRep, kids.length); if (kids.length > 1) points++; }
+      if (!kids.length) { lines++; if (!qs) noQ++; }
+      w(kids, depth + 1, qs);
+    }
+  })(tree.children, 0, false);
+  return { lines, noQ, maxRep, points, q, auto };
+}
 for (const cs of cases) {
   const fenRoot = cs.fen ? parseFenFull(cs.fen) : null;
   const pre = cs.sans || [];
   let first = cs.first || null;
   if (!first && cs.uci) { const c = new Chess(cs.fen); const mv = c.move({ from: cs.uci.slice(0, 2), to: cs.uci.slice(2, 4), promotion: cs.uci[4] }); first = mv && mv.san; }
   const t0 = Date.now();
-  const gen = await C.genPuzzleTree(engine, pre, { ...C.puzzleThemeOpts(cs.theme), firstSan: first }, undefined, fenRoot).catch((e) => { console.error(e); return null; });
-  if (!gen || !gen.lines || !gen.lines.length) { console.log("✗ 생성 실패:", cs.name); continue; }
-  // 내 차례 노드마다 판정(그 자리 후보를 다시 계산)
-  const userNodes = []; let oppBranchPoints = 0;
-  async function walk(node, path) {
-    const kids = (node.children || []).filter((k) => k.pass !== false);
-    const depth = path.length;
-    if (depth % 2 === 1 && kids.length > 1) oppBranchPoints++;   // 내 수 뒤 상대 응수가 여러 갈래
-    for (const k of kids) {
-      if (depth % 2 === 0) {   // k = 내 수
-        const before = [...pre, ...path];
-        const cands = await C.puzzleCandidatesAt(engine, before, null, fenRoot).catch(() => null);
-        // 생성기가 고른 수를 1등으로 맞춰 판정(대부분 같다)
-        const ordered = cands ? [...cands].sort((a, b) => (stripSuffix(a.san) === stripSuffix(k.san) ? -1 : stripSuffix(b.san) === stripSuffix(k.san) ? 1 : 0)) : null;
-        const v = C.puzzleQuizVerdict(ordered, before, k.san, fenRoot, { themeFirst: cs.theme === "sacrifice" && depth === 0 });
-        k._q = v.q; k._v = v;
-        userNodes.push({ san: k.san, depth, q: v.q, uniq: v.uniq, why: v.why, weak: v.weak });
-      }
-      await walk(k, [...path, k.san]);
-    }
+  const base = { ...C.puzzleThemeOpts(cs.theme), firstSan: first };
+  // 개편 전(판정 정리 없음·첫 수 2갈래) vs 개편 후(기본값)
+  const old = await C.genPuzzleTree(engine, pre, { ...base, quiz: false, firstBranches: 2 }, undefined, fenRoot).catch((e) => { console.error(e); return null; });
+  const now = await C.genPuzzleTree(engine, pre, base, undefined, fenRoot).catch((e) => { console.error(e); return null; });
+  const a = old ? shape(old.tree) : null, b = now ? shape(now.tree) : null;
+  const sec = Math.round((Date.now() - t0) / 1000);
+  rows.push({ name: cs.name, theme: cs.theme, sec, before: a, after: b, mateOk: !now || cs.theme !== "checkmate" || now.lines.every((l) => /#$/.test(l.solution[l.solution.length - 1])) });
+  console.log(`· ${cs.name}: 라인 ${a ? a.lines : "✗"} → ${b ? b.lines : "✗(불성립)"} · 문제 수 ${b ? b.q : 0} · 진행 수 ${b ? b.auto : 0} · 응수 최대 ${b ? b.maxRep : 0}갈래 · 가지점 ${b ? b.points : 0} · ${sec}s`);
+  if (now) for (const l of now.lines) {
+    const path = []; let ns = now.tree.children; const marks = [];
+    for (const san of l.solution) { const n = ns.find((k) => k.san === san); if (!n) break; marks.push(path.length % 2 === 0 ? (n.q ? "◆" + san + (n.rule !== "unique" ? "(" + n.rule + ")" : "") : "·" + san) : san); path.push(san); ns = n.children || []; }
+    console.log("    " + l.tag + ": " + marks.join(" "));
   }
-  await walk(gen.tree, []);
-  // 새 규칙 적용 추정: 문제 수 없는 라인 버림 → 같은 내 정답으로 이어지는 상대 응수 합침 → 상대 노드 2갈래·라인 4개 상한
-  function prune(node, depth) {
-    const kids = (node.children || []).filter((k) => k.pass !== false);
-    if (!kids.length) return [[]];
-    let groups = kids;
-    if (depth % 2 === 1) {   // 상대 응수 갈래: 다음 내 수(정답)가 같은 응수는 하나로
-      const seen = new Set(); groups = [];
-      for (const k of kids) { const nxt = ((k.children || [])[0] || {}).san || ""; const key = stripSuffix(nxt); if (seen.has(key)) continue; seen.add(key); groups.push(k); }
-      groups = groups.slice(0, 2);
-    }
-    const res = [];
-    for (const k of groups) for (const tail of prune(k, depth + 1)) res.push([k, ...tail]);
-    return res;
-  }
-  const after = prune(gen.tree, 0).filter((ln) => ln.some((n) => n._q)).slice(0, 4);
-  const q = userNodes.filter((u) => u.q).length;
-  const noUniq = userNodes.filter((u) => !u.uniq.unique).length;
-  const noIntent = userNodes.filter((u) => !u.why.length).length;
-  rows.push({ name: cs.name, theme: cs.theme, sec: Math.round((Date.now() - t0) / 1000), lines: gen.lines.length, oppBranchPoints, userNodes: userNodes.length, q, noUniq, noIntent, afterLines: after.length, nodes: userNodes });
-  console.log(`· ${cs.name}: 라인 ${gen.lines.length} → ${after.length} · 내 수 ${userNodes.length}개 중 문제 수 ${q} (유일성 탈락 ${noUniq}, 의도 탈락 ${noIntent}) · ${Math.round((Date.now() - t0) / 1000)}s`);
-  for (const u of userNodes.slice(0, 8)) console.log(`    ${u.q ? "◆" : "·"} ${u.san.padEnd(7)} 차이 ${String(u.uniq.gap).padStart(5)}%p(${u.uniq.reason}) 이유 [${u.why.join(", ") || "-"}]${u.weak.length ? " 약함 [" + u.weak.join(", ") + "]" : ""}`);
 }
-const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+const ok = rows.filter((r) => r.before && r.after);
 if (rows.length) {
-  const U = sum("userNodes");
+  const avg = (f) => (ok.reduce((s, r) => s + f(r), 0) / Math.max(1, ok.length)).toFixed(1);
   console.log("\n══ 합계 (" + rows.length + "개 퍼즐) ══");
-  console.log(`퍼즐당 평균 라인: ${(sum("lines") / rows.length).toFixed(1)} → ${(sum("afterLines") / rows.length).toFixed(1)} (새 규칙 추정)`);
-  console.log(`내 수 ${U}개 중 문제 수 ${sum("q")} (${Math.round(sum("q") / U * 100)}%) · 유일성 탈락 ${sum("noUniq")} (${Math.round(sum("noUniq") / U * 100)}%) · 의도 탈락 ${sum("noIntent")} (${Math.round(sum("noIntent") / U * 100)}%)`);
-  console.log(`지금 트리에서 "이유 없는 문제"(유일성 또는 의도 탈락)로 출제되던 수: ${U - sum("q")}개 (${Math.round((U - sum("q")) / U * 100)}%)`);
+  console.log(`불성립(문제 수 0): ${rows.filter((r) => r.before && !r.after).length}개`);
+  console.log(`퍼즐당 평균 라인: ${avg((r) => r.before.lines)} → ${avg((r) => r.after.lines)}`);
+  console.log(`문제 수 없는 라인: ${ok.reduce((s, r) => s + r.after.noQ, 0)} (0이어야 함) · 응수 3갈래 이상 노드가 있는 퍼즐: ${ok.filter((r) => r.after.maxRep > 2).length} · 가지점 3곳 이상: ${ok.filter((r) => r.after.points > 2).length}`);
+  console.log(`퍼즐당 문제 수 평균 ${avg((r) => r.after.q)} · 진행 수 평균 ${avg((r) => r.after.auto)} · 문제 수 1개뿐인 퍼즐 ${ok.filter((r) => r.after.q < 2).length}개 · 메이트로 안 끝나는 메이트 퍼즐 ${rows.filter((r) => !r.mateOk).length}개`);
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(rows, null, 1));
 }
 eng.send("quit"); process.exit(0);

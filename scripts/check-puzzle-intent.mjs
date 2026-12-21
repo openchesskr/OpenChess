@@ -26,6 +26,7 @@ try {
   ok(U([cp(900), cp(700)]).unique === false, "유일성: 이미 크게 이긴 포지션의 +9 vs +7(승률 차이 작음)이 유일한 수로 판정됨");
   ok(U([cp(50)]).reason === "forced" && U([cp(50)]).unique === false, "유일성: 둘 수 있는 수가 하나뿐인데 문제 수로 판정됨");
   ok(U([mate("w", 3), cp(150)]).unique === true, "유일성: 메이트 vs 메이트 아님이 유일하지 않다고 판정됨");
+  ok(U([mate("w", 3), cp(600)]).unique === true, "유일성: 유일한 메이트 수 vs 크게 이기기만 하는 수(+6)가 유일하지 않다고 판정됨(승률 차이만 봄)");
   ok(U([mate("w", 3), mate("w", 5)]).unique === false, "유일성: 메이트가 여러 개(비슷한 길이)인데 유일한 수로 판정됨");
   ok(U([mate("w", 1), mate("w", 9)]).unique === true, "유일성: 가장 빠른 메이트가 한참 빠른데 유일하지 않다고 판정됨");
   ok(C.puzzleMoveUniqueness([cp(-300), cp(40)], false).unique === true, "유일성: 흑 차례 관점 변환이 틀림(흑 -3.00 vs 백 +0.40)");
@@ -53,7 +54,33 @@ try {
   ok(vt.q === true && vt.rule === "themeFirst", "희생 테마 첫 수가 유일성 예외로 문제 수가 되지 않음");
   const vq = C.puzzleQuizVerdict([{ san: "a3", ...cp(30) }, { san: "a4", ...cp(25) }], [], "a3", parseFenFull("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), { themeFirst: true });
   ok(vq.q === false, "테마 첫 수 예외라도 의도 없는 수(1.a3)가 문제 수로 판정됨");
+  // ⑤ (2단계) 트리 정리 puzzleQuizPrune — 표준 시작 포지션에서 실제 수로 만든 가짜 트리(엔진 없이)
+  const U_ = (san, q, ...replies) => ({ san, pass: true, ...(q ? { q: 1 } : {}), children: replies });
+  const R_ = (san, ...users) => ({ san, pass: true, children: users });
+  const P = (kids, extra = {}) => C.puzzleQuizPrune(kids, { preSans: [], fenRoot: null, userColor: "w", ...extra });
+  const leaves = (ns) => { let c = 0; (function w(a) { for (const n of a) { if (!(n.children || []).length) c++; else w(n.children); } })(ns); return c; };
+  // 같은 정답(Nf3)으로 이어지는 응수 c5는 가지가 되지 않고, 다른 정답(d4)으로 이어지는 e6은 가지가 된다
+  const t1 = P([U_("e4", 1, R_("e5", U_("Nf3", 1)), R_("c5", U_("Nf3", 1)), R_("e6", U_("d4", 1)))]);
+  ok(JSON.stringify(t1[0].children.map((r) => r.san)) === '["e5","e6"]', "정리: 같은 정답으로 이어지는 응수가 가지로 남음: " + JSON.stringify(t1[0].children.map((r) => r.san)));
+  // 문제 수가 없는 라인은 버린다(e4도 진행 수 → e5 라인에는 문제 수 없음)
+  const t2 = P([U_("e4", 0, R_("e5", U_("Nf3", 0)), R_("c5", U_("d4", 1)))]);
+  ok(t2.length === 1 && t2[0].children.length === 1 && t2[0].children[0].san === "c5", "정리: 문제 수 없는 라인이 남음: " + JSON.stringify(t2));
+  // 마지막 문제 수 뒤 정리된 포지션이면 거기서 끝낸다
+  const t3 = P([U_("e4", 1, R_("e5", U_("Nf3", 0, R_("Nc6", U_("Bb5", 0)))))]);
+  ok(t3.length === 1 && t3[0].children.length === 0, "정리: 마지막 문제 수 뒤의 진행 수가 그대로 남음: " + JSON.stringify(t3));
+  // 메이트 퍼즐(keepTail)은 끝까지 남긴다
+  const t3m = P([U_("e4", 1, R_("e5", U_("Nf3", 0, R_("Nc6", U_("Bb5", 0)))))], { keepTail: true });
+  ok(t3m[0].children.length === 1 && t3m[0].children[0].children[0].children.length === 1, "정리: 메이트 퍼즐의 끝 수순이 잘림");
+  // 문제 수가 하나도 없으면 퍼즐 불성립
+  ok(P([U_("e4", 0, R_("e5", U_("Nf3", 0)))]).length === 0, "정리: 문제 수 없는 트리가 남음");
+  // 가지점 2곳·라인 4개 상한
+  const t4 = P([U_("e4", 1,
+    R_("e5", U_("Nf3", 1, R_("Nc6", U_("Bb5", 1, R_("a6", U_("Ba4", 1)), R_("Nf6", U_("O-O", 1)))), R_("d6", U_("d4", 1)))),
+    R_("c5", U_("c3", 1, R_("d5", U_("exd5", 1)), R_("Nf6", U_("e5", 1)))))]);
+  let pts = 0, maxR = 0; (function w(ns) { for (const n of ns) { const r = n.children || []; maxR = Math.max(maxR, r.length); if (r.length > 1) pts++; for (const x of r) w(x.children || []); } })(t4);
+  ok(pts <= 2 && maxR <= 2 && leaves(t4) <= 4, `정리: 상한 위반(가지점 ${pts}, 최대 갈래 ${maxR}, 라인 ${leaves(t4)})`);
+  ok(C.puzzleQuizCount({ children: t1 }) === 3, "문제 수 세기가 틀림");
 } catch (e) { fails.push("판정기 실행 실패: " + (e && e.stack || e)); }
 finally { rmSync(dir, { recursive: true, force: true }); }
 if (fails.length) { console.error("✘ check-puzzle-intent 실패:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-puzzle-intent: 문제 수 판정(유일성 승률 차이·메이트, 강한/약한 사실, 종합) 고정 사례 통과");
+console.log("✔ check-puzzle-intent: 문제 수 판정(유일성 승률 차이·메이트, 강한/약한 사실, 종합) ·트리 정리(같은 정답 응수 합침·문제 수 없는 라인 버림·끝 정리·상한) 고정 사례 통과");

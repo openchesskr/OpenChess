@@ -3118,7 +3118,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
         firstSan = uciToSan(boardOfRoot(wizFen, pre), top.uci, plyIsWhite(pre.length, wizFen ? wizFen.turn : "w") ? "w" : "b");
         if (!firstSan) return t("퍼즐 생성 실패. 잠시 후 다시 시도");
       }
-      const opts = { ...puzzleThemeOpts(pcTheme), requireMaterialRecovery: false, firstSan, firstBranches: 1, maxPlies: pcTheme === "checkmate" ? 16 : 6, maxNodes: pcTheme === "checkmate" ? 40 : 16, tagSeq: wizSeq() };
+      const opts = { ...puzzleThemeOpts(pcTheme), requireMaterialRecovery: false, firstSan, firstBranches: 1, quiz: false, maxPlies: pcTheme === "checkmate" ? 16 : 6, maxNodes: pcTheme === "checkmate" ? 40 : 16, tagSeq: wizSeq() };
       const sub = await genPuzzleTree(engine, pre, opts, null, wizFen);
       if (!sub || !sub.tree || !(sub.tree.children || []).length || !sub.lines.length) return t("이 갈래에서 이어 갈 뚜렷한 수순 없음");
       const clone = JSON.parse(JSON.stringify(pcGen.tree));

@@ -428,7 +428,7 @@ export async function findSacrificeFirstMove(engine, preSans, fenRoot) {
 }
 // ═══════════ (v0.8.7 퍼즐 개편) 문제 수 판정 — "이유 있는 수만 묻는다" (PUZZLE_PLAN_v087.md) ═══════════
 //  내 차례의 정답 수는 두 관문을 모두 지나야 문제 수(q)가 된다. 못 지나면 진행 수(자동으로 두어짐).
-//   ① 유일성: 1등 수와 2등 수의 둘 차례 관점 승률 차이가 PUZZLE_UNIQUE_GAP(%p) 이상. 둘 다 메이트면 2등이 한참 느릴 때만.
+//   ① 유일성: 1등 수와 2등 수의 둘 차례 관점 승률 차이가 PUZZLE_UNIQUE_GAP(%p) 이상. 메이트가 1등 수 하나뿐이면 유일. 둘 다 메이트면 2등이 한참 느릴 때만.
 //   ② 의도: 이 수에 강한 MEC 사실(메이트·수비자 제거·전술·기물 이득·회피·실제 이득 위협·위태로운 기물 지키기)이 있어야 한다.
 //      약한 사실(되잡기·동가 교환·체크만·상대적 핀·통과 폰)만 있으면 의도로 치지 않는다. 제작자 설명(node.note)은 화면 쪽에서 따로 인정한다.
 export const PUZZLE_UNIQUE_GAP = 15;
@@ -450,6 +450,8 @@ export function puzzleMoveUniqueness(cands, moverWhite) {
   let second = null;
   for (const c of cands.slice(1)) { const w = puzzleMoverWin(c.ev, moverWhite); if (w && (!second || w.win > second.win || (w.win === second.win && w.mate && second.mate && w.plies < second.plies))) second = w; }
   if (!second) return { unique: true, gap: 100, reason: "onlyEvaluated" };
+  // 메이트로 가는 수가 이것 하나뿐이면(2등은 이기기만 하는 수) 유일하다 — 크게 이긴 포지션이라 승률 차이가 작아도 "메이트를 찾는 것"이 문제의 핵심이다
+  if (best.mate && !second.mate) return { unique: true, gap: Math.round((best.win - second.win) * 10) / 10, reason: "onlyMate" };
   if (best.mate && second.mate) {
     const slower = second.plies - best.plies;
     return { unique: slower >= 4, gap: slower >= 4 ? PUZZLE_UNIQUE_GAP : 0, reason: slower >= 4 ? "fastestMate" : "manyMates" };
@@ -500,12 +502,95 @@ export function puzzleQuizVerdict(cands, sansBefore, san, fenRoot, opts = {}) {
   if (!rule && opts.themeFirst) rule = "themeFirst";
   return { q: !!rule && intent.strong.length > 0, why: intent.strong, weak: intent.weak, uniq, accept, rule };
 }
+// (v0.8.7 퍼즐 개편 2단계) 라인 끝 포지션이 아직 정리되지 않았는가 — 상대가 바로 이득을 보는 잡기·체크로 끝남·희생 퍼즐에서 기물 미회수.
+//  genPuzzleTree(상한에서 더 이어 갈지)와 puzzleQuizPrune(마지막 문제 수 뒤 어디까지 남길지)이 같은 기준을 쓴다.
+export function puzzlePosUnsettled(sans, fenRoot, userColor, recovery = false, startMat = 0) {
+  try {
+    const brd = boardOfRoot(fenRoot, sans);
+    if (hangingLossSq(brd, userColor, null).loss >= 2) return true;
+    if (/\+$/.test(sans[sans.length - 1] || "")) return true;
+    if (recovery && materialDiff(brd, userColor) < Math.min(0, startMat)) return true;
+  } catch { }
+  return false;
+}
+export const PUZZLE_MAX_REPLIES = 2, PUZZLE_MAX_BRANCH_POINTS = 2, PUZZLE_MAX_LINES = 4;
+/** 판정이 끝난 트리(내 수 노드에 q 표시)를 "이유 있는 수만 묻는다" 규칙으로 정리한다. 엔진 없이 동작(검사 스크립트가 직접 부른다).
+ *  ① 문제 수가 하나도 없는 라인은 버린다. ② 마지막 문제 수 뒤로는 포지션이 정리될 때까지만 남긴다(메이트 퍼즐은 체크메이트까지 그대로).
+ *  ③ 상대 응수 가지: 최선 응수(첫 번째)는 남기고, 나머지는 그 뒤에 문제 수가 있고 내 다음 수가 이미 남긴 응수와 다를 때만 — 노드당 최대 2갈래.
+ *  ④ 응수가 갈라지는 지점은 얕은 곳부터 2곳까지, 라인은 4개까지. 반환: 정리된 children(빈 배열이면 퍼즐 불성립).
+ *  ctx: { preSans, fenRoot, userColor, recovery, startMat, keepTail(메이트 퍼즐) } */
+export function puzzleQuizPrune(children, ctx) {
+  const { preSans = [], fenRoot = null, userColor = "w", recovery = false, startMat = 0, keepTail = false } = ctx || {};
+  const live = (ns) => (ns || []).filter((n) => n && n.pass !== false);
+  const hasQ = (n) => !!n.q || live(n.children).some(hasQ);
+  // 내 수 노드 하나를 정리한다(path = 이 수까지의 수순). 남길 것이 없으면 null.
+  function user(n, path, qAbove) {
+    const q = qAbove || !!n.q;
+    const out = { ...n };
+    const replies = [];
+    for (const r of live(n.children)) {
+      const rp = [...path, r.san];
+      const kids = live(r.children).map((u) => user(u, [...rp, u.san], q)).filter(Boolean);
+      if (kids.length) replies.push({ ...r, children: kids });
+    }
+    const useful = replies.filter(hasQ);
+    if (!useful.length) {
+      if (!q) return null;                                   // 이 라인에는 문제 수가 없다
+      if (keepTail || !replies.length) { out.children = replies.slice(0, 1).map((r) => ({ ...r, children: r.children.slice(0, 1) })); return out; }
+      // 마지막 문제 수 뒤: 정리된 포지션이면 여기서 끝, 아니면 최선 응수 한 줄로 정리될 때까지
+      if (!puzzlePosUnsettled([...preSans, ...path], fenRoot, userColor, recovery, startMat)) { out.children = []; return out; }
+      out.children = [{ ...replies[0], children: replies[0].children.slice(0, 1) }];
+      return out;
+    }
+    const kept = [];
+    const nextKey = (r) => stripSuffix((r.children[0] || {}).san || "");
+    const first = replies[0];
+    if (hasQ(first) || q) kept.push(first);
+    for (const r of replies) {
+      if (kept.length >= PUZZLE_MAX_REPLIES) break;
+      if (kept.includes(r) || !hasQ(r)) continue;
+      if (kept.some((k) => nextKey(k) === nextKey(r))) continue;   // 같은 내 정답으로 이어지는 응수는 가지로 만들지 않는다
+      kept.push(r);
+    }
+    out.children = kept;
+    return out;
+  }
+  let roots = live(children).map((n) => user(n, [n.san], false)).filter(Boolean);
+  // ④ 가지점·라인 상한 — 얕은 곳부터 세서 넘치는 가지점은 최선 응수 하나로
+  let points = 0;
+  const queue = roots.map((n) => n);
+  while (queue.length) {
+    const n = queue.shift();
+    const reps = n.children || [];
+    if (reps.length > 1) { if (points >= PUZZLE_MAX_BRANCH_POINTS) n.children = reps.slice(0, 1); else points++; }
+    for (const r of n.children || []) for (const u of r.children || []) queue.push(u);
+  }
+  if (roots.length > 1) roots = roots.slice(0, PUZZLE_MAX_LINES);
+  let leaves = 0;
+  (function cap(ns) {
+    for (const n of ns) {
+      const reps = n.children || [];
+      if (!reps.length) { leaves++; continue; }
+      n.children = reps.filter((r, i) => i === 0 || leaves < PUZZLE_MAX_LINES - 1);
+      for (const r of n.children) cap(r.children || []);
+    }
+  })(roots);
+  return roots;
+}
+/** 트리의 문제 수 개수(내 수 노드의 q) */
+export function puzzleQuizCount(tree) {
+  let c = 0;
+  (function w(ns) { for (const n of ns || []) { if (n.pass === false) continue; if (n.q) c++; w(n.children); } })(tree && tree.children);
+  return c;
+}
 // (UX) onProgress(0~1) — 트리 확장 중 지금까지 만든 노드 수를 maxNodes 대비 대략적인 진행률로
 // 알려준다. 최종 노드 수는 미리 알 수 없어(재귀적으로 조건에 따라 가지치기) 정확한 %는 아니지만,
 // "퍼즐을 생성하는 중입니다" 게이지가 완전히 멈춰 있지 않고 자연스럽게 움직이는 정도로는 충분하다.
 export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) {
   const { maxPlies = 8, target = 160, requireMaterialRecovery = false, requireCapture = false,
-    firstSan = null, maxNodes = 34, tagSeq = 0, puzzleType = "positional", requireMate = false, firstBranches = 2 } = opts || {};
+    firstSan = null, maxNodes = 34, tagSeq = 0, puzzleType = "positional", requireMate = false, firstBranches = 1, quiz = true } = opts || {};
+  // (v0.8.7 퍼즐 개편 2단계) quiz: 내 수마다 문제 수 판정(q·why·accept·rule)을 달고, 끝나면 puzzleQuizPrune으로 정리한다.
+  //  false면 판정 표시만 달고 정리하지 않는다(마법사 "자동 이어 가기"처럼 이미 정한 라인 중간을 채울 때). firstBranches 기본값 1(첫 수도 정답은 하나).
   // (v0.7.7) 게임 끝내기(requireMate)도 첫 수(체크메이트 수순에서 고른 수)가 있어야 한다.
   if (requireMate && !firstSan) return null;
   // (v0.6.2 BUG-055) 희생 테마(requireMaterialRecovery)는 첫 수가 탁월한 수로 지정돼야만 의미가 있다 — 지정 없이 부르면 희생이 아닌 최선수로
@@ -558,16 +643,18 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
   // 정리(settling)용 노드는 본 예산(maxNodes)과 따로 센다 — 형제 가지가 동시에 본 예산을 다 써 버려도 미해결 라인은 자기 몫(SETTLE_EXTRA_NODES)만큼 이어 갈 수 있다.
   const SETTLE_EXTRA_PLIES = 4, SETTLE_EXTRA_NODES = 24;
   let settleCount = 0;
-  function leafUnsettled(cur) {
-    try {
-      const brd = boardOfRoot(fenRoot, cur);
-      if (hangingLossSq(brd, userColor, null).loss >= 2) return true;                                   // 상대가 바로 이득을 보는 잡기가 남아 있다
-      const last = cur[cur.length - 1] || "";
-      if (/\+$/.test(last)) return true;                                                                 // 체크로 끝남(상대 응수가 강제)
-      if (requireMaterialRecovery && materialDiff(brd, userColor) < Math.min(0, startMat)) return true;   // 희생 퍼즐인데 아직 기물을 되찾지 못함
-    } catch { }
-    return false;
-  }
+  const leafUnsettled = (cur) => puzzlePosUnsettled(cur, fenRoot, userColor, requireMaterialRecovery, startMat);
+  // 내 수 노드에 문제 수 판정을 단다. cands = 그 자리 후보(엔진 순위), 고른 수를 맨 앞으로 맞춰 판정한다.
+  const markQuiz = (node, cands, before, themeFirst = false) => {
+    if (!cands || !cands.length) return;
+    const k = stripSuffix(node.san);
+    const mine = cands.find((c) => stripSuffix(c.san) === k) || { san: node.san, ev: node.ev };
+    const ordered = [mine, ...cands.filter((c) => stripSuffix(c.san) !== k)];
+    const v = puzzleQuizVerdict(ordered, before, node.san, fenRoot, { themeFirst });
+    if (!v.q) return;
+    node.q = 1; node.why = v.why; node.rule = v.rule;
+    if (v.accept && v.accept.length > 1) node.accept = v.accept;
+  };
   async function expand(cur, depth, sawUserCapture, forceMate, pvsIn, settling = false) {
     const isUserTurn = depth % 2 === 0;
     // 상대 차례 노드는 뒤따르는 사용자 응수가 있어야만 살아남는다(없으면 아래에서 버려진다) — 그러니 사용자 응수가 상한(maxPlies)을 넘는 상대 노드는 만들지도 않는다.
@@ -582,6 +669,7 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
     }
     let cands = await puzzleCandidatesAt(nextWorker(), cur, pvsIn, fenRoot);
     if (!cands || !cands.length) return [];
+    const allCands = cands;   // (v0.8.7) 유일성 판정은 거르기 전 후보 전체로(전개 수가 2등이면 그 차이를 봐야 한다)
     // (15차) 첫 수 이후로 전개하는 수/캐슬링은 라인을 이어가지 않는다(전술적으로 배울 게 없음).
     // (v0.3.0 버그 수정) 이 필터가 상대 응수(!isUserTurn)에도 그대로 걸려 있었다 — 트레이니의
     // 두 번째 이후 수가 "그냥 기물 전개"라 배울 게 없다는 취지인데, depth>=1이 상대 차례에도
@@ -627,6 +715,7 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
     const results = await Promise.all(chosen.map(async (c) => {
       const pass = isUserTurn ? PUZZLE_PASS_KINDS.includes(c.kind) : true;
       const node = { san: c.san, kind: c.kind, ev: c.ev, adopt: c.adopt, pass, children: [] };
+      if (isUserTurn && pass) { try { markQuiz(node, allCands, cur); } catch { } }
       const cur2 = [...cur, c.san];
       bumpNode(cur2, settling);
       if (!pass) return node;   // 막힌 가지(표시 전용)는 더 확장하지 않는다
@@ -719,6 +808,8 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
     try { firstEv = await nextWorker().evaluate(fenOfRoot(fenRoot, cur2), REVIEW_DEPTH, undefined, REVIEW_MOVETIME_MS); node.ev = posEvalToWhite(firstEv, cur2, fenRoot); } catch { }
     // (v0.7.7) 게임 끝내기: 고른 수 뒤에 상대가 강제 메이트를 당해야 한다(아니면 만들지 않는다)
     if (requireMate && !/#$/.test(firstSan) && !(firstEv && firstEv.mate != null && firstEv.mate < 0)) return null;
+    // 지정된 첫 수도 판정한다 — 희생 테마의 첫 수는 유일성 예외(themeFirst, 2026-12-21 사용자 결정)
+    try { markQuiz(node, await puzzleCandidatesAt(nextWorker(), preSans, rootPvs, fenRoot), preSans, requireMaterialRecovery); } catch { }
     try {
       const lc = fenRoot ? null : await fetchLichess(preSans, false);
       const hit = lc && lc.moves && lc.moves.find((m) => stripSuffix(m.san) === stripSuffix(firstSan));
@@ -740,6 +831,11 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
     children = children.filter((n) => keep(n, true));
   }
   if (!children || !children.some((n) => n.pass !== false)) return null;
+  // (v0.8.7) 문제 수 규칙으로 정리 — 문제 수 없는 라인 버림, 같은 정답으로 이어지는 응수 합침, 가지·라인 상한, 마지막 문제 수 뒤는 정리까지만
+  if (quiz) {
+    children = puzzleQuizPrune(children, { preSans, fenRoot, userColor, recovery: requireMaterialRecovery, startMat, keepTail: requireMate });
+    if (!children.length) return null;
+  }
   const tree = { children };
   const lines = [];
   // (20차 기능3) tagSeq부터 이어서 번호를 매긴다 — 이 퍼즐이 재생성 전에 이미 발급했던 태그 번호
@@ -755,7 +851,7 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
   })(tree, []);
   if (!lines.length) return null;
   onProgress && onProgress(1);
-  return { tree, lines, seq: tagSeq + lines.length };
+  return { tree, lines, seq: tagSeq + lines.length, quiz: puzzleQuizCount(tree) };
 }
 /* ============================================================ 라이브 Lichess Explorer ============================================================ */
 export const _lichessCache = new Map(); // url -> { t, data }
