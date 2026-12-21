@@ -499,8 +499,14 @@ export function puzzleQuizVerdict(cands, sansBefore, san, fenRoot, opts = {}) {
     accept = (cands || []).filter((c) => { const w = puzzleMoverWin(c.ev, moverWhite); return w && w.mate; }).map((c) => c.san);
     rule = "anyMate";
   }
-  if (!rule && opts.themeFirst) rule = "themeFirst";
-  return { q: !!rule && intent.strong.length > 0, why: intent.strong, weak: intent.weak, uniq, accept, rule };
+  // 희생 테마 첫 수: 승률 차이가 작은 다른 좋은 수(alts)는 오답으로 치지 않고 "좋은 수지만 이 퍼즐의 답은 아님"으로 안내한다
+  let alts = [];
+  if (!rule && opts.themeFirst) {
+    rule = "themeFirst";
+    const b = puzzleMoverWin(cands && cands[0] && cands[0].ev, moverWhite);
+    if (b) alts = (cands || []).slice(1).filter((c) => { const w = puzzleMoverWin(c.ev, moverWhite); return w && b.win - w.win < PUZZLE_UNIQUE_GAP; }).map((c) => c.san);
+  }
+  return { q: !!rule && intent.strong.length > 0, why: intent.strong, weak: intent.weak, uniq, accept, rule, alts };
 }
 // (v0.8.7 퍼즐 개편 2단계) 라인 끝 포지션이 아직 정리되지 않았는가 — 상대가 바로 이득을 보는 잡기·체크로 끝남·희생 퍼즐에서 기물 미회수.
 //  genPuzzleTree(상한에서 더 이어 갈지)와 puzzleQuizPrune(마지막 문제 수 뒤 어디까지 남길지)이 같은 기준을 쓴다.
@@ -654,6 +660,7 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
     if (!v.q) return;
     node.q = 1; node.why = v.why; node.rule = v.rule;
     if (v.accept && v.accept.length > 1) node.accept = v.accept;
+    if (v.alts && v.alts.length) node.alts = v.alts;
   };
   async function expand(cur, depth, sawUserCapture, forceMate, pvsIn, settling = false) {
     const isUserTurn = depth % 2 === 0;

@@ -52,6 +52,7 @@ try {
   const nfen = parseFenFull("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1");
   const vt = C.puzzleQuizVerdict([{ san: "Nc7+", ...cp(400) }, { san: "Nf6+", ...cp(390) }], [], "Nc7+", nfen, { themeFirst: true });
   ok(vt.q === true && vt.rule === "themeFirst", "희생 테마 첫 수가 유일성 예외로 문제 수가 되지 않음");
+  ok(JSON.stringify(vt.alts) === '["Nf6+"]', "희생 테마 첫 수: 비슷한 대안 수(alts)를 기록하지 않음: " + JSON.stringify(vt.alts));
   const vq = C.puzzleQuizVerdict([{ san: "a3", ...cp(30) }, { san: "a4", ...cp(25) }], [], "a3", parseFenFull("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), { themeFirst: true });
   ok(vq.q === false, "테마 첫 수 예외라도 의도 없는 수(1.a3)가 문제 수로 판정됨");
   // ⑤ (2단계) 트리 정리 puzzleQuizPrune — 표준 시작 포지션에서 실제 수로 만든 가짜 트리(엔진 없이)

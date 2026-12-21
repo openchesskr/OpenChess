@@ -28,6 +28,8 @@ import { PUZZLE_THEME_KEYS, puzzleThemeLabel, AnimatedMove, Board, CONTENT, Clic
 import { PostComposer, NewPostButton, PostGamePicker } from "./postComposer.jsx";
 
 import { t, tx } from "../lib/i18n.js";
+import { FacetDiamond } from "../components/facetIcons.jsx";
+import { treeHasQuiz, autoMoveAt, matchUserMove, quizProgress, whyLines, whyHint } from "../lib/puzzleQuiz.js";
 import { useSchematicFullscreen, SchematicFsButton } from "../components/schematicFullscreen.jsx";
 import { SocialFeed } from "./socialFeed.jsx";
 import { mateCandidates, mateKeyOfFen, mateDuplicateVerdict, MATE_PUZZLE_MIN_PLIES } from "../lib/matePuzzle.js";
@@ -666,6 +668,7 @@ const nodeActBtn = (c) => ({ width: 69, height: 69, flexShrink: 0, borderRadius:
 const nodeActLbl = { fontSize: 10.5, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap" };
 function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, exploredKeys, setupSans, setupLen, onPick, canEdit, revealAll, onAddMove, onDeleteMove, onCutSubtree, engine, onSuggestSiblings, onAddSibling, celebrateTag, shakeTag, fenRoot, onAutoExtend }) {
   const fsv = useSchematicFullscreen();   // (v0.6.4) 전체 화면 보기
+  const quizTree = useMemo(() => treeHasQuiz(tree), [tree]);   // (v0.8.7) 문제 수(보석)·진행 수(자동 진행) 구분 표시
   // (기능) 라인 레이팅 — 각 라인 끝(리프)의 "라인 N" 옆에 그 라인의 기본 레이팅을 함께 보여준다.
   // 트리 구조가 실제로 바뀔 때만 다시 계산하면 되므로(정적 요소만 쓰는 puzzleLineBaseRating), tree·
   // allLines·setupSans가 바뀔 때만 새로 계산한다.
@@ -1060,6 +1063,9 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
                         "탁월한 수" 등)을 보여준다 — 이미 위 원형 배지가 등급을 색·아이콘으로 보여주고
                         있었지만, 정확히 무슨 등급인지는 이름을 읽어야 알 수 있었다. */}
                     <span style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 3, fontSize: 14, fontWeight: 700, color: isRoot ? "rgba(244,238,226,.75)" : T.inkSoft, fontFamily: SITE_FONT }}>
+                      {quizTree && !isRoot && it.depth % 2 === 1 && (it.node.q
+                        ? <span title={t("직접 찾는 문제 수")} style={{ display: "inline-flex", flexShrink: 0 }}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><FacetDiamond cx={7} cy={7} r={6.5} /></svg></span>
+                        : <span style={{ fontSize: 11, fontWeight: 800, color: "#A08A5C", whiteSpace: "nowrap" }}>{t("자동 진행")}</span>)}
                       <span>{isRoot ? t("시작 위치") : (QLABEL[kind] || "–")}</span>
                       {!isRoot && <span style={{ marginLeft: "auto" }}>{adopt != null ? Math.round(adopt) + "%" : "–%"}</span>}
                     </span>
@@ -1246,6 +1252,29 @@ function PuzzleClearBanner({ trigger }) {
   , 유저 차례: 트리의 '통과 가능(최선·우수)' 수만 정답으로 다음 단계 진행. 표시용 유혹 수·그 외 수는 오답.
   , 상대 차례: 목표 라인을 따라가되, 목표에서 벗어나면 미해결 라인이 남은 가지(채택률 순)를 자동 선택.
   , 리프(사용자 수)에 도달하면 그 라인 해결 — 별은 해결 라인 1개 이상 ★1 / 전체의 50% 이상 ★2 / 전부 ★3. */
+// (v0.8.7 퍼즐 개편 3단계) 보드 아래 문제 진행 줄 — "문제 n / m", 정답 인정·대안 수 안내, "왜 이 수인가" 카드, 의도 힌트
+function PuzzleQuizStrip({ width, prog, why, hint, notice }) {
+  const noticeText = notice ? (notice.kind === "accept" ? t("{0}도 정답. 라인은 {1} 수순으로 이어 감", notice.san, notice.main) : t("좋은 수지만 이 퍼즐의 답은 아님")) : null;
+  return (
+    <div style={{ width: "100%", maxWidth: width, margin: "10px auto 0", display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        {prog && prog.total > 0 && <span style={{ padding: "3px 10px", borderRadius: 999, background: T.ebony2, color: T.brassHi, fontSize: 11.5, fontWeight: 800, whiteSpace: "nowrap" }}>{t("문제 {0} / {1}", prog.idx, prog.total)}</span>}
+        {noticeText && <span key={noticeText} style={{ fontSize: 12, fontWeight: 700, color: notice.kind === "accept" ? T.best : "#8A6A18", animation: "lockpop .35s ease" }}>{noticeText}</span>}
+      </div>
+      {hint && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 9, background: "#FFF6DA", border: "1px solid " + T.brass, fontSize: 12, fontWeight: 700, color: "#6B5212" }}>
+          <Lightbulb size={13} color={T.brass} />{t("힌트: {0}", hint)}
+        </div>
+      )}
+      {why && why.length > 0 && (
+        <div key={why.join("|")} style={{ padding: "8px 11px", borderRadius: 10, background: "#F4F8EE", border: "1px solid #B9D3A0", animation: "lockpop .35s ease" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, fontWeight: 800, color: T.best, marginBottom: 3 }}><Check size={13} color={T.best} />{t("왜 이 수인가")}</div>
+          {why.map((w) => <div key={w} style={{ fontSize: 12.5, fontWeight: 600, color: T.ink, lineHeight: 1.45 }}>{w}</div>)}
+        </div>
+      )}
+    </div>
+  );
+}
 function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myUid, myPuzzleRating, engine, liveOn, canEdit, bumpContent, initialLineNo, onLineChange, onOpenAnalysis, lineClearOn, puzzleClearOn, coachBubbleOn, onDeletePuzzle, onPuzzleRenamed, onOpenProfile, onOpenAnalysisFen }) {
   // (사용자 요청) 퍼즐 생성자에 한해, 2페이지(모식도)에서 자신이 만든 퍼즐을 삭제할 수 있게 — 실수로
   // 지우지 않도록 확인 다이얼로그를 한 번 더 띄운다(대화·친구 삭제 확인과 같은 패턴).
@@ -1461,7 +1490,21 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   const passKids = (curNode.children || []).filter((k) => k.pass !== false);
   const done = pathNodes.length > 0 && pathNodes.length % 2 === 1 && passKids.length === 0;   // 리프(사용자 수)에 도달
   const doneTag = done ? (curNode.tag || pathNodes.map((n) => stripSuffix(n.san)).join(" ")) : null;
-  const userToMove = !done && isUserPly && !wrong && !reply && !intro && allLines.length > 0;
+  // (v0.8.7 퍼즐 개편 3단계) 문제 수 / 진행 수 — 트리에 문제 표시(q)가 있으면 진행 수는 자동으로 두어지고 문제 수에서만 멈춘다.
+  //  q가 하나도 없는 옛 퍼즐은 지금까지처럼 내 수 전부가 문제(quizMode=false).
+  const quizMode = useMemo(() => treeHasQuiz(tree), [tree]);
+  const lineWant = (targetLine && targetLine.sans.length > pathNodes.length && pathNodes.every((n, i) => stripSuffix(n.san) === stripSuffix(targetLine.sans[i]))) ? targetLine.sans[pathNodes.length] : null;
+  // reply(애니메이션) 중에도 같은 값이어야 아래 자동 진행 effect가 중간에 취소되지 않는다 — reply는 조건에 넣지 않는다
+  const autoNext = !done && isUserPly && !wrong && !intro && allLines.length > 0 ? autoMoveAt(curNode.children, quizMode, lineWant) : null;
+  const autoKey = autoNext ? pathNodes.length + ":" + autoNext.san : "";
+  const userToMove = !done && isUserPly && !wrong && !reply && !intro && !autoNext && allLines.length > 0;
+  const quizProg = useMemo(() => (quizMode && targetLine ? quizProgress(tree, targetLine.sans, pathNodes.length, true) : null), [quizMode, tree, targetLine, pathNodes.length]);
+  // 이번 문제에서 틀린 횟수 — 두 번째 실패부터 의도 힌트(정답 수는 말하지 않음)
+  const [missCount, setMissCount] = useState(0);
+  useEffect(() => { setMissCount(0); }, [pathNodes.length, targetTag]);
+  // 정답 인정·대안 수 안내(보드 아래 한 줄) — { kind: "accept" | "alt", san, main }
+  const [moveNotice, setMoveNotice] = useState(null);
+  useEffect(() => { if (!moveNotice) return; const tm = setTimeout(() => setMoveNotice(null), 3200); return () => clearTimeout(tm); }, [moveNotice]);
   // (v0.2.7에서 도입했던 "평가치 막대가 depth가 깊어지며 실시간으로 움직이는" 연출을 되돌린다 —
   // 정확한 수를 두어도 막대 숫자가 한동안 계속 바뀌는 것처럼 보여 오히려 "내가 둔 수가 계속
   // 재평가되고 있다"는 불안한 인상을 준다는 피드백을 받았다. ReviewPage(analyzeGame)가 게임 전체를
@@ -1519,6 +1562,20 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
     if (!kids.length) return keyArr.length % 2 === 1 && !solvedNow.has(node.tag || keyArr.join(" "));
     return kids.some((k) => subtreeUnsolved(k, [...keyArr, stripSuffix(k.san)]));
   };
+  // (v0.8.7) 진행 수 자동 진행 — 상대 응수처럼 짧게 애니메이션으로 보여 주고 다음 수로 넘어간다
+  useEffect(() => {
+    if (!autoNext) return;
+    const node = autoNext, sans = curSans;
+    let cancelled = false;
+    const timers = [];
+    const t1 = setTimeout(async () => {
+      await waitMoveFx(() => cancelled, timers);
+      if (cancelled) return;
+      setReply({ sans, san: node.san, node, kind: node.kind || null, auto: true });
+      timers.push(setTimeout(() => { if (cancelled) return; setReply(null); setPathNodes((p) => [...p, node]); }, 750));
+    }, 600);
+    return () => { cancelled = true; clearTimeout(t1); timers.forEach(clearTimeout); };
+  }, [autoKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // 상대(컴퓨터) 응수: 목표 라인을 따라가되, 벗어났으면 미해결 가지 우선(채택률 순)으로 자동 선택
   useEffect(() => {
     if (done || wrong || intro || isUserPly || !passKids.length) return;
@@ -1578,10 +1635,19 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
     if (!promo && pc && pc.t === "P" && ((color === "w" && to[0] === 0) || (color === "b" && to[0] === 7))) { setPromoPrompt({ from, to }); return; }
     const san = buildSan(board, from[0], from[1], to[0], to[1], color, ep, promo); if (!san) return;
     playMoveSfx(san);   // (v0.1.4 기능) 정답/오답과 무관하게, 실제로 보드 위에 기물을 놓는 물리적 동작 자체에 대한 소리
-    const hit = (curNode.children || []).find((c) => stripSuffix(c.san) === stripSuffix(san));
     // (기능1) 유저 진영에서는 '통과 가능(최선·우수)' 수만 다음 단계로 — 모식도에 표시만 되는 유혹 수도 오답 처리
-    if (hit && hit.pass !== false) { setSel(null); setPathNodes((p) => [...p, hit]); }
-    else {
+    // (v0.8.7) 메이트를 잇는 다른 수(accept)는 정답으로 인정하고 라인은 트리의 수로 이어 간다. 희생 테마 첫 수의 비슷한 대안(alt)은
+    //  오답으로 치지 않고(레이팅 변동 없음) "좋은 수지만 이 퍼즐의 답은 아님"으로 안내한 뒤 되돌린다.
+    const m = matchUserMove(curNode.children, san);
+    if (m && m.how !== "alt") {
+      setSel(null);
+      setMoveNotice(m.how === "accept" ? { kind: "accept", san, main: m.node.san } : null);
+      setPathNodes((p) => [...p, m.node]);
+    } else if (m && m.how === "alt") {
+      setWrong({ board: applySan(board, san, color), at: to, from, san, good: true }); setSel(null);
+      setMoveNotice({ kind: "alt", san });
+    } else {
+      setMissCount((c) => c + 1);
       setWrong({ board: applySan(board, san, color), at: to, from, san }); setSel(null);   // 틀린 수는 잠시 뒤 상대 응징 응수를 보여준 뒤 자동으로 원위치(아래 effect)
       // (v0.4.1 기능, item 3) 사용자 요청 — 공개 퍼즐 레이팅. 틀린 수를 둘 때마다 이 퍼즐(라인) 레이팅을
       // 상대로 삼아 Elo 패배로 즉시 반영한다(한 시도 안에서 여러 번 틀리면 그만큼 여러 번 깎인다).
@@ -1612,7 +1678,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
       await wait(1000);   // 오답을 잠시 보여준다
       if (cancelled) return;
       let replyMove = null;
-      if (liveOn && engine) {
+      if (liveOn && engine && !wrong.good) {
         const ENGINE_WAIT_MS = 4000, ENGINE_POLL_MS = 150;
         let waited = 0;
         while (engine.status !== "ready" && waited < ENGINE_WAIT_MS) {
@@ -1644,7 +1710,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
     })();
     return () => { cancelled = true; timers.forEach(clearTimeout); };
   }, [wrong]);
-  const gotoLine = (tag) => { solveStartRef.current = Date.now(); setTargetTag(tag); setPathNodes([]); setWrong(null); setReply(null); setSel(null); setIntro(true); setHintLevel(0); setPage(0); setCelebrate(null); setPromoPrompt(null); };
+  const gotoLine = (tag) => { setMoveNotice(null); solveStartRef.current = Date.now(); setTargetTag(tag); setPathNodes([]); setWrong(null); setReply(null); setSel(null); setIntro(true); setHintLevel(0); setPage(0); setCelebrate(null); setPromoPrompt(null); };
   const restart = () => gotoLine(targetTag);
   // (UI) 사용자 요청 — 퍼즐 화면 기보(PuzzlePgnBox)의 수를 누르면 그 기보가 입력된 분석 탭으로
   // 이동한다. 퍼즐 풀이 화면 자체는 더 이상 볼 이유가 없으므로 함께 닫는다 — 집중 분석을 나갈 때
@@ -1693,6 +1759,11 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
     const id = setInterval(() => setHintStepIdx((i) => (i + 1) % hintPath.length), 380);
     return () => clearInterval(id);
   }, [hintLevel, hintPath.length]);
+  // (v0.8.7) "왜 이 수인가" — 방금 맞힌(가장 최근) 문제 수의 이유, 그리고 두 번째 실패부터 지금 문제의 의도 힌트
+  const lastQuizNode = (() => { if (!quizMode) return null; for (let i = pathNodes.length - 1; i >= 0; i--) if (i % 2 === 0 && pathNodes[i].q) return pathNodes[i]; return null; })();
+  const whyNow = !intro && lastQuizNode ? whyLines(lastQuizNode) : [];
+  const expectedNode = expectedSan ? passKids.find((k) => stripSuffix(k.san) === stripSuffix(expectedSan)) : null;
+  const missHint = userToMove && missCount >= 2 && expectedNode ? whyHint(expectedNode) : null;
   // (UX2) 마스코트 캐릭터는 둘 차례(백=MILKU, 흑=KOKOA), 표정은 풀이 상태에 따름
   const fullyComplete = solvedNow.size >= totalLines;
   const pmEmotion = intro ? "think" : done ? "celebrate" : wrong ? "angry" : reply ? "wink" : hintLevel > 0 ? "wink"
@@ -1726,7 +1797,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   }, [reply, pathNodes.length, wrong, reverting, curSans.join(" "), puzzle.id, liveOn, engine && engine.status]);
   // (v0.2.6 버그 수정) "당신 차례" 안내 문구 대신, 코치 말풍선이 지금 보드 포지션을 짧게 요약해
   // 설명하도록 바꾼다(막연한 "힌트 버튼을 눌러보세요" 대신 실제로 도움이 되는 상황 설명).
-  const idleBubble = intro ? t("직전 수 확인 중…") : wrong ? (wrongReply ? t("이 수를 두면 이렇게 당함") : t("다른 수. 다시 시도")) : reply ? t("상대 응수 중…") : (mecBubble || summarizePosition(board, color));
+  const idleBubble = intro ? t("직전 수 확인 중…") : wrong ? (wrong.good ? t("좋은 수지만 이 퍼즐의 답은 아님") : wrongReply ? t("이 수를 두면 이렇게 당함") : t("다른 수. 다시 시도")) : reply ? (reply.auto ? t("수순 진행 중…") : t("상대 응수 중…")) : (mecBubble || summarizePosition(board, color));
   const doneBubble = fullyComplete ? t("모든 라인 정복")
     : t("라인 완료. 모식도에서 다른 가지에 도전");
   const bubbleText = done ? doneBubble : idleBubble;
@@ -2230,6 +2301,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
                 숫자가 계속 바뀌는 것처럼 보인다는 피드백으로 되돌렸다 — ReviewPage처럼 항상 고정값만
                 보여준다.) curNode.ev가 없는 노드(트리 루트, 개발자가 손으로 만든/구버전 노드)만
                 settledEval(위, REVIEW_DEPTH로 한 번만 계산해 고정해 둔 값)로 대신한다. */}
+            {quizMode && <PuzzleQuizStrip width={boardSize} prog={quizProg} why={whyNow} hint={missHint} notice={moveNotice} />}
             <div style={{ marginTop: 12 }}><EvalBar cp={curNode.ev ?? settledEval} width={boardSize} /></div>
             <div className="flex justify-center gap-2" style={{ marginTop: 12 }}>
               <button onClick={restart} className="press" style={{ padding: "6px 14px", borderRadius: 9, background: T.ebony2, color: T.ivory, border: "1px solid #000", fontWeight: 700, cursor: "pointer", fontSize: 12 }}>{done ? t("다시 풀기") : t("처음부터")}</button>
