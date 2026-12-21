@@ -15,11 +15,26 @@ export default [
       const r = stateR(sb, U.mallory), events = sb.admin(`select count(*) from public.puzzle_rating_events where uid='${U.mallory}'`).out.trim();
       return { breached: r !== first.rating || events !== "1", evidence: `첫 결과 ${first.delta >= 0 ? "+" : ""}${first.delta} → ${first.rating}, 6번 더 풀어도 ${r} (반영 ${events}회)` };
     } },
-  { id: "PR6-b", kind: "attack", title: "오늘의 퍼즐 복사본으로 같은 퍼즐 두 번 반영받기",
+  { id: "PR6-b", kind: "attack", title: "(BUG-269) 내가 올린 퍼즐에 없는 srcNo를 넣어 '내 퍼즐 제외' 피하기 · 트리 없는 유령 번호로 반영받기",
     async run({ sb, U }) {
-      addPuzzle(sb, 222222, U.bob, { srcNo: "111111" });
-      const a = res(sb, U.mallory, 111111, true, 1500), b = res(sb, U.mallory, 222222, true, 1500);
-      return { breached: b.counted === true, evidence: `원본 반영=${a.counted}, 복사본 반영=${b.counted}(${b.reason || "-"})` };
+      addPuzzle(sb, 222222, U.mallory, { srcNo: "999998" });
+      const a = res(sb, U.mallory, 222222, true, 1800);
+      sb.admin(`insert into public.puzzles(no,data) values (222223, '{}'::jsonb) on conflict do nothing;`);
+      const g = sb.as("authenticated", U.mallory, `select public.puzzle_rating_result(222223, true, 1800);`);
+      const n = sb.as("authenticated", U.mallory, `select public.puzzle_rating_result(987654, true, 1800);`);
+      return { breached: a.counted === true || g.ok || n.ok, evidence: `가짜 srcNo 내 퍼즐: counted=${a.counted}(${a.reason}) · 트리 없는 행 ${g.ok ? "통과" : "거부"} · 없는 번호 ${n.ok ? "통과" : "거부"}` };
+    } },
+  { id: "PR6-h", kind: "attack", title: "(BUG-269) 부계정이 만든 쉬운 퍼즐 수십 개로 레이팅 올리기(같은 생성자 하루 20개)",
+    async run({ sb, U }) {
+      let counted = 0;
+      for (let i = 0; i < 25; i++) { addPuzzle(sb, 700000 + i, U.bob); sb.admin(`delete from public.rate_limits where key like 'prate:s:%';`); if (res(sb, U.mallory, 700000 + i, true, 1800).counted) counted++; }
+      return { breached: counted > 20, evidence: `같은 생성자 퍼즐 25개 → ${counted}개만 반영(하루 한도 20)` };
+    } },
+  { id: "PR6-i", kind: "attack", title: "(BUG-269) 결과 몇 개를 동시에 보내 레이팅 갱신 덮어쓰기(행 잠금)",
+    async run({ sb }) {
+      const fn = sb.admin(`select prosrc from pg_proc where proname='puzzle_rating_result'`).out;
+      const locked = /from public\.puzzle_rating_state where uid = v_uid for update/.test(fn);
+      return { breached: !locked, evidence: locked ? "사용자 레이팅 행을 잠근 뒤 계산(동시 결과는 차례로 반영)" : "잠금 없음" };
     } },
   { id: "PR6-c", kind: "attack", title: "내가 만든 퍼즐로 레이팅 올리기",
     async run({ sb, U }) {
@@ -33,9 +48,9 @@ export default [
       addPuzzle(sb, 333333, U.victim);
       res(sb, U.bob, 333333, false, 600);
       const before = sb.admin(`select rating from public.puzzle_difficulty where no=333333`).out.trim();
-      const c = res(sb, U.mallory, 333333, true, 2200);
+      const c = res(sb, U.mallory, 333333, true, 1800);
       const after = sb.admin(`select rating from public.puzzle_difficulty where no=333333`).out.trim();
-      return { breached: Number(d1) > 2200 || a.delta > 24 || c.delta > 24 || Number(after) > Number(before), evidence: `힌트 99999 → 시작 난이도 ${d1}(상한 2200), 변화 +${a.delta} · 333333 난이도 ${before} → 위조 힌트 2200 뒤 ${after}` };
+      return { breached: Number(d1) > 1800 || a.delta > 24 || c.delta > 24 || Number(after) > Number(before), evidence: `힌트 99999 → 시작 난이도 ${d1}(상한 1800), 변화 +${a.delta} · 333333 난이도 ${before} → 위조 힌트 1800 뒤 ${after}` };
     } },
   { id: "PR6-e", kind: "attack", title: "공개 프로필 puzzleRating 직접 조작 · 레이팅 표 직접 쓰기",
     async run({ sb, U }) {

@@ -78,9 +78,12 @@ if (!/firstBranches > 1 \? 2 : 1/.test(common)) fails.push("genPuzzleTree가 fir
   const guard = (sq.match(/function public\._profiles_pub_guard\(\)[\s\S]*?end; \$\$;/) || [""])[0];
   if (!/v_pub := v_pub \|\| coalesce\(\(select jsonb_build_object\('puzzleRating', rating\) from public\.puzzle_rating_state/.test(guard)) fails.push("공개 프로필 puzzleRating을 서버 값(puzzle_rating_state)으로 덮어쓰지 않음");
   const fn = (sq.match(/function public\.puzzle_rating_result\([\s\S]*?end; \$\$;/) || [""])[0];
-  if (!/from public\.puzzle_rating_events where uid = v_uid and no = v_key/.test(fn)) fails.push("puzzle_rating_result가 퍼즐마다 첫 결과 한 번만 반영하지 않음");
+  if (!/from public\.puzzle_rating_events where uid = v_uid and no = p_no/.test(fn)) fails.push("puzzle_rating_result가 퍼즐마다 첫 결과 한 번만 반영하지 않음");
   if (!/v_creator = v_uid/.test(fn)) fails.push("puzzle_rating_result가 내가 만든 퍼즐을 빼지 않음");
-  if (!/least\(2200, greatest\(600, coalesce\(p_hint/.test(fn)) fails.push("puzzle_rating_result가 난이도 힌트를 600~2200으로 자르지 않음");
+  if (!/least\(1800, greatest\(800, coalesce\(p_hint/.test(fn)) fails.push("puzzle_rating_result가 난이도 힌트를 800~1800으로 자르지 않음");
+  if (/srcNo/.test(fn.replace(/--[^\n]*/g, ""))) fails.push("(BUG-269) puzzle_rating_result가 본문 srcNo로 퍼즐 번호를 바꿈(내 퍼즐 제외 우회)");
+  if (!/from public\.puzzle_rating_state where uid = v_uid for update/.test(fn)) fails.push("(BUG-269) 사용자 레이팅 행을 잠그지 않음");
+  if (!/'prate:c:' \|\| v_uid/.test(fn)) fails.push("(BUG-269) 같은 생성자 퍼즐 하루 한도가 없음");
   for (const t of ["puzzle_rating_state", "puzzle_difficulty", "puzzle_rating_events"]) if (!new RegExp(`revoke all on public\\.${t} from public, anon, authenticated;`).test(sq)) fails.push(`${t} 표가 브라우저에 열려 있음`);
   if (!/'puzzleRating', public\._puzzle_rating_ensure\(v_uid\)/.test(sq)) fails.push("economy_get이 서버 퍼즐 레이팅을 돌려주지 않음");
   if (!/export const puzzleRatingResult = [^\n]*"puzzle_rating_result"/.test(shell)) fails.push("shell.jsx에 puzzleRatingResult가 없음");

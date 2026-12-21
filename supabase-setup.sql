@@ -4612,8 +4612,8 @@ end; $$;
 -- (v0.8.7 퍼즐 개편 6단계) 퍼즐 레이팅 서버화 — 예전엔 브라우저가 Elo를 계산해 profiles.pub.puzzleRating에 올리고 서버는 0~4000으로 자르기만 했다(BUG-113 때 남긴 한계).
 --  · 사용자 레이팅(puzzle_rating_state)과 퍼즐 난이도(puzzle_difficulty)는 서버가 정하고, 공개 프로필의 puzzleRating은 이 값으로 덮어쓴다(_profiles_pub_guard).
 --  · 퍼즐마다 첫 결과 한 번만 레이팅에 반영한다(puzzle_rating_events, Lichess와 같은 방식) — 같은 퍼즐을 다시 풀어 레이팅을 올리지 못하게.
---    오늘의 퍼즐 복사본은 원본 번호(srcNo)로 묶는다. 내가 만든 퍼즐은 반영하지 않는다(직접 만든 쉬운 퍼즐로 올리지 못하게).
---  · 퍼즐 난이도는 첫 시도 때 브라우저의 정적 추정치(p_hint, 600~2200으로 자름)로 시작해 실제 결과로 움직인다(사용자와 반대 방향 Elo).
+--    오늘의 퍼즐은 브라우저가 원래 퍼즐 번호로 보낸다. 내가 만든 퍼즐은 반영하지 않고, 같은 생성자의 퍼즐은 하루 20개까지만 반영한다(BUG-269).
+--  · 퍼즐 난이도는 첫 시도 때 브라우저의 정적 추정치(p_hint, 800~1800으로 자름)로 시작해 실제 결과로 움직인다(사용자와 반대 방향 Elo).
 --  · 처음 쓰는 계정은 지금 공개 프로필 값(100~3000으로 자름, 없으면 800)을 기준선으로 한 번 인정한다.
 -- ============================================================================
 create table if not exists public.puzzle_rating_state (
@@ -4664,44 +4664,49 @@ returns numeric language sql immutable as $$ select 1 / (1 + power(10::numeric, 
 create or replace function public.puzzle_rating_result(p_no bigint, p_win boolean, p_hint int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  v_uid uuid := auth.uid(); v_data jsonb; v_creator uuid; v_key bigint; v_me int; v_pz int; v_att int; v_exp numeric; v_delta int; v_new int; v_ins int;
+  v_uid uuid := auth.uid(); v_data jsonb; v_creator uuid; v_me int; v_pz int; v_att int; v_exp numeric; v_delta int; v_new int; v_ins int;
 begin
   if v_uid is null then raise exception 'auth required'; end if;
   if p_no is null or p_win is null then raise exception 'invalid'; end if;
+  -- (BUG-269) 퍼즐 번호는 받은 그대로만 쓴다 — 예전엔 본문의 srcNo로 다른 번호에 묶었는데, 내가 올린 퍼즐에 없는 srcNo를 넣으면 '내 퍼즐 제외'를 피할 수 있었다.
+  --   오늘의 퍼즐은 브라우저가 원래 번호를 보낸다(daily 복사본은 puzzles 표에 없다).
   select data, creator_uid into v_data, v_creator from public.puzzles where no = p_no;
-  if v_data is null then raise exception 'puzzle not found'; end if;
-  v_key := case when coalesce(v_data ->> 'srcNo', '') ~ '^[0-9]{6}$' then (v_data ->> 'srcNo')::bigint else p_no end;   -- 오늘의 퍼즐 복사본은 원본으로 묶는다
-  if v_key <> p_no then select creator_uid into v_creator from public.puzzles where no = v_key; end if;
+  if v_data is null or coalesce(jsonb_typeof(v_data -> 'tree' -> 'children'), '') <> 'array' or jsonb_array_length(case when jsonb_typeof(v_data -> 'tree' -> 'children') = 'array' then v_data -> 'tree' -> 'children' else '[]'::jsonb end) = 0 then   -- 트리 없는 유령 번호 거부(null이 끼면 if를 그냥 지나치지 않게 coalesce)
+    raise exception 'puzzle not found';
+  end if;
   v_me := public._puzzle_rating_ensure(v_uid);
   if v_creator = v_uid then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'own'); end if;
-  if exists (select 1 from public.puzzle_rating_events where uid = v_uid and no = v_key) then
+  select rating into v_me from public.puzzle_rating_state where uid = v_uid for update;   -- (BUG-269) 동시에 온 결과가 서로 덮어쓰지 않게
+  if exists (select 1 from public.puzzle_rating_events where uid = v_uid and no = p_no) then
     return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already');
   end if;
-  if public.rate_limit_hit('prate:d:' || v_uid, 300, 86400) or public.rate_limit_hit('prate:s:' || v_uid, 5, 10) then
+  -- (BUG-269) 한도: 하루 300회·10초 5회, 그리고 같은 생성자(부계정으로 만든 쉬운 퍼즐, 생성자 없는 업로드는 한 묶음)의 퍼즐은 하루 20개까지만 반영.
+  if public.rate_limit_hit('prate:d:' || v_uid, 300, 86400) or public.rate_limit_hit('prate:s:' || v_uid, 5, 10)
+     or public.rate_limit_hit('prate:c:' || v_uid || ':' || coalesce(v_creator::text, 'none'), 20, 86400) then
     return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'rate');
   end if;
-  insert into public.puzzle_difficulty(no, rating) values (v_key, least(2200, greatest(600, coalesce(p_hint, 1500)))) on conflict (no) do nothing;
-  select rating, attempts into v_pz, v_att from public.puzzle_difficulty where no = v_key for update;
+  -- 시작 난이도는 첫 시도의 정적 추정치를 800~1800으로 좁혀 쓴다(BUG-269: 위조 힌트로 얻는 이득을 줄임). 이후엔 실제 결과로만 움직인다.
+  insert into public.puzzle_difficulty(no, rating) values (p_no, least(1800, greatest(800, coalesce(p_hint, 1300)))) on conflict (no) do nothing;
+  select rating, attempts into v_pz, v_att from public.puzzle_difficulty where no = p_no for update;
   v_exp := public._puzzle_elo_expected(v_me, v_pz);
   v_new := least(3000, greatest(100, round(v_me + 24 * ((case when p_win then 1 else 0 end) - v_exp))))::int;
   v_delta := v_new - v_me;
-  insert into public.puzzle_rating_events(uid, no, win, delta) values (v_uid, v_key, p_win, v_delta) on conflict do nothing;
+  insert into public.puzzle_rating_events(uid, no, win, delta) values (v_uid, p_no, p_win, v_delta) on conflict do nothing;
   get diagnostics v_ins = row_count;
   if v_ins = 0 then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already'); end if;
   update public.puzzle_rating_state set rating = v_new, rated = rated + 1, updated_at = now() where uid = v_uid;
   update public.puzzle_difficulty set
     rating = least(3000, greatest(100, round(v_pz + (case when v_att < 20 then 16 else 8 end) * ((case when p_win then 0 else 1 end) - (1 - v_exp)))))::int,
     attempts = attempts + 1, wins = wins + (case when p_win then 1 else 0 end), updated_at = now()
-  where no = v_key;
+  where no = p_no;
   update public.profiles set pub = pub where id = v_uid;   -- 공개 프로필 puzzleRating을 서버 값으로(가드 트리거가 채운다)
   return jsonb_build_object('rating', v_new, 'delta', v_delta, 'counted', true);
 end; $$;
 
--- 퍼즐 난이도(실제 풀이 결과로 움직인 값)와 시도 수 — 풀이 화면이 정적 추정치 대신 보여 준다(시도 5회 이상일 때). 오늘의 퍼즐 복사본은 원본 번호로.
+-- 퍼즐 난이도(실제 풀이 결과로 움직인 값)와 시도 수 — 풀이 화면이 정적 추정치 대신 보여 줄 수 있다(시도가 충분할 때).
 create or replace function public.puzzle_difficulty_of(p_no bigint)
 returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce((select jsonb_build_object('rating', d.rating, 'attempts', d.attempts) from public.puzzle_difficulty d
-    where d.no = coalesce((select case when coalesce(p.data ->> 'srcNo', '') ~ '^[0-9]{6}$' then (p.data ->> 'srcNo')::bigint end from public.puzzles p where p.no = p_no), p_no)), 'null'::jsonb)
+  select coalesce((select jsonb_build_object('rating', d.rating, 'attempts', d.attempts) from public.puzzle_difficulty d where d.no = p_no), 'null'::jsonb)
 $$;
 
 -- ---- RPC (브라우저 호출) ----------------------------------------------------
