@@ -431,7 +431,7 @@ export async function findSacrificeFirstMove(engine, preSans, fenRoot) {
 // "퍼즐을 생성하는 중입니다" 게이지가 완전히 멈춰 있지 않고 자연스럽게 움직이는 정도로는 충분하다.
 export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) {
   const { maxPlies = 8, target = 160, requireMaterialRecovery = false, requireCapture = false,
-    firstSan = null, maxNodes = 34, tagSeq = 0, puzzleType = "positional", requireMate = false } = opts || {};
+    firstSan = null, maxNodes = 34, tagSeq = 0, puzzleType = "positional", requireMate = false, firstBranches = 2 } = opts || {};
   // (v0.7.7) 게임 끝내기(requireMate)도 첫 수(체크메이트 수순에서 고른 수)가 있어야 한다.
   if (requireMate && !firstSan) return null;
   // (v0.6.2 BUG-055) 희생 테마(requireMaterialRecovery)는 첫 수가 탁월한 수로 지정돼야만 의미가 있다 — 지정 없이 부르면 희생이 아닌 최선수로
@@ -530,7 +530,8 @@ export async function genPuzzleTree(engine, preSans, opts, onProgress, fenRoot) 
       // (버그 수정, 사용자 제보) FEN 기반 사용자 생성 퍼즐은 첫 수에서까지 이렇게 2갈래로 갈라지면
       // "정답이 두 개"인 것처럼 보여 혼란스럽다 — FEN 퍼즐(fenRoot 있음)은 항상 최선 수 1갈래로만
       // 진행하고, 기존 방식(자동 생성 퍼즐, 표준 시작 위치)은 그대로 둔다.
-      chosen = passables.slice(0, canBranch && depth === 0 && !fenRoot && !requireMate ? 2 : 1);
+      // (v0.8.7) firstBranches: 1이면 첫 수도 한 갈래만(마법사 "자동 이어 가기"는 이미 정한 라인의 중간에서 이어 가므로 내 수가 둘로 갈라지면 안 된다)
+      chosen = passables.slice(0, canBranch && depth === 0 && !fenRoot && !requireMate && firstBranches > 1 ? 2 : 1);
       // (버그 수정) 예전엔 여기서 "유혹 수"(실전에서 자주 두어지지만 통과할 수 없는 수)를 모식도에
       // 막힌 가지로 보여주려고 일부러 끼워 넣었는데, 실제로는 사용자가 그 가지를 시도해 보면(고스트를
       // 눌러 두어 보게 되므로) 어디로도 이어지지 않는 리프가 그대로 모식도에 남아 "풀 수 없는 라인이

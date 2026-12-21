@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+/** (v0.8.7) 퍼즐 라인 편집 구조 검사 — prebuild에서 자동 실행.
+ *  ① BUG-265 재발 방지: FEN 포지션 퍼즐의 라인 편집은 그 FEN 기준으로 수를 검사·제안해야 한다.
+ *     extendPuzzleLeaf는 fenRoot를 받아 boardOfRoot로 보드를 만들고(boardFromSans 금지), puzzle.jsx의 모든 puzzleCandidatesAt 호출은 fenRoot를 넘긴다.
+ *  ② 퍼즐 마법사 3단계(라인 편집, 사용자 요청): 초안 트리를 서버 저장 없이 편집 — 편집 켜짐, 자동 이어 가기·되돌리기·처음 생성 상태로 연결,
+ *     체크메이트 유형은 모든 라인이 체크메이트로 끝나야 만들기 가능, 자동 이어 가기는 내 수를 한 갈래로(firstBranches: 1).
+ */
+import { readFileSync } from "node:fs";
+const src = readFileSync(new URL("../src/app/puzzle.jsx", import.meta.url), "utf8");
+const common = readFileSync(new URL("../src/app/common.jsx", import.meta.url), "utf8");
+const fails = [];
+const fnBody = (name) => { const i = src.indexOf("function " + name + "("); if (i < 0) return ""; const j = src.indexOf("\n}\n", i); return src.slice(i, j); };
+// ①
+const ext = fnBody("extendPuzzleLeaf");
+if (!ext) fails.push("extendPuzzleLeaf를 찾지 못함");
+else {
+  if (!/function extendPuzzleLeaf\([^)]*fenRoot/.test(ext)) fails.push("extendPuzzleLeaf가 fenRoot를 받지 않음(BUG-265: FEN 퍼즐 수 추가가 표준 시작 포지션 기준으로 검사됨)");
+  if (/boardFromSans\(/.test(ext)) fails.push("extendPuzzleLeaf가 boardFromSans(표준 시작 포지션)를 씀 — boardOfRoot(fenRoot, ...)로(BUG-265)");
+  if (!/boardOfRoot\(fenRoot,/.test(ext)) fails.push("extendPuzzleLeaf가 boardOfRoot(fenRoot, ...)로 보드를 만들지 않음(BUG-265)");
+}
+for (const m of src.matchAll(/= extendPuzzleLeaf\([^\n;]*|wizApply\(extendPuzzleLeaf\([^\n;]*/g)) {
+  if (!/fenRoot\)|wizFen\)/.test(m[0])) fails.push("extendPuzzleLeaf 호출이 fenRoot를 넘기지 않음(BUG-265): " + m[0]);
+}
+for (const m of src.matchAll(/puzzleCandidatesAt\(engine,[^;]*?\)/g)) {
+  if (!/fenRoot|wizFen/.test(m[0])) fails.push("puzzleCandidatesAt 호출이 fenRoot를 넘기지 않음(BUG-265): " + m[0]);
+}
+// ②
+const wizBlock = src.slice(src.indexOf("3. 퍼즐 라인 편집"), src.indexOf("4. 공개 설정"));
+if (!wizBlock) fails.push("마법사 3단계(라인 편집) 블록을 찾지 못함");
+else {
+  if (/canEdit=\{false\}/.test(wizBlock)) fails.push("마법사 3단계 라인 편집이 꺼져 있음(canEdit={false})");
+  for (const k of ["onAddMove={wizAddMove}", "onDeleteMove={wizDeleteMove}", "onCutSubtree={wizCut}", "onAddSibling={wizAddSibling}", "onAutoExtend={wizAutoExtend}", "onClick={wizUndo}", "onClick={wizReset}"])
+    if (!wizBlock.includes(k)) fails.push("마법사 3단계에 " + k + " 연결이 없음");
+}
+if (!/const wizMateBroken = /.test(src) || !/!wizMateBroken\);/.test(src)) fails.push("체크메이트 유형 편집 뒤 라인이 체크메이트로 끝나는지 확인(wizMateBroken)이 만들기 버튼 조건에 없음");
+if (!/firstBranches: 1/.test(fnBody("PuzzleTab") || src)) fails.push("자동 이어 가기가 내 수를 한 갈래로 제한하지 않음(firstBranches: 1)");
+if (!/firstBranches > 1 \? 2 : 1/.test(common)) fails.push("genPuzzleTree가 firstBranches 옵션을 따르지 않음");
+// ③ 실제 동작(BUG-265): puzzle.jsx를 노드용으로 묶어 흑 차례 FEN 퍼즐에 수를 추가해 본다 — 그 FEN 기준이면 받아들이고, fenRoot 없이(옛 동작)면 거부된다.
+if (!fails.length) {
+  const { build } = await import("esbuild");
+  const { mkdtempSync, mkdirSync, rmSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const ROOT = new URL("../", import.meta.url).pathname;
+  mkdirSync(join(ROOT, "node_modules/.gr"), { recursive: true });
+  const dir = mkdtempSync(join(ROOT, "node_modules/.gr/pe-"));
+  try {
+    const out = join(dir, "p.mjs");
+    await build({ entryPoints: [join(ROOT, "src/app/puzzle.jsx")], bundle: true, platform: "node", format: "esm", outfile: out, jsx: "automatic", logLevel: "error",
+      loader: { ".jsx": "jsx", ".js": "jsx", ".png": "dataurl", ".json": "json", ".svg": "dataurl", ".css": "empty" }, external: ["react", "react-dom", "react-dom/*", "@supabase/*", "chess.js", "framer-motion"], define: { "import.meta.env": "{}" } });
+    const P = await import(out);
+    const { parseFenFull } = await import(join(ROOT, "src/lib/chessRules.js"));
+    const fen = parseFenFull("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 3");
+    const tree = { san: "", children: [{ san: "Qxg4", pass: true, children: [{ san: "fxg4", pass: true, children: [] }] }] };
+    const r = P.extendPuzzleLeaf(tree, [], ["Qxg4", "fxg4"], "Bc5", 0, fen);
+    if (r.error) fails.push("흑 차례 FEN 퍼즐에서 합법 수(...Bc5) 추가가 거부됨: " + r.error);
+    else if (!(r.tree.children[0].children[0].children[0] || {}).tag) fails.push("FEN 퍼즐 라인 끝(흑 수)에 라인 태그가 붙지 않음");
+    const r2 = P.addSiblingBranch(tree, ["Qxg4"], { san: "Nf3", kind: null }, 1);
+    if (r2.error || r2.tree.children[0].children.length !== 2) fails.push("상대 응수 갈래 추가 실패");
+  } catch (e) { fails.push("퍼즐 편집 함수 실행 검사 실패: " + (e && e.message)); }
+  finally { rmSync(dir, { recursive: true, force: true }); }
+}
+if (fails.length) { console.error("✘ check-puzzle-edit 실패:\n  " + fails.join("\n  ")); process.exit(1); }
+console.log("✔ check-puzzle-edit: FEN 퍼즐 편집은 FEN 기준(BUG-265), 마법사 3단계 초안 편집(추가·삭제·갈래·잘라내기·자동 이어 가기·되돌리기) 연결");

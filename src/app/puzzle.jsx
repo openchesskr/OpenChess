@@ -16,7 +16,7 @@ import { SwipePager } from "../components/swipePager.jsx";
 import { PUZZLE_ZOOM_LABEL_BASE, snapPuzzleZoom, clampSchematicPan, anchoredZoomPan, PUZZLE_ZOOM_STEP, puzzleZoomLabel } from "../lib/schematicGeometry.js";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { badgeIcon, QLABEL } from "../components/badges.jsx";
-import { Cpu, Scissors, GitBranch, Check, Trash2, Star, Bookmark, Pencil, Heart, Repeat2, Send, Lightbulb, ChevronLeft, ChevronRight, X, Filter, Puzzle, RefreshCw } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Cpu, Scissors, GitBranch, Check, Trash2, Star, Bookmark, Pencil, Heart, Repeat2, Send, Lightbulb, ChevronLeft, ChevronRight, X, Filter, Puzzle, RefreshCw, Undo2, RotateCcw } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { playMoveSfx } from "../lib/prefs.js";
 import { parsePgnMoves, sansToPgnText } from "../lib/pgn.js";
 import { createPortal } from "react-dom";
@@ -277,9 +277,10 @@ function nextLeafTag(tree, seedSeq) {
 // 상태로 두고(태그 없음 — treeLinesOf가 정식 라인으로 세지 않음) 새 리프에도 "+"를 남겨 이어서
 // 사용자 수를 마저 추가하도록 유도한다. 사용자 수(홀수 길이)로 끝나야만 새 고유 태그를 부여한다.
 // seedSeq/반환된 seq — 위 nextLeafTag 주석 참고(태그 번호 재사용 방지용 단조 증가 카운터).
-function extendPuzzleLeaf(tree, preSans, leafPath, sanRaw, seedSeq) {
-  const board = boardFromSans([...preSans, ...leafPath]);
-  const color = (preSans.length + leafPath.length) % 2 === 0 ? "w" : "b";
+// (v0.8.7 BUG-265) fenRoot — FEN 포지션 퍼즐은 표준 시작 포지션이 아니라 그 FEN에서 수를 검사해야 한다(예전엔 표준 시작 기준이라 "불법 수"로 거부되거나 엉뚱한 칸으로 표기됐다).
+export function extendPuzzleLeaf(tree, preSans, leafPath, sanRaw, seedSeq, fenRoot = null) {
+  const board = boardOfRoot(fenRoot, [...preSans, ...leafPath]);
+  const color = plyIsWhite(preSans.length + leafPath.length, fenRoot ? fenRoot.turn : "w") ? "w" : "b";
   if (!sanSrc(board, sanRaw, color)) return { error: t("불법 수") };
   const decorated = decorateSan(board, sanRaw, color);
   const clone = cloneTree(tree);
@@ -301,7 +302,7 @@ function extendPuzzleLeaf(tree, preSans, leafPath, sanRaw, seedSeq) {
 // 사라진, 실제로는 멀쩡한 응수를 다시 채워 넣는 용도. parentPath.length가 홀수면(=사용자가 방금
 // 수를 둔 자리) 새로 추가하는 자식은 상대 응수이므로 pass는 항상 true, 태그는 붙지 않는다(라인은
 // 항상 사용자 수로 끝나야 하므로) — extendPuzzleLeaf와 동일한 규칙.
-function addSiblingBranch(tree, parentPath, cand, seedSeq) {
+export function addSiblingBranch(tree, parentPath, cand, seedSeq) {
   const clone = cloneTree(tree);
   const parent = parentPath.length ? findTreeNode(clone, parentPath) : clone;
   if (!parent) return { error: t("위치 없음") };
@@ -325,7 +326,7 @@ function addSiblingBranch(tree, parentPath, cand, seedSeq) {
 // 마지막 지점이 사용자 수(홀수 길이)로 끝나면 새 고유 태그를 부여해 다시 완결된 라인이 되고,
 // 상대 수(짝수 길이)로 끝나면 add와 동일하게 "미완성" 상태(태그 없음)로 남아 이어서 정리해야 한다.
 // 최소 1수는 항상 남겨(빈 라인 방지) 편집 실수로 라인 전체가 통째로 유실되지 않게 한다.
-function removeLastMoveOfLine(tree, path, seedSeq) {
+export function removeLastMoveOfLine(tree, path, seedSeq) {
   if (!path || path.length <= 1) return { error: t("더 줄일 수 없음. 라인에는 최소 1수 필요") };
   const clone = cloneTree(tree);
   const parentPath = path.slice(0, -1);
@@ -663,7 +664,7 @@ function LineEditAssist({ engine, fenRoot, sans, cands, onPick, busy, pickLabel 
 // (v0.7.8, 사용자 요청) 모식도 노드 옆 편집 버튼 — 아이콘만 있던 점선 칸에 이름을 붙이고 옅은 색 면을 깔아 눈에 잘 띄게
 const nodeActBtn = (c) => ({ width: 69, height: 69, flexShrink: 0, borderRadius: 10, border: "1.5px solid " + c, background: c + "1f", color: c, cursor: "pointer", display: "inline-flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: 0 });
 const nodeActLbl = { fontSize: 10.5, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap" };
-function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, exploredKeys, setupSans, setupLen, onPick, canEdit, revealAll, onAddMove, onDeleteMove, onCutSubtree, engine, onSuggestSiblings, onAddSibling, celebrateTag, shakeTag, fenRoot }) {
+function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, exploredKeys, setupSans, setupLen, onPick, canEdit, revealAll, onAddMove, onDeleteMove, onCutSubtree, engine, onSuggestSiblings, onAddSibling, celebrateTag, shakeTag, fenRoot, onAutoExtend }) {
   const fsv = useSchematicFullscreen();   // (v0.6.4) 전체 화면 보기
   // (기능) 라인 레이팅 — 각 라인 끝(리프)의 "라인 N" 옆에 그 라인의 기본 레이팅을 함께 보여준다.
   // 트리 구조가 실제로 바뀔 때만 다시 계산하면 되므로(정적 요소만 쓰는 puzzleLineBaseRating), tree·
@@ -924,6 +925,14 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
     setDelBusyKey(null);
     if (errMsg) setDelErrKey({ key: it.key, msg: errMsg });
   };
+  // (v0.8.7, 사용자 요청: 마법사에서 갈래를 더 자유롭게) 미완성 리프(상대 응수로 끝남)에서 엔진이 이 갈래를 자동으로 이어 만든다
+  const submitAutoExtend = async (it) => {
+    if (delBusyKey || !onAutoExtend) return;
+    setDelBusyKey(it.key); setDelErrKey(null);
+    const errMsg = await onAutoExtend(it.path);
+    setDelBusyKey(null);
+    if (errMsg) setDelErrKey({ key: it.key, msg: errMsg });
+  };
   const submitDelete = async (it) => {
     if (delBusyKey) return;
     setDelBusyKey(it.key); setDelErrKey(null);
@@ -1066,6 +1075,7 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
                     </span>
                   )}
                   {/* (20차 기능1) 개발자 전용 — 이 라인 끝에 수를 하나 직접 추가(전체 재생성 없이 라인별 1수 연장) */}
+                  {canEdit && incomplete && onAutoExtend && <button onClick={() => submitAutoExtend(it)} disabled={!!delBusyKey} className="press no-pan" title={t("엔진이 이 갈래를 자동으로 이어 만들기")} style={nodeActBtn(T.best)}><Cpu size={18} /><span style={nodeActLbl}>{delBusyKey === it.key ? t("만드는 중…") : t("자동 이어 가기")}</span></button>}
                   {canAddHere && <button onClick={() => openAdd(it.path)} className="press no-pan" title={t("이 라인에 수 추가")} style={nodeActBtn(T.brass)}><span style={{ fontSize: 22, fontWeight: 900, lineHeight: 1 }}>+</span><span style={nodeActLbl}>{t("수 추가")}</span></button>}
                   {/* (20차 기능3) 개발자 전용 — 이 라인의 마지막 수를 하나 삭제(라인 길이 단축, 한 번에 한 수씩) */}
                   {canDeleteHere && <button onClick={() => submitDelete(it)} disabled={delBusyKey === it.key} className="press no-pan" title={t("이 라인의 마지막 수 삭제")} style={nodeActBtn(T.blunder)}><Trash2 size={18} /><span style={nodeActLbl}>{t("한 수 삭제")}</span></button>}
@@ -1893,7 +1903,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   const addMoveToLeaf = async (path, sanRaw) => {
     if (!canEditPuzzle) return t("편집 권한 없음");
     if (!path) return t("라인 없음");
-    const res = extendPuzzleLeaf(tree, setup, path, sanRaw, seedTagSeq());
+    const res = extendPuzzleLeaf(tree, setup, path, sanRaw, seedTagSeq(), fenRoot);
     if (res.error) return res.error;
     try { await persistEdit(res.tree, treeLinesOf(res.tree).map((l) => ({ tag: l.tag, solution: l.sans })), res.seq); }
     catch { return t("저장 실패. 잠시 후 다시 시도"); }
@@ -1926,7 +1936,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   const suggestSiblings = async (path) => {
     if (!engine || engine.status !== "ready") return [];
     try {
-      const raw = await puzzleCandidatesAt(engine, [...setup, ...path]);
+      const raw = await puzzleCandidatesAt(engine, [...setup, ...path], undefined, fenRoot);   // (v0.8.7 BUG-265) FEN 퍼즐은 그 FEN 기준 후보
       const parentNode = path.length ? findTreeNode(tree, path) : tree;
       const existing = new Set(((parentNode && parentNode.children) || []).map((c) => stripSuffix(c.san)));
       return (raw || []).filter((c) => !existing.has(stripSuffix(c.san)));
@@ -2842,6 +2852,9 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   const [pcSelectedMove, setPcSelectedMove] = useState(null); // { ply, san, kind }
   const [pcGenerating, setPcGenerating] = useState(false);
   const [pcGen, setPcGen] = useState(null); // { tree, lines }
+  // (v0.8.7, 사용자 요청) 마법사 3단계 라인 편집 — 만들기 전 초안이라 서버 저장·1시간 주기 없이 바로 고친다. 되돌리기 기록과 처음 생성본.
+  const [pcGenHist, setPcGenHist] = useState([]);
+  const [pcGenOrig, setPcGenOrig] = useState(null);
   const [pcGenErr, setPcGenErr] = useState("");
   const [pcCreating, setPcCreating] = useState(false);
   // (신규 기능) 사용자 요청 — 4단계, 퍼즐 공개/비공개 설정. 기본은 공개(기존과 동일한 동작).
@@ -3019,7 +3032,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
         }
         gen = { ...gen, mateKey: info.mateKey, mateLen: info.mateLen };
       }
-      setPcGen(gen);
+      setPcGen(gen); setPcGenOrig(gen); setPcGenHist([]);
     } catch { setPcGenErr(t("퍼즐 생성 실패. 잠시 후 다시 시도")); }
     finally { setPcGenerating(false); }
   };
@@ -3058,16 +3071,79 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
     }
     runPcGenerate(theme, setupSans, mistakeSan, null);
   };
-  const pcCanSubmit = !!(pcParsed && pcTheme && pcGen && !pcGenerating && !pcCreating);
+  // ── (v0.8.7, 사용자 요청) 마법사 3단계 라인 편집: 초안 트리를 그 자리에서 고친다 ──
+  const wizSetup = pcParsed && pcParsed.kind === "pgn" && pcSelectedMove ? pcParsed.sans.slice(0, firstMoveTheme(pcTheme) ? pcSelectedMove.ply : pcSelectedMove.ply + 1) : [];
+  const wizFen = pcParsed && pcParsed.kind === "fen" ? pcParsed.fenRoot : null;
+  const wizApply = (res) => {
+    if (!res || res.error) return (res && res.error) || t("편집 실패");
+    const lines = treeLinesOf(res.tree).map((l) => ({ tag: l.tag, solution: l.sans }));
+    if (!lines.length) return t("라인이 하나 이상 필요");
+    setPcGenHist((h) => [...h.slice(-29), pcGen]);
+    setPcGen({ ...pcGen, tree: res.tree, lines, seq: Math.max(pcGen.seq || 0, res.seq || 0) });
+    return null;
+  };
+  const wizSeq = () => (pcGen && pcGen.seq) || 0;
+  const wizAddMove = async (path, san) => (path ? wizApply(extendPuzzleLeaf(pcGen.tree, wizSetup, path, san, wizSeq(), wizFen)) : t("라인 없음"));
+  const wizDeleteMove = async (path) => wizApply(removeLastMoveOfLine(pcGen.tree, path, wizSeq()));
+  const wizCut = async (path) => wizApply(cutSubtreeAt(pcGen.tree, path, wizSeq()));
+  const wizSuggest = async (path) => {
+    if (!engine || engine.status !== "ready") return [];
+    try {
+      const raw = await puzzleCandidatesAt(engine, [...wizSetup, ...path], undefined, wizFen);
+      const parent = path.length ? findTreeNode(pcGen.tree, path) : pcGen.tree;
+      const existing = new Set(((parent && parent.children) || []).map((c) => stripSuffix(c.san)));
+      return (raw || []).filter((c) => !existing.has(stripSuffix(c.san)));
+    } catch { return []; }
+  };
+  const wizAddSibling = async (path, cand) => {
+    let c = cand;
+    if (cand.manual) {
+      const board = boardOfRoot(wizFen, [...wizSetup, ...path]);
+      const color = plyIsWhite(wizSetup.length + path.length, wizFen ? wizFen.turn : "w") ? "w" : "b";
+      if (!sanSrc(board, cand.san, color)) return t("불법 수");
+      c = { san: decorateSan(board, cand.san, color), kind: null, ev: null, adopt: null };
+    }
+    return wizApply(addSiblingBranch(pcGen.tree, path, c, wizSeq()));
+  };
+  // 상대 응수로 끝난 미완성 갈래를 엔진이 이어 만든다(같은 유형 규칙, 내 수는 한 갈래). 체크메이트 유형은 그 자리의 강제 메이트를 첫 수로.
+  const wizAutoExtend = async (path) => {
+    if (!engine || engine.status !== "ready") return t("엔진 준비 중");
+    const pre = [...wizSetup, ...path];
+    try {
+      let firstSan = null;
+      if (pcTheme === "checkmate") {
+        const pv = await callEvaluateMulti(engine, fenOfRoot(wizFen, pre), REVIEW_DEPTH, 1, REVIEW_MOVETIME_MS * 2, "pc-mate-ext").catch(() => null);
+        const top = pv && pv[0];
+        if (!top || top.mate == null || top.mate <= 0) return t("이 갈래에는 강제 체크메이트 수순 없음");
+        firstSan = uciToSan(boardOfRoot(wizFen, pre), top.uci, plyIsWhite(pre.length, wizFen ? wizFen.turn : "w") ? "w" : "b");
+        if (!firstSan) return t("퍼즐 생성 실패. 잠시 후 다시 시도");
+      }
+      const opts = { ...puzzleThemeOpts(pcTheme), requireMaterialRecovery: false, firstSan, firstBranches: 1, maxPlies: pcTheme === "checkmate" ? 16 : 6, maxNodes: pcTheme === "checkmate" ? 40 : 16, tagSeq: wizSeq() };
+      const sub = await genPuzzleTree(engine, pre, opts, null, wizFen);
+      if (!sub || !sub.tree || !(sub.tree.children || []).length || !sub.lines.length) return t("이 갈래에서 이어 갈 뚜렷한 수순 없음");
+      const clone = JSON.parse(JSON.stringify(pcGen.tree));
+      const leaf = findTreeNode(clone, path);
+      if (!leaf) return t("라인 없음");
+      leaf.children = sub.tree.children;
+      return wizApply({ tree: clone, seq: sub.seq });
+    } catch { return t("퍼즐 생성 실패. 잠시 후 다시 시도"); }
+  };
+  const wizUndo = () => { if (!pcGenHist.length) return; setPcGen(pcGenHist[pcGenHist.length - 1]); setPcGenHist(pcGenHist.slice(0, -1)); };
+  const wizReset = () => { if (pcGenOrig && pcGen !== pcGenOrig) { setPcGenHist((h) => [...h.slice(-29), pcGen]); setPcGen(pcGenOrig); } };
+  // 체크메이트 유형은 편집 뒤에도 모든 라인이 체크메이트로 끝나야 만들 수 있다
+  const wizMateBroken = !!(pcGen && pcTheme === "checkmate" && pcGen.lines.some((l) => !/#$/.test(l.solution[l.solution.length - 1] || "")));
+  const pcCanSubmit = !!(pcParsed && pcTheme && pcGen && !pcGenerating && !pcCreating && !wizMateBroken);
   // (사용자 요청) 3개 박스(PGN/FEN 입력·유형 선택·라인 미리보기)가 모두 끝나야 눌리는 "퍼즐 만들기"
   // 버튼 — 저장과 동시에 방금 만든 퍼즐을 바로 열어(setActive) 결과를 확인·이어서 라인을 조정할 수
   // 있게 한다(퍼즐 솔버 화면의 기존 "생성자 권한" 편집 도구를 그대로 이어서 쓸 수 있다).
   const submitPuzzleCreate = () => {
     if (!pcCanSubmit) return;
     setPcCreating(true);
+    // (v0.8.7) 라인을 편집했을 수 있으니 체크메이트 장면 키를 지금 트리로 다시 계산한다(첫 라인 기준, 생성 때와 같은 규칙)
+    const mate = pcTheme === "checkmate" ? (mateInfoOfGen(pcGen, wizSetup, wizFen) || (pcGen.mateKey ? { mateKey: pcGen.mateKey, mateLen: pcGen.mateLen } : null)) : null;
     let pz;
     if (pcParsed.kind === "fen") {
-      pz = { id: "fen:" + pcParsed.raw, themes: [pcTheme], name: t("FEN 포지션 퍼즐"), fen: pcParsed.raw, setupSans: [], solution: pcGen.lines[0].solution, lines: pcGen.lines, tree: pcGen.tree, steps: [], auto: true, public: pcPublic, positionKey: canonicalPositionFen(pcParsed.fenRoot, []), ...(pcGen.mateKey ? { mateKey: pcGen.mateKey, mateLen: pcGen.mateLen } : null) };
+      pz = { id: "fen:" + pcParsed.raw, themes: [pcTheme], name: t("FEN 포지션 퍼즐"), fen: pcParsed.raw, setupSans: [], solution: pcGen.lines[0].solution, lines: pcGen.lines, tree: pcGen.tree, steps: [], auto: true, public: pcPublic, positionKey: canonicalPositionFen(pcParsed.fenRoot, []), ...(mate ? { mateKey: mate.mateKey, mateLen: mate.mateLen } : null) };
     } else {
       const fullSetupSans = pcParsed.sans.slice(0, pcSelectedMove.ply), sacSan = pcSelectedMove.san;
       // (v0.4.3 변경, 사용자 요청) 희생 테마는 "선택한 수(희생 수) 직전 수"를 컴퓨터의 응수로 자동
@@ -3079,7 +3155,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
       const isSacrifice = firstMoveTheme(pcTheme);   // (v0.7.7) 게임 끝내기도 같은 방식
       const setupSans = isSacrifice ? fullSetupSans.slice(0, -1) : fullSetupSans;
       const mistakeSan = isSacrifice ? (fullSetupSans.length ? fullSetupSans[fullSetupSans.length - 1] : null) : sacSan;
-      pz = { id: fullSetupSans.join(" ") + "|" + sacSan, themes: [pcTheme], name: puzzleName(pcTheme, fullSetupSans, sacSan), setupSans, mistakeSan, solution: pcGen.lines[0].solution, lines: pcGen.lines, tree: pcGen.tree, steps: [], auto: true, public: pcPublic, positionKey: canonicalPositionFen(null, [...setupSans, mistakeSan].filter(Boolean)), ...(pcGen.mateKey ? { mateKey: pcGen.mateKey, mateLen: pcGen.mateLen } : null) };
+      pz = { id: fullSetupSans.join(" ") + "|" + sacSan, themes: [pcTheme], name: puzzleName(pcTheme, fullSetupSans, sacSan), setupSans, mistakeSan, solution: pcGen.lines[0].solution, lines: pcGen.lines, tree: pcGen.tree, steps: [], auto: true, public: pcPublic, positionKey: canonicalPositionFen(null, [...setupSans, mistakeSan].filter(Boolean)), ...(mate ? { mateKey: mate.mateKey, mateLen: mate.mateLen } : null) };
     }
     onSavePuzzle(pz);
     resetPuzzleCreate();
@@ -3498,7 +3574,14 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
           {!pcExisting && pcTheme && pcGen && (
             <div style={{ background: T.paper, border: "1px solid #DCCBA8", borderRadius: 12, padding: 13, marginBottom: 10 }}>
               <div style={{ fontSize: 12.5, fontWeight: 800, color: T.ink, marginBottom: 8 }}>{t("3. 퍼즐 라인 편집 (생성자 권한)")}</div>
-              <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 10 }}>{tx("{0}개 라인 발견. 아래에서 미리 확인 가능, 생성 후에도 라인 추가, 삭제 가능 (1시간에 한 번)", pcGen.lines.length)}</div>
+              <div style={{ fontSize: 11.5, color: T.inkSoft, marginBottom: 8 }}>{tx("{0}개 라인. 만들기 전에는 자유롭게 편집 가능 (만든 뒤에는 1시간에 한 번)", pcGen.lines.length)}</div>
+              {/* (v0.8.7, 사용자 요청) 갈래를 더 자유롭게 — 초안 편집(수 추가·삭제·갈래 추가·잘라내기·자동 이어 가기) + 되돌리기·처음 생성 상태로 */}
+              <div className="flex items-center gap-2" style={{ flexWrap: "wrap", marginBottom: 8 }}>
+                <span style={{ fontSize: 11, color: T.inkSoft, flex: "1 1 220px" }}>{t("갈래 추가로 상대 응수를 늘리고, 자동 이어 가기로 엔진이 나머지 수순을 채움")}</span>
+                <button onClick={wizUndo} disabled={!pcGenHist.length} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 800, fontSize: 11.5, cursor: pcGenHist.length ? "pointer" : "default", opacity: pcGenHist.length ? 1 : 0.45 }}><Undo2 size={13} />{t("되돌리기")}</button>
+                <button onClick={wizReset} disabled={!pcGenOrig || pcGen === pcGenOrig} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 800, fontSize: 11.5, cursor: "pointer", opacity: !pcGenOrig || pcGen === pcGenOrig ? 0.45 : 1 }}><RotateCcw size={13} />{t("처음 생성 상태로")}</button>
+              </div>
+              {wizMateBroken && <div style={{ fontSize: 11.5, fontWeight: 700, color: T.blunder, marginBottom: 8 }}>{t("체크메이트 퍼즐은 모든 라인이 체크메이트로 끝나야 함")}</div>}
               {/* (버그 수정, 사용자 제보) 기물 희생하기 테마는 선택한 수 자체가 풀이자가 찾아야 할
                   첫 수(firstSan)라 시작 포지션을 그 수 이전(직전 수까지)으로 둬야 하는데, 이 미리보기가
                   다른 테마와 똑같이 선택한 수까지 이미 둔 위치를 시작 포지션으로 보여주고 있었다. */}
@@ -3506,8 +3589,9 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
                 allLines={pcGen.lines} solvedNow={new Set()} curKeys={[]} exploredKeys={new Set()}
                 setupSans={pcParsed.kind === "pgn" && pcSelectedMove ? pcParsed.sans.slice(0, firstMoveTheme(pcTheme) ? pcSelectedMove.ply : pcSelectedMove.ply + 1) : []}
                 setupLen={pcParsed.kind === "pgn" && pcSelectedMove ? (firstMoveTheme(pcTheme) ? pcSelectedMove.ply : pcSelectedMove.ply + 1) : 0}
-                onPick={() => {}} canEdit={false} revealAll
-                fenRoot={pcParsed.kind === "fen" ? pcParsed.fenRoot : null} />
+                onPick={() => {}} canEdit revealAll engine={engine}
+                onAddMove={wizAddMove} onDeleteMove={wizDeleteMove} onCutSubtree={wizCut} onSuggestSiblings={wizSuggest} onAddSibling={wizAddSibling} onAutoExtend={wizAutoExtend}
+                fenRoot={wizFen} />
               <button onClick={() => (pcParsed.kind === "fen" ? runPcGenerate(pcTheme, [], "", pcParsed.fenRoot) : pcSelectedMove && pickPcMove(pcTheme, pcSelectedMove))} className="press" style={{ marginTop: 8, padding: "6px 12px", borderRadius: 9, background: "transparent", border: "1px solid #C9B58C", color: T.inkSoft, fontWeight: 700, fontSize: 11.5, cursor: "pointer" }}>{t("다시 생성")}</button>
             </div>
           )}
