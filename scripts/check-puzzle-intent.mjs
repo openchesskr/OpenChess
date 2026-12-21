@@ -44,6 +44,15 @@ try {
   ok(v.q === false, "종합: 대안 수와 차이가 없는데 문제 수로 판정됨");
   const v2 = C.puzzleQuizVerdict([{ san: "Nc7+", ...cp(500) }, { san: "Nf6+", ...cp(0) }], [], "Nc7+", parseFenFull("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1"));
   ok(v2.q === true, "종합: 유일하고 이유(포크) 있는 수가 문제 수가 아님");
+  // ④ (2026-12-21 사용자 결정) 메이트가 여러 개면 메이트 잇는 수 모두 정답, 희생 테마 첫 수는 유일성 예외(의도는 필요)
+  const mfen = parseFenFull("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1");
+  const vm = C.puzzleQuizVerdict([{ san: "Ra7", ...mate("w", 3) }, { san: "Rb8+", ...mate("w", 3) }, { san: "Kf2", ...cp(300) }], [], "Ra7", mfen);
+  ok(vm.rule === "anyMate" && vm.accept.length === 2 && vm.accept.includes("Rb8+"), "메이트 여러 개: 메이트 잇는 수를 모두 정답으로 받지 않음: " + JSON.stringify(vm));
+  const nfen = parseFenFull("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1");
+  const vt = C.puzzleQuizVerdict([{ san: "Nc7+", ...cp(400) }, { san: "Nf6+", ...cp(390) }], [], "Nc7+", nfen, { themeFirst: true });
+  ok(vt.q === true && vt.rule === "themeFirst", "희생 테마 첫 수가 유일성 예외로 문제 수가 되지 않음");
+  const vq = C.puzzleQuizVerdict([{ san: "a3", ...cp(30) }, { san: "a4", ...cp(25) }], [], "a3", parseFenFull("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), { themeFirst: true });
+  ok(vq.q === false, "테마 첫 수 예외라도 의도 없는 수(1.a3)가 문제 수로 판정됨");
 } catch (e) { fails.push("판정기 실행 실패: " + (e && e.stack || e)); }
 finally { rmSync(dir, { recursive: true, force: true }); }
 if (fails.length) { console.error("✘ check-puzzle-intent 실패:\n  " + fails.join("\n  ")); process.exit(1); }

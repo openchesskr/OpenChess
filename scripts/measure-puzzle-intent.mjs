@@ -70,7 +70,7 @@ for (const cs of cases) {
         const cands = await C.puzzleCandidatesAt(engine, before, null, fenRoot).catch(() => null);
         // 생성기가 고른 수를 1등으로 맞춰 판정(대부분 같다)
         const ordered = cands ? [...cands].sort((a, b) => (stripSuffix(a.san) === stripSuffix(k.san) ? -1 : stripSuffix(b.san) === stripSuffix(k.san) ? 1 : 0)) : null;
-        const v = C.puzzleQuizVerdict(ordered, before, k.san, fenRoot);
+        const v = C.puzzleQuizVerdict(ordered, before, k.san, fenRoot, { themeFirst: cs.theme === "sacrifice" && depth === 0 });
         k._q = v.q; k._v = v;
         userNodes.push({ san: k.san, depth, q: v.q, uniq: v.uniq, why: v.why, weak: v.weak });
       }

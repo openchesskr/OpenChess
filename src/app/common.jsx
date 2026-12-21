@@ -482,15 +482,23 @@ export function puzzleMoveIntent(sansBefore, san, fenRoot) {
   } catch { }
   return { strong: [...new Set(strong)], weak: [...new Set(weak)] };
 }
-/** 두 관문 종합 → { q, why(강한 사실 키), uniq } */
-export function puzzleQuizVerdict(cands, sansBefore, san, fenRoot) {
+/** 두 관문 종합 → { q, why(강한 사실 키), uniq, accept(정답으로 받을 수 목록) }
+ *  (2026-12-21 사용자 결정) ① 메이트 퍼즐: 강제 메이트를 이어 가는 수가 여러 개면 그 수들을 모두 정답으로 받고 문제 수로 인정한다(accept).
+ *  ② 희생 퍼즐: 테마 수(첫 수, opts.themeFirst)는 유일성 검사 없이 의도만 있으면 문제 수. 대안 수는 풀이 화면에서 "좋은 수지만 이 퍼즐의 답은 아님"으로 안내. */
+export function puzzleQuizVerdict(cands, sansBefore, san, fenRoot, opts = {}) {
   const moverWhite = plyIsWhite(sansBefore.length, fenRoot ? fenRoot.turn : "w");
   const uniq = puzzleMoveUniqueness(cands, moverWhite);
   const intent = puzzleMoveIntent(sansBefore, san, fenRoot);
   // 강제 메이트로 들어가는 수 — 그 자체로 분명한 이유다(체크 같은 약한 사실만 있어도)
   const top = cands && cands[0] && stripSuffix(cands[0].san) === stripSuffix(san) ? puzzleMoverWin(cands[0].ev, moverWhite) : null;
   if (top && top.mate && !intent.strong.includes("mate")) intent.strong.push("forcedMate");
-  return { q: uniq.unique && intent.strong.length > 0, why: intent.strong, weak: intent.weak, uniq };
+  let accept = [san], rule = uniq.unique ? "unique" : null;
+  if (!uniq.unique && top && top.mate && uniq.reason === "manyMates") {
+    accept = (cands || []).filter((c) => { const w = puzzleMoverWin(c.ev, moverWhite); return w && w.mate; }).map((c) => c.san);
+    rule = "anyMate";
+  }
+  if (!rule && opts.themeFirst) rule = "themeFirst";
+  return { q: !!rule && intent.strong.length > 0, why: intent.strong, weak: intent.weak, uniq, accept, rule };
 }
 // (UX) onProgress(0~1) — 트리 확장 중 지금까지 만든 노드 수를 maxNodes 대비 대략적인 진행률로
 // 알려준다. 최종 노드 수는 미리 알 수 없어(재귀적으로 조건에 따라 가지치기) 정확한 %는 아니지만,
