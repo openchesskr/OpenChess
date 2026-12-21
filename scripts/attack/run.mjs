@@ -28,7 +28,7 @@ export const U = { victim: "11111111-1111-1111-1111-111111111111", mallory: "222
 const sb = new Sandbox();
 let code = 0;
 try {
-  sb.boot({ log: (m) => console.log("· " + m) });
+  sb.boot({ log: (m) => console.log("· " + m), ...(process.env.OC_SETUP_SQL ? { setupSql: process.env.OC_SETUP_SQL } : {}) });   // OC_SETUP_SQL: 수정 전 파일로 재현할 때
   const seed = sb.admin(`
     insert into auth.users(id,email,raw_user_meta_data) values
       ('${U.victim}','victim@example.com','{"username":"victim"}'),

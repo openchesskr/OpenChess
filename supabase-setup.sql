@@ -2063,6 +2063,8 @@ begin
   select * into v_pre from public.pvp_games where id = p_game_id;
   if not found then raise exception 'game not found'; end if;
   if v_pre.status <> 'active' then raise exception 'game not active'; end if;
+  -- (v0.8.7 BUG-262) 체스 대국 전용 — 미니게임 대국(sans가 게임별 인코딩)에 SAN 문자열을 끼워 넣어 기록을 망가뜨리지 못하게 한다.
+  if v_pre.game_type <> 'chess' then raise exception 'wrong game type'; end if;
   v_game := public._pvp_resolve_timeout(p_game_id);
   if v_game.status <> 'active' then return v_game; end if;
   if v_me is distinct from v_game.white_uid and v_me is distinct from v_game.black_uid then raise exception 'not a participant'; end if;
@@ -2121,6 +2123,10 @@ begin
   if v_me is distinct from v_game.white_uid and v_me is distinct from v_game.black_uid then raise exception 'not a participant'; end if;
   v_my_win_status := case when v_me = v_game.white_uid then 'white_won' else 'black_won' end;
   if p_status = v_my_win_status then raise exception 'cannot self-declare victory'; end if;
+  -- (v0.8.7 BUG-262) 기권(상대 승리)만 받는다. 'draw'·'aborted'를 열어 두면 지고 있는 쪽이 레이팅 대국을 일방적으로 무승부(레이팅 이득)나
+  --  중단(레이팅 변동 없음)으로 끝낼 수 있었다. 객관적인 무승부(스테일메이트·3회 동형)는 api/pvp-finish.js(pvp_finish_verified)가,
+  --  합의 무승부는 pvp_draw_accept가, 좀비 대국 중단은 pvp_queue_join이 서버 안에서 처리한다(check-pvp-guards).
+  if p_status <> (case when v_me = v_game.white_uid then 'black_won' else 'white_won' end) then raise exception 'only resignation allowed'; end if;
   if v_game.status <> 'active' then return v_game; end if;
   update public.pvp_games set status = p_status, updated_at = now() where id = p_game_id returning * into v_game;
   return v_game;

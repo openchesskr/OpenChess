@@ -23,10 +23,12 @@ export default [
   { id: "BUG-111c", kind: "hold", title: "정상 경로 유지: 서버가 고른 오늘 퍼즐은 로그인 사용자가 캐시할 수 있고, 이미 있는 날짜는 그대로",
     async run({ sb, U }) {
       sb.admin(`insert into public.daily_puzzle_picks(date,puzzle_no) values (current_date, 111111)`);
-      const a = sb.as("authenticated", U.bob, `select public.daily_puzzle_cache_put(current_date, '{"id":"${idForNo(111111)}","v":1}'::jsonb);`);
-      const b = sb.as("authenticated", U.mallory, `select public.daily_puzzle_cache_put(current_date, '{"id":"${idForNo(111111)}","v":2}'::jsonb);`);
-      const v = sb.admin(`select data->>'v' from public.daily_puzzle_cache where date=current_date`).out;
-      return { breached: !(a.ok && b.ok && v === "1"), evidence: `저장 ${a.ok ? "성공" : "실패: " + a.err}, 두 번째는 무시되어 v=${v}` };
+      // (v0.8.7 BUG-263) v0.8.5(BUG-251)부터 일일 퍼즐 내용은 id 'daily:날짜'·v 2·원래 퍼즐 번호 srcNo — 옛 형식(id 해시)으로 보내던 검사를 새 형식으로.
+      const put = (m) => `select public.daily_puzzle_cache_put(current_date, jsonb_build_object('id', 'daily:' || current_date::text, 'v', 2, 'srcNo', '111111', 'm', ${m}));`;
+      const a = sb.as("authenticated", U.bob, put(1));
+      const b = sb.as("authenticated", U.mallory, put(2));
+      const v = sb.admin(`select data->>'m' from public.daily_puzzle_cache where date=current_date`).out;
+      return { breached: !(a.ok && b.ok && v === "1"), evidence: `저장 ${a.ok ? "성공" : "실패: " + a.err}, 두 번째는 무시되어 m=${v}` };
     } },
   { id: "BUG-112a", kind: "attack", title: "puzzle_solve 반복 호출로 풀이 수(인기 랭킹) 부풀리기 — 비로그인 50회 / 로그인 50회",
     async run({ sb, U }) {
