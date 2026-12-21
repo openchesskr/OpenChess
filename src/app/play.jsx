@@ -35,7 +35,7 @@ import { NavBtn } from "../components/uiPrimitives.jsx";
 import { Mascot, Board, COORD_GRID_CSS, COORD_NG_BG, COORD_OK_BG, DEFAULT_TIME_CONTROL, END_FX_GAP_MS, EngineContext, GAME_END_COLOR, GAME_END_MS, GameEndFx, MINIGAME_PLACEMENT, MgRatingChip, MOVE_FX_MS, moveFxKindOn, MgOppBadge, MinigamePrefsContext, MoveClassFx, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, TIME_CONTROLS, VisualPrefsContext, fetchMinigameStats, fmtClock, fmtFull, friendEdges, gradeMoveKindConfirmed, inviteFailText, minigameBestFromServer, minigameBestLabel, minigameRecordText, presenceLabel, singleRecaptureCheck, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, PIECE_KOR } from "./common.jsx";
 
 import { t, tx, lang } from "../lib/i18n.js";
-import { PLAY_SPECIAL_GAMES } from "./playSpecialGames.jsx";
+import { PLAY_SPECIAL_GAMES, PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { ModeHero, ModeIcon, MODE_TAGS, modeHeading } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
 import { BotTierButton, SideSwatch } from "../components/botTierButton.jsx";
 import { openLeaderboard, leaderboardTarget } from "../lib/leaderboardNav.js";   // (v0.8.1) 랭킹 → 소셜 탭 리더보드   // (v0.8.0) 봇 수준 버튼
@@ -637,6 +637,9 @@ function PlayResultModal({ result, activeColor, mode, botTier, opponentPub, myPh
 // 있어 그대로 두고, 이 훅은 미니게임 두 개(좌표 인지 게임·나이트 경주)가 함께 쓴다 — p_game_type만
 // 다르게 넘기면 pvp_invite_friend/pvp_invite_respond/pvp_invite_cancel이 기존 체스 대국과 똑같이
 // 동작한다(둘 다 애초에 game_type을 몰라도 되게 일반화돼 있다).
+// (v0.8.7) 미니게임 실시간 대전의 시계 — 대부분 라운드제라 시계가 없고("0-0"), 데크메이트는 한 사람 5분 + 한 수 5초(서버 pvp_games 시계·시간 초과 그대로).
+const MG_TIME_CONTROL = { deckmate: "300-5" };
+const mgTimeControl = (gameType) => MG_TIME_CONTROL[gameType] || "0-0";
 function useFriendPvpInvite({ myUid, gameType, onMatched }) {
   const [friendList, setFriendList] = useState([]);
   const [myInvite, setMyInvite] = useState(null);
@@ -672,7 +675,7 @@ function useFriendPvpInvite({ myUid, gameType, onMatched }) {
     if (!myUid) return;
     setErr("");
     try {
-      const inv = await sbRpc("pvp_invite_friend", { p_to_uid: f.uid, p_time_control: "0-0", p_game_type: gameType });
+      const inv = await sbRpc("pvp_invite_friend", { p_to_uid: f.uid, p_time_control: mgTimeControl(gameType), p_game_type: gameType });
       setMyInvite({ ...inv, toUsername: f.pub.nickname || f.username, toPhoto: f.pub.photo || null });
     } catch (e) { setErr(inviteFailText(e, t("도전장"))); }
   };
@@ -2603,7 +2606,7 @@ function useMinigameMatch({ myUid, gameType, initialGame }) {
     if (!myUid) { setErr(t("로그인 후 이용 가능")); return; }
     setErr(""); setWaiting(true);
     try {
-      const g = await sbRpcRow("pvp_queue_join", { p_time_control: "0-0", p_game_type: gameType });
+      const g = await sbRpcRow("pvp_queue_join", { p_time_control: mgTimeControl(gameType), p_game_type: gameType });
       // (v0.5.5 버그 수정, 사용자 제보 "매칭 버튼을 누르면 대기열로 안 가고 바로 패배") 대기열에 상대가 없으면
       // pvp_queue_join은 SQL NULL을 돌려주는데, PostgREST는 이를 null이 아니라 "모든 필드가 null인 객체"로
       // 직렬화한다 — `if (g)`가 이걸 매칭된 대전으로 오인해 status가 null(=active 아님)인 빈 대전을 열었고,
@@ -5117,7 +5120,7 @@ function DeckmateStats({ tick }) {
         {cell(t("혼자 최고"), best == null ? "-" : t("{0}점", best), t("메이트 러시"), true)}
         {cell(t("봇 전적"), t("{0}승 {1}패", rec.w, rec.l), rec.d ? t("무승부 {0}", rec.d) : null)}
       </div>
-      <div style={{ fontSize: 11, color: "rgba(90,58,34,.6)", marginTop: 10, lineHeight: 1.5 }}>{t("랭킹과 레이팅은 실시간 대전과 함께 열립니다")}</div>
+      <div style={{ fontSize: 11, color: "rgba(90,58,34,.6)", marginTop: 10, lineHeight: 1.5 }}>{t("로그인하면 실시간 대전, 레이팅, 랭킹")}</div>
     </div>
   );
 }
@@ -5130,15 +5133,25 @@ function DeckmateRules() {
     <div>{t("체크메이트로 승리합니다. 40수가 지나면 남은 기물 점수가 높은 쪽이 이깁니다. 혼자 플레이(메이트 러시)는 2분 동안 카드로 한 수 메이트를 최대한 많이 만듭니다")}</div>
   </>;
 }
-function DeckmateHub({ myUid, onExit, onOpenProfile }) {
+// (v0.8.7) 실시간 대전 화면 — 상대 프로필(MgOppContext)을 읽어 지연 로딩한 데크메이트 화면에 넘긴다.
+function DeckmatePvpMount({ p, myUid, fallback, onDone }) {
+  const opp = useContext(MgOppContext);
+  return (
+    <Suspense fallback={fallback}>
+      <DeckmateScreen key={p.runKey} mode="pvp" game={p.game} myUid={myUid} opp={opp} onExit={() => { onDone(); p.onExit(); }} onStatusChange={p.onStatusChange}
+        Result={MinigameResult} ratingOf={(g) => minigameRatingOf(g, myUid)} />
+    </Suspense>
+  );
+}
+function DeckmateHub({ myUid, onExit, onOpenProfile, initialGame }) {
   const [tick, setTick] = useState(0);
   const fallback = <div style={{ padding: 40, textAlign: "center", color: T.ink, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>;
   const best = loadMinigameBest("deckmate");
   return (
-    <MinigameHub title={t("데크메이트")} gameType="deckmate" myUid={myUid} onExit={onExit} onOpenProfile={onOpenProfile} pvpSoon noQuest spec={DECKMATE_SPEC}
-      soloStats={<DeckmateStats tick={tick} />} rules={<DeckmateRules />}
+    <MinigameHub title={t("데크메이트")} gameType="deckmate" myUid={myUid} onExit={onExit} onOpenProfile={onOpenProfile} initialGame={initialGame} forfeitRpc="deckmate_forfeit" noQuest spec={DECKMATE_SPEC}
+      soloStats={myUid ? null : <DeckmateStats tick={tick} />} rules={<DeckmateRules />}
       soloSub={best == null ? t("메이트 러시, 2분 기록 도전") : t("메이트 러시, 최고 {0}점", best)} botSub={t("카드 체스 한 판")} botOptions={DM_BOT_OPTIONS}
-      renderPvp={() => null}
+      renderPvp={(p) => <DeckmatePvpMount p={p} myUid={myUid} fallback={fallback} onDone={() => setTick((k) => k + 1)} />}
       renderBot={(p) => (
         <Suspense fallback={fallback}>
           <DeckmateScreen key={p.runKey} mode="bot" level={DM_BOT_LEVELS_BY_KEY[p.opt ? p.opt.key : "normal"]} levelLabel={p.opt ? p.opt.label : null}
@@ -5149,7 +5162,7 @@ function DeckmateHub({ myUid, onExit, onOpenProfile }) {
       renderSolo={(p) => (
         <Suspense fallback={fallback}>
           <DeckmateScreen key={p.runKey} mode="rush" onExit={() => { setTick((k) => k + 1); p.onExit(); }} onStatusChange={p.onStatusChange} onRematch={p.onRematch} Result={MinigameResult}
-            loadBest={() => loadMinigameBest("deckmate")} saveBest={(v) => saveMinigameBestLocal("deckmate", v)} bestLabel={(v) => t("{0}점", v)} />
+            loadBest={() => loadMinigameBest("deckmate")} saveBest={(v) => saveMinigameBest("deckmate", v)} bestLabel={(v) => t("{0}점", v)} />
         </Suspense>
       )} />
   );
@@ -5195,6 +5208,13 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   const deckmateOpenRef = useRef(deckmateOpen); deckmateOpenRef.current = deckmateOpen;
   const setDeckmateOpen = (v) => { const prev = deckmateOpenRef.current; if (v && !prev) pushPlaySub("deckmate"); if (!v && prev) popPlaySub("deckmate"); deckmateOpenRef.current = v; setDeckmateOpenRaw(v); };
   useEffect(() => { const f = () => { deckmateOpenRef.current = false; setDeckmateOpenRaw(false); }; _navClosers.add(f); return () => { _navClosers.delete(f); }; }, []);
+  // (v0.8.7) 데크메이트 실시간 대전 이어받기 — 도전장 수락·재대국·재접속(specialResume)이 데크메이트면 로비 대신 그 대전부터 연다.
+  const [deckmateResume, setDeckmateResume] = useState(null);
+  useEffect(() => {
+    if (!specialResume || specialResume.gameType !== "deckmate") return;
+    setDeckmateResume(specialResume.game); setDeckmateOpen(true);
+    if (onConsumeSpecialResume) onConsumeSpecialResume();
+  }, [specialResume]);   // eslint-disable-line react-hooks/exhaustive-deps
   // (v0.5.5, 사용자 요청) "일반/스페셜" 토글을 없애고 일반 대국 화면 아래에 미니게임 목록을 함께 보여준다 —
   // 전역 알람 박스에서 미니게임 친구 도전장을 수락하면(specialResume) PlaySpecialGames가 곧장 그 대국을 연다.
   const [step, setStep] = useState("setup"); // "setup" | "playing"
@@ -5450,7 +5470,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
         // (v0.5.9, BUG-041) 진행 중인 대전이 미니게임이면 체스 대국으로 열면 안 된다 — 새로고침하면 미니게임 대전(시계 0-0)이 체스 대국으로
         // 열려 "시간 초과 패배"가 뜨고 사이트가 잠시 먹통이 됐다. 체스가 아닌 대전은 그 미니게임 화면이 이어받는다(최근 10분 안일 때만).
         if ((g.game_type || PVP_GAME_TYPE) !== PVP_GAME_TYPE) {
-          if (onResumeSpecial && PLAY_SPECIAL_GAMES.some((x) => x.gameType === g.game_type) && Date.now() - new Date(g.updated_at).getTime() <= 10 * 60 * 1000) onResumeSpecial(g);
+          if (onResumeSpecial && PLAY_PVP_GAMES.some((x) => x.gameType === g.game_type) && Date.now() - new Date(g.updated_at).getTime() <= 10 * 60 * 1000) onResumeSpecial(g);
           return;
         }
         // (버그 수정, 사용자 제보) 마지막 갱신이 오래전이면 상대도 나도 이미 떠난 죽은 대국일 수 있다.
@@ -5956,7 +5976,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                 </div>
               );
             })()}
-            {deckmateOpen && <DeckmateHub myUid={myUid} onExit={() => setDeckmateOpen(false)} onOpenProfile={onOpenProfile} />}
+            {deckmateOpen && <DeckmateHub key={deckmateResume ? "resume-" + deckmateResume.id : "lobby"} myUid={myUid} initialGame={deckmateResume} onExit={() => { setDeckmateOpen(false); setDeckmateResume(null); }} onOpenProfile={onOpenProfile} />}
             {puzzleOpen && (
               <MinigameScreen title={t("퍼즐")} onBack={() => setPuzzleOpen(false)}>
                 <Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: T.ivory, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>}>
@@ -6287,7 +6307,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   const specialNode = (
         <div style={{ display: step === "setup" ? "block" : "none", marginTop: gridMode ? 0 : 14 }}>
           <div ref={specialWrapRef}>
-          <PlaySpecialGames myUid={myUid} onOpenProfile={onOpenProfile} resume={specialResume} onConsumeResume={onConsumeSpecialResume} myRating={myPuzzleRating} canEditContent={canEditContent} hubMaxWidth={hubMaxW}
+          <PlaySpecialGames myUid={myUid} onOpenProfile={onOpenProfile} resume={specialResume && specialResume.gameType !== "deckmate" ? specialResume : null} onConsumeResume={onConsumeSpecialResume} myRating={myPuzzleRating} canEditContent={canEditContent} hubMaxWidth={hubMaxW}
             openRequest={mgOpenRequest} onActiveChange={(k) => { mgActiveRef.current = k; }} />
           </div>
         </div>

@@ -355,5 +355,13 @@
   "oc_once": [
     "key",
     "done_at"
+  ],
+  "deckmate_games": [
+    "game_id",
+    "fen",
+    "piles",
+    "swaps",
+    "seq",
+    "updated_at"
   ]
 }

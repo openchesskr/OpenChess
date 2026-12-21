@@ -6772,4 +6772,10 @@ export default {
   "집중 분석 커뮤니티 웹 검색은 기사만 보여 주고, 성장 분석 애니메이션 화면을 정리했습니다.": "Diqqatli tahlildagi hamjamiyat veb qidiruvi faqat maqolalarni koʻrsatadi, oʻsish tahlili animatsiyasi tartibga keltirildi.",
   "분석 탭에서 수를 둘 때 생기던 렉을 줄였습니다.": "Tahlil boʻlimida yurish qilganda qotish kamaytirildi.",
   "성장 분석 퍼포먼스 레이팅이 지나치게 높게 나오던 문제를 고쳤습니다.": "Oʻsish tahlilida samaradorlik reytingi juda yuqori chiqishi tuzatildi.",
+  "상대가 카드를 교체함": "Raqib kartalarni almashtirdi",
+  "상태가 바뀜. 다시 확인": "Holat oʻzgardi. Qayta tekshiring",
+  "연결 실패. 다시 시도": "Ulanish xatosi. Qayta urinib koʻring",
+  "카드를 섞는 중…": "Kartalar aralashtirilmoqda…",
+  "상대 차례": "Raqib navbati",
+  "로그인하면 실시간 대전, 레이팅, 랭킹": "Jonli bellashuv, reyting va reyting jadvali uchun tizimga kiring",
 };

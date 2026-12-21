@@ -7340,4 +7340,10 @@ export default {
   "집중 분석 커뮤니티 웹 검색은 기사만 보여 주고, 성장 분석 애니메이션 화면을 정리했습니다.": "La búsqueda web de la comunidad en el análisis enfocado muestra solo artículos, y se ordenó la animación del análisis de progreso.",
   "분석 탭에서 수를 둘 때 생기던 렉을 줄였습니다.": "Menos retraso al mover en la pestaña de análisis.",
   "성장 분석 퍼포먼스 레이팅이 지나치게 높게 나오던 문제를 고쳤습니다.": "Corregido el rating de rendimiento del análisis de progreso, que salía demasiado alto.",
+  "상대가 카드를 교체함": "El rival cambió cartas",
+  "상태가 바뀜. 다시 확인": "La partida cambió. Revisa de nuevo",
+  "연결 실패. 다시 시도": "Error de conexión. Inténtalo de nuevo",
+  "카드를 섞는 중…": "Barajando cartas…",
+  "상대 차례": "Turno del rival",
+  "로그인하면 실시간 대전, 레이팅, 랭킹": "Inicia sesión para partidas en vivo, rating y clasificación",
 };

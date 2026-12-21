@@ -27,7 +27,7 @@ import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, 
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
 import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
-import { PLAY_SPECIAL_GAMES } from "./app/playSpecialGames.jsx";
+import { PLAY_PVP_GAMES } from "./app/playSpecialGames.jsx";
 import { DockHost, useDockWindows } from "./components/DockWindows.jsx";
 import { BlockListDocked } from "./components/blockList.jsx";
 import { TierJourneyMap } from "./app/profile.jsx";
@@ -1701,7 +1701,7 @@ export default function App() {
   const enterPvpGame = useCallback((g) => {
     if (!g) return;
     setChatsOpen(false);
-    if (PLAY_SPECIAL_GAMES.some((x) => x.gameType === g.game_type)) { setSpecialResume({ gameType: g.game_type, game: g }); openPlay({ sans: [], fenRoot: null }); }
+    if (PLAY_PVP_GAMES.some((x) => x.gameType === g.game_type)) { setSpecialResume({ gameType: g.game_type, game: g }); openPlay({ sans: [], fenRoot: null }); }
     else openPlay({ sans: [], fenRoot: null, resumePvpGame: g });
   }, [openPlay]);
   const closePlay = useCallback(() => {

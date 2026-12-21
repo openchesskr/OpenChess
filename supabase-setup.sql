@@ -3602,7 +3602,7 @@ grant execute on function public.attack_forfeit(bigint) to authenticated;
 -- 테이블 직접 쓰기 권한은 없다 — 전적·레이팅은 트리거만, 최고 기록은 minigame_submit_best만 바꾼다.
 create table if not exists public.minigame_stats (
   uid uuid not null references auth.users(id) on delete cascade,
-  game text not null check (game in ('coord', 'knight', 'rush', 'attack', 'chess', 'chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_standard')),
+  game text not null check (game in ('coord', 'knight', 'rush', 'attack', 'deckmate', 'chess', 'chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_standard')),
   rating int not null default 1200,
   peak_rating int not null default 1200,
   rated_games int not null default 0,
@@ -3621,7 +3621,7 @@ create table if not exists public.minigame_stats (
 -- (v0.6.1) 일반 체스 대국('chess')도 같은 표에 전적·레이팅을 쌓는다. 이미 만들어진 표는 위 create table을 건너뛰므로 제약을 따로 바꾼다.
 -- 이 제약이 먼저 넓혀져야 아래 트리거가 'chess' 행을 넣을 수 있다(순서 중요).
 alter table public.minigame_stats drop constraint if exists minigame_stats_game_check;
-alter table public.minigame_stats add constraint minigame_stats_game_check check (game in ('coord', 'knight', 'rush', 'attack', 'chess', 'chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_standard'));
+alter table public.minigame_stats add constraint minigame_stats_game_check check (game in ('coord', 'knight', 'rush', 'attack', 'deckmate', 'chess', 'chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_standard'));
 create index if not exists idx_minigame_stats_rating on public.minigame_stats (game, rating desc) where rated_games >= 3;
 create index if not exists idx_minigame_stats_best on public.minigame_stats (game, best_score desc) where best_score is not null;
 alter table public.minigame_stats enable row level security;
@@ -3710,7 +3710,7 @@ drop trigger if exists minigame_game_end_trigger on public.pvp_games;
 create trigger minigame_game_end_trigger
   before update of status on public.pvp_games
   for each row
-  when (old.status = 'active' and new.status in ('white_won', 'black_won', 'draw') and new.game_type in ('coord', 'knight', 'rush', 'attack', 'chess'))
+  when (old.status = 'active' and new.status in ('white_won', 'black_won', 'draw') and new.game_type in ('coord', 'knight', 'rush', 'attack', 'deckmate', 'chess'))
   execute function public._minigame_on_game_end();
 
 -- 혼자 플레이하기 기록 제출 — 이전 기록보다 좋을 때만 바꾸고, 바뀌었는지 돌려준다. 클라이언트가 계산한
@@ -3721,12 +3721,13 @@ returns boolean language plpgsql security definer set search_path = public as $$
 declare v_me uuid := auth.uid(); v_prev numeric;
 begin
   if v_me is null then raise exception 'auth required'; end if;
-  if p_game not in ('coord', 'knight', 'rush', 'attack') then raise exception 'bad game'; end if;
+  if p_game not in ('coord', 'knight', 'rush', 'attack', 'deckmate') then raise exception 'bad game'; end if;
   if p_score is null or p_score <= 0 then return false; end if;
   -- (v0.7.0 BUG-123) 본인에게만 보이는 개인 기록이므로 위조해도 남에게 영향이 없다. 그래도 도배는 막는다(시간당 120회).
   if public.rate_limit_hit('mgbest:' || v_me, 120, 3600) then return false; end if;
   if (p_game = 'coord' and p_score > 150) or (p_game = 'attack' and p_score > 120) or (p_game = 'rush' and p_score > 300)
-     or (p_game = 'knight' and p_score > 5000000) then raise exception 'score out of range'; end if;
+     or (p_game = 'knight' and p_score > 5000000)
+     or (p_game = 'deckmate' and p_score > 50000) then raise exception 'score out of range'; end if;   -- (v0.8.7) 메이트 러시: 한 문제 최대 780점(카드 6장·보너스 2장·×3) × 2분에 60문제
   insert into public.minigame_stats(uid, game) values (v_me, p_game) on conflict (uid, game) do nothing;
   select best_score into v_prev from public.minigame_stats where uid = v_me and game = p_game for update;
   if v_prev is not null and v_prev >= p_score then return false; end if;
@@ -5245,6 +5246,108 @@ grant execute on function public.theme_puzzle_record(text, jsonb) to service_rol
 grant execute on function public.theme_puzzle_read(text, int) to service_role;
 
 -- ============================================================================
+-- (v0.8.7, 사용자 요청) 데크메이트 실시간 대전 — 덱·손패는 서버만 안다
+-- ============================================================================
+-- 데크메이트는 상대 손패가 숨겨진 카드 게임이라 pvp_games(두 참가자가 행 전체를 읽음)에 손패를 둘 수 없다. 그래서:
+--  · deckmate_games: 대국별 비공개 상태(FEN, 양쪽 덱·손패·버린 더미, 이번 차례 교체 횟수, seq). 브라우저 역할에는 어떤 권한도 주지 않는다.
+--  · deckmate_view(로그인): 참가자에게 자기 손패와 장수만(상대는 장수만) 돌려준다.
+--  · deckmate_init / deckmate_commit(service_role 전용): api/pvp-finish.js의 데크메이트 경로(api/_lib/deckmate.js)가 chess.js와
+--    src/lib/deckmate.js로 카드·수를 검증한 뒤에만 부른다. seq가 맞을 때만 쓰므로 두 요청이 겹쳐도 한쪽만 반영된다.
+--  · 공개 기록은 pvp_games.sans에 "차례가 끝난 것"만 한 칸씩: {c, k:'play', san, cards, bonus, from, to, flags, captured, promotion}
+--    또는 {c, k:'pass', n}(교체하며 차례 넘김). 그래서 sans 길이의 홀짝이 곧 차례라 시계·시간 초과(_pvp_resolve_timeout)를 그대로 쓴다.
+--    차례를 넘기지 않는 무료 교체는 sans에 넣지 않고 deckmate_games.swaps만 올린다(상대 화면은 view의 opp_swaps로 본다).
+create table if not exists public.deckmate_games (
+  game_id bigint primary key references public.pvp_games(id) on delete cascade,
+  fen text not null,
+  piles jsonb not null,
+  swaps int not null default 0,
+  seq int not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.deckmate_games enable row level security;
+revoke all on public.deckmate_games from anon, authenticated;
+
+create or replace function public.deckmate_view(p_game_id bigint)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_me uuid := auth.uid(); v_game public.pvp_games; v_st public.deckmate_games; v_my text; v_op text;
+begin
+  if v_me is null then raise exception 'auth required'; end if;
+  select * into v_game from public.pvp_games where id = p_game_id;
+  if not found then raise exception 'game not found'; end if;
+  if v_game.game_type <> 'deckmate' then raise exception 'wrong game type'; end if;
+  if v_me = v_game.white_uid then v_my := 'w'; v_op := 'b'; elsif v_me = v_game.black_uid then v_my := 'b'; v_op := 'w'; else raise exception 'not a participant'; end if;
+  select * into v_st from public.deckmate_games where game_id = p_game_id;
+  if not found then return null; end if;
+  return jsonb_build_object(
+    'seq', v_st.seq, 'fen', v_st.fen, 'swaps', v_st.swaps, 'color', v_my,
+    'hand', v_st.piles #> array[v_my, 'hand'],
+    'deck', jsonb_array_length(v_st.piles #> array[v_my, 'deck']), 'discard', jsonb_array_length(v_st.piles #> array[v_my, 'discard']),
+    'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']), 'opp_deck', jsonb_array_length(v_st.piles #> array[v_op, 'deck']),
+    'opp_discard', jsonb_array_length(v_st.piles #> array[v_op, 'discard']));
+end; $$;
+
+-- 처음 상태 — 이미 있으면 그대로(두 참가자가 동시에 열어도 한 번만).
+create or replace function public.deckmate_init(p_game_id bigint, p_fen text, p_piles jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.pvp_games where id = p_game_id and game_type = 'deckmate') then raise exception 'wrong game type'; end if;
+  insert into public.deckmate_games(game_id, fen, piles) values (p_game_id, p_fen, p_piles) on conflict (game_id) do nothing;
+end; $$;
+
+-- 검증된 한 동작 반영 — p_turn이 있으면 차례가 끝난 것(sans에 한 칸 + 시계), 없으면 무료 교체. p_status가 있으면 대국 종료.
+create or replace function public.deckmate_commit(p_game_id bigint, p_seq int, p_fen text, p_piles jsonb, p_swaps int, p_turn jsonb, p_status text, p_reason text)
+returns public.pvp_games language plpgsql security definer set search_path = public as $$
+declare v_game public.pvp_games; v_st public.deckmate_games; v_white_turn boolean; v_inc_sec int; v_elapsed_ms bigint; v_mover_ms int; v_remaining_ms int;
+begin
+  if p_status is not null and p_status not in ('white_won', 'black_won', 'draw') then raise exception 'invalid status'; end if;
+  v_game := public._pvp_resolve_timeout(p_game_id);   -- 행 잠금 + 시간 초과면 먼저 확정
+  if v_game.id is null then raise exception 'game not found'; end if;
+  if v_game.game_type <> 'deckmate' then raise exception 'wrong game type'; end if;
+  if v_game.status <> 'active' then return v_game; end if;
+  select * into v_st from public.deckmate_games where game_id = p_game_id for update;
+  if not found or v_st.seq <> p_seq then raise exception 'stale state'; end if;
+  update public.deckmate_games set fen = p_fen, piles = p_piles, swaps = p_swaps, seq = seq + 1, updated_at = now() where game_id = p_game_id;
+  if p_turn is not null then
+    v_white_turn := (jsonb_array_length(v_game.sans) % 2) = 0;
+    if v_game.white_ms is not null and v_game.black_ms is not null then
+      v_inc_sec := coalesce(nullif(split_part(v_game.time_control, '-', 2), '')::int, 0);
+      v_mover_ms := case when v_white_turn then v_game.white_ms else v_game.black_ms end;
+      v_elapsed_ms := extract(epoch from (now() - v_game.clock_synced_at)) * 1000;
+      v_remaining_ms := greatest(v_mover_ms - v_elapsed_ms, 0) + (v_inc_sec * 1000);
+      update public.pvp_games set sans = sans || jsonb_build_array(p_turn), updated_at = now(),
+          white_ms = case when v_white_turn then v_remaining_ms else white_ms end,
+          black_ms = case when v_white_turn then black_ms else v_remaining_ms end,
+          clock_synced_at = now()
+        where id = p_game_id returning * into v_game;
+    else
+      update public.pvp_games set sans = sans || jsonb_build_array(p_turn), updated_at = now() where id = p_game_id returning * into v_game;
+    end if;
+  else
+    update public.pvp_games set updated_at = now() where id = p_game_id returning * into v_game;   -- 상대 화면이 무료 교체를 알아채게
+  end if;
+  if p_status is not null then
+    update public.pvp_games set status = p_status, result_reason = p_reason, updated_at = now() where id = p_game_id returning * into v_game;
+  end if;
+  return v_game;
+end; $$;
+
+create or replace function public.deckmate_forfeit(p_game_id bigint)
+returns public.pvp_games language plpgsql security definer set search_path = public as $$
+declare v_me uuid := auth.uid(); v_game public.pvp_games;
+begin
+  if v_me is null then raise exception 'auth required'; end if;
+  select * into v_game from public.pvp_games where id = p_game_id for update;
+  if not found then raise exception 'game not found'; end if;
+  if v_game.game_type <> 'deckmate' then raise exception 'wrong game type'; end if;
+  if v_me is distinct from v_game.white_uid and v_me is distinct from v_game.black_uid then raise exception 'not a participant'; end if;
+  if v_game.status <> 'active' then return v_game; end if;
+  update public.pvp_games set status = case when v_me = v_game.white_uid then 'black_won' else 'white_won' end,
+      result_reason = 'deckmate_forfeit', updated_at = now()
+    where id = p_game_id returning * into v_game;
+  return v_game;
+end; $$;
+
+-- ============================================================================
 -- 함수 실행 권한 최종 확정 (v0.7.0 보안, BUG-108·118) — 기본 차단 + 허용 목록
 -- ============================================================================
 -- PostgreSQL은 새 함수에 PUBLIC 실행 권한을 기본으로 주고 Supabase도 anon/authenticated에 기본 부여한다. 그래서 위에서 'service_role에만 준다'고
@@ -5280,6 +5383,7 @@ declare
     'pvp_move', 'pvp_queue_join', 'pvp_queue_leave', 'pvp_rematch_decline',
     'pvp_rematch_offer', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
+    'deckmate_view', 'deckmate_forfeit',
     'touch_presence', 'user_report'
   ];
 begin

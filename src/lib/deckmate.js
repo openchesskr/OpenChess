@@ -179,6 +179,47 @@ export function dmOutcome(chess, plies) {
   return null;
 }
 
+// ── 한 차례 진행(봇 대전·실시간 대전 서버가 함께 쓴다) ──
+// (v0.8.7) 실시간 대전은 서버(api/_lib/deckmate.js)가 이 함수로 카드·수를 검증해 반영하고, 봇 대전 화면도 같은 함수를 써 규칙이 한 곳에만 있다.
+//  state: { fen, piles: { w: {hand, deck, discard}, b: {...} }, swaps(이번 차례 교체 횟수) }, plies: 지금까지 끝난 차례 수(수 + 넘김)
+/** 처음 상태 — 양쪽 덱을 섞고 손패 8장씩 */
+export function dmInitState(rng = Math.random) {
+  const strip = (p) => ({ hand: p.hand, deck: p.deck, discard: p.discard });
+  return {
+    fen: new Chess().fen(), swaps: 0,
+    piles: { w: strip(dmDraw({ hand: [], deck: dmNewDeck("w", rng), discard: [] }, DM_HAND, rng)), b: strip(dmDraw({ hand: [], deck: dmNewDeck("b", rng), discard: [] }, DM_HAND, rng)) },
+  };
+}
+/**
+ * color 쪽이 cardIds(고른 순서)로 kind("play" | "swap")를 한다.
+ * 반환: { ok: false, error } | { ok: true, state, turn(차례가 끝났으면 공개 기록 한 칸, 무료 교체면 null), outcome(dmOutcome), drawn(새로 뽑은 카드 id), bonus, move }
+ * error: "turn"(내 차례 아님) | "cards"(손패에 없는 카드·중복·장수) | dmReadCombo의 reason
+ */
+export function dmStep(state, plies, color, kind, cardIds, rng = Math.random) {
+  const chess = new Chess(state.fen);
+  if (chess.turn() !== color) return { ok: false, error: "turn" };
+  const P = state.piles[color];
+  if (!Array.isArray(cardIds) || !cardIds.length || new Set(cardIds).size !== cardIds.length) return { ok: false, error: "cards" };
+  const cards = cardIds.map((id) => P.hand.find((c) => c.id === id));
+  if (cards.some((c) => !c)) return { ok: false, error: "cards" };
+  const ids = new Set(cardIds), rest = P.hand.filter((c) => !ids.has(c.id));
+  let fen = state.fen, swaps = 0, turn = null, bonus = 0, move = null, nPlies = plies;
+  if (kind === "play") {
+    const r = dmReadCombo(chess, cards.map((c) => c.ch));
+    if (!r.ok) return { ok: false, error: r.reason };
+    chess.move(r.move); fen = chess.fen(); bonus = r.bonus; move = r.move; nPlies++;
+    turn = { c: color, k: "play", san: r.move.san, cards: cards.map((c) => c.ch), bonus, from: r.move.from, to: r.move.to, flags: r.move.flags, captured: r.move.captured || null, promotion: r.move.promotion || null };
+  } else if (kind === "swap") {
+    if (cards.length > DM_SWAP_MAX) return { ok: false, error: "cards" };
+    if (dmSwapPasses(chess.inCheck(), state.swaps)) { fen = dmPassFen(state.fen); nPlies++; turn = { c: color, k: "pass", n: cards.length }; }
+    else swaps = state.swaps + 1;   // 첫 교체(또는 체크 중 교체) — 차례 그대로
+  } else return { ok: false, error: "cards" };
+  const keep = kind === "play" ? Math.min(DM_HAND_MAX, Math.max(DM_HAND, rest.length) + bonus) : P.hand.length;
+  const np = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...cards] }, keep, rng);
+  const outcome = turn ? dmOutcome(new Chess(fen), nPlies) : null;
+  return { ok: true, state: { fen, swaps, piles: { ...state.piles, [color]: { hand: np.hand, deck: np.deck, discard: np.discard } } }, turn, outcome, drawn: np.drawn, bonus, move };
+}
+
 // ── 봇 ──
 // 단순 평가: 기물 점수 + 중앙 약간. 쉬움: 내 수 직후 평가 + 큰 흔들림, 보통: 상대 최선 응수까지, 어려움: 응수 뒤 내 잡기 기회까지.
 const CENTER = { d4: 0.25, e4: 0.25, d5: 0.25, e5: 0.25, c4: 0.1, f4: 0.1, c5: 0.1, f5: 0.1 };

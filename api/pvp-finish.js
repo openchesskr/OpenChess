@@ -20,6 +20,8 @@
 // role에는 권한을 주지 않아 브라우저가 직접 호출할 수 없다. 이 함수만 SUPABASE_SERVICE_ROLE_KEY로
 // 호출할 수 있다)로 확정한다.
 import { Chess } from "chess.js";
+import { handleDeckmate } from "./_lib/deckmate.js";   // (v0.8.7) 데크메이트 실시간 대전 — body.action "dm_*"
+import { supabaseEnv } from "./_lib/server.js";
 
 // game_type "chess" 전용 검증 — sans를 처음부터 직접 재생해, 하나라도 chess.js 기준 불법이면
 // 검증 실패(null)로 거부하고, 실제로 종료된 위치라면 그 결과("white_won"|"black_won"|"draw")를
@@ -39,6 +41,13 @@ const VERIFIERS = { chess: verifyChessResult };
 
 export default async function handler(req, res) {
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
+  // (v0.8.7) 데크메이트 실시간 대전의 카드 내기·교체(서버가 덱·손패를 들고 검증) — 함수 개수 한도 때문에 이 함수 안의 경로로 둔다.
+  if (req.body && typeof req.body.action === "string" && req.body.action.startsWith("dm_")) {
+    const env = supabaseEnv();
+    if (!env) { res.status(500).json({ error: "서버에 아직 설정되지 않았어요." }); return; }
+    try { await handleDeckmate(req, res, env); } catch (e) { res.status(502).json({ error: "deckmate failed" }); }
+    return;
+  }
 
   const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;

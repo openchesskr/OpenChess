@@ -7340,4 +7340,10 @@ export default {
   "집중 분석 커뮤니티 웹 검색은 기사만 보여 주고, 성장 분석 애니메이션 화면을 정리했습니다.": "Focus analysis community web search shows articles only, and the growth analysis animation screen was tidied up.",
   "분석 탭에서 수를 둘 때 생기던 렉을 줄였습니다.": "Reduced lag when making moves on the analysis tab.",
   "성장 분석 퍼포먼스 레이팅이 지나치게 높게 나오던 문제를 고쳤습니다.": "Fixed growth analysis performance ratings that came out far too high.",
+  "상대가 카드를 교체함": "Opponent swapped cards",
+  "상태가 바뀜. 다시 확인": "The game changed. Check again",
+  "연결 실패. 다시 시도": "Connection failed. Try again",
+  "카드를 섞는 중…": "Shuffling cards…",
+  "상대 차례": "Opponent's turn",
+  "로그인하면 실시간 대전, 레이팅, 랭킹": "Log in for live matches, rating and rankings",
 };

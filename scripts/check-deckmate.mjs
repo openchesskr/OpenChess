@@ -1,12 +1,12 @@
 // (v0.8.6, 사용자 요청) 데크메이트 규칙 검사 — src/lib/deckmate.js.
 //  ① 덱 59장 구성 ② 카드 글자 → 수 읽기(모호함·기호·만능·캐슬링·승진) ③ 둘 수 있는 수 목록이 읽기와 일치
 //  ④ 봇끼리 끝까지 두어도 규칙 위반 없이 끝남(시드 고정) ⑤ 메이트 러시 문제(퍼즐 150개)가 모두 한 수 메이트이고 손패로 만들 수 있음
-//  ⑥ 화면 연결(플레이 탭 블록 → 데크메이트 화면, 실시간 대전은 준비 중으로 막힘)
+//  ⑥ 화면 연결(플레이 탭 블록 → 데크메이트 화면, v0.8.7 실시간 대전: 서버 검증·비공개 손패·시계·기권)
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
 import {
   DM_DECK_SPEC, DM_DECK_SIZE, DM_HAND, DM_HAND_MAX, DM_WILD, dmSwapPasses, dmShuffle, dmNewDeck, dmDraw, dmReadCombo, dmPlayable, dmPickCards, dmPassFen, dmOutcome,
-  dmBotTurn, DM_BOT_LEVELS, dmRng, dmMateInOneFrom, dmRushHand, dmRushScore, dmMinimalChars,
+  dmBotTurn, DM_BOT_LEVELS, dmRng, dmInitState, dmStep, dmMateInOneFrom, dmRushHand, dmRushScore, dmMinimalChars,
 } from "../src/lib/deckmate.js";
 
 const fails = [];
@@ -56,29 +56,26 @@ ok(rd(CAP, "xxd5").reason === "dup", "x 카드 두 장이 허용됨");
   ok(dmPassFen(START).split(" ")[1] === "b", "교체(패스)가 차례를 넘기지 않음");
 }
 
-// ④ 봇끼리 한 판 — 카드·덱 수가 보존되고 수가 모두 합법, 반드시 끝난다
+// ④ 봇끼리 한 판 — dmStep(봇 대전 화면·실시간 대전 서버가 함께 쓰는 한 차례 진행)으로. 카드·덱 수가 보존되고 수가 모두 합법, 반드시 끝난다.
+//   (v0.8.7) dmStep이 남의 차례·손패에 없는 카드·중복·4장 교체를 거부하는지도 본다(서버 검증이 이 함수 하나라서).
 for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   const rng = dmRng(seed);
-  const c = new Chess(); let fen = c.fen(), plies = 0, guard = 0;
-  const pile = { w: dmDraw({ hand: [], deck: dmNewDeck("w", rng), discard: [] }, DM_HAND, rng), b: dmDraw({ hand: [], deck: dmNewDeck("b", rng), discard: [] }, DM_HAND, rng) };
-  let out = null, swaps = 0;
-  while (!(out = dmOutcome(new Chess(fen), plies)) && guard++ < 400) {
-    const side = new Chess(fen).turn(), P = pile[side];
-    const turn = dmBotTurn(fen, P.hand, DM_BOT_LEVELS[li], rng);
-    const ids = new Set(turn.cards.map((x) => x.id));
-    if (turn.cards.some((x) => !P.hand.includes(x))) { fails.push("봇이 손패에 없는 카드를 씀"); break; }
-    const rest = P.hand.filter((x) => !ids.has(x.id));
-    if (turn.kind === "play") {
-      const cc = new Chess(fen); const r = dmReadCombo(cc, turn.cards.map((x) => x.ch));
-      if (!r.ok || r.move.from !== turn.move.from || r.move.to !== turn.move.to) { fails.push(`봇 수 ${turn.move.san}를 그 카드로 읽지 못함`); break; }
-      cc.move(r.move); fen = cc.fen(); plies++; swaps = 0;
-      pile[side] = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...turn.cards] }, Math.min(DM_HAND_MAX, Math.max(DM_HAND, rest.length) + r.bonus), rng);   // 화면(deckmate.jsx applyTurn)과 같은 규칙
-    } else {
-      const inCheck = new Chess(fen).inCheck();
-      pile[side] = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...turn.cards] }, P.hand.length, rng);   // 교체는 손패 장수 그대로
-      if (dmSwapPasses(inCheck, swaps)) { fen = dmPassFen(fen); plies++; swaps = 0; } else swaps++;
+  let st = dmInitState(rng), plies = 0, guard = 0, out = null;
+  while (!out && guard++ < 400) {
+    const side = new Chess(st.fen).turn(), other = side === "w" ? "b" : "w", P = st.piles[side];
+    if (guard === 1) {
+      ok(!dmStep(st, plies, other, "swap", [st.piles[other].hand[0].id], rng).ok, "dmStep이 남의 차례 동작을 받음");
+      ok(!dmStep(st, plies, side, "play", [st.piles[other].hand[0].id], rng).ok, "dmStep이 상대 카드를 받음");
+      ok(!dmStep(st, plies, side, "swap", [P.hand[0].id, P.hand[0].id], rng).ok, "dmStep이 같은 카드 두 번을 받음");
+      ok(!dmStep(st, plies, side, "swap", P.hand.slice(0, 4).map((c) => c.id), rng).ok, "dmStep이 4장 교체를 받음");
     }
-    const total = (s) => pile[s].hand.length + pile[s].deck.length + pile[s].discard.length;
+    const turn = dmBotTurn(st.fen, P.hand, DM_BOT_LEVELS[li], rng);
+    const r = dmStep(st, plies, side, turn.kind, turn.cards.map((x) => x.id), rng);
+    if (!r.ok) { fails.push(`봇 동작(${turn.kind} ${turn.move ? turn.move.san : ""})을 dmStep이 거부: ${r.error}`); break; }
+    if (turn.kind === "play" && (r.move.from !== turn.move.from || r.move.to !== turn.move.to)) { fails.push(`봇 수 ${turn.move.san}를 그 카드로 읽지 못함`); break; }
+    if (r.turn) plies++;
+    st = r.state; out = r.outcome;
+    const total = (s) => st.piles[s].hand.length + st.piles[s].deck.length + st.piles[s].discard.length;
     if (total("w") !== DM_DECK_SIZE || total("b") !== DM_DECK_SIZE) { fails.push("카드 수가 덱 장수에서 바뀜(손패+덱+버린 더미)"); break; }
   }
   ok(!!out, `봇끼리 대국(난이도 ${li}, 시드 ${seed})이 400차례 안에 끝나지 않음`);
@@ -127,7 +124,19 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   const play = readFileSync(new URL("../src/app/play.jsx", import.meta.url), "utf8");
   ok(/const DeckmateScreen = lazy\(\(\) => import\("\.\/deckmate\.jsx"\)\)/.test(play), "플레이 탭이 데크메이트 화면(deckmate.jsx)을 지연 로딩하지 않음");
   ok(/<DeckmateButton [^>]*onClick=/.test(play) && !/출시 예정"\)\}/.test(play.slice(play.indexOf("function DeckmateButton("), play.indexOf("function DeckmateButton(") + 3000)), "데크메이트 블록이 아직 출시 예정(누를 수 없음)");
-  ok(/pvpSoon/.test(play) && /pvpSoon \? t\("실시간 대전 준비 중"\)/.test(play), "데크메이트 로비에서 실시간 대전이 준비 중으로 막히지 않음(서버 대전 미구현)");
+  // (v0.8.7) 실시간 대전 출시 — 로비가 준비 중으로 막히지 않고, 서버 검증 경로(API dm_*·비공개 상태표·참가자 전용 view)와 시계·기권·재접속이 연결돼 있다.
+  const hub = play.slice(play.indexOf("function DeckmateHub("), play.indexOf("function DeckmateHub(") + 2500);
+  ok(!/pvpSoon/.test(hub), "데크메이트 로비가 실시간 대전을 아직 준비 중으로 막음");
+  ok(/mode="pvp"/.test(play) && /forfeitRpc="deckmate_forfeit"/.test(hub) && /initialGame=\{initialGame\}/.test(hub), "데크메이트 로비에 실시간 대전 화면·기권·재접속(initialGame)이 연결되지 않음");
+  ok(/MG_TIME_CONTROL = \{ deckmate: "300-5" \}/.test(play), "데크메이트 대전 시계(300-5)가 매칭·도전장에 쓰이지 않음");
+  const sql = readFileSync(new URL("../supabase-setup.sql", import.meta.url), "utf8");
+  ok(/revoke all on public\.deckmate_games from anon, authenticated;/.test(sql), "deckmate_games(덱·손패)가 브라우저 역할에 막혀 있지 않음");
+  ok(/'deckmate_view', 'deckmate_forfeit',/.test(sql) && !/'deckmate_commit'|'deckmate_init'/.test(sql.slice(sql.indexOf("do $acl$"))), "deckmate_view·forfeit만 로그인 허용 목록에 있어야 함(commit·init은 서버 전용)");
+  ok(/new\.game_type in \([^)]*'deckmate'/.test(sql), "데크메이트 대전 결과가 레이팅 트리거에 들어가지 않음");
+  const api = readFileSync(new URL("../api/_lib/deckmate.js", import.meta.url), "utf8");
+  ok(/dmStep\(/.test(api) && /cryptoRng/.test(api) && /deckmate_commit/.test(api), "데크메이트 서버가 dmStep·crypto 난수·deckmate_commit을 쓰지 않음");
+  const dm = readFileSync(new URL("../src/app/deckmate.jsx", import.meta.url), "utf8");
+  ok(/dmStep\(/.test(dm.slice(dm.indexOf("export function DeckmateBotGame"), dm.indexOf("export function DeckmatePvpGame"))), "봇 대전이 서버와 같은 dmStep을 쓰지 않음(규칙이 갈라짐)");
 }
 
 if (fails.length) { console.error("✘ check-deckmate:\n  " + fails.slice(0, 30).join("\n  ")); process.exit(1); }

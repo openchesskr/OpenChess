@@ -10,7 +10,7 @@ import { t } from "../lib/i18n.js";
 // (v0.8.1, 사용자 요청) 미니게임 아이콘 — 모드 소개 박스·매칭 화면과 같은 파셋 아이콘(components/modeIcons.jsx). lucide와 같은 규격(size)으로 Icon 자리에 들어간다.
 //  예전엔 조준경·Route·Puzzle·Swords처럼 범용 아이콘이 섞여 화면마다 달랐다. 금빛 면 그림이라 color는 쓰지 않는다.
 const modeIconOf = (mode) => function MinigameModeIcon({ size = 24 }) { return <ModeIcon mode={mode} size={size} />; };
-const CoordIcon = modeIconOf("coord"), KnightIcon = modeIconOf("knight"), RushIcon = modeIconOf("rush"), AttackIcon = modeIconOf("attack");
+const CoordIcon = modeIconOf("coord"), KnightIcon = modeIconOf("knight"), RushIcon = modeIconOf("rush"), AttackIcon = modeIconOf("attack"), DeckIcon = modeIconOf("deckmate");
 
 export const PLAY_SPECIAL_GAMES = [
   { key: "coord-race", gameType: "coord", name: t("좌표 인지 게임"), desc: t("무작위 좌표가 뜨면 상대보다 먼저 그 칸 클릭. 실시간 대전"), Icon: CoordIcon, accent: T.brilliant },
@@ -19,3 +19,7 @@ export const PLAY_SPECIAL_GAMES = [
   { key: "rush-hour", gameType: "rush", name: t("백랭크 러시아워"), desc: t("엉킨 기물 사이에서 룩을 탈출시켜 백랭크 메이트. 비켜 주거나 희생으로 수비 기물 유인"), Icon: RushIcon, accent: "#B7793A", isNew: true },
   { key: "attack-mode", gameType: "attack", name: t("무한 체크메이트 게임"), desc: t("3분 동안 강제 메이트 기회를 더 많이 성공시키는 쪽 승리. 짧은 메이트일수록 높은 등급"), Icon: AttackIcon, accent: "#C2453A", isNew: true },
 ];
+// (v0.8.7) 데크메이트 — 플레이 탭에서는 미니게임 목록이 아니라 따로 큰 블록(play.jsx DeckmateButton → DeckmateHub)으로 들어가지만,
+//  실시간 대전·도전장·재대국 알림·프로필 전적은 다른 미니게임과 같은 길을 쓴다. 그런 곳은 PLAY_PVP_GAMES로 이름표를 찾는다.
+export const PLAY_DECKMATE_GAME = { key: "deckmate", gameType: "deckmate", name: t("데크메이트"), desc: t("카드를 뽑아 수를 조합하는 체스 카드게임"), Icon: DeckIcon, accent: "#C49A50" };
+export const PLAY_PVP_GAMES = [...PLAY_SPECIAL_GAMES, PLAY_DECKMATE_GAME];

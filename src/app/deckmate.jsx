@@ -15,8 +15,10 @@ import { DeckCardFace, DeckCardBack } from "../components/deckmateAnim.jsx";
 import { RefreshCw, Play as PlayIcon, SkipForward, X } from "../components/ocIcons.jsx";
 import { fx, buzz } from "../lib/minigameFx.js";
 import PUZZLE_PATH from "../data/puzzlePath.json";
+import { useRealtimeTable } from "./common.jsx";
+import { sbRpc, sbSelect, deckmateAction } from "../lib/supabaseClient.js";
 import {
-  DM_HAND, DM_HAND_MAX, DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, dmSwapPasses, dmCardKind, dmNewDeck, dmDraw, dmReadCombo, dmPassFen, dmOutcome, dmBotTurn, DM_BOT_LEVELS,
+  DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, dmSwapPasses, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial,
   dmMateInOneFrom, dmRushHand, dmRushScore, dmShuffle, DM_RUSH_MS, DM_RUSH_WRONG_MS,
 } from "../lib/deckmate.js";
 
@@ -223,12 +225,12 @@ function DmTable({ children, tableRef }) {
 export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit, onStatusChange, onRematch, onResult, Result }) {
   const level = DM_BOT_LEVELS.find((l) => l.key === levelKey) || DM_BOT_LEVELS[1];
   const init = useMemo(() => {
-    const c = new Chess();
-    return { fen: c.fen(), pieces: piecesOf(c), piles: { w: dmDraw({ hand: [], deck: dmNewDeck("w"), discard: [] }, DM_HAND), b: dmDraw({ hand: [], deck: dmNewDeck("b"), discard: [] }, DM_HAND) } };
+    const st = dmInitState();
+    return { fen: st.fen, pieces: piecesOf(new Chess(st.fen)), piles: st.piles, drawn: [...st.piles.w.hand.map((c) => c.id)] };
   }, []);
   const [g, setG] = useState({ fen: init.fen, plies: 0, pieces: init.pieces, piles: init.piles, last: null, log: [], outcome: null, stats: { bonus: 0, swaps: 0 }, swapsThisTurn: 0 });
   const [sel, setSel] = useState([]);
-  const [fresh, setFresh] = useState(() => new Set(init.piles.w.drawn));
+  const [fresh, setFresh] = useState(() => new Set(init.drawn));
   const [reveal, setReveal] = useState(null);
   const [busy, setBusy] = useState(false);
   const chess = useMemo(() => new Chess(g.fen), [g.fen]);
@@ -242,25 +244,17 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (ms, fn) => timers.current.push(setTimeout(fn, ms));
 
-  // 한 차례 적용 — side가 cards로 move를 두거나(play) cards를 교체(swap)
-  const applyTurn = useCallback((side, kind, cards, move) => {
+  // 한 차례 적용 — side가 cards로 move를 두거나(play) cards를 교체(swap). (v0.8.7) 규칙은 실시간 대전 서버와 같은 dmStep 하나로.
+  const applyTurn = useCallback((side, kind, cards) => {
     setG((prev) => {
-      const P = prev.piles[side], ids = new Set(cards.map((c) => c.id));
-      const rest = P.hand.filter((c) => !ids.has(c.id));
-      const c = new Chess(prev.fen);
-      let fen = prev.fen, plies = prev.plies, pieces = prev.pieces, last = prev.last, log = prev.log, bonus = 0, swapsThisTurn = 0;
-      if (kind === "play") {
-        const r = dmReadCombo(c, cards.map((x) => x.ch));
-        if (!r.ok) return prev;
-        c.move(r.move); fen = c.fen(); plies++; pieces = applyMove(pieces, r.move); last = [r.move.from, r.move.to]; log = [...log, r.move.san]; bonus = r.bonus;
-      } else if (dmSwapPasses(c.inCheck(), prev.swapsThisTurn)) { fen = dmPassFen(prev.fen); plies++; log = [...log, "…"]; }
-      else swapsThisTurn = prev.swapsThisTurn + 1;   // 첫 교체(또는 체크 중 교체) — 차례 그대로
-      const keep = kind === "play" ? Math.min(DM_HAND_MAX, Math.max(DM_HAND, rest.length) + bonus) : P.hand.length;
-      const np = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...cards] }, keep);
-      if (side === ME) setFresh(new Set(np.drawn));
-      const outcome = dmOutcome(new Chess(fen), plies);
-      const stats = side === ME ? { bonus: prev.stats.bonus + bonus, swaps: prev.stats.swaps + (kind === "swap" ? 1 : 0) } : prev.stats;
-      return { ...prev, fen, plies, pieces, last, log, piles: { ...prev.piles, [side]: np }, outcome, stats, swapsThisTurn };
+      const r = dmStep({ fen: prev.fen, piles: prev.piles, swaps: prev.swapsThisTurn }, prev.plies, side, kind, cards.map((c) => c.id));
+      if (!r.ok) return prev;
+      let { pieces, last, log } = prev;
+      if (r.move) { pieces = applyMove(pieces, r.move); last = [r.move.from, r.move.to]; log = [...log, r.move.san]; }
+      else if (r.turn) log = [...log, "…"];
+      if (side === ME) setFresh(new Set(r.drawn));
+      const stats = side === ME ? { bonus: prev.stats.bonus + r.bonus, swaps: prev.stats.swaps + (kind === "swap" ? 1 : 0) } : prev.stats;
+      return { ...prev, fen: r.state.fen, plies: prev.plies + (r.turn ? 1 : 0), pieces, last, log, piles: r.state.piles, outcome: r.outcome, stats, swapsThisTurn: r.state.swaps };
     });
   }, []);
 
@@ -343,6 +337,191 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
         comboHint={t("카드를 눌러 기보 만들기 (예: N f 3)")}
         actions={<>
           <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX}>{dmSwapPasses(inCheck, g.swapsThisTurn) ? t("교체하고 넘기기") : t("교체 (무료)")}</DmButton>
+          <DmButton Icon={PlayIcon} primary onClick={playMine} disabled={!myTurn || !read || !read.ok}>{t("내기")}</DmButton>
+        </>} />
+    </DmTable>
+  );
+}
+
+// ═════════ 실시간 대전 ═════════
+// (v0.8.7, 사용자 요청) 덱·손패는 서버만 안다(supabase-setup.sql deckmate_games). 이 화면은
+//  · pvp_games 행(공개 기록 sans·시계·결과)을 실시간으로 받고, 바뀔 때마다 deckmate_view로 내 손패·장수만 다시 읽는다.
+//  · 카드를 내거나 교체하면 서버(deckmateAction → api/pvp-finish.js dm_*)가 dmStep으로 검증해 반영한다. 화면은 낸 카드 연출만 먼저 보여 준다.
+//  · 보드 기물은 새로 읽은 FEN과 맞춰 본다: 방금 공개 기록에 올라온 수를 적용해 맞으면 미끄러지게, 아니면(재접속 등) 그 FEN으로 다시 그린다.
+const sigOf = (pieces) => pieces.map((p) => p.color + p.t + p.r + p.c).sort().join(",");
+function fmtClock(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+const PVP_REASON = {
+  dm_mate: () => t("체크메이트"), dm_stalemate: () => t("스테일메이트"), dm_material: () => t("무승부 규칙"), dm_draw: () => t("무승부 규칙"),
+  timeout: () => t("시간 초과"), deckmate_forfeit: () => t("대전 포기"),
+};
+export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatusChange, Result, ratingOf }) {
+  const id = initialGame.id;
+  const [game, setGame] = useState(initialGame);
+  const [view, setView] = useState(null);
+  const [pieces, setPieces] = useState(null);
+  const [last, setLast] = useState(null);
+  const [sel, setSel] = useState([]);
+  const [fresh, setFresh] = useState(() => new Set());
+  const [reveal, setReveal] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [stats, setStats] = useState({ bonus: 0, swaps: 0 });
+  const [now, setNow] = useState(Date.now());
+  const timers = useRef([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const later = (ms, fn) => timers.current.push(setTimeout(fn, ms));
+  useEffect(() => { onStatusChange && onStatusChange(game.status); }, [game.status, onStatusChange]);
+
+  useRealtimeTable("pvp_games", "id=eq." + id, useCallback((payload) => {
+    if (payload && payload.new) setGame(payload.new);
+    else if (!payload) sbSelect("pvp_games?id=eq." + id + "&select=*").then((rows) => { if (rows && rows[0]) setGame(rows[0]); }).catch(() => { });
+  }, [id]), true, 4000);
+  const viewSeq = useRef(-1);
+  const loadView = useCallback(async () => {
+    try { const v = await sbRpc("deckmate_view", { p_game_id: id }); if (v && v.seq >= viewSeq.current) { viewSeq.current = v.seq; setView(v); } } catch { }
+  }, [id]);
+  // 처음: 서버에 상태가 없으면 만들게 한 뒤(dm_sync) 읽는다. 상태가 늦게 생기면 몇 번 더 읽는다.
+  useEffect(() => { deckmateAction("dm_sync", id).then(loadView); }, [id, loadView]);
+  useEffect(() => { if (view) return undefined; const iv = setInterval(loadView, 1500); return () => clearInterval(iv); }, [view, loadView]);
+  const sans = Array.isArray(game.sans) ? game.sans : [];
+  useEffect(() => { loadView(); }, [sans.length, game.updated_at, loadView]);
+
+  const myColor = view ? view.color : (myUid === game.white_uid ? "w" : "b");
+  // 상대가 낸 카드·교체 연출 — 공개 기록에 새 칸이 생기면
+  const seenRef = useRef(sans.length);
+  useEffect(() => {
+    if (sans.length <= seenRef.current) { seenRef.current = sans.length; return; }
+    const e = sans[sans.length - 1];
+    seenRef.current = sans.length;
+    if (!e || e.c === myColor) return;
+    if (e.k === "play") { setReveal({ key: "o" + sans.length, by: "bot", cards: e.cards.map((ch, i) => ({ id: "o" + sans.length + "-" + i, ch })), text: e.san, sub: e.bonus ? t("+{0}장 보너스", e.bonus) : null }); fx("whoosh"); }
+    else setReveal({ key: "o" + sans.length, by: "bot", cards: Array.from({ length: e.n || 1 }, (_, i) => ({ id: "o" + sans.length + "-" + i, ch: "?" })), swap: true, text: t("교체 {0}장", e.n || 1), sub: t("차례 넘김") });
+    later(REVEAL_MS, () => setReveal(null));
+  }, [sans.length]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 상대의 무료 교체(차례 그대로) — 상대 차례에 교체 횟수가 늘면 짧게 알린다
+  const oppSwapRef = useRef(0);
+  useEffect(() => {
+    if (!view) return;
+    const oppTurn = new Chess(view.fen).turn() !== view.color;
+    if (oppTurn && view.swaps > oppSwapRef.current) { setMsg(t("상대가 카드를 교체함")); later(1600, () => setMsg(null)); }
+    oppSwapRef.current = oppTurn ? view.swaps : 0;
+  }, [view && view.seq]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 보드 기물 맞추기
+  useEffect(() => {
+    if (!view) return;
+    const target = piecesOf(new Chess(view.fen));
+    setPieces((cur) => {
+      if (cur && sigOf(cur) === sigOf(target)) return cur;
+      const e = [...sans].reverse().find((x) => x.k === "play");
+      if (cur && e) { const moved = applyMove(cur, { ...e, color: e.c, flags: e.flags || "" }); if (sigOf(moved) === sigOf(target)) { setLast([e.from, e.to]); return moved; } }
+      if (e) setLast([e.from, e.to]);
+      return target;
+    });
+  }, [view && view.fen]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const finished = game.status !== "active";
+  const chess = useMemo(() => new Chess(view ? view.fen : new Chess().fen()), [view && view.fen]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const turn = chess.turn();
+  const hand = view ? view.hand || [] : [];
+  const myTurn = !!view && turn === myColor && !finished && !busy;
+  const selChars = sel.map((cid) => (hand.find((c) => c.id === cid) || {}).ch).filter(Boolean);
+  const read = sel.length && view ? dmReadCombo(chess, selChars) : null;
+  useEffect(() => { setSel((s) => s.filter((cid) => hand.some((c) => c.id === cid))); }, [view && view.seq]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 시계 — 서버 시계(white_ms·black_ms·clock_synced_at)와 차례(공개 기록 길이의 홀짝). 둘 쪽이 0에 닿으면 서버에 확인(pvp_check_flag).
+  useEffect(() => { if (finished) return undefined; const iv = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(iv); }, [finished]);
+  const moverW = sans.length % 2 === 0;
+  const elapsed = finished ? 0 : Math.max(0, now - new Date(game.clock_synced_at).getTime());
+  const clock = { w: game.white_ms == null ? null : game.white_ms - (moverW ? elapsed : 0), b: game.black_ms == null ? null : game.black_ms - (moverW ? 0 : elapsed) };
+  const moverLeft = clock[moverW ? "w" : "b"];
+  const flagAt = useRef(0);
+  useEffect(() => {
+    if (finished || moverLeft == null || moverLeft > 0 || now - flagAt.current < 2000) return;
+    flagAt.current = now;
+    sbRpc("pvp_check_flag", { p_game_id: id }).then((g) => { if (g && g.id) setGame(g); }).catch(() => { });
+  }, [moverLeft != null && moverLeft <= 0, now]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const act = async (action, cards, revealSpec) => {
+    setBusy(true); setSel([]); setMsg(null);
+    if (revealSpec) { setReveal(revealSpec); fx("whoosh"); }
+    const t0 = Date.now();
+    const r = await deckmateAction(action, id, cards.map((c) => c.id));
+    if (r.ok && r.body && r.body.game) {
+      setGame(r.body.game); setFresh(new Set(r.body.drawn || []));
+      if (action === "dm_play") setStats((s) => ({ ...s, bonus: s.bonus + (r.body.bonus || 0) })); else setStats((s) => ({ ...s, swaps: s.swaps + 1 }));
+    } else {
+      setReveal(null);
+      setMsg(r.status === 409 || r.status === 422 ? t("상태가 바뀜. 다시 확인") : t("연결 실패. 다시 시도"));
+    }
+    await loadView();
+    later(Math.max(0, REVEAL_MS - (Date.now() - t0)), () => { setReveal(null); setBusy(false); });
+  };
+  const playMine = () => {
+    if (!myTurn || !read || !read.ok) return;
+    const cards = sel.map((cid) => hand.find((c) => c.id === cid));
+    act("dm_play", cards, { key: "m" + sans.length, by: "me", cards, text: read.move.san, sub: read.bonus ? t("+{0}장 보너스", read.bonus) : null });
+  };
+  const swapMine = () => {
+    if (!myTurn || !sel.length || sel.length > DM_SWAP_MAX) return;
+    act("dm_swap", sel.map((cid) => hand.find((c) => c.id === cid)), null);
+  };
+
+  const fit = useTableFit();
+  if (finished && !reveal) {
+    const iWon = (game.status === "white_won" && myColor === "w") || (game.status === "black_won" && myColor === "b");
+    const res = game.status === "draw" || game.status === "aborted" ? "draw" : iWon ? "win" : "lose";
+    let why = (PVP_REASON[game.result_reason] || (() => (game.status === "aborted" ? t("대국 중단") : "")))();
+    if (game.result_reason === "dm_limit" && view) { const c = new Chess(view.fen); why = t("{0}수 제한: 기물 점수 {1} 대 {2}", DM_PLY_LIMIT / 2, dmMaterial(c, "w"), dmMaterial(c, "b")); }
+    if (game.result_reason === "deckmate_forfeit") why = iWon ? t("상대가 대전 포기") : t("대전 포기");
+    return <Result outcome={res} scoreText={why} rating={ratingOf ? ratingOf(game) : null}
+      stats={[{ label: t("둔 수"), value: Math.ceil(sans.filter((e) => e.k === "play").length / 2) }, { label: t("기호 보너스"), value: stats.bonus }, { label: t("교체"), value: stats.swaps }]}
+      onExit={onExit} />;
+  }
+  const inCheck = chess.inCheck();
+  const kingSq = inCheck ? (chess.board().flat().find((p) => p && p.type === "k" && p.color === turn) || {}).square : null;
+  const oppColor = myColor === "w" ? "b" : "w";
+  const clockChip = (c) => {
+    const v = clock[c]; if (v == null) return null;
+    const live = !finished && (moverW ? "w" : "b") === c, low = v < 30000;
+    return <span style={{ fontSize: 12, fontWeight: 900, padding: "3px 9px", borderRadius: 999, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap",
+      background: live ? (low ? "rgba(226,107,90,.3)" : "rgba(232,196,106,.24)") : "rgba(255,246,222,.06)", border: "1px solid " + (live ? (low ? "#E26B5A" : T.brassHi) : "rgba(232,196,106,.3)"), color: live ? (low ? "#F2B8A8" : "#F8E2A0") : "rgba(250,242,226,.55)" }}>{fmtClock(v)}</span>;
+  };
+  const oppHand = view ? view.opp_hand : 8;
+  return (
+    <DmTable tableRef={fit.ref}>
+      {/* 상대 줄 */}
+      <div style={{ width: "100%", maxWidth: 560, display: "flex", alignItems: "center", gap: 10, minHeight: 38 }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, maxWidth: "34%" }}>
+          {opp && opp.photo ? <img src={opp.photo} alt="" style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1px solid rgba(232,196,106,.5)" }} /> : null}
+          <span style={{ fontSize: 12.5, fontWeight: 900, color: T.brassHi, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{(opp && opp.name) || t("상대")}</span>
+        </span>
+        <div style={{ position: "relative", flex: 1, height: 36 }}>
+          {Array.from({ length: oppHand }, (_, i) => <span key={i} style={{ position: "absolute", top: 0, left: "calc(50% + " + (i - (oppHand - 1) / 2) * 13 + "px - 12px)", width: 25, transform: "rotate(" + (i - (oppHand - 1) / 2) * 5 + "deg)" }}><DeckCardBack /></span>)}
+        </div>
+        <span style={{ fontSize: 11, fontWeight: 800, color: "rgba(250,242,226,.65)", whiteSpace: "nowrap" }}>{t("덱")} {view ? view.opp_deck : "-"}</span>
+        {clockChip(oppColor)}
+      </div>
+      <div ref={fit.slotRef} style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ position: "relative" }}>
+          {pieces ? <DmBoard pieces={pieces} size={fit.board} flip={myColor === "b"} last={last} checkSq={kingSq} preview={read && read.ok ? { from: read.move.from, to: read.move.to, ok: true } : null} />
+            : <div style={{ width: fit.board, height: fit.board, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(250,242,226,.7)", fontWeight: 800, fontSize: 13 }}>{t("카드를 섞는 중…")}</div>}
+          <DmReveal reveal={reveal} cardW={fit.cardW * 0.8} />
+          <AnimatePresence>{view && turn !== myColor && !reveal && !finished && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: "absolute", left: "50%", top: 10, transform: "translateX(-50%)", zIndex: 4, padding: "4px 12px", borderRadius: 999, background: "rgba(20,12,6,.8)", border: "1px solid rgba(232,196,106,.45)", fontSize: 12, fontWeight: 800, color: T.brassHi, whiteSpace: "nowrap" }}>{t("상대 차례")}</motion.div>
+          )}</AnimatePresence>
+        </div>
+      </div>
+      <div style={{ width: "100%", maxWidth: 560, display: "flex", alignItems: "center", gap: 8, minHeight: 22 }}>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, color: msg || (inCheck && turn === myColor) ? "#F2B8A8" : "rgba(250,242,226,.75)" }}>
+          {msg || (turn === myColor && !finished ? (inCheck ? t("체크! 막는 수를 만들거나 교체하세요(체크 중 교체는 차례가 넘어가지 않음)") : sel.length > DM_SWAP_MAX ? t("교체는 한 번에 {0}장까지", DM_SWAP_MAX) : t("내 차례: 카드로 기보를 만들어 두세요")) : "")}
+        </span>
+        <span style={{ fontSize: 11, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: "rgba(232,196,106,.14)", border: "1px solid rgba(232,196,106,.4)", color: T.brassHi, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{t("{0}수", Math.floor(sans.length / 2) + 1)} / {DM_PLY_LIMIT / 2}</span>
+        {clockChip(myColor)}
+      </div>
+      <DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} deckCount={view ? view.deck : null} discardCount={view ? view.discard : null}
+        comboHint={t("카드를 눌러 기보 만들기 (예: N f 3)")}
+        actions={<>
+          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX}>{view && dmSwapPasses(inCheck, view.swaps) ? t("교체하고 넘기기") : t("교체 (무료)")}</DmButton>
           <DmButton Icon={PlayIcon} primary onClick={playMine} disabled={!myTurn || !read || !read.ok}>{t("내기")}</DmButton>
         </>} />
     </DmTable>
@@ -453,7 +632,8 @@ export function DeckmateRushGame({ onExit, onStatusChange, onRematch, Result, lo
     </DmTable>
   );
 }
-// play.jsx가 지연 로딩하는 진입점 — mode: "bot" | "rush"
+// play.jsx가 지연 로딩하는 진입점 — mode: "bot" | "rush" | "pvp"(v0.8.7)
 export default function DeckmateScreen({ mode, ...p }) {
+  if (mode === "pvp") return <DeckmatePvpGame {...p} />;
   return mode === "rush" ? <DeckmateRushGame {...p} /> : <DeckmateBotGame {...p} />;
 }

@@ -67,6 +67,7 @@ const LB_PAGES = [
   { key: "knight", label: () => t("나이트 레이스"), kind: "mg" },
   { key: "attack", label: () => t("무한 체크메이트 게임"), kind: "mg" },
   { key: "rush", label: () => t("백랭크 러시아워"), kind: "mg" },
+  { key: "deckmate", label: () => t("데크메이트"), kind: "mg" },   // (v0.8.7) 실시간 대전 레이팅
   { key: "xp", label: () => t("퍼즐 XP"), kind: "pz" },
   { key: "rating", label: () => t("퍼즐 레이팅"), kind: "pz" },
   { key: "titles", label: () => t("칭호"), kind: "pz" },
