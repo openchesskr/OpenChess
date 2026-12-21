@@ -522,6 +522,7 @@ export async function puzzlePopularityScores() {
 // 반환: { xp, coins, owned:[…], … }(실패하면 던진다). 로그인하지 않았거나 서버가 없으면 null.
 const ecoCall = async (fn, args) => { if (!SB_ON || !SB_TOKEN) return null; return await sbRpc(fn, args || {}); };
 export const economyGet = () => ecoCall("economy_get");
+export const puzzleRatingResult = (no, win, hint) => ecoCall("puzzle_rating_result", { p_no: no, p_win: !!win, p_hint: Number.isFinite(hint) ? hint : null });   // (v0.8.7 6단계) 퍼즐 레이팅은 서버가 정한다(퍼즐마다 첫 결과만)
 export const economyLineSolved = (no, tag, shareMsgId) => ecoCall("economy_line_solved", { p_no: no, p_tag: String(tag), p_share_msg: shareMsgId == null ? null : shareMsgId });
 export const economyClaimQuest = (slot) => ecoCall("economy_claim_quest", { p_slot: slot });
 export const attendCheckIn = () => ecoCall("attend_check_in");   // (v0.8.4) 하루 첫 접속 출석(서버가 날짜·연속 일수·7일째 코인 보상을 정함)

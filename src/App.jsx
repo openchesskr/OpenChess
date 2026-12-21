@@ -25,7 +25,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
-import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
+import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
 import { PLAY_PVP_GAMES } from "./app/playSpecialGames.jsx";
 import { DockHost, useDockWindows } from "./components/DockWindows.jsx";
@@ -202,6 +202,7 @@ export default function App() {
     if (e.xp != null) setTotalXp(Number(e.xp));
     if (e.coins != null) setOcCoins(Number(e.coins));
     if (Array.isArray(e.owned)) setOwnedSkins(new Set(e.owned));
+    if (e.puzzleRating != null && Number.isFinite(Number(e.puzzleRating))) setPuzzleRating(Number(e.puzzleRating));   // (v0.8.7 6단계) 퍼즐 레이팅도 서버 값
   }, []);
   const applyEconomyRef = useRef(applyEconomy);
   applyEconomyRef.current = applyEconomy;
@@ -1197,16 +1198,23 @@ export default function App() {
       }
     }).catch(() => { });
   }, [uid]);
-  // (v0.4.1 기능, item 3) 공개 퍼즐 레이팅 갱신 — 추천 랭킹용 이벤트(puzzleLineSolveTimeAdd 등)와
-  // 같은 원칙으로, 이미 푼 라인을 다시 풀거나 다시 틀려도 매번(중복 풀이 포함) 그대로 반영한다.
-  // XP처럼 "처음 한 번만" 보상하는 게 아니라 실력을 계속 추적하는 지표이기 때문이다.
-  const onPuzzleRatingEvent = useCallback((result, oppRating) => {
+  // (v0.4.1 기능, item 3) 퍼즐 레이팅 갱신.
+  // (v0.8.7 퍼즐 개편 6단계) 로그인 사용자의 레이팅은 서버가 정한다(puzzle_rating_result) — 퍼즐마다 첫 결과 한 번만 반영하고(Lichess 방식),
+  // 내가 만든 퍼즐은 반영하지 않으며, 화면 값은 서버가 돌려준 값으로만 바뀐다(예전엔 브라우저가 Elo를 계산해 공개 프로필에 올렸다).
+  // 게스트는 지금처럼 브라우저에서만 계산한다(공개되지 않는다). 모멘텀(최근 컨디션)은 화면용이라 모든 시도를 그대로 반영한다.
+  const onPuzzleRatingEvent = useCallback((result, oppRating, no) => {
     if (!oppRating) return;
-    setPuzzleRating((r) => puzzleEloUpdate(r, oppRating, result === "win"));
+    if (uid) {
+      if (no != null) puzzleRatingResult(no, result === "win", Math.round(oppRating)).then((r) => {
+        if (r && r.rating != null && Number.isFinite(Number(r.rating))) setPuzzleRating(Number(r.rating));
+      }).catch(() => { });
+    } else {
+      setPuzzleRating((r) => puzzleEloUpdate(r, oppRating, result === "win"));
+    }
     // (신규 기능) 지수이동평균(α=0.15) — 최근 결과일수록 더 크게 반영되고, 오래된 결과는 서서히
     // 잊혀진다. puzzleRating(K=24 Elo)보다 훨씬 빠르게 반응해 "요즘 컨디션"을 곧바로 드러낸다.
     setPuzzleMomentum((m) => m * 0.85 + (result === "win" ? 1 : 0) * 0.15);
-  }, []);
+  }, [uid]);
   const tierInfo = useMemo(() => tierFromXp(totalXp), [totalXp]);
   const prevTierIndexRef = useRef(null);
   // (v0.1.1) 작은 토스트 대신 전체 화면 승급 연출(TierUpOverlay)을 띄운다 — 직전 티어의 마지막

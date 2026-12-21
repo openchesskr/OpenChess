@@ -4608,6 +4608,102 @@ begin
   return least(v_n, 50);   -- 한 퍼즐의 보상 가능한 라인 수 상한(수십 개짜리 가짜 라인으로 XP를 늘리지 못하게)
 end; $$;
 
+-- ============================================================================
+-- (v0.8.7 퍼즐 개편 6단계) 퍼즐 레이팅 서버화 — 예전엔 브라우저가 Elo를 계산해 profiles.pub.puzzleRating에 올리고 서버는 0~4000으로 자르기만 했다(BUG-113 때 남긴 한계).
+--  · 사용자 레이팅(puzzle_rating_state)과 퍼즐 난이도(puzzle_difficulty)는 서버가 정하고, 공개 프로필의 puzzleRating은 이 값으로 덮어쓴다(_profiles_pub_guard).
+--  · 퍼즐마다 첫 결과 한 번만 레이팅에 반영한다(puzzle_rating_events, Lichess와 같은 방식) — 같은 퍼즐을 다시 풀어 레이팅을 올리지 못하게.
+--    오늘의 퍼즐 복사본은 원본 번호(srcNo)로 묶는다. 내가 만든 퍼즐은 반영하지 않는다(직접 만든 쉬운 퍼즐로 올리지 못하게).
+--  · 퍼즐 난이도는 첫 시도 때 브라우저의 정적 추정치(p_hint, 600~2200으로 자름)로 시작해 실제 결과로 움직인다(사용자와 반대 방향 Elo).
+--  · 처음 쓰는 계정은 지금 공개 프로필 값(100~3000으로 자름, 없으면 800)을 기준선으로 한 번 인정한다.
+-- ============================================================================
+create table if not exists public.puzzle_rating_state (
+  uid uuid primary key references auth.users(id) on delete cascade,
+  rating int not null default 800,
+  rated int not null default 0,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.puzzle_difficulty (
+  no bigint primary key,
+  rating int not null,
+  attempts int not null default 0,
+  wins int not null default 0,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.puzzle_rating_events (
+  uid uuid not null references auth.users(id) on delete cascade,
+  no bigint not null,
+  win boolean not null,
+  delta int not null,
+  created_at timestamptz not null default now(),
+  primary key (uid, no)
+);
+alter table public.puzzle_rating_state enable row level security;
+alter table public.puzzle_difficulty enable row level security;
+alter table public.puzzle_rating_events enable row level security;
+revoke all on public.puzzle_rating_state from public, anon, authenticated;
+revoke all on public.puzzle_difficulty from public, anon, authenticated;
+revoke all on public.puzzle_rating_events from public, anon, authenticated;
+
+create or replace function public._puzzle_rating_ensure(p_uid uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare v_r int; v_pub jsonb;
+begin
+  select rating into v_r from public.puzzle_rating_state where uid = p_uid;
+  if v_r is not null then return v_r; end if;
+  select pub into v_pub from public.profiles where id = p_uid;
+  v_r := case when jsonb_typeof(v_pub -> 'puzzleRating') = 'number' then least(3000, greatest(100, round((v_pub ->> 'puzzleRating')::numeric)))::int else 800 end;
+  insert into public.puzzle_rating_state(uid, rating) values (p_uid, v_r) on conflict (uid) do nothing;
+  select rating into v_r from public.puzzle_rating_state where uid = p_uid;
+  return v_r;
+end; $$;
+
+-- Elo 기대 승률·갱신(브라우저 src/lib/puzzleRating.js와 같은 식: K=24, 100~3000). 퍼즐 쪽은 시도가 적을 때 K=16, 20회부터 8.
+create or replace function public._puzzle_elo_expected(p_me int, p_opp int)
+returns numeric language sql immutable as $$ select 1 / (1 + power(10::numeric, (p_opp - p_me) / 400.0)) $$;
+
+create or replace function public.puzzle_rating_result(p_no bigint, p_win boolean, p_hint int default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid(); v_data jsonb; v_creator uuid; v_key bigint; v_me int; v_pz int; v_att int; v_exp numeric; v_delta int; v_new int; v_ins int;
+begin
+  if v_uid is null then raise exception 'auth required'; end if;
+  if p_no is null or p_win is null then raise exception 'invalid'; end if;
+  select data, creator_uid into v_data, v_creator from public.puzzles where no = p_no;
+  if v_data is null then raise exception 'puzzle not found'; end if;
+  v_key := case when coalesce(v_data ->> 'srcNo', '') ~ '^[0-9]{6}$' then (v_data ->> 'srcNo')::bigint else p_no end;   -- 오늘의 퍼즐 복사본은 원본으로 묶는다
+  if v_key <> p_no then select creator_uid into v_creator from public.puzzles where no = v_key; end if;
+  v_me := public._puzzle_rating_ensure(v_uid);
+  if v_creator = v_uid then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'own'); end if;
+  if exists (select 1 from public.puzzle_rating_events where uid = v_uid and no = v_key) then
+    return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already');
+  end if;
+  if public.rate_limit_hit('prate:d:' || v_uid, 300, 86400) or public.rate_limit_hit('prate:s:' || v_uid, 5, 10) then
+    return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'rate');
+  end if;
+  insert into public.puzzle_difficulty(no, rating) values (v_key, least(2200, greatest(600, coalesce(p_hint, 1500)))) on conflict (no) do nothing;
+  select rating, attempts into v_pz, v_att from public.puzzle_difficulty where no = v_key for update;
+  v_exp := public._puzzle_elo_expected(v_me, v_pz);
+  v_new := least(3000, greatest(100, round(v_me + 24 * ((case when p_win then 1 else 0 end) - v_exp))))::int;
+  v_delta := v_new - v_me;
+  insert into public.puzzle_rating_events(uid, no, win, delta) values (v_uid, v_key, p_win, v_delta) on conflict do nothing;
+  get diagnostics v_ins = row_count;
+  if v_ins = 0 then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already'); end if;
+  update public.puzzle_rating_state set rating = v_new, rated = rated + 1, updated_at = now() where uid = v_uid;
+  update public.puzzle_difficulty set
+    rating = least(3000, greatest(100, round(v_pz + (case when v_att < 20 then 16 else 8 end) * ((case when p_win then 0 else 1 end) - (1 - v_exp)))))::int,
+    attempts = attempts + 1, wins = wins + (case when p_win then 1 else 0 end), updated_at = now()
+  where no = v_key;
+  update public.profiles set pub = pub where id = v_uid;   -- 공개 프로필 puzzleRating을 서버 값으로(가드 트리거가 채운다)
+  return jsonb_build_object('rating', v_new, 'delta', v_delta, 'counted', true);
+end; $$;
+
+-- 퍼즐 난이도(실제 풀이 결과로 움직인 값)와 시도 수 — 풀이 화면이 정적 추정치 대신 보여 준다(시도 5회 이상일 때). 오늘의 퍼즐 복사본은 원본 번호로.
+create or replace function public.puzzle_difficulty_of(p_no bigint)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce((select jsonb_build_object('rating', d.rating, 'attempts', d.attempts) from public.puzzle_difficulty d
+    where d.no = coalesce((select case when coalesce(p.data ->> 'srcNo', '') ~ '^[0-9]{6}$' then (p.data ->> 'srcNo')::bigint end from public.puzzles p where p.no = p_no), p_no)), 'null'::jsonb)
+$$;
+
 -- ---- RPC (브라우저 호출) ----------------------------------------------------
 create or replace function public.economy_get()
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -4616,7 +4712,8 @@ begin
   if v_uid is null then raise exception 'auth required'; end if;
   perform public._economy_ensure(v_uid);
   select * into v_row from public.economy where uid = v_uid;
-  return jsonb_build_object('xp', v_row.xp, 'coins', v_row.coins, 'owned', to_jsonb(v_row.owned_skins), 'tierIndex', public._tier_index(v_row.xp));
+  return jsonb_build_object('xp', v_row.xp, 'coins', v_row.coins, 'owned', to_jsonb(v_row.owned_skins), 'tierIndex', public._tier_index(v_row.xp),
+    'puzzleRating', public._puzzle_rating_ensure(v_uid));   -- (v0.8.7 6단계) 퍼즐 레이팅도 서버 값
 end; $$;
 
 -- 퍼즐 라인을 처음 풀었다고 신고. XP는 서버가 정한다: {13~17 난수 × (기존 별 수+1.2)}. 같은 라인은 한 번만, 퍼즐의 실제 라인 수까지만, 하루 150라인·4초 간격.
@@ -5077,7 +5174,13 @@ begin
   if jsonb_typeof(v_pub -> 'nickname') = 'string' then v_pub := v_pub || jsonb_build_object('nickname', left(v_pub ->> 'nickname', 60)); end if;
   if jsonb_typeof(v_pub -> 'bio') = 'string' then v_pub := v_pub || jsonb_build_object('bio', left(v_pub ->> 'bio', 600)); end if;
   if length(v_pub::text) > 300000 then raise exception 'profile too large'; end if;
-  if jsonb_typeof(v_pub -> 'puzzleRating') = 'number' then v_pub := v_pub || jsonb_build_object('puzzleRating', least(4000, greatest(0, (v_pub ->> 'puzzleRating')::numeric))); end if;
+  -- (v0.8.7 6단계) 퍼즐 레이팅은 서버 값(puzzle_rating_state)만. 처음 쓰는 계정은 지금까지의 공개 값(바꾸기 전 old.pub)을 기준선으로 한 번 인정한다.
+  if not exists (select 1 from public.puzzle_rating_state where uid = new.id) and exists (select 1 from auth.users where id = new.id) then
+    insert into public.puzzle_rating_state(uid, rating)
+    values (new.id, case when tg_op = 'UPDATE' and jsonb_typeof(old.pub -> 'puzzleRating') = 'number' then least(3000, greatest(100, round((old.pub ->> 'puzzleRating')::numeric)))::int else 800 end)
+    on conflict (uid) do nothing;
+  end if;
+  v_pub := v_pub || coalesce((select jsonb_build_object('puzzleRating', rating) from public.puzzle_rating_state where uid = new.id), jsonb_build_object('puzzleRating', 800));
   if jsonb_typeof(v_pub -> 'solvedCount') = 'number' then v_pub := v_pub || jsonb_build_object('solvedCount', least(1000000, greatest(0, (v_pub ->> 'solvedCount')::numeric))); end if;
   new.pub := v_pub;
   return new;
@@ -5093,6 +5196,11 @@ grant update (read, payload) on public.notifications to authenticated;
 -- 이미 user_progress에 있던 XP·코인·스킨을 기준선으로 한 번 인정하고(범위로 자름, 이상치는 economy_anomalies에 기록), 공개 프로필 xp를 원장 값으로 맞춘다.
 -- 옛 방식으로 받아 둔 읽지 않은 공유 보상 메시지는 더는 쓰이지 않으므로 읽음 처리한다. 옛 알림의 보상 금액은 payload에서 한 번 옮긴다(상한 10000).
 select public._economy_ensure(id) from public.user_progress;
+-- (v0.8.7 6단계) 퍼즐 레이팅 서버화 — 지금까지의 공개 값(100~3000으로 자름, 없으면 800)을 기준선으로 한 번 인정한다. 이후 공개 값은 서버 값으로만 바뀐다.
+insert into public.puzzle_rating_state(uid, rating)
+  select p.id, case when jsonb_typeof(p.pub -> 'puzzleRating') = 'number' then least(3000, greatest(100, round((p.pub ->> 'puzzleRating')::numeric)))::int else 800 end
+  from public.profiles p where exists (select 1 from auth.users u where u.id = p.id)
+on conflict (uid) do nothing;
 update public.profiles p set pub = p.pub || jsonb_build_object('xp', coalesce((select e.xp from public.economy e where e.uid = p.id), 0))
   where coalesce(p.pub ->> 'xp', '') <> coalesce((select e.xp::text from public.economy e where e.uid = p.id), '0');
 update public.chat_messages set read = true where share_reward is not null and not read;
@@ -5397,6 +5505,7 @@ declare
     'attack_report', 'attack_start', 'chat_blocked_between',
     'chat_clear_conversation', 'chat_edit_message', 'chat_rooms', 'claim_username',
     'coord_click', 'coord_finish', 'coord_forfeit', 'coord_reveal_next',
+    'puzzle_rating_result', 'puzzle_difficulty_of',
     'daily_puzzle_cache_put', 'daily_puzzle_pick_run', 'request_account_deletion', 'cancel_account_deletion', 'my_account_deletion', 'friend_accept', 'friend_remove',
     'friend_request', 'friend_request_by_mid', 'friend_suggestions', 'game_analysis_put',
     'knight_forfeit', 'knight_move_ping', 'knight_report',

@@ -1444,6 +1444,8 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   const totalLines = Math.max(1, allLines.length);
   // (기능) 퍼즐 레이팅 — 모든 라인의 기본 레이팅 평균(라인 레이팅 합 ÷ 라인 수). 카드 목록의
   // 배지와 동일하게 정적 요소만 쓰는 값이라 네트워크 없이 즉시 계산된다.
+  // (v0.8.7 6단계) 서버 레이팅의 퍼즐 번호 — 오늘의 퍼즐은 원래 퍼즐 번호(srcNo)로 보낸다(같은 퍼즐을 일일 퍼즐로 다시 풀어 두 번 반영되지 않게).
+  const ratingNo = puzzle.srcNo != null && Number.isFinite(Number(puzzle.srcNo)) ? Number(puzzle.srcNo) : puzzleNo(puzzle.id);
   const avgRating = useMemo(() => puzzleAverageRating(allLines.map((l) => puzzleLineBaseRating(setup, tree, l, fenRoot))), [allLines, tree, setup, fenRoot]);
   const solvedTagSet = useMemo(() => { const valid = new Set(allLines.map((l) => l.tag)); return new Set((solvedTags || []).filter((t) => valid.has(t))); }, [solvedTags, allLines]);
   const [sessionSolved, setSessionSolved] = useState(() => new Set());
@@ -1607,7 +1609,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
     // (v0.4.1 기능, item 3) 라인을 끝까지 풀면 이 라인 레이팅을 상대로 Elo 승리 반영. 오답 없이
     // 한 번에 풀었든, 앞서 몇 번 틀렸다 풀었든 완주 자체는 항상 승리로 친다(오답은 이미 위
     // tryUserMove에서 그때그때 패배로 반영됨 — 여기서는 중복으로 깎지 않는다).
-    if (onPuzzleRatingEvent) onPuzzleRatingEvent("win", avgRating);
+    if (onPuzzleRatingEvent) onPuzzleRatingEvent("win", avgRating, ratingNo);
     setSessionSolved((s) => (s.has(doneTag) ? s : new Set(s).add(doneTag)));
     if (onPuzzleSolveEvent) onPuzzleSolveEvent(puzzle.id);
     puzzleLineSolveTimeAdd(puzzleNo(puzzle.id), doneTag, myUid, Date.now() - solveStartRef.current);
@@ -1719,7 +1721,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
       setWrong({ board: applySan(board, san, color), at: to, from, san }); setSel(null);   // 틀린 수는 잠시 뒤 상대 응징 응수를 보여준 뒤 자동으로 원위치(아래 effect)
       // (v0.4.1 기능, item 3) 사용자 요청 — 공개 퍼즐 레이팅. 틀린 수를 둘 때마다 이 퍼즐(라인) 레이팅을
       // 상대로 삼아 Elo 패배로 즉시 반영한다(한 시도 안에서 여러 번 틀리면 그만큼 여러 번 깎인다).
-      if (onPuzzleRatingEvent && avgRating) onPuzzleRatingEvent("loss", avgRating);
+      if (onPuzzleRatingEvent && avgRating) onPuzzleRatingEvent("loss", avgRating, ratingNo);
     }
   };
   const completePromo = (piece) => {

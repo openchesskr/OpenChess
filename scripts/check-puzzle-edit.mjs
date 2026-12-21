@@ -68,6 +68,27 @@ if (!/firstBranches > 1 \? 2 : 1/.test(common)) fails.push("genPuzzleTree가 fir
   if (!/grant execute on function public\.puzzle_quiz_save_verified\([^)]*\) to service_role;/.test(sql) || /puzzle_quiz_save_verified\([^)]*\) to [^;]*authenticated/.test(sql)) fails.push("puzzle_quiz_save_verified가 service_role 전용이 아님");
   if (!/function qtreeVerdict\(/.test(api) || !/qtreeVerdict\(stored\.tree, qtree\)/.test(api)) fails.push("quiz_classify가 qtree를 원본의 부분 트리로 검증하지 않음");
 }
+// ⑥ (v0.8.7 퍼즐 개편 6단계) 퍼즐 레이팅은 서버가 정한다 — 브라우저가 계산한 값이 공개 프로필·리더보드에 다시 올라가지 않게.
+{
+  const { readFileSync: rf } = await import("node:fs");
+  const app = rf(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const pz = rf(new URL("../src/app/puzzle.jsx", import.meta.url), "utf8");
+  const shell = rf(new URL("../src/app/shell.jsx", import.meta.url), "utf8");
+  const sq = rf(new URL("../supabase-setup.sql", import.meta.url), "utf8");
+  const guard = (sq.match(/function public\._profiles_pub_guard\(\)[\s\S]*?end; \$\$;/) || [""])[0];
+  if (!/v_pub := v_pub \|\| coalesce\(\(select jsonb_build_object\('puzzleRating', rating\) from public\.puzzle_rating_state/.test(guard)) fails.push("공개 프로필 puzzleRating을 서버 값(puzzle_rating_state)으로 덮어쓰지 않음");
+  const fn = (sq.match(/function public\.puzzle_rating_result\([\s\S]*?end; \$\$;/) || [""])[0];
+  if (!/from public\.puzzle_rating_events where uid = v_uid and no = v_key/.test(fn)) fails.push("puzzle_rating_result가 퍼즐마다 첫 결과 한 번만 반영하지 않음");
+  if (!/v_creator = v_uid/.test(fn)) fails.push("puzzle_rating_result가 내가 만든 퍼즐을 빼지 않음");
+  if (!/least\(2200, greatest\(600, coalesce\(p_hint/.test(fn)) fails.push("puzzle_rating_result가 난이도 힌트를 600~2200으로 자르지 않음");
+  for (const t of ["puzzle_rating_state", "puzzle_difficulty", "puzzle_rating_events"]) if (!new RegExp(`revoke all on public\\.${t} from public, anon, authenticated;`).test(sq)) fails.push(`${t} 표가 브라우저에 열려 있음`);
+  if (!/'puzzleRating', public\._puzzle_rating_ensure\(v_uid\)/.test(sq)) fails.push("economy_get이 서버 퍼즐 레이팅을 돌려주지 않음");
+  if (!/export const puzzleRatingResult = [^\n]*"puzzle_rating_result"/.test(shell)) fails.push("shell.jsx에 puzzleRatingResult가 없음");
+  const ev = (app.match(/const onPuzzleRatingEvent = useCallback\([\s\S]*?\}, \[uid\]\);/) || [""])[0];
+  if (!ev || !/if \(uid\) \{[\s\S]*puzzleRatingResult\(/.test(ev) || /if \(uid\) \{[^}]*puzzleEloUpdate/.test(ev)) fails.push("로그인 사용자의 퍼즐 레이팅을 브라우저가 계산함(서버 응답만 반영해야 함)");
+  if (!/e\.puzzleRating != null[^\n]*setPuzzleRating\(/.test(app)) fails.push("applyEconomy가 서버 퍼즐 레이팅을 반영하지 않음");
+  if ((pz.match(/onPuzzleRatingEvent\("(win|loss)", avgRating, ratingNo\)/g) || []).length !== 2) fails.push("풀이 화면이 레이팅 이벤트에 퍼즐 번호(ratingNo)를 넘기지 않음");
+}
 // ③ 실제 동작(BUG-265): puzzle.jsx를 노드용으로 묶어 흑 차례 FEN 퍼즐에 수를 추가해 본다 — 그 FEN 기준이면 받아들이고, fenRoot 없이(옛 동작)면 거부된다.
 if (!fails.length) {
   const { build } = await import("esbuild");
@@ -93,4 +114,4 @@ if (!fails.length) {
   finally { rmSync(dir, { recursive: true, force: true }); }
 }
 if (fails.length) { console.error("✘ check-puzzle-edit 실패:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-puzzle-edit: FEN 퍼즐 편집은 FEN 기준(BUG-265), 마법사 3단계 초안 편집(추가·삭제·갈래·잘라내기·자동 이어 가기·되돌리기) 연결");
+console.log("✔ check-puzzle-edit: FEN 퍼즐 편집은 FEN 기준(BUG-265), 마법사 3단계 초안 편집(추가·삭제·갈래·잘라내기·자동 이어 가기·되돌리기) 연결, 퍼즐 레이팅 서버화(6단계)");
