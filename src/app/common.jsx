@@ -426,6 +426,72 @@ export async function findSacrificeFirstMove(engine, preSans, fenRoot) {
   brilliant.sort((a, b) => a.loss - b.loss);
   return brilliant[0].san;
 }
+// ═══════════ (v0.8.7 퍼즐 개편) 문제 수 판정 — "이유 있는 수만 묻는다" (PUZZLE_PLAN_v087.md) ═══════════
+//  내 차례의 정답 수는 두 관문을 모두 지나야 문제 수(q)가 된다. 못 지나면 진행 수(자동으로 두어짐).
+//   ① 유일성: 1등 수와 2등 수의 둘 차례 관점 승률 차이가 PUZZLE_UNIQUE_GAP(%p) 이상. 둘 다 메이트면 2등이 한참 느릴 때만.
+//   ② 의도: 이 수에 강한 MEC 사실(메이트·수비자 제거·전술·기물 이득·회피·실제 이득 위협·위태로운 기물 지키기)이 있어야 한다.
+//      약한 사실(되잡기·동가 교환·체크만·상대적 핀·통과 폰)만 있으면 의도로 치지 않는다. 제작자 설명(node.note)은 화면 쪽에서 따로 인정한다.
+export const PUZZLE_UNIQUE_GAP = 15;
+const PUZZLE_STRONG_TACTICS = new Set(["doubleCheck", "discoveredCheck", "fork", "skewer", "pinAbs", "discoveredAttack", "backRank", "mateThreat", "promotion"]);
+// 후보 평가(백 관점 ev)를 둘 차례 관점 승률(0~100)로. 메이트는 이기는 쪽 100·지는 쪽 0, 메이트까지 반수(plies)도 함께.
+function puzzleMoverWin(ev, moverWhite) {
+  if (!ev) return null;
+  const me = moverWhite ? "w" : "b";
+  if (ev.mate != null) return { win: ev.win === me ? 100 : 0, mate: ev.win === me, plies: ev.plies != null ? ev.plies : Math.abs(ev.mate) * 2 };
+  if (ev.cp == null) return null;
+  return { win: winPctFromCp(ev.cp * (moverWhite ? 1 : -1)), mate: false };
+}
+/** ① 유일성. cands: puzzleCandidatesAt 결과(엔진 순위). 정답은 cands[0](생성기의 선택). → { unique, gap, reason } */
+export function puzzleMoveUniqueness(cands, moverWhite) {
+  if (!cands || !cands.length) return { unique: false, gap: 0, reason: "noCands" };
+  if (cands.length < 2) return { unique: false, gap: 0, reason: "forced" };   // 둘 수 있는 수가 하나뿐이면 찾을 게 없다
+  const best = puzzleMoverWin(cands[0].ev, moverWhite);
+  if (!best) return { unique: false, gap: 0, reason: "noEval" };
+  let second = null;
+  for (const c of cands.slice(1)) { const w = puzzleMoverWin(c.ev, moverWhite); if (w && (!second || w.win > second.win || (w.win === second.win && w.mate && second.mate && w.plies < second.plies))) second = w; }
+  if (!second) return { unique: true, gap: 100, reason: "onlyEvaluated" };
+  if (best.mate && second.mate) {
+    const slower = second.plies - best.plies;
+    return { unique: slower >= 4, gap: slower >= 4 ? PUZZLE_UNIQUE_GAP : 0, reason: slower >= 4 ? "fastestMate" : "manyMates" };
+  }
+  const gap = Math.round((best.win - second.win) * 10) / 10;
+  return { unique: gap >= PUZZLE_UNIQUE_GAP, gap, reason: gap >= PUZZLE_UNIQUE_GAP ? "gap" : "close" };
+}
+/** ② 의도. 이 수가 만드는 사실을 강한 것(strong)·약한 것(weak) 키로 나눈다. 키는 화면에서 다국어 문장으로 바꾼다. */
+export function puzzleMoveIntent(sansBefore, san, fenRoot) {
+  const strong = [], weak = [];
+  const color = plyIsWhite(sansBefore.length, fenRoot ? fenRoot.turn : "w") ? "w" : "b";
+  try {
+    if (/#$/.test(san)) return { strong: ["mate"], weak };
+    if (removeDefenderFact(sansBefore, san, color, fenRoot)) strong.push("removeDefender");
+    // 기물을 내주는 수(희생) — 엔진이 1등으로 고른 수가 희생이면 "왜 내주는가"가 곧 문제의 핵심이다(평가 확인은 유일성 관문이 한다)
+    if (isSacrifice(boardOfRoot(fenRoot, sansBefore), san, color)) strong.push("sacrifice");
+    const fenBefore = fenOfRoot(fenRoot, sansBefore);
+    for (const tac of moveTactics(fenBefore, san) || []) {
+      if (!tac || !tac.kind) continue;
+      (PUZZLE_STRONG_TACTICS.has(tac.kind) ? strong : weak).push("tactic:" + tac.kind);
+    }
+    const cap = captureFact(sansBefore, san, color, fenRoot);
+    if (cap) (cap.win ? strong : weak).push((cap.win ? "captureWin:" : "captureTrade:") + cap.piece);
+    if (recaptureFact(sansBefore, san, color, fenRoot)) weak.push("recapture");
+    if (evasionFact(sansBefore, san, color, fenRoot)) strong.push("evasion");
+    const ctl = controlFacts(sansBefore, san, color, fenRoot);
+    for (const th of ctl.threats) strong.push("threat:" + th.piece);
+    for (const df of ctl.defends) if (VAL[df.piece] >= 3) strong.push("defend:" + df.piece); else weak.push("defend:" + df.piece);
+    if (/\+$/.test(san) && !strong.length) weak.push("check");
+  } catch { }
+  return { strong: [...new Set(strong)], weak: [...new Set(weak)] };
+}
+/** 두 관문 종합 → { q, why(강한 사실 키), uniq } */
+export function puzzleQuizVerdict(cands, sansBefore, san, fenRoot) {
+  const moverWhite = plyIsWhite(sansBefore.length, fenRoot ? fenRoot.turn : "w");
+  const uniq = puzzleMoveUniqueness(cands, moverWhite);
+  const intent = puzzleMoveIntent(sansBefore, san, fenRoot);
+  // 강제 메이트로 들어가는 수 — 그 자체로 분명한 이유다(체크 같은 약한 사실만 있어도)
+  const top = cands && cands[0] && stripSuffix(cands[0].san) === stripSuffix(san) ? puzzleMoverWin(cands[0].ev, moverWhite) : null;
+  if (top && top.mate && !intent.strong.includes("mate")) intent.strong.push("forcedMate");
+  return { q: uniq.unique && intent.strong.length > 0, why: intent.strong, weak: intent.weak, uniq };
+}
 // (UX) onProgress(0~1) — 트리 확장 중 지금까지 만든 노드 수를 maxNodes 대비 대략적인 진행률로
 // 알려준다. 최종 노드 수는 미리 알 수 없어(재귀적으로 조건에 따라 가지치기) 정확한 %는 아니지만,
 // "퍼즐을 생성하는 중입니다" 게이지가 완전히 멈춰 있지 않고 자연스럽게 움직이는 정도로는 충분하다.
