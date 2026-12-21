@@ -2,7 +2,7 @@
 //  · 데스크톱: 분석 탭 아래쪽에 두 칼럼(왼쪽 성장 분석 · 오른쪽 최근 대국, 각각 안쪽 스크롤). (v0.7.8) 자동 리뷰는 화면에 보이기 전부터 백그라운드에서 돈다.
 //  · 모바일: 분석 탭을 옆으로 넘기는 페이지로 — 1페이지 분석, 2페이지 성장 분석, 3페이지 최근 대국(SwipePager). 자동 리뷰는 넘겨 보기 전부터 백그라운드에서.
 //  학습 탭은 레슨과 맞춤 학습(복습·추천 레슨, practice.jsx)으로 바뀌었다. useRecentSources는 두 탭이 같이 쓴다.
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useTabMemory } from "../lib/tabMemory.js";
 import { T } from "../lib/theme.js";
 import { useNarrow } from "./common.jsx";
@@ -151,13 +151,19 @@ export function AnalysisWithGrowth({ analysisNode, focusActive, ...p }) {
   const auto = useGrowthAutoReview({ recent: src.recent, pool: src.pool, engine: p.engine, reviewSpeed: p.reviewSpeed, quick: p.quickReview, active: bgOn || visible });
   // (v0.8.5, 사용자 요청) 2·3페이지(성장 분석·최근 대국)의 금색 검색(대국 보기) 버튼을 누르면 보드가 있는 위로 데려간다 — 휴대폰은 1페이지로 넘기고, PC는 맨 위로 스크롤.
   const pagerApi = useRef(null);
-  const openGameTop = (...args) => {
-    if (p.onOpenGame) p.onOpenGame(...args);
+  // (v0.8.6 렉 수정) 함수 정체성을 고정한다(최신 값은 ref로 읽음) — 렌더마다 새 함수면 성장 분석(GrowthPanel memo)이 수를 둘 때마다 다시 그려진다.
+  const latestRef = useRef(null);
+  latestRef.current = { onOpenGame: p.onOpenGame, onOpenGameAnalyze: p.onOpenGameAnalyze, onOpenTitle: p.onOpenTitle, mobile };
+  const openGameTop = useCallback((...args) => {
+    const L = latestRef.current;
+    if (L.onOpenGame) L.onOpenGame(...args);
     const smooth = !isLite();
-    if (mobile && pagerApi.current) pagerApi.current.go(0, smooth);
+    if (L.mobile && pagerApi.current) pagerApi.current.go(0, smooth);
     try { window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" }); } catch { window.scrollTo(0, 0); }
-  };
-  const growthNode = <GrowthPanel uid={p.growthUid || null} games={p.growthGames} me={p.me} onOpenTitle={p.onOpenTitle} recent={src.recent} pool={src.pool} gamesLoading={src.loading} engine={p.engine} auto={auto} visible={visible} onOpenGameAnalyze={p.onOpenGameAnalyze} onOpenGame={p.onOpenGame ? openGameTop : undefined} />;
+  }, []);
+  const openGameAnalyze = useCallback((...args) => { const f = latestRef.current.onOpenGameAnalyze; return f ? f(...args) : undefined; }, []);
+  const openTitle = useCallback((...args) => { const f = latestRef.current.onOpenTitle; return f ? f(...args) : undefined; }, []);
+  const growthNode = <GrowthPanel uid={p.growthUid || null} games={p.growthGames} me={p.me} onOpenTitle={p.onOpenTitle ? openTitle : undefined} recent={src.recent} pool={src.pool} gamesLoading={src.loading} engineStatus={p.engine ? p.engine.status : "off"} auto={auto} visible={visible} onOpenGameAnalyze={p.onOpenGameAnalyze ? openGameAnalyze : undefined} onOpenGame={p.onOpenGame ? openGameTop : undefined} />;
   const gamesNode = <GrowthGamesColumn view={view} setView={setView} user={p.user} ccName={p.ccName} src={src} onOpenGame={p.onOpenGame ? openGameTop : undefined} onOpenGameAnalyze={p.onOpenGameAnalyze} loginCard={<LoginCard openAuth={p.openAuth} />} />;
   if (mobile) {
     const pages = [{ key: "analysis", node: analysisNode }];

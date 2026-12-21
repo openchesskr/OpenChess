@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion";
 import { Reply, Copy, Flag, Search, X, Pencil, Trash2, Ban, BarChart3, Users, Cpu, ExternalLink, RotateCcw, Undo2, Plus, MoreVertical, Send, Brain, Dices } from "./ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { T } from "../lib/theme.js";
+import { CHAT_CARD, ChatCardHead, ChatGoldMat, ChatGoldPanel } from "./chatShareCard.jsx";   // (v0.8.6) 채팅 공유 카드 통일 디자인
 import { parseFenFull, replayFromFen, replaySans, boardFromSans, epTarget, fenLegalDests, buildSan, colorOfRoot, fenOfRoot } from "../lib/chessRules.js";
 import { parsePgnSans, sanSequenceValid } from "../lib/pgn.js";
 import { CHAT_REACTIONS, REPORT_REASONS, FEN_IN_TEXT, MOVETEXT_IN_TEXT, reportsForDev, reportSetStatus } from "../lib/chatApi.js";
@@ -267,9 +268,9 @@ export function ChessSnippetCard({ Board, snippet, onOpen }) {
   const sans = snippet.kind === "moves" ? snippet.sans : [];
   const root = snippet.kind === "fen" ? snippet.root : null;
   return (
-    <div onMouseDown={stop} onTouchStart={stop} style={{ width: 196, marginTop: 4, padding: 6, borderRadius: 12, background: "#fff", border: "1px solid #E4D5B6", boxShadow: "0 3px 10px -5px rgba(0,0,0,.4)" }}>
-      <ChatMoveBoard Board={Board} root={root} sans={sans} size={184} interactive={false} flip={root ? root.turn === "b" : false} />
-      <div className="flex items-center justify-between" style={{ marginTop: 5, gap: 6 }}>
+    <div onMouseDown={stop} onTouchStart={stop} style={{ ...CHAT_CARD, width: 196, marginTop: 4, overflow: "hidden" }}>
+      <ChatGoldMat pad={6}><ChatMoveBoard Board={Board} root={root} sans={sans} size={184} interactive={false} flip={root ? root.turn === "b" : false} /></ChatGoldMat>
+      <div className="flex items-center justify-between" style={{ padding: "6px 8px 8px", gap: 6 }}>
         <span style={{ fontSize: 10, fontWeight: 800, color: T.inkSoft }}>{snippet.kind === "fen" ? t("FEN 포지션, {0} 차례", root.turn === "w" ? t("백") : t("흑")) : t("{0}수 진행", (Math.ceil(sans.length / 2)))}</span>
         <button onClick={onOpen} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "4px 8px", borderRadius: 7, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}>
           {tx("{0}분석하기", <ExternalLink size={11} />)}</button>
@@ -314,7 +315,7 @@ export function PollCard({ Board, msg, votes, myUid, nameOf, onVote, engineBest,
     (votes || []).forEach((v) => { const t = m.get(v.san) || { san: v.san, uids: [] }; t.uids.push(v.uid); m.set(v.san, t); });
     return [...m.values()].sort((a, b) => b.uids.length - a.uids.length);
   }, [votes]);
-  if (!root) return <div style={{ fontSize: 11.5, color: T.inkSoft, padding: 10, borderRadius: 12, background: "#fff", border: "1px solid #E4D5B6" }}>{t("포지션을 읽을 수 없는 투표")}</div>;
+  if (!root) return <div style={{ ...CHAT_CARD, fontSize: 11.5, color: T.inkSoft, padding: 10 }}>{t("포지션을 읽을 수 없는 투표")}</div>;
   const voting = !myVote || changing;
   const total = (votes || []).length;
   const reveal = async () => {
@@ -324,10 +325,10 @@ export function PollCard({ Board, msg, votes, myUid, nameOf, onVote, engineBest,
     setBest(r || "error");
   };
   return (
-    <div onMouseDown={stop} onTouchStart={stop} style={{ width: 236, padding: 8, borderRadius: 14, background: "#fff", border: "1px solid #E4D5B6", boxShadow: "0 3px 10px -5px rgba(0,0,0,.4)" }}>
-      <div className="flex items-center gap-1" style={{ fontSize: 11.5, fontWeight: 900, color: T.ink, marginBottom: 2 }}>{tx("{0}여기서 뭐 둘래?", <BarChart3 size={13} color={T.brass} />)}</div>
-      <div style={{ fontSize: 10, color: T.inkSoft, fontWeight: 700, marginBottom: 6 }}>{t("{0} 차례, {1}", (root.turn === "w" ? t("백") : t("흑")), voting ? t("보드에서 수를 두면 투표") : t("투표 {0}표", total))}</div>
-      <ChatMoveBoard Board={Board} root={root} sans={[]} size={220} interactive={voting} flip={root.turn === "b"} onMove={(san) => { setChanging(false); onVote(san); }} />
+    <div onMouseDown={stop} onTouchStart={stop} style={{ ...CHAT_CARD, width: 236, overflow: "hidden" }}>
+      <div style={{ padding: "8px 10px" }}><ChatCardHead icon={<BarChart3 size={14} color="#8A6C2F" />} label={t("여기서 뭐 둘래?")} detail={t("{0} 차례, {1}", (root.turn === "w" ? t("백") : t("흑")), voting ? t("보드에서 수를 두면 투표") : t("투표 {0}표", total))} /></div>
+      <ChatGoldMat pad={8}><ChatMoveBoard Board={Board} root={root} sans={[]} size={220} interactive={voting} flip={root.turn === "b"} onMove={(san) => { setChanging(false); onVote(san); }} /></ChatGoldMat>
+      <div style={{ padding: "0 8px 8px" }}>
       {!voting && (
         <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
           {tallies.map((t) => {
@@ -362,6 +363,7 @@ export function PollCard({ Board, msg, votes, myUid, nameOf, onVote, engineBest,
         </div>
       )}
       {mine && voting && myVote == null && total > 0 && <div style={{ fontSize: 10, color: T.inkSoft, marginTop: 4 }}>{tx("{0}명 투표. 나도 두면 결과 표시", total)}</div>}
+      </div>
     </div>
   );
 }
@@ -369,10 +371,12 @@ export function PollCard({ Board, msg, votes, myUid, nameOf, onVote, engineBest,
 // ---- 같이 보기 초대 카드 ----
 export function CoboCard({ msg, mine, otherName, onJoin }) {
   return (
-    <div onMouseDown={stop} onTouchStart={stop} style={{ width: 220, padding: "10px 12px", borderRadius: 14, background: "linear-gradient(160deg,#3A2516,#241509)", border: "1px solid " + T.brass, color: T.ivoryHi, boxShadow: "0 3px 10px -5px rgba(0,0,0,.4)" }}>
-      <div className="flex items-center gap-2" style={{ fontSize: 12.5, fontWeight: 900 }}>{tx("{0}같이 보기 보드", <Users size={15} color={T.brassHi} />)}</div>
+    <div onMouseDown={stop} onTouchStart={stop} style={{ ...CHAT_CARD, width: 220, overflow: "hidden" }}>
+      <div style={{ padding: "8px 10px" }}><ChatCardHead icon={<Users size={14} color="#8A6C2F" />} label={t("같이 보기 보드")} /></div>
+      <ChatGoldPanel style={{ padding: "10px 12px" }}>
       <div style={{ fontSize: 11, color: "rgba(250,242,226,.75)", margin: "4px 0 9px", lineHeight: 1.45 }}>{mine ? t("{0}님과 한 보드를 같이 봄. 누가 두든 서로의 화면에 바로 표시", (otherName)) : t("{0}님이 같이 보기 보드에 초대", (otherName))}</div>
       <button onClick={onJoin} className="press" style={{ width: "100%", padding: "7px 0", borderRadius: 9, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>{mine ? t("보드 열기") : t("참여하기")}</button>
+      </ChatGoldPanel>
     </div>
   );
 }

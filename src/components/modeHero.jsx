@@ -7,14 +7,14 @@
 //  아이콘·장식은 모두 CLAUDE.md 파셋 규칙(채운 면, 왼쪽 위 광원, GOLD/IVORY/EBONY ramp, 하이라이트 하나) — scripts/check-facet-icons.mjs ZONES에 등록.
 //  애니메이션은 transform·opacity만 쓰고, 가벼운 모드(html[data-perf="lite"])에서는 멈춘다.
 import { GOLD, FacetDiamond, facetRamp } from "./facetIcons.jsx";
-import { ModeIcon, TargetGlyph, KnightGlyph, LoopRing, HashMark, GarageFrame, JamBlock, RUSH_IVORY } from "./modeIcons.jsx";
+import { ModeIcon, TargetGlyph, KnightGlyph, LoopRing, HashMark, GarageFrame, JamBlock, RUSH_IVORY, FacetCard } from "./modeIcons.jsx";
 import { FacetPieceShape, FacetPieceAt, IVORY, EBONY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
 import { lang } from "../lib/i18n.js";
 
 const P = (pts) => "M" + pts.map((p) => p[0].toFixed(2) + " " + p[1].toFixed(2)).join("L") + "Z";
 
-export const MODE_TAGS = { standard: "STANDARD", coord: "COORDINATES", knight: "KNIGHT RACE", attack: "ENDLESS MATE", rush: "BACK RANK RUSH" };
+export const MODE_TAGS = { standard: "STANDARD", coord: "COORDINATES", knight: "KNIGHT RACE", attack: "ENDLESS MATE", rush: "BACK RANK RUSH", deckmate: "DECKMATE" };
 // (v0.8.1, 사용자 요청) 영어에서는 금색 영문 표지와 흰 모드 이름이 같은 말을 되풀이했다("STANDARD / Standard game", "KNIGHT RACE / Knight Race").
 //  영어일 때만 표지 내용을 흰 이름 자리로 옮기고, 금색 자리에는 게임을 한 줄로 설명하는 문구를 둔다(다른 언어는 영문 표지 + 그 언어 이름 그대로).
 //  이 문구는 영어 화면에만 나오므로 번역 키가 아니라 영어 상수다. 휴대폰 소개 박스 한 줄에 들어가게 20자 안쪽.
@@ -125,9 +125,26 @@ function RushScene() {
     </g>
   </g>;
 }
-const SCENES = { standard: StandardScene, coord: CoordScene, knight: KnightScene, attack: AttackScene, rush: RushScene };
+// 데크메이트(v0.8.6) — 상아 카드 세 장(N · f · 3)이 부채꼴로 펼쳐졌다 모이고, 가운데 위로 금빛 나이트가 떠오른다(카드로 만든 수 Nf3).
+const DM_IVORY = facetRamp("#E9D8B4");
+function DeckmateScene() {
+  const cards = [["N", -16, 64], ["f", 0, 100], ["3", 16, 136]];
+  return <g>
+    {cards.map(([ch, a, cx], i) => (
+      <g key={ch} className="mh-deal" style={{ animationDelay: i * 0.18 + "s", transformOrigin: cx + "px 112px" }}>
+        <FacetCard cx={cx} cy={74} w={34} h={48} a={a} R={DM_IVORY} gem={i === 2} />
+        <text x={cx} y={84} transform={`rotate(${a} ${cx} 74)`} textAnchor="middle" fontSize="22" fontWeight="900" fill="#8A6322">{ch}</text>
+      </g>
+    ))}
+    <g className="mh-pop"><FacetPieceAt type="N" cx={100} cy={22} h={30} R={GOLD} /></g>
+  </g>;
+}
+const SCENES = { standard: StandardScene, coord: CoordScene, knight: KnightScene, attack: AttackScene, rush: RushScene, deckmate: DeckmateScene };
 
 const HERO_CSS = `
+@keyframes mhDeal{0%,8%{transform:rotate(0deg) translateY(10px);opacity:.4}22%,82%{transform:none;opacity:1}100%{transform:rotate(0deg) translateY(10px);opacity:.4}}
+@keyframes mhPop{0%,30%{opacity:0;transform:translateY(10px)}45%,85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}
+.mode-hero .mh-deal{animation:mhDeal 4.2s cubic-bezier(.22,1,.36,1) infinite}.mode-hero .mh-pop{animation:mhPop 4.2s ease infinite}
 @keyframes mhFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes mhSpin{to{transform:rotate(360deg)}}
 @keyframes mhHit{0%,100%{opacity:0;transform:scale(.6)}6%,22%{opacity:1;transform:scale(1)}28%{opacity:0;transform:scale(1.15)}}

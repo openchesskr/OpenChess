@@ -1586,16 +1586,21 @@ export default function App() {
     if (nm) setRecentOpenings((prev) => [nm, ...prev.filter((x) => x !== nm)].slice(0, 10));
   }, [tab, puzzleActive]);
   // (프로필) chess.com 최근 대국의 "보기" — 그 대국 기보를 분석 보드로 불러온다(끝 포지션에서 뒤로 넘겨보기 가능).
-  const onOpenGame = useCallback((moves) => {
+  // (v0.8.6, 사용자 요청) 검색(대국 보기) 버튼으로 대국을 불러오면 마지막 수가 아니라 첫 수까지 둔 보드로 연다 — 나머지 수는
+  //  future(기보에 흐리게, ▶로 이어 보기)로 둔다. 채팅에서 공유한 포지션(스니펫·룰렛·함께 보기)은 대국이 아니라 그 포지션을
+  //  보여 주는 것이 목적이라 onOpenBoardSans(끝 포지션)로 따로 연다. 집중 분석에서 여는 대국은 analysis.jsx가 보던 수부터 연다.
+  const openSansOnBoard = useCallback((moves, upto) => {
     if (!moves || !moves.length) return;
     // (사용자 요청) 채팅 리뷰 카드의 검색 버튼 등 채팅 모아보기 모달(ChatsModal) 안에서 이 함수가
     // 불렸을 때도, 검색·친구 모달과 마찬가지로 닫고 학습 탭으로 이동한다.
     setSearchOpen(false); setFriendsOpen(false); setChatsOpen(false); // 타 유저 프로필 모달·채팅에서 열었을 때 모달을 닫고 보드로 이동
-    setTab("analysis"); setAnalysisFocus(null); setAnalysisSansStd(moves); setAnalysisFuture([]);
+    setTab("analysis"); setAnalysisFocus(null); setAnalysisSansStd(moves.slice(0, upto)); setAnalysisFuture(moves.slice(upto));
     // 이 경로도 분석 탭에 남는 게 목적이므로, 혹시 남아 있을 도감 자동 복귀 예약은 취소한다
     // (그대로 두면 방금 부른 analysisFocus(null)이 도감으로 되돌아가는 신호로 잘못 해석될 수 있다).
     setFocusReturnTab(null);
   }, []);
+  const onOpenGame = useCallback((moves) => openSansOnBoard(moves, 1), [openSansOnBoard]);
+  const onOpenBoardSans = useCallback((moves) => openSansOnBoard(moves, moves ? moves.length : 0), [openSansOnBoard]);
   // (v0.2.0 기능) "게임 리뷰" — 전용 /review 페이지를 별도 히스토리 항목(pushState)으로 띄운다.
   // 예전엔 분석 탭으로 이동시킨 뒤 그 안에서 AnalysisModal을 자동으로 열었지만, 결과·상대·
   // 타임클래스 같은 대국 메타데이터를 갖춘 완전한 리뷰 화면으로 대체한다 — 분석 보드 상태는
@@ -2055,7 +2060,7 @@ export default function App() {
       {needUser && <UsernameSetupModal account={needUser} onDone={(acc) => { setNeedUser(null); if (acc) onAuth(acc); }} onCancel={async () => { try { await authLogout(); } catch { } setNeedUser(null); setUser(null); setUid(null); }} />}
       {/* (v0.6.5) 데스크톱 도킹 창 — 채팅은 대화마다 창이 따로 열리고, 검색·친구·채팅 목록은 하나씩. 배경 화면은 그대로 쓸 수 있다. */}
       {dockOn && (() => {
-        const common = { me: user, myUid: uid, onOpenBoardFen: onOpenAnalysisFen, onOpenBoardSans: onOpenGame, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite: enterPvpGame, onOpenUserProfile: openUserProfileByUsername, myLegacies: profile.legacies, myIsGM: tierFromXp(totalXp || 0).tier.key === "grandmaster", myChesscomGames: chesscom.games, engine,
+        const common = { me: user, myUid: uid, onOpenBoardFen: onOpenAnalysisFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite: enterPvpGame, onOpenUserProfile: openUserProfileByUsername, myLegacies: profile.legacies, myIsGM: tierFromXp(totalXp || 0).tier.key === "grandmaster", myChesscomGames: chesscom.games, engine,
           mySolved: solved, myLineSolves: lineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare };
         const openChat = (c) => dock.open({ id: "chat:" + c.uid, type: "chat", uid: c.uid, username: c.username, photo: c.photo || null });
         const body = (w) => w.type === "search" ? <UserSearchModal docked me={user} myUid={uid} onClose={() => dock.close(w.id)} onOpenUserProfile={openUserProfileByUsername} puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} />
@@ -2067,9 +2072,9 @@ export default function App() {
         return <DockHost dock={dock} renderBody={body} titleOf={(w) => (w.type === "search" ? t("검색") : w.type === "friends" ? t("친구") : w.type === "chats" ? t("채팅") : w.type === "profile" ? t("프로필") : w.type === "blocklist" ? t("차단 목록") : (w.username || t("채팅")))} />;
       })()}
       {searchOpen && <UserSearchModal me={user} myUid={uid} onClose={() => { setSearchOpen(false); popScreen("search"); }} onOpenUserProfile={openUserProfileByUsername} puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onPicked={() => setSearchOpen(false)} />}
-      {friendsOpen && <FriendsModal me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenGame} onClose={() => { setFriendsOpen(false); popScreen("friends"); }} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenPuzzle={onOpenPuzzle} onOpenUserProfile={openUserProfileByUsername} mySolved={solved} myLineSolves={lineSolves} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
+      {friendsOpen && <FriendsModal me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setFriendsOpen(false); popScreen("friends"); }} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenPuzzle={onOpenPuzzle} onOpenUserProfile={openUserProfileByUsername} mySolved={solved} myLineSolves={lineSolves} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
         solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
-      <AnimatePresence>{chatsOpen && <ChatsModal key="chatsModal" me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenGame} onClose={() => { setChatsOpen(false); popScreen("chats"); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
+      <AnimatePresence>{chatsOpen && <ChatsModal key="chatsModal" me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setChatsOpen(false); popScreen("chats"); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}</AnimatePresence>
       {shareSheetPuzzle && <PuzzleShareSheet puzzle={shareSheetPuzzle} myUid={uid} onClose={() => setShareSheetPuzzle(null)} onShared={() => setShareCounts((m) => ({ ...m, [puzzleNo(shareSheetPuzzle.id)]: (m[puzzleNo(shareSheetPuzzle.id)] || 0) + 1 }))} />}
       {tierMapOpen && <TierJourneyMap totalXp={totalXp} onClose={() => { setTierMapOpen(false); popScreen("tiermap"); }} />}

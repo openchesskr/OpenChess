@@ -4,6 +4,7 @@
 //   · 나이트 레이스 — 오른쪽으로 달리는 나이트 + 뒤로 끌리는 속도선(끝이 가늘어지는 면)
 //   · 무한 체크메이트 — 끝없이 도는 화살표 고리 + 가운데 메이트 기호 "#"(v0.8.1 2차)
 //   · 백랭크 러시아워 — 러시아워 퍼즐 차고: 위쪽 출구 틀 + 엉킨 상아 블록 + 출구로 빠져나가는 금빛 룩(v0.8.1 3차)
+//   · 데크메이트(v0.8.6) — 비스듬히 겹친 카드 두 장(뒤 카드 어둡게, 앞 카드는 왼쪽 위 밝은 면 / 오른쪽 아래 어두운 면) + 앞 카드 가운데 보석
 //  CLAUDE.md 파셋 규칙: 윤곽선 없이 채운 면, 빛은 왼쪽 위(왼쪽·위 면 밝게, 오른쪽·아래 면 어둡게), 받침은 가장 어두운 톤, 하이라이트 하나.
 //  작은 크기(16px)에서도 뭉개지지 않게 면 수를 줄이고 면끼리 틈 없이 맞닿게 했다. scripts/check-facet-icons.mjs ZONES에 등록.
 import { GOLD, FacetDiamond } from "./facetIcons.jsx";
@@ -115,7 +116,25 @@ export function RushGlyph({ R }) {
     <FacetPieceAt type="R" cx={12} cy={7.4} h={11.2} R={R} />
   </g>;
 }
-const GLYPHS = { standard: ClockGlyph, coord: TargetGlyph, knight: KnightGlyph, attack: EndlessGlyph, rush: RushGlyph };
+/** 카드 한 장(파셋) — 기울기 a(도), 중심 (cx, cy), 폭 w·높이 h. 윗면 밝음 / 아랫면 어두움, 받침 테는 가장 어두운 톤 */
+export function FacetCard({ cx, cy, w, h, a = 0, R, gem }) {
+  const x0 = -w / 2, y0 = -h / 2, x1 = w / 2, y1 = h / 2, k = Math.min(w, h) * 0.12;
+  const out = [[x0 + k, y0], [x1 - k, y0], [x1, y0 + k], [x1, y1 - k], [x1 - k, y1], [x0 + k, y1], [x0, y1 - k], [x0, y0 + k]];
+  return <g transform={`translate(${cx} ${cy}) rotate(${a})`}>
+    <path d={P(out.map(([x, y]) => [x + w * 0.06, y + h * 0.05]))} fill={R.base} />
+    <path d={P([out[7], out[0], out[1], out[2], [x1, y0 + h * 0.42], [x0, y0 + h * 0.78], out[6]])} fill={R.l1} />
+    <path d={P([[x0, y0 + h * 0.78], [x1, y0 + h * 0.42], out[3], out[4], out[5], out[6]])} fill={R.l3} />
+    {gem && <FacetDiamond cx={0} cy={0} r={Math.min(w, h) * 0.22} R={R} gem={true} />}
+  </g>;
+}
+const DECK_BACK_R = { hi: "#B98A52", l1: "#8C6234", l2: "#734E28", l3: "#5E3E1F", l4: "#4A3018", base: "#2E1D0E", gem: "#FFF1B8" };
+export function DeckGlyph({ R }) {
+  return <g>
+    <FacetCard cx={9.4} cy={12.6} w={10.6} h={15.2} a={-14} R={DECK_BACK_R} />
+    <FacetCard cx={14.4} cy={12} w={10.6} h={15.2} a={10} R={R} gem />
+  </g>;
+}
+const GLYPHS = { standard: ClockGlyph, coord: TargetGlyph, knight: KnightGlyph, attack: EndlessGlyph, rush: RushGlyph, deckmate: DeckGlyph };
 /** 모드 아이콘(파셋). R 기본 GOLD. */
 export function ModeIcon({ mode, size = 24, R = GOLD, style }) {
   const G = GLYPHS[mode] || ClockGlyph;

@@ -1221,8 +1221,13 @@ function useMergedMoves(sans, engine, liveOn, extraSans, contentVer, mode, sortB
   useEffect(() => {
     let cancelled = false;
     if (!liveOn || engine.status !== "ready") return;
-    if (depthKeyRef.current !== key) { depthKeyRef.current = key; setCurDepth(null); } // (19차 UX1) 포지션 바뀔 때만 리셋
-    setLinesPending(true); // 이 포지션의 새 엔진 라인을 계산하는 동안, 이전 라인은 옅게 유지한 채 "계산 중"만 표시한다
+    // (v0.8.6 렉 수정) 아래 두 표시용 state는 새 수 블록 목록과 같은 박자(startTransition)로 — 수를 둔 직후 칠하기 전에 분석 탭 전체를 한 번 더 그리던 커밋을 없앤다.
+    const resetDepth = depthKeyRef.current !== key;
+    if (resetDepth) depthKeyRef.current = key;
+    startTransition(() => {
+      if (resetDepth) setCurDepth(null); // (19차 UX1) 포지션 바뀔 때만 리셋
+      setLinesPending(true); // 이 포지션의 새 엔진 라인을 계산하는 동안, 이전 라인은 옅게 유지한 채 "계산 중"만 표시한다
+    });
     const baseWhite = ply % 2 === 0 ? 1 : -1;
     const childWhite = (ply + 1) % 2 === 0 ? 1 : -1;
     (async () => {
@@ -3698,18 +3703,14 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
     // 수를 곧바로 클릭)에도 아래 마지막 수 재평가 effect가 이 값을 그대로 써서 블록과 어긋나지 않는다.
     if (known) pinnedKindRef.current[prevSans.join(" ") + "|" + stripSuffix(san)] = mm.kind;
     setLastQ({ to, kind: known ? mm.kind : "pending" });
-    if (!known) {
-      const onKind = (k) => { if (k) setLastQ((q) => (q && q.to && q.to[0] === to[0] && q.to[1] === to[1]) ? { ...q, kind: k } : q); };
-      // (버그 수정) FEN 모드에서 goFen이 fenMoves에 없는 수(사용자가 직접 둔, 다음 수 블록의 상위
-      // 몇 개 후보 밖의 수)로 이 fallback을 타면, fenRoot를 안 넘겨 evalMoveKind가 표준 시작
-      // 위치를 전제하고 완전히 엉뚱한 포지션을 평가하고 있었다 — 이 콜백은 fenRoot를 직접 클로저로
-      // 갖고 있으므로 그대로 넘긴다.
-      evalMoveKind(prevSans, san, onKind, fenRoot).then(onKind);
-    }
-  }, [evalMoveKind, fenRoot]);
+    // (v0.8.6 렉 수정) 블록에 없던 수의 엔진 채점(evalMoveKind)은 아래 "마지막 수 재평가" effect 한 곳에서만 한다 —
+    //  예전엔 여기서도 같은 채점을 따로 시작해, 그 수를 둘 때마다 같은 포지션 두 개를 분석 풀 워커 둘씩 써서 두 번 평가했다.
+  }, []);
 
   // (수 아이콘 지속 + UI5 정확도) 현재 포지션에 도달한 '마지막 수'의 품질을 항상 재계산.
   // 되돌리기/앞으로 등 어떤 방식으로 도달하든 보드 도착칸 아이콘과 헤더 수 체계가 정확히 표시되도록 엔진으로 티어를 다시 평가한다.
+  // (v0.8.6 렉 수정) 수를 두면 go()가 이미 같은 값을 넣어 두므로, 같으면 바꾸지 않는다(분석 탭 전체를 한 번 더 그리던 커밋 제거).
+  const putLastQ = (v) => setLastQ((q) => (q && v && q.kind === v.kind && q.to && v.to && q.to[0] === v.to[0] && q.to[1] === v.to[1] ? q : v));
   useEffect(() => {
     if (!sans.length) { setLastQ(null); return; }
     const prev = sans.slice(0, -1);
@@ -3725,7 +3726,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
     // 바뀌어 보였다 — analyzeGame 등 다른 곳과 동일한 isBookMoveAt(스냅샷+개발자 추가+강제지정 전부
     // 확인)으로 통일한다. (FEN 모드는 표준 시작 위치를 전제하는 이론 DB 자체가 대응되지 않으므로
     // 이 확인을 건너뛰고 바로 아래 엔진 등급 판정으로 넘어간다.)
-    if (!fenRoot && isBookMoveAt(prev.join(" "), lastSan)) { setLastQ({ to, kind: "book" }); return; } // 이론 수는 항상 책 아이콘(평가치 아이콘으로 덮어쓰지 않음)
+    if (!fenRoot && isBookMoveAt(prev.join(" "), lastSan)) { putLastQ({ to, kind: "book" }); return; } // 이론 수는 항상 책 아이콘(평가치 아이콘으로 덮어쓰지 않음)
     // (v0.2.2 버그 수정 → v0.5.1 FEN 모드까지 확장) 이 마지막 수가 후보 블록에 떠 있던(=사용자가 등급을
     // 이미 본) 수라면, 블록이 표시한 그 등급을 그대로 써서 보드·현재 수 블록의 아이콘을 다음 수 블록과
     // 정확히 일치시킨다 — evalMoveKind로 다시 계산하지 않아 두 곳이 어긋나지 않는다. 블록에 없던 수
@@ -3735,8 +3736,8 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
     // 재탐색으로 다시 계산돼 다음 수 블록과 어긋났다 — goFen이 이제 fenMoves에서 찾은 등급을 pin해
     // 두므로(위 goFen 참고) 여기서도 fenRoot 여부와 무관하게 pin을 그대로 신뢰한다.
     const pinned = pinnedKindRef.current[prev.join(" ") + "|" + stripSuffix(lastSan)];
-    if (pinned && pinned !== "pending") { setLastQ({ to, kind: pinned }); return; }
-    setLastQ({ to, kind: "pending" });
+    if (pinned && pinned !== "pending") { putLastQ({ to, kind: pinned }); return; }
+    putLastQ({ to, kind: "pending" });
     let cancelled = false;
     if (liveOn && engine.status === "ready") {
       const applyKind = (k) => {
@@ -3930,7 +3931,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
     // (18차 UX8) 전체 기보를 불러오되, 보드는 집중분석에서 보던 수까지만 진행된 상태로 열고
     // 이후 수들은 future로 보존 — 기보에는 전체 수순이 흐리게 표시되고 클릭/▶로 이어볼 수 있다.
     // (v0.6.6) atPly(그 대국에서 n번째 수까지)가 오면 거기까지 진행된 상태로 연다 — 이 수 직후 진행 미리보기에서 고른 수.
-    const upto = atPly != null ? Math.max(1, Math.min(atPly, gameSans.length)) : focus ? Math.min(focus.ply + 1, gameSans.length) : gameSans.length;
+    const upto = atPly != null ? Math.max(1, Math.min(atPly, gameSans.length)) : focus ? Math.min(focus.ply + 1, gameSans.length) : 1;   // (v0.8.6, 사용자 요청) 집중 분석 밖 검색 버튼은 첫 수부터
     setFocus(null); setFocusStack([]); setSans(gameSans.slice(0, upto)); setFuture(gameSans.slice(upto)); setSel(null); setLastQ(null);
     revealBoard();
   };
@@ -3950,7 +3951,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // (v0.7.9) atPly: 그 대국에서 n번째 수까지 진행된 보드로 연다(전체 통계 기보에서 수를 눌렀을 때, 마스터 onOpenMasterGame과 같음).
   const onOpenMyGame = (gameSans, atPly) => {
     if (!gameSans || !gameSans.length) return;
-    const upto = atPly != null ? Math.max(1, Math.min(atPly, gameSans.length)) : focus ? Math.min(focus.ply + 1, gameSans.length) : gameSans.length;
+    const upto = atPly != null ? Math.max(1, Math.min(atPly, gameSans.length)) : focus ? Math.min(focus.ply + 1, gameSans.length) : 1;   // (v0.8.6, 사용자 요청) 집중 분석 밖 검색 버튼은 첫 수부터
     setFocus(null); setFocusStack([]); setSans(gameSans.slice(0, upto)); setFuture(gameSans.slice(upto)); setSel(null); setLastQ(null);
     revealBoard();
   };

@@ -2337,7 +2337,6 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
   // 사용자가 직접 둔 수는 기물이 이미 도착 칸에 놓인 뒤라, 같은 이동을 한 번 더 보여 줘 어색했다. 이동 연출을 빼고 칸 이펙트만 재생한다.
   const { moveFx: moveFxOn, moveFxMode } = useContext(VisualPrefsContext);
   const lastQKey = lastQ && lastQ.to ? lastQ.to[0] + "," + lastQ.to[1] + ":" + lastQ.kind : "";
-  const qKeyRef = useRef(undefined);
   const [moveFxState, setMoveFxState] = useState(null); // { id, to, kind }
   // (v0.5.6) 대국 종료 이펙트 — endFx({ kind: "checkmate", loser } | { kind: "stalemate" | "threefold" })가 새로 생기면 두 킹 칸에서
   // 한 번 재생하고(처음 그려질 때부터 있던 종료는 재생 없이 배지만), 끝나면 배지만 남긴다. 재생 여부는 수 등급 이펙트와 같은 설정을 따른다.
@@ -2370,15 +2369,15 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
     const t = setTimeout(() => setEndAnimId(null), GAME_END_MS);
     return () => clearTimeout(t);
   }, [endAnimId]);
-  useLayoutEffect(() => {
-    const prev = qKeyRef.current;
-    qKeyRef.current = lastQKey;
-    if (prev === undefined || lastQKey === prev || !lastQKey) return;
-    // (v0.5.6 버그 수정 BUG-009·010) 예전엔 기기의 "애니메이션 줄이기"(prefers-reduced-motion)가 켜져 있으면 이펙트를 통째로 껐다 —
-    // 설정 탭 토글은 켜져 있는데 이펙트가 전혀 안 떠 고장처럼 보였다. 켜고 끄는 건 설정 탭 토글만 정한다(기기 설정은 보지 않는다).
-    if (!moveFxOn || !moveFxKindOn(moveFxMode, lastQ.kind)) { setMoveFxState(null); return; }
-    setMoveFxState({ id: Date.now(), to: lastQ.to, kind: lastQ.kind });
-  }, [lastQKey, moveFxOn, moveFxMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (v0.8.6 렉 수정, 사용자 요청) 수 등급 이펙트 시작을 layout effect의 setState(보드만 한 번 더 그리는 별도 커밋, 칠하기 전 동기)에서
+  //  "렌더 중 이전 값과 비교해 state 조정"으로 옮겼다 — 같은 렌더 안에서 다시 계산돼 수를 둘 때 커밋이 하나 줄어든다.
+  //  처음 그려질 때는 재생하지 않고(fxKey 초기값 = 지금 값), 등급이 비면("") 진행 중인 이펙트를 그대로 둔다(예전과 같은 규칙).
+  // (v0.5.6 버그 수정 BUG-009·010) 켜고 끄는 건 설정 탭 토글만 정한다(기기의 "애니메이션 줄이기"는 보지 않는다).
+  const [fxKey, setFxKey] = useState(lastQKey);
+  if (fxKey !== lastQKey) {
+    setFxKey(lastQKey);
+    if (lastQKey) setMoveFxState(!moveFxOn || !moveFxKindOn(moveFxMode, lastQ.kind) ? null : { id: Date.now(), to: lastQ.to, kind: lastQ.kind });
+  }
   useEffect(() => {
     if (!moveFxState) return undefined;
     const t = setTimeout(() => setMoveFxState(null), MOVE_FX_MS);
@@ -4849,6 +4848,7 @@ export function minigameBestLabel(game, v) {
   if (game === "coord") return t("{0}점", (v)); // (v0.5.7) 맞힌 개수 × 난이도 배율
   if (game === "rush") return "★" + v;
   if (game === "attack") return t("{0}회 메이트", (v));
+  if (game === "deckmate") return t("{0}점", (v));   // (v0.8.6) 데크메이트 메이트 러시 점수
   return String(v);
 }
 export async function fetchMinigameStats(uid) {

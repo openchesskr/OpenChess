@@ -196,6 +196,7 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
     : engineStatus !== "ready" && !live ? t("분석 엔진 준비 중…") : t("리뷰하지 않아도 최근 {0}판을 자동으로 분석하는 중", need);
   const slots = Array.from({ length: need }, (_, i) => games[i] || null);
   const running = phase === "analyze" && (engineStatus === "ready" || !!live);
+  const analyzing = phase === "analyze" && engineStatus !== "off";
   // (v0.8.3, 사용자 요청: 성장 분석(2페이지)을 분석(1페이지)·대국 목록(3페이지)과 일체감 있게) 예전의 터미널 연출
   //  (모서리 자른 패널·바둑판 무늬·스캔 라인·글자 깨짐·모노스페이스 영문)을 걷어내고, 분석 탭과 같은 재료로 다시 짠다:
   //  어두운 흑단 패널(보드 패널) 안에 금빛 테두리 보드, 대국 대기열은 다음 수 블록과 같은 크림색 카드(왼쪽 상태색 띠), 글꼴은 사이트 글꼴.
@@ -203,22 +204,10 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
     <div style={{ padding: "0 0 12px" }}>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: OC_EASE }}
         style={{ borderRadius: 16, border: "1px solid #000", background: "linear-gradient(180deg," + T.ebony2 + ",#24150C)", boxShadow: "inset 0 1px 0 rgba(236,203,134,.08), 0 10px 24px -14px rgba(0,0,0,.8)", padding: "14px 14px 14px", fontFamily: SITE_FONT }}>
-        {/* 머리 줄 — 분석 탭 '수 추천' 말풍선 표지와 같은 흑단 알약 + 진행 수 */}
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px 4px 7px", borderRadius: 8, background: T.ebony, border: "1px solid rgba(236,203,134,.18)", color: T.brassHi, fontSize: 11.5, fontWeight: 800 }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><g className={running ? "gx-pulse" : undefined}><FacetPieceShape type="N" R={running ? GOLD : facetRamp(T.best)} /></g></svg>
-              {t("자동 리뷰")}
-            </span>
-            <div style={{ marginTop: 9, fontSize: 15.5, fontWeight: 800, color: T.ivoryHi, lineHeight: 1.4, wordBreak: "keep-all" }}>{msg}</div>
-          </div>
-          <div aria-hidden style={{ fontWeight: 900, color: T.brassHi, lineHeight: 1, whiteSpace: "nowrap", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-            <span style={{ fontSize: 34 }}><CountUp value={doneN} /></span><span style={{ fontSize: 15, color: "rgba(235,221,196,.55)" }}>/{need}</span>
-          </div>
-        </div>
-
+        {/* (v0.8.6, 사용자 요청) 평가치 바 위쪽 요소(자동 리뷰 알약·진행 문구·n/5 숫자)를 모두 없앴다 — 패널은 평가치 바(보드)부터 시작한다.
+            분석이 아닌 상태(불러오는 중·대국 부족·엔진 없음)의 이유 문구는 아래 전체 진행 막대 왼쪽으로 옮겼다. */}
         {/* 본문: 보드 + 대국 대기열(넓으면 나란히, 좁으면 위아래) */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 14 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
           <div style={{ flex: "1 1 200px", minWidth: 0, maxWidth: 320, margin: "0 auto" }}>
             <BoardStage game={activeGame} live={phase === "analyze" ? live : null} />
           </div>
@@ -260,8 +249,8 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
             className={running ? "gx-stripe" : undefined} style={{ height: "100%", background: "linear-gradient(90deg,#8A6C2F,#ECCB86)", borderRadius: 4 }} />
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6, fontSize: 11.5, fontWeight: 700, color: "rgba(235,221,196,.6)" }}>
-          <span />
-          <span style={{ color: T.brassHi, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{Math.round(totalPct * 100)}%</span>
+          <span style={{ minWidth: 0, lineHeight: 1.4, wordBreak: "keep-all", color: T.ivoryHi }}>{analyzing ? null : msg}</span>
+          <span style={{ flexShrink: 0, color: T.brassHi, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{Math.round(totalPct * 100)}%</span>
         </div>
       </motion.div>
     </div>

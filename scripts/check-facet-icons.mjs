@@ -26,8 +26,9 @@ const ZONES = [
   ["src/app/analysis.jsx", "function CrownIcon(", "\n}\n"],
   ["src/app/play.jsx", "function MgCrosshair(", "\n}\n"],
   ["src/app/play.jsx", "function MatchmakingScreen(", "\n}\n"],   // (v0.8.1) 매칭 화면 — 나·VS·상대 자리 기물, 파동(채운 원)
-  ["src/components/deckmateAnim.jsx", "function DeckCardFace(", "\n}\n"],   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)
-  ["src/components/postBackdrops.jsx", "function FacetStar(", "export function LegacyPostBackdrop("],   // (v0.7.9) 소셜 게시물 배경 — 별·별자리 선·(v0.8.0) 전류(모두 채운 면)   // (예전 v0.7.8 퍼즐 테마별 배경 그림 puzzleThemeBackdrop.jsx는 삭제)
+  ["src/components/deckmateAnim.jsx", "export function DeckCardFace(", "\n}\n"],
+  ["src/components/deckmateAnim.jsx", "export function DeckCardBack(", "\n}\n"],   // (v0.8.6) 데크메이트 카드 뒷면   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)
+  ["src/components/postBackdrops.jsx", "function FacetStar(", "export function GoldPostBackdrop("],   // (v0.8.6) 소셜 게시물 공통 금색 배경 — 파셋 별·끝이 가는 금색 띠(모두 채운 면)
   ["src/app/dexMasters.jsx", "function Laurel(", "\n}\n"],
   ["src/app/common.jsx", "export function LaurelBranch(", "\n}\n"],
   ["src/app/common.jsx", "export function SeriesGlyph(", "</svg>"],   // 뒤따르는 lucide 아이콘은 예외
@@ -40,7 +41,7 @@ const ZONES = [
   ["src/components/introArrows.jsx", null, null],   // (v0.8.5) 도감 시작 연출: 칩 둘레 방향 화살표(FacetArrow 부품)   // (v0.8.5) 일일 퍼즐 전용 화면: 찾을 수 진행 보석·완료 왕관
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패
   ["src/AboutPage.jsx", "function Diamond(", "\n}\n"],
-  ["src/AboutPage.jsx", "function AchievementCoins(", "\n}\n"],   // (v0.8.5) /about 새 소식: 업적 메달(파셋 원판·리본·보석)   // (v0.7.8) /about 배경 마름모(예전 선 마름모 → 파셋)   // (v0.7.5) 학습 탭 자동 분석 진행 화면의 상태 마름모
+  ["src/AboutPage.jsx", "function CrownSwap(", "\n}\n"],   // (v0.8.6) /about 새 소식: 승자 파셋 왕관(빛은 왼쪽 위, 보석 하나)   // (v0.8.5 업적 메달 AchievementCoins는 삭제)
 ];
 let n = 0;
 for (const [file, from, to] of ZONES) {

@@ -1,0 +1,274 @@
+// (v0.8.6, 사용자 요청) 데크메이트 — 체스 기보 표기를 한 글자씩 잘라 만든 카드로 수를 조합해 두는 체스 카드게임의 규칙(화면과 분리된 순수 로직).
+//  화면은 src/app/deckmate.jsx, 검사는 scripts/check-deckmate.mjs.
+//
+//  규칙
+//  · 덱(한 사람 59장): 기물 K1·Q2·R2·B3·N3, 파일 a~h 각 2장(c~f는 3장), 랭크 1~8 각 2장(3~6은 3장), 기호 x 3장·+ 2장, 만능 카드(?) 3장.
+//    (가운데 파일·랭크를 늘린 이유: 시뮬레이션에서 덱이 고르면 손패로 둘 수가 없는 차례가 40%까지 나왔다 — scripts/check-deckmate.mjs ⑦)
+//  · 손패 8장. 내 차례에 카드를 골라 기보를 만들면 그 수를 둔다. 기물 글자(폰은 없음) + 도착 칸(파일·랭크)이 기본이고,
+//    같은 칸으로 갈 수 있는 기물이 둘 이상이면 출발 파일·랭크 카드를 더 넣는다. 캐슬링은 킹 + 도착 칸(Kg1 등), 승진은 자동 퀸.
+//  · 기호 카드: x는 잡는 수, +는 체크(메이트 포함)일 때만 넣을 수 있고, 맞게 넣으면 카드를 1장 더 뽑는다(손패 최대 10장).
+//  · 만능 카드는 기물·파일·랭크 중 아무 글자 하나를 대신한다.
+//  · 카드 교체(1~3장): 차례마다 첫 교체는 차례가 그대로(무료), 두 번째 교체부터는 차례를 넘긴다. 체크를 받고 있을 때의 교체는 언제나 차례를 넘기지 않는다.
+//  · 체크메이트로 승리. 스테일메이트·기물 부족·3회 반복·50수 규칙은 무승부. 80수(한쪽 40수)가 지나면 남은 기물 점수가 높은 쪽 승리.
+import { Chess } from "chess.js";
+
+export const DM_HAND = 8, DM_HAND_MAX = 10, DM_SWAP_MAX = 3, DM_PLY_LIMIT = 80;
+export const DM_WILD = "?";
+const PIECES = "KQRBN", FILES = "abcdefgh", RANKS = "12345678";
+export const DM_DECK_SPEC = { K: 1, Q: 2, R: 2, B: 3, N: 3, ...Object.fromEntries([...FILES, ...RANKS].map((c) => [c, "cdef3456".includes(c) ? 3 : 2])), x: 3, "+": 2, [DM_WILD]: 3 };
+export const DM_DECK_SIZE = Object.values(DM_DECK_SPEC).reduce((a, b) => a + b, 0);
+/** 교체가 차례를 넘기는가 — 체크 중이면 넘기지 않고, 아니면 이번 차례 두 번째 교체부터 넘긴다 */
+export const dmSwapPasses = (inCheck, swapsThisTurn) => !inCheck && swapsThisTurn >= 1;
+export const DM_PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/** 카드 종류 — 화면 색 구분용 */
+export function dmCardKind(ch) {
+  if (ch === DM_WILD) return "wild";
+  if (ch === "x" || ch === "+") return "sym";
+  if (PIECES.includes(ch)) return "piece";
+  if (FILES.includes(ch)) return "file";
+  return "rank";
+}
+
+/** 시드 고정 난수(mulberry32) — 검사·재현용. rng를 넘기지 않으면 Math.random */
+export function dmRng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+export function dmShuffle(arr, rng = Math.random) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+let _uid = 0;
+export function dmNewDeck(owner, rng = Math.random) {
+  const cards = [];
+  Object.entries(DM_DECK_SPEC).forEach(([ch, n]) => { for (let i = 0; i < n; i++) cards.push({ id: owner + "-" + ch + "-" + i + "-" + (++_uid), ch }); });
+  return dmShuffle(cards, rng);
+}
+
+/** 손패를 n장까지 채운다. 덱이 비면 버린 더미를 섞어 덱으로. 반환: { hand, deck, discard, drawn } (drawn: 새로 뽑은 카드 id) */
+export function dmDraw(pile, n, rng = Math.random) {
+  let { hand, deck, discard } = pile; hand = hand.slice(); deck = deck.slice(); discard = discard.slice();
+  const drawn = [];
+  while (hand.length < n) {
+    if (!deck.length) { if (!discard.length) break; deck = dmShuffle(discard, rng); discard = []; }
+    const c = deck.shift(); hand.push(c); drawn.push(c.id);
+  }
+  return { hand, deck, discard, drawn };
+}
+
+// 수 하나의 "핵심 표기" 판정 — 카드 글자열(기호 제외)을 이 수로 읽을 수 있는가
+function readsAs(core, m) {
+  const mm = /^([KQRBN])?([a-h])?([1-8])?([a-h])([1-8])$/.exec(core);
+  if (!mm) return false;
+  const [, pc, ff, fr, tf, tr] = mm;
+  if ((pc ? pc.toLowerCase() : "p") !== m.piece) return false;
+  if (m.to !== tf + tr) return false;
+  if (ff && m.from[0] !== ff) return false;
+  if (fr && m.from[1] !== fr) return false;
+  if (m.promotion && m.promotion !== "q") return false;
+  return true;
+}
+const WILD_SUBS = [...PIECES, ...FILES, ...RANKS];
+function expandWild(s) {
+  const i = s.indexOf(DM_WILD);
+  if (i < 0) return [s];
+  const out = [];
+  WILD_SUBS.forEach((c) => expandWild(s.slice(0, i) + c + s.slice(i + 1)).forEach((x) => out.push(x)));
+  return out;
+}
+
+/**
+ * 고른 카드 글자들(고른 순서)을 지금 포지션의 수로 읽는다.
+ * 반환: { ok: true, move(verbose), bonus(기호 보너스 장수), sym: { x, plus } } | { ok: false, reason }
+ * reason: "empty" | "form"(기보 모양이 아님) | "none"(그런 수 없음) | "ambiguous"(출발 칸 카드 필요) | "x"(잡는 수가 아님) | "plus"(체크가 아님) | "dup"(같은 기호 두 장)
+ */
+export function dmReadCombo(chess, chars) {
+  if (!chars.length) return { ok: false, reason: "empty" };
+  const xs = chars.filter((c) => c === "x").length, ps = chars.filter((c) => c === "+").length;
+  if (xs > 1 || ps > 1) return { ok: false, reason: "dup" };
+  const core = chars.filter((c) => c !== "x" && c !== "+").join("");
+  const legal = chess.moves({ verbose: true });
+  const found = new Map();
+  for (const s of expandWild(core)) {
+    if (!/^([KQRBN])?([a-h])?([1-8])?([a-h])([1-8])$/.test(s)) continue;
+    for (const m of legal) if (readsAs(s, m)) found.set(m.from + m.to + (m.promotion || ""), m);
+  }
+  if (!found.size) return { ok: false, reason: /^[KQRBN?]?[a-h?]?[1-8?]?[a-h?][1-8?]$/.test(core) ? "none" : "form" };
+  if (found.size > 1) return { ok: false, reason: "ambiguous" };
+  const move = [...found.values()][0];
+  const capture = !!move.captured, check = /[+#]$/.test(move.san);
+  if (xs && !capture) return { ok: false, reason: "x" };
+  if (ps && !check) return { ok: false, reason: "plus" };
+  return { ok: true, move, bonus: xs + ps, sym: { x: !!xs, plus: !!ps } };
+}
+
+/** 수 하나를 카드로 만드는 가장 짧은 글자열(기호 제외). 모호하면 출발 파일 → 랭크 → 칸 순으로 늘린다. */
+export function dmMinimalChars(chess, m) {
+  const pc = m.piece === "p" ? "" : m.piece.toUpperCase();
+  const tries = [pc + m.to, pc + m.from[0] + m.to, pc + m.from[1] + m.to, pc + m.from + m.to];
+  for (const s of tries) { const r = dmReadCombo(chess, [...s]); if (r.ok && r.move.from === m.from && r.move.to === m.to) return [...s]; }
+  return null;
+}
+
+/** 손패(카드 배열)로 그 글자들을 만들 수 있으면 쓸 카드 id 배열(글자 순서), 없으면 null. 모자란 글자는 만능 카드로. */
+export function dmPickCards(hand, chars) {
+  const pool = hand.slice(), used = [];
+  const missing = [];
+  for (const ch of chars) {
+    const i = pool.findIndex((c) => c.ch === ch);
+    if (i >= 0) { used.push(pool[i]); pool.splice(i, 1); } else { missing.push(used.length); used.push(null); }
+  }
+  for (const at of missing) {
+    const i = pool.findIndex((c) => c.ch === DM_WILD);
+    if (i < 0) return null;
+    used[at] = pool[i]; pool.splice(i, 1);
+  }
+  return used;
+}
+
+/** 손패로 둘 수 있는 수 목록 — [{ move, cards(쓸 카드, 보너스 기호 포함) }] */
+export function dmPlayable(chess, hand) {
+  const out = [];
+  for (const m of chess.moves({ verbose: true })) {
+    if (m.promotion && m.promotion !== "q") continue;
+    // 가장 짧은 표기부터, 만능 카드 때문에 모호해지면 출발 칸 글자를 더한 표기로 — 실제로 그 카드로 이 수가 읽히는 것만
+    const pc = m.piece === "p" ? "" : m.piece.toUpperCase();
+    let cards = null;
+    for (const s of [pc + m.to, pc + m.from[0] + m.to, pc + m.from[1] + m.to, pc + m.from + m.to]) {
+      const pick = dmPickCards(hand, [...s]);
+      if (!pick) continue;
+      const r = dmReadCombo(chess, pick.map((c) => c.ch));
+      if (r.ok && r.move.from === m.from && r.move.to === m.to) { cards = pick; break; }
+    }
+    if (!cards) continue;
+    // 보너스 기호를 붙일 수 있으면 붙인다(x는 도착 칸 앞, +는 맨 뒤)
+    const ids = new Set(cards.map((c) => c.id));
+    const rest = hand.filter((c) => !ids.has(c.id));
+    if (m.captured) { const x = rest.find((c) => c.ch === "x"); if (x) { cards = [...cards.slice(0, cards.length - 2), x, ...cards.slice(-2)]; ids.add(x.id); } }
+    if (/[+#]$/.test(m.san)) { const p = rest.find((c) => c.ch === "+" && !ids.has(c.id)); if (p) cards = [...cards, p]; }
+    out.push({ move: m, cards });
+  }
+  return out;
+}
+
+/** 차례 넘기기(교체) — 체스 규칙에 없는 "패스"라 FEN의 차례만 바꾼다(앙파상 칸은 지운다). 체크 중이면 쓰지 않는다. */
+export function dmPassFen(fen) {
+  const f = fen.split(" ");
+  f[1] = f[1] === "w" ? "b" : "w"; f[3] = "-";
+  if (f[1] === "w") f[5] = String((+f[5] || 1) + 1);
+  return f.join(" ");
+}
+
+export function dmMaterial(chess, color) {
+  let s = 0;
+  chess.board().forEach((row) => row.forEach((p) => { if (p && p.color === color) s += DM_PIECE_VALUE[p.type]; }));
+  return s;
+}
+/** 대국 결과 — null(진행 중) | { winner: "w"|"b"|null, reason } */
+export function dmOutcome(chess, plies) {
+  if (chess.isCheckmate()) return { winner: chess.turn() === "w" ? "b" : "w", reason: "mate" };
+  if (chess.isStalemate()) return { winner: null, reason: "stalemate" };
+  if (chess.isInsufficientMaterial()) return { winner: null, reason: "material" };
+  if (chess.isThreefoldRepetition() || chess.isDrawByFiftyMoves()) return { winner: null, reason: "draw" };
+  if (plies >= DM_PLY_LIMIT) {
+    const w = dmMaterial(chess, "w"), b = dmMaterial(chess, "b");
+    return { winner: w > b ? "w" : b > w ? "b" : null, reason: "limit", score: { w, b } };
+  }
+  return null;
+}
+
+// ── 봇 ──
+// 단순 평가: 기물 점수 + 중앙 약간. 쉬움: 내 수 직후 평가 + 큰 흔들림, 보통: 상대 최선 응수까지, 어려움: 응수 뒤 내 잡기 기회까지.
+const CENTER = { d4: 0.25, e4: 0.25, d5: 0.25, e5: 0.25, c4: 0.1, f4: 0.1, c5: 0.1, f5: 0.1 };
+function evalFor(chess, color) {
+  if (chess.isCheckmate()) return chess.turn() === color ? -1000 : 1000;
+  if (chess.isDraw()) return 0;
+  let s = 0;
+  chess.board().forEach((row) => row.forEach((p) => {
+    if (!p) return;
+    const v = DM_PIECE_VALUE[p.type] + (CENTER[p.square] || 0);
+    s += p.color === color ? v : -v;
+  }));
+  return s;
+}
+// 상대 최선 응수 뒤의 평가(상대는 카드 제약 없이 가장 좋은 수를 둔다고 보수적으로 가정).
+//  look: 응수 뒤 내 쪽에 바로 잡을 수 있는 기물이 있으면 그 값의 절반을 더한다(어려움 — 깊이 2 탐색은 브라우저에서 수 초가 걸려 대신 쓴다).
+function worstReply(chess, color, look) {
+  const replies = chess.moves({ verbose: true });
+  if (!replies.length) return evalFor(chess, color);
+  let worst = Infinity;
+  for (const r of replies) {
+    chess.move(r);
+    let v = evalFor(chess, color);
+    if (look && v > -900) {
+      let grab = 0;
+      for (const m of chess.moves({ verbose: true })) if (m.captured) grab = Math.max(grab, DM_PIECE_VALUE[m.captured]);
+      v += grab * 0.5;
+    }
+    chess.undo();
+    if (v < worst) worst = v;
+    if (worst <= -900) break;
+  }
+  return worst;
+}
+export const DM_BOT_LEVELS = [
+  { key: "easy", depth: 0, noise: 2.5 },
+  { key: "normal", depth: 1, noise: 0.6 },
+  { key: "hard", depth: 1, look: true, noise: 0.1 },
+];
+/** 봇의 한 차례 — { kind: "play", move, cards } | { kind: "swap", cards(버릴 카드) } */
+export function dmBotTurn(fen, hand, level = DM_BOT_LEVELS[1], rng = Math.random) {
+  const chess = new Chess(fen), me = chess.turn();
+  const playable = dmPlayable(chess, hand);
+  if (playable.length) {
+    let best = null, bestV = -Infinity;
+    for (const p of playable) {
+      chess.move(p.move);
+      let v = chess.isCheckmate() ? 2000 : level.depth === 0 ? evalFor(chess, me) : worstReply(chess, me, !!level.look);
+      chess.undo();
+      v += (rng() - 0.5) * level.noise + (p.cards.length - 2) * 0.05;   // 기호 보너스를 챙기는 수를 조금 더 좋아한다
+      if (v > bestV) { bestV = v; best = p; }
+    }
+    return { kind: "play", move: best.move, cards: best.cards };
+  }
+  // 못 두면 쓸모가 적은 카드부터 교체: 기호 → 내 기물이 없는 글자 → 나머지(만능 카드는 남긴다)
+  const mine = new Set(); chess.board().forEach((row) => row.forEach((p) => { if (p && p.color === me) mine.add(p.type.toUpperCase()); }));
+  const score = (c) => (c.ch === DM_WILD ? 9 : c.ch === "x" || c.ch === "+" ? 0 : PIECES.includes(c.ch) && !mine.has(c.ch) ? 1 : 3 + rng());
+  const cards = hand.slice().sort((a, b) => score(a) - score(b)).slice(0, Math.min(DM_SWAP_MAX, hand.length));
+  return { kind: "swap", cards };
+}
+
+// ── 혼자 플레이: 메이트 러시 ──
+/** 퍼즐(FEN + UCI 수순)에서 마지막 수 직전 포지션 — 한 수 메이트 문제. 실패하면 null */
+export function dmMateInOneFrom(fen, uciLine) {
+  try {
+    const c = new Chess(fen), moves = uciLine.split(" ");
+    for (let i = 0; i < moves.length - 1; i++) { const u = moves[i]; c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); }
+    const last = moves[moves.length - 1];
+    const before = c.fen();
+    const mv = c.move({ from: last.slice(0, 2), to: last.slice(2, 4), promotion: last[4] || "q" });
+    if (!mv || !c.isCheckmate()) return null;
+    return { fen: before, mate: mv.san };
+  } catch { return null; }
+}
+/** 메이트 러시 손패 — 메이트 수 하나를 만들 카드 + 무작위 카드로 n장(섞어서). 메이트가 여러 개면 아무거나 하나 */
+export function dmRushHand(fen, n = DM_HAND, rng = Math.random) {
+  const chess = new Chess(fen);
+  const mates = chess.moves({ verbose: true }).filter((m) => /#$/.test(m.san) && (!m.promotion || m.promotion === "q"));
+  if (!mates.length) return null;
+  const m = mates[Math.floor(rng() * mates.length)];
+  const need = dmMinimalChars(chess, m);
+  if (!need) return null;
+  const deck = dmNewDeck("rush", rng).filter((c) => c.ch !== DM_WILD);
+  const hand = need.map((ch) => { const i = deck.findIndex((c) => c.ch === ch); return deck.splice(i, 1)[0]; });
+  while (hand.length < n && deck.length) hand.push(deck.shift());
+  return dmShuffle(hand, rng);
+}
+/** 메이트 러시 점수 — 기본 100 + 카드 1장당 10 + 기호 보너스 50씩, 연속 성공 배율(1 + 0.25 × 연속, 최대 ×3) */
+export function dmRushScore(cardsUsed, bonus, streak) {
+  const mult = Math.min(3, 1 + 0.25 * streak);
+  return Math.round((100 + cardsUsed * 10 + bonus * 50) * mult);
+}
+export const DM_RUSH_MS = 120000, DM_RUSH_WRONG_MS = 3000;
