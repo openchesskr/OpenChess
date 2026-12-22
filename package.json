@@ -88,6 +88,7 @@
     "check:i18n": "node scripts/check-i18n.mjs && node scripts/test-i18n-runtime.mjs",
     "check:chess-rating": "node scripts/check-chess-rating.mjs",
     "check:attack": "node scripts/check-attack-positions.mjs",
+    "check:study-puzzles": "node scripts/check-study-puzzles.mjs",
     "check:board-overlay": "node scripts/check-board-overlay.mjs",
     "check:sacrifice-puzzle": "node scripts/check-sacrifice-puzzle.mjs",
     "check:lang-scale": "node scripts/check-lang-scale.mjs",
