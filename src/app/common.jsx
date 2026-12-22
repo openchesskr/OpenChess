@@ -5266,21 +5266,24 @@ export const PIECE_KOR = { K: lcLatin(t("킹")), Q: lcLatin(t("퀸")), R: lcLati
 // (v0.7.7) 퍼즐 테마 목록·이름을 한 곳에 — 필터 칩·만들기 화면·소셜 피드가 같은 목록을 쓴다(테마를 더하면 여기만 고친다).
 // 순서가 곧 표시 우선순위(더 구체적인 테마가 먼저). (v0.8.3, 사용자 요청) 기물 희생하기·게임 끝내기 두 가지만 남겼다.
 export const PUZZLE_THEME_KEYS = ["checkmate", "sacrifice"];
-export function puzzleThemeLabel(k) { return k === "checkmate" ? t("게임 끝내기") : k === "sacrifice" ? t("기물 희생하기") : k; }
+// (v0.8.8, 사용자 요청) "학습하기"(study) — 추가 학습 퍼즐(openchesskr 명의, 서버만 등록)에만 붙는다. 만들기 화면·필터 칩은 위 두 가지만 쓰고, 표시할 때는 이 목록을 쓴다(학습하기가 맨 앞).
+export const STUDY_THEME = "study", PUZZLE_THEME_SHOWN = [STUDY_THEME, ...PUZZLE_THEME_KEYS];
+export function puzzleThemeLabel(k) { return k === "checkmate" ? t("게임 끝내기") : k === "sacrifice" ? t("기물 희생하기") : k === STUDY_THEME ? t("학습하기") : k; }
 // 없앤 테마(옛 데이터의 advantage·punish)는 읽을 때 걸러 낸다 — 남는 테마가 없으면 빈 배열(그런 퍼즐은 목록에 내지 않는다, isSupportedPuzzle).
 export function themesOf(p) {
   const raw = Array.isArray(p.themes) && p.themes.length ? p.themes : p.theme ? [p.theme] : [];
-  return raw.filter((x) => PUZZLE_THEME_KEYS.includes(x));
+  return raw.filter((x) => PUZZLE_THEME_SHOWN.includes(x));
 }
 export function isSupportedPuzzle(p) { return !!p && themesOf(p).length > 0; }
-export function sortedThemesOf(p) { const set = new Set(themesOf(p)); return PUZZLE_THEME_KEYS.filter((t) => set.has(t)); }
-export function primaryTheme(p) { return sortedThemesOf(p)[0] || "sacrifice"; }
+export function sortedThemesOf(p) { const set = new Set(themesOf(p)); return PUZZLE_THEME_SHOWN.filter((t) => set.has(t)); }
+export function primaryTheme(p) { return sortedThemesOf(p).find((k) => k !== STUDY_THEME) || "sacrifice"; }
 // (사용자 요청) 퍼즐 테마별 카드 색감 — 예전엔 이 색과 함께 테마마다 다른 SVG "수 아이콘 기호"
 // (기물 희생하기="!!", 우위 점하기="?!", 실수 응징하기="?"·"??")를 카드 배경 장식으로도 그렸는데,
 // 그 장식(PuzzleThemePattern 등)을 완전히 없앴다 — 이제 이 색은 카드 상단 얇은 띠에만 쓰인다.
 const PUZZLE_THEME_STYLE = {
   sacrifice: { accent: T.brilliant },
   checkmate: { accent: T.only },   // (v0.7.7) 게임 끝내기
+  study: { accent: T.boardDark },  // (v0.8.8) 학습하기 — 추가 학습의 상징색(호두나무 갈색)
 };
 // (v0.1.1) 태그 2개짜리 퍼즐(예: 실수 응징하기 + 기물 희생하기)의 색을 "반씩 섞어" 표현하기 위한
 // 헬퍼. 두 색의 RGB 평균(#no 텍스트처럼 단일 색이 필요한 자리)과, 절반씩 하드 스플릿한 그라데이션
@@ -5321,6 +5324,7 @@ export function puzzleName(theme, setupSans, mistakeSan) {
 // 보여준다 — 오프닝 이름을 고치면 과거에 만든 퍼즐들의 이름도 화면에는 자동으로 갱신되어 보인다
 // (마이그레이션 불필요). setupSans가 없는 예외(옛 데이터 등)만 저장된 이름으로 대체한다.
 export function livePuzzleName(p) {
+  if (p && p.study) return t(p.name || "");   // (v0.8.8) 추가 학습 퍼즐의 이름은 레슨 제목(한국어 키)이라 지금 언어로 바꿔 보인다
   if (p && p.setupSans && p.mistakeSan) return puzzleName(null, p.setupSans, p.mistakeSan);
   return p ? p.name : null;
 }

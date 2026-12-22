@@ -16,7 +16,7 @@ import { SITE_FONT } from "../components/engineLines.jsx";
 import { Lock, Check, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Play, List } from "../components/ocIcons.jsx";
 import { FacetDiamond, GOLD, facetRamp, mixHex } from "../components/facetIcons.jsx";
 import { PuzzleCard, Mascot, useNarrow, PUZZLE_THEME_KEYS, puzzleThemeLabel, puzzleNo, themesOf, isPuzzlePlayable, isSupportedPuzzle, friendEdges } from "./common.jsx";
-import { CHECKER, ProgressRing, CtaButton, LessonIcon } from "./lessons.jsx";
+import { CHECKER, ProgressRing, CtaButton, LessonIcon, listToHere } from "./lessons.jsx";
 import { usePuzzleFilters, PuzzleFilterMenu, PuzzleSearchSuggest, PuzzleFilterChips, puzzleMatchers, sortPuzzleFeed, puzzleSearchSuggestions, allOpeningEntries, openingNamesAlong, themeSolveRates, puzzleRatingOf } from "./puzzle.jsx";
 import { SwipePager } from "../components/swipePager.jsx";
 import { PuzzleSolver } from "./themePuzzles.jsx";
@@ -311,11 +311,12 @@ function PathView({ solved, onOpen, height, friendsAt = {} }) {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setListOpen(false)}
             style={{ position: "absolute", inset: 0, zIndex: 5, background: "rgba(8,5,3,.6)", display: "flex", alignItems: "flex-end", padding: 10 }}>
             <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }} transition={{ duration: 0.22 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("장 목록")} className="pp-glass"
-              style={{ width: "100%", maxHeight: "86%", overflowY: "auto", padding: 8, borderRadius: 18, background: "rgba(22,15,10,.88)", border: "1px solid rgba(255,255,255,.08)", display: "flex", flexDirection: "column", gap: 6 }}>
-              {chapters.map((chId, ci) => {
+              ref={listToHere} style={{ width: "100%", maxHeight: "86%", overflowY: "auto", padding: 8, borderRadius: 18, background: "rgba(22,15,10,.88)", border: "1px solid rgba(255,255,255,.08)", display: "flex", flexDirection: "column", gap: 6 }}>
+              {/* (v0.8.8, 사용자 요청) 경로와 같은 방향 — 1장이 맨 아래 */}
+              {chapters.map((chId, ci) => [chId, ci]).reverse().map(([chId, ci]) => {
                 const ch = CHAPTERS[chId], th = themeOf(ch.color), lvs = levels.filter((lv) => lv.ci === ci), sd = lvs.reduce((a, lv) => a + solvedIn(lv, solved), 0);
                 return (
-                  <button key={chId} type="button" className="press" onClick={() => { setListOpen(false); scrollToLevel((lvs.find((lv) => !levelDone(lv, solved)) || lvs[0]).idx); }}
+                  <button key={chId} type="button" data-here={ci === viewCi || undefined} className="press" onClick={() => { setListOpen(false); scrollToLevel((lvs.find((lv) => !levelDone(lv, solved)) || lvs[0]).idx); }}
                     style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 14, border: "1px solid " + alpha(th.hi, 0.18), cursor: "pointer", textAlign: "left", background: "linear-gradient(100deg, " + th.bg2 + ", " + th.bg + ")" }}>
                     <ChapterBadge chId={chId} size={36} />
                     <span style={{ flex: 1, minWidth: 0 }}>
@@ -392,9 +393,10 @@ const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 6, he
 
 /* 사용자 퍼즐 — 소셜 탭과 같은 검색창·정렬/필터 드롭다운·고른 필터 칩(puzzle.jsx 공용 부품)과 같은 카드. 고정 높이 판 안에서 목록만 스크롤 */
 const USER_PAGE = 12, EMPTY_SET = new Set();
-/* (v0.8.8, 사용자 요청) 로그인하지 않아도 사용자 퍼즐이 보이게 — 서버의 공개 퍼즐(누구나 읽기 허용)을 받아 이 기기 목록 뒤에 잇는다. 한 번만 받는다. */
+/* (v0.8.8, 사용자 요청) 로그인하지 않아도 사용자 퍼즐이 보이게 — 서버의 공개 퍼즐(누구나 읽기 허용)을 받아 이 기기 목록 뒤에 잇는다. 한 번만 받는다.
+   추가 학습 퍼즐(data.study, openchesskr 명의 수백 개)은 사용자가 만든 퍼즐이 아니라 뺀다 — 넣으면 최근 300개를 다 차지한다. */
 let publicPromise = null;
-const loadPublic = () => (publicPromise ||= sbSelect("puzzles?select=data&is_public=eq.true&order=created_at.desc&limit=300")
+const loadPublic = () => (publicPromise ||= sbSelect("puzzles?select=data&is_public=eq.true&data->>study=is.null&order=created_at.desc&limit=300")
   .then((rows) => (Array.isArray(rows) ? rows : []).map((r) => r && r.data).filter((p) => p && p.id && !p.isDaily && isSupportedPuzzle(p)))
   .catch(() => { publicPromise = null; return []; }));
 function useWithPublic(puzzles, deleted) {

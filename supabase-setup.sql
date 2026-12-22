@@ -2408,6 +2408,32 @@ revoke all on function public.puzzle_share_put_verified(uuid, bigint, jsonb, boo
 create index if not exists idx_puzzles_mate_key on public.puzzles ((data ->> 'mateKey')) where data ? 'mateKey';
 grant execute on function public.puzzle_share_put_verified(uuid, bigint, jsonb, boolean) to service_role;
 
+-- (v0.8.8, 사용자 요청) 학습 탭 "추가 학습" 퍼즐 등록 — 카드에 나오는 퍼즐(레슨 퍼즐 은행·Lichess 테마 퍼즐)을 openchesskr 명의의 공개 퍼즐로 넣는다.
+--  본문은 서버(api/_lib/studyPuzzles.js)가 자기 자료로만 만들고, 이 함수는 service_role만 부른다. 같은 퍼즐을 다시 넣어도 그대로다(멱등).
+--  반환: [{ no, id }] = 그 번호에 지금 있는 퍼즐 id(다른 퍼즐이 있으면 그 id — 부른 쪽이 salt를 붙여 다시 정한다).
+drop function if exists public.study_puzzles_put(jsonb) cascade;
+create or replace function public.study_puzzles_put(p_items jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare g jsonb; d jsonb; v_no bigint; v_uid uuid; v_out jsonb := '[]'::jsonb; v_id text;
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 60 then raise exception 'invalid items'; end if;
+  select id into v_uid from public.profiles where username = 'openchesskr';
+  if v_uid is null then raise exception 'creator missing'; end if;
+  for g in select * from jsonb_array_elements(p_items) loop
+    d := g -> 'data'; v_no := (g ->> 'no')::bigint;
+    if d is null or jsonb_typeof(d) <> 'object' or length(d::text) > 8000 or coalesce(d ->> 'id', '') not like 'study:%'
+       or public.puzzle_no_of(d ->> 'id') is distinct from v_no or not coalesce((d -> 'themes') ? 'study', false) then raise exception 'invalid study puzzle'; end if;
+    insert into public.puzzles(no, data, is_public, creator_uid, creator_username) values (v_no, d, true, v_uid, 'openchesskr')
+      on conflict (no) do update set data = excluded.data, is_public = true, creator_uid = excluded.creator_uid, creator_username = excluded.creator_username
+      where public.puzzles.data is null or public.puzzles.data = '{}'::jsonb;   -- 카운터만 먼저 생긴 빈 행만 채운다. 이미 퍼즐이 있으면 건드리지 않는다
+    select data ->> 'id' into v_id from public.puzzles where no = v_no;
+    v_out := v_out || jsonb_build_object('no', v_no, 'id', v_id);
+  end loop;
+  return v_out;
+end; $$;
+revoke all on function public.study_puzzles_put(jsonb) from public, anon, authenticated;
+grant execute on function public.study_puzzles_put(jsonb) to service_role;
+
 
 -- (v0.7.0 보안) 서버리스 함수들이 인스턴스와 상관없이 공유하는 호출 제한 — 고정 창 카운터. service_role 전용.
 -- 반환값 true = 제한 초과. 키는 호출하는 서버 코드가 정한다(예: login:ip:<주소>).
@@ -4057,6 +4083,7 @@ begin
     where p.is_public
       and jsonb_typeof(p.data -> 'lines') = 'array' and jsonb_array_length(p.data -> 'lines') > 0
       and coalesce(p.data ->> 'isDaily', '') <> 'true'   -- (v0.8.5) 예전 일일 퍼즐 복사본은 후보가 아니다
+      and p.data ->> 'study' is null   -- (v0.8.8) 추가 학습 퍼즐도 후보가 아니다
       and not exists (select 1 from public.daily_puzzle_picks d where d.puzzle_no = p.no)
     order by coalesce(s.score, 0) desc, p.no asc
     limit 1;
@@ -4069,6 +4096,7 @@ begin
       where p.is_public
         and jsonb_typeof(p.data -> 'lines') = 'array' and jsonb_array_length(p.data -> 'lines') > 0
         and coalesce(p.data ->> 'isDaily', '') <> 'true'
+        and p.data ->> 'study' is null   -- (v0.8.8) 추가 학습 퍼즐은 일일 퍼즐 후보가 아니다
       order by d.last_date asc, coalesce(s.score, 0) desc, p.no asc
       limit 1;
     end if;
@@ -5053,6 +5081,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     select jsonb_build_object('type', 'puzzle', 'no', z.no, 'puzzle', z.data || jsonb_build_object('public', z.is_public), 'at', (extract(epoch from z.created_at) * 1000)::bigint,
       'likes', z.likes, 'reposts', z.reposts, 'shares', z.shares, 'creator', z.creator_username) as item, z.created_at as t
     from public.puzzles z where exists (select 1 from me) and z.creator_uid = p_uid and (z.is_public or p_uid = auth.uid())
+      and z.data ->> 'study' is null   -- (v0.8.8) 추가 학습 퍼즐(수백 개)이 openchesskr의 게시물 60칸을 모두 차지하지 않게
     order by z.created_at desc limit 60
   ),
   my_legacies as (
@@ -5447,6 +5476,7 @@ create table if not exists public.theme_puzzles (
 );
 alter table public.theme_puzzles enable row level security;
 revoke all on public.theme_puzzles from public, anon, authenticated;
+grant select on public.theme_puzzles to service_role;   -- (v0.8.8) 추가 학습 퍼즐 등록(api/_lib/studyPuzzles.js)이 받아 둔 퍼즐을 id로 읽는다
 
 create or replace function public.theme_puzzle_record(p_theme text, p_puzzles jsonb)
 returns int language plpgsql security definer set search_path = public as $$
@@ -5660,8 +5690,8 @@ begin
   -- 주의: themes가 없거나 배열이 아니면 비교 결과가 NULL이 되어 조건 전체가 NULL(=거짓)로 빠지므로 모두 coalesce(…, false)로 감싼다.
   select coalesce(array_agg(no), '{}') into v_nos from public.puzzles p
   where p.data ? 'id'   -- 퍼즐 본문이 있는 행만(카운터만 먼저 생긴 빈 행 '{}'은 제외). 테마가 아예 없는 옛 퍼즐은 예전 화면이 실수 응징하기로 취급했다.
-    and not coalesce(jsonb_typeof(p.data -> 'themes') = 'array' and (p.data -> 'themes') ?| array['sacrifice', 'checkmate'], false)
-    and coalesce(p.data ->> 'theme', '') not in ('sacrifice', 'checkmate');
+    and not coalesce(jsonb_typeof(p.data -> 'themes') = 'array' and (p.data -> 'themes') ?| array['sacrifice', 'checkmate', 'study'], false)
+    and coalesce(p.data ->> 'theme', '') not in ('sacrifice', 'checkmate');   -- (v0.8.8) 'study' = 추가 학습 퍼즐, 남긴다
 
   if cardinality(v_nos) > 0 then
     delete from public.puzzle_solvers          where no = any(v_nos);

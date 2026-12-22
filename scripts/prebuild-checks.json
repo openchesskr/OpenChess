@@ -97,6 +97,7 @@
     "check-mec-repertoire",
     "check-lessons",
     "check-theme-puzzles",
+    "check-study-puzzles",
     "check-facet-icons",
     "check-scoresheet",
     "check-profile-roundtrip",

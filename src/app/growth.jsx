@@ -303,7 +303,7 @@ function useMyMid(uid) {
   return mid;
 }
 /* (v0.8.3) 성장 분석의 크림색 카드 — 분석 탭 다음 수 블록(MoveTile)과 같은 종이색·아래 두께 그림자 */
-const GROWTH_CARD = { background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.paper + " 40%)", border: "1px solid #DCCBA8", borderRadius: 16, marginBottom: 12, overflow: "hidden", position: "relative", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)" };
+export const GROWTH_CARD = { background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.paper + " 40%)", border: "1px solid #DCCBA8", borderRadius: 16, marginBottom: 12, overflow: "hidden", position: "relative", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)" };
 // (v0.8.4, 사용자 요청) 프로필 머리(사진·닉네임·소개)는 분석이 끝난 뒤에만, 성장 분석 결과와 같은 카드 하나의 맨 위에 둔다.
 //  분석 중(자동 리뷰 진행 화면)에는 보이지 않는다. 예전엔 프로필이 따로 카드 하나로 늘 떠 있었다.
 function ProfileHead({ uid, me }) {
@@ -795,11 +795,47 @@ function useInnerWidth(ref) {
 }
 // (v0.8.5, 사용자 요청) 색을 줄였다: 대국 진행도 알약은 사이트 기본 흑단·황동(구획 번호 표지와 같은 색), 승률이 떨어진 이유 박스는 "지금 고칠 한 가지"와 같은 황동 상자,
 //  실수 유형 알약은 그 박스 안 제목 옆에 칩(chipStyle)으로. 진행도 알약 오른쪽 수 등급 글자는 없앴다(아이콘이 이미 등급을 보여 줌).
-const phasePill = { fontSize: 10.5, fontWeight: 900, color: T.brassHi, background: T.ebony2, borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap" };
-const brassBox = { marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "rgba(196,154,80,.1)", border: "1px solid rgba(196,154,80,.4)" };
-const brassBoxTitle = { fontSize: 11, fontWeight: 900, color: "#8A6C2F", letterSpacing: ".02em" };
+export const phasePill = { fontSize: 10.5, fontWeight: 900, color: T.brassHi, background: T.ebony2, borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap" };
+export const brassBox = { marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "rgba(196,154,80,.1)", border: "1px solid rgba(196,154,80,.4)" };
+export const brassBoxTitle = { fontSize: 11, fontWeight: 900, color: "#8A6C2F", letterSpacing: ".02em" };
+/* (v0.8.8, 사용자 요청) 학습 탭 "실수 복습" 카드(practice.jsx)가 실수 기록과 같은 부품을 쓴다 — 여기를 고치면 두 곳이 함께 바뀐다.
+   mistakeBox: 블록 테두리 · MistakeHead: 등급 아이콘·수·진행도 알약·대국 보기·리뷰, 오프닝·날짜, 승률 변동 · MistakeWhy: 승률이 떨어진 이유 상자 · logPill: 걸러 보기 알약 */
+export const mistakeBox = (focused) => ({ borderRadius: 14, border: "1px solid " + (focused ? "rgba(196,154,80,.75)" : "#DCCBA8"), background: "rgba(0,0,0,.025)", padding: 10, transition: "border-color .25s" });
+export const logPill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 11px", borderRadius: 999, flexShrink: 0, cursor: "pointer", whiteSpace: "nowrap", fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 800, border: "1px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.2)" : "transparent", color: on ? T.ink : T.inkSoft });
+export const altPill = (on, best) => ({ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 10, cursor: "pointer", fontFamily: SITE_FONT, border: "1px solid " + (on ? T.brass : best ? T.best : "#DCCBA8"), background: on ? "rgba(196,154,80,.25)" : best ? "rgba(63,122,58,.1)" : "rgba(0,0,0,.03)", fontSize: 12, fontWeight: 800, color: T.ink });
+export function MistakeHead({ m, onReview }) {
+  const g = m.game;
+  return (
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        {badgeIcon(m.kind, 16)}
+        <span style={{ fontSize: 15, fontWeight: 900, color: T.ink, fontFamily: SITE_FONT }}>{moveNumber(m.ply)}{m.san}</span>
+        <span style={phasePill}>{phaseLabel(m.phase)}</span>
+        <span style={{ marginLeft: "auto" }}><GameActions g={g} onReview={onReview} /></span>
+      </div>
+      <div style={{ ...sub, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={g.opening || undefined}>{g.opening || t("오프닝 정보 없음")}, {fmtDate(g.endTime)}</div>
+      <WinDrop before={m.winBefore} after={m.winAfter} />
+    </>
+  );
+}
+export function MistakeWhy({ m }) {
+  const why = useWhy(m), late = m.phase !== "opening";
+  const causePill = late && m.cause ? <span style={{ ...chipStyle, fontSize: 10.5, padding: "1px 8px" }}>{causeLabel(m.cause)}{m.detail ? ", " + tacLabel(m.detail) : ""}</span> : null;
+  if (!(why === null || why.reasons.length > 0 || causePill)) return null;
+  return (
+    <div style={brassBox}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: why && why.reasons.length ? 3 : 0 }}>
+        <span style={brassBoxTitle}>{t("승률이 떨어진 이유")}</span>
+        {causePill}
+        {late && !m.cause && <span style={{ ...sub, fontSize: 10.5 }}>…</span>}
+      </div>
+      {why === null ? <p style={{ ...sub, margin: 0 }}>{t("설명 분석 중…")}</p>
+        : why.reasons.map((r) => <p key={r.id} style={{ fontSize: 12, color: T.ink, lineHeight: 1.6, margin: "0 0 3px" }}>{r.text}</p>)}
+    </div>
+  );
+}
 function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
-  const g = m.game, why = useWhy(m), better = betterMoves(m), late = m.phase !== "opening";
+  const g = m.game, better = betterMoves(m);
   const [alt, setAlt] = useState(null);
   const wasFocused = useRef(focused);
   useEffect(() => { if (wasFocused.current && !focused) setAlt(null); wasFocused.current = focused; }, [focused]);   // 가운데에서 벗어나면 처음(실수 재생)으로
@@ -816,35 +852,16 @@ function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
     setAlt((cur) => (cur === san ? null : san));
     if (!focused && blockRef && blockRef.current) { try { blockRef.current.scrollIntoView({ behavior: isLite() ? "auto" : "smooth", block: "center" }); } catch { /* ignore */ } }
   };
-  const causePill = late && m.cause ? <span style={{ ...chipStyle, fontSize: 10.5, padding: "1px 8px" }}>{causeLabel(m.cause)}{m.detail ? ", " + tacLabel(m.detail) : ""}</span> : null;
-  const showWhy = why === null || why.reasons.length > 0 || causePill;
   return (
-    <div ref={blockRef} style={{ borderRadius: 14, border: "1px solid " + (focused ? "rgba(196,154,80,.75)" : "#DCCBA8"), background: "rgba(0,0,0,.025)", padding: 10, marginBottom: 10, transition: "border-color .25s" }}>
+    <div ref={blockRef} style={{ ...mistakeBox(focused), marginBottom: 10 }}>
       <div style={{ display: "flex", gap: 12 }}>
         {!noBoard && !focused && <MiniBoard sans={g.sans} ply={m.ply} color={g.color} />}
         <div ref={innerRef} style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            {badgeIcon(m.kind, 16)}
-            <span style={{ fontSize: 15, fontWeight: 900, color: T.ink, fontFamily: SITE_FONT }}>{moveNumber(m.ply)}{m.san}</span>
-            <span style={phasePill}>{phaseLabel(m.phase)}</span>
-            <span style={{ marginLeft: "auto" }}><GameActions g={g} onReview={onReview} /></span>
-          </div>
-          <div style={{ ...sub, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={g.opening || undefined}>{g.opening || t("오프닝 정보 없음")}, {fmtDate(g.endTime)}</div>
-          <WinDrop before={m.winBefore} after={m.winAfter} />
+          <MistakeHead m={m} onReview={onReview} />
           {focused && <MistakeReplayBoard sans={g.sans} ply={m.ply} color={g.color} san={m.san} alt={altPick ? altPick.san : null} kind={m.kind} altKind={altPick ? (altPick.best ? "best" : "good") : null} size={boardSize} />}
         </div>
       </div>
-      {showWhy && (
-        <div style={brassBox}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: why && why.reasons.length ? 3 : 0 }}>
-            <span style={brassBoxTitle}>{t("승률이 떨어진 이유")}</span>
-            {causePill}
-            {late && !m.cause && <span style={{ ...sub, fontSize: 10.5 }}>…</span>}
-          </div>
-          {why === null ? <p style={{ ...sub, margin: 0 }}>{t("설명 분석 중…")}</p>
-            : why.reasons.map((r) => <p key={r.id} style={{ fontSize: 12, color: T.ink, lineHeight: 1.6, margin: "0 0 3px" }}>{r.text}</p>)}
-        </div>
-      )}
+      <MistakeWhy m={m} />
       {better.length > 0 && (
         <div style={{ marginTop: 8 }}>
           <div style={{ ...sub, fontSize: 11, fontWeight: 800, marginBottom: 4 }}>{t("대신 둘 수 있는 수")}</div>
@@ -853,7 +870,7 @@ function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
               const on = alt === b.san;
               return (
                 <button key={b.san} type="button" className="press" onClick={() => pickAlt(b.san)} aria-pressed={on} title={b.best ? t("최선의 수") : undefined}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 10, cursor: "pointer", fontFamily: SITE_FONT, border: "1px solid " + (on ? T.brass : b.best ? T.best : "#DCCBA8"), background: on ? "rgba(196,154,80,.25)" : b.best ? "rgba(63,122,58,.1)" : "rgba(0,0,0,.03)", fontSize: 12, fontWeight: 800, color: T.ink }}>
+                  style={altPill(on, b.best)}>
                   <span>{moveNumber(m.ply)}{b.san}</span>
                   {b.win != null && <span style={{ fontSize: 11, fontWeight: 800, color: b.best ? T.best : T.inkSoft }}>{Math.round(b.win)}%</span>}
                 </button>
@@ -925,7 +942,7 @@ function MistakeLog({ g, onReview, bare }) {
   };
   const focusKey = useViewportCenterPick(visibleList.map(keyOf), refs);
   if (!all.length) return null;
-  const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 11px", borderRadius: 999, flexShrink: 0, cursor: "pointer", whiteSpace: "nowrap", fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 800, border: "1px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.2)" : "transparent", color: on ? T.ink : T.inkSoft });
+  const pill = logPill;
   return (
     <div style={wrap(bare)}>
       <div style={{ display: "flex", gap: 6, overflowX: "auto", margin: "0 -2px 8px", padding: "2px", scrollbarWidth: "none" }}>

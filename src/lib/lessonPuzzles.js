@@ -1,69 +1,66 @@
 // (v0.7.8, 사용자 요청) 학습 탭 "추가 학습" — 가장 최근에 본 레슨들의 테마에 맞는 체스 퍼즐.
-//  · 레슨 → 테마: lessonTheme(id). Lichess 퍼즐 테마(angle, api/_lib/themePuzzles.js LICHESS_ANGLES 안의 것만)와
-//    OpenChess 퍼즐 태그(oc: "mate:<패턴>" · "mate" · "sacrifice" · "opening:<계열>")를 함께 정한다. (v0.8.3) 퍼즐 테마가 기물 희생하기·게임 끝내기만 남아 "advantage"·"punish" 태그는 없앴다.
-//  · OpenChess 퍼즐 분석: ocPuzzleTags(data) — 시작 포지션에서 정답을 끝까지 두어 체크메이트면 메이트 패턴(mateShape)을 붙이고,
-//    오프닝 수순(setupSans)이 지나간 레파토리 계열(mecOpenings openingOfGame)을 붙인다.
+//  · 레슨 → 테마: lessonTheme(id) — Lichess 퍼즐 테마(angle, api/_lib/themePuzzles.js LICHESS_ANGLES 안의 것만).
+//    (v0.8.8) 카드에 openchesskr 명의 퍼즐만 나오게 되어(lib/studyPuzzle.js), 사용자 공개 퍼즐을 골라 섞던 OpenChess 태그·분석은 없앴다.
 //  · 최근 본 레슨: 레슨을 열 때 noteLessonViewed(id) — 이 기기(localStorage)에 최근 순서로 8개까지.
 //  순수 함수(브라우저·네트워크 없이 돈다)는 scripts/check-theme-puzzles.mjs가 검사한다. 불러오기·화면은 app/themePuzzles.jsx.
 import { Chess } from "chess.js";
 import { t } from "./i18n.js";
-import { openingOfGame } from "./mecOpenings.js";
 
 /* ── 레슨 → 테마 ── */
-// 레슨별로 정한 것. 없는 레슨은 단계 기본값(STAGE_THEME), 오프닝 레파토리 레슨은 그 계열의 OpenChess 퍼즐 + Lichess opening.
-const T = (angles, oc) => ({ angles, oc });
+// 레슨별로 정한 것. 없는 레슨은 단계 기본값(STAGE_THEME), 오프닝 레파토리 레슨은 Lichess opening.
+const T = (angles) => ({ angles });
 const BY_LESSON = {
   // 규칙과 기초 이론
-  r_check: T(["mateIn1"], ["mate"]), r_mate: T(["mateIn1"], ["mate"]), r_stalemate: T(["defensiveMove"], []), r_draws: T(["defensiveMove"], []),
-  r_castle: T(["castling"], []), r_enpassant: T(["enPassant"], []), r_promotion: T(["promotion"], []), r_values: T(["hangingPiece"], []),
-  o_center: T(["opening"], []), o_develop: T(["opening"], []), o_safety: T(["opening", "exposedKing"], []), o_tempo: T(["opening"], []),
+  r_check: T(["mateIn1"]), r_mate: T(["mateIn1"]), r_stalemate: T(["defensiveMove"]), r_draws: T(["defensiveMove"]),
+  r_castle: T(["castling"]), r_enpassant: T(["enPassant"]), r_promotion: T(["promotion"]), r_values: T(["hangingPiece"]),
+  o_center: T(["opening"]), o_develop: T(["opening"]), o_safety: T(["opening", "exposedKing"]), o_tempo: T(["opening"]),
   // 좋은 습관
-  g_protect: T(["hangingPiece"], []), g_candidate: T(["advantage"], []), g_threat: T(["defensiveMove"], []), t_counting: T(["hangingPiece"], []),
-  g_trade: T(["advantage"], []), g_activity: T(["middlegame"], []), g_rooks: T(["rookEndgame"], []),
+  g_protect: T(["hangingPiece"]), g_candidate: T(["advantage"]), g_threat: T(["defensiveMove"]), t_counting: T(["hangingPiece"]),
+  g_trade: T(["advantage"]), g_activity: T(["middlegame"]), g_rooks: T(["rookEndgame"]),
   // 작은 부정확
-  i_twice: T(["opening"], []), i_earlyqueen: T(["opening"], []), i_kingpawns: T(["exposedKing"], []), i_passive: T(["middlegame"], []),
-  st_badbishop: T(["bishopEndgame"], []), st_doubled: T(["pawnEndgame"], []), st_isolated: T(["middlegame"], []),
+  i_twice: T(["opening"]), i_earlyqueen: T(["opening"]), i_kingpawns: T(["exposedKing"]), i_passive: T(["middlegame"]),
+  st_badbishop: T(["bishopEndgame"]), st_doubled: T(["pawnEndgame"]), st_isolated: T(["middlegame"]),
   // 흔한 실수
-  t_hanging: T(["hangingPiece"], []), x_ignore: T(["defensiveMove"], []), x_scholar: T(["attackingF2F7"], ["mate"]), x_f7: T(["attackingF2F7"], ["sacrifice"]),
-  x_greedy: T(["hangingPiece", "trappedPiece"], []), x_recapture: T(["intermezzo"], []), o_trap: T(["opening", "trappedPiece"], []),
+  t_hanging: T(["hangingPiece"]), x_ignore: T(["defensiveMove"]), x_scholar: T(["attackingF2F7"]), x_f7: T(["attackingF2F7"]),
+  x_greedy: T(["hangingPiece", "trappedPiece"]), x_recapture: T(["intermezzo"]), o_trap: T(["opening", "trappedPiece"]),
   // 치명적인 실수
-  z_foolsmate: T(["mateIn1", "attackingF2F7"], ["mate"]), m_backrank: T(["backRankMate"], ["mate:backRank"]), t_trapped: T(["trappedPiece"], []),
-  z_queenhang: T(["hangingPiece"], []), z_forksq: T(["fork"], []), z_stalemate: T(["defensiveMove"], []), z_holes: T(["exposedKing", "kingsideAttack"], ["mate"]),
+  z_foolsmate: T(["mateIn1", "attackingF2F7"]), m_backrank: T(["backRankMate"]), t_trapped: T(["trappedPiece"]),
+  z_queenhang: T(["hangingPiece"]), z_forksq: T(["fork"]), z_stalemate: T(["defensiveMove"]), z_holes: T(["exposedKing", "kingsideAttack"]),
   // 놓치면 안 되는 기회
-  n_free: T(["hangingPiece"], []), n_mate1: T(["mateIn1"], ["mate"]), n_checks: T(["mateIn2"], ["mate"]), n_punish: T(["advantage", "crushing"], []), n_promo: T(["promotion", "advancedPawn"], []),
+  n_free: T(["hangingPiece"]), n_mate1: T(["mateIn1"]), n_checks: T(["mateIn2"]), n_punish: T(["advantage", "crushing"]), n_promo: T(["promotion", "advancedPawn"]),
   // 기본 전술
-  t_fork: T(["fork"], []), t_pin: T(["pin"], []), t_skewer: T(["skewer"], []), t_discovered: T(["discoveredAttack"], []),
-  t_double: T(["fork"], []), t_removal: T(["capturingDefender"], []), t_doublecheck: T(["doubleCheck"], ["mate"]), t_decoy: T(["attraction"], ["sacrifice"]),
-  t_deflection: T(["deflection"], ["sacrifice"]), t_overload: T(["deflection", "capturingDefender"], []), t_intermezzo: T(["intermezzo"], []),
-  t_xray: T(["xRayAttack"], []), t_interference: T(["interference"], ["sacrifice"]),
+  t_fork: T(["fork"]), t_pin: T(["pin"]), t_skewer: T(["skewer"]), t_discovered: T(["discoveredAttack"]),
+  t_double: T(["fork"]), t_removal: T(["capturingDefender"]), t_doublecheck: T(["doubleCheck"]), t_decoy: T(["attraction"]),
+  t_deflection: T(["deflection"]), t_overload: T(["deflection", "capturingDefender"]), t_intermezzo: T(["intermezzo"]),
+  t_xray: T(["xRayAttack"]), t_interference: T(["interference"]),
   // (v0.7.9) 계산과 조합
-  c_mate2: T(["mateIn2"], ["mate"]), c_quiet: T(["quietMove", "mateIn2"], ["mate"]), c_mate3: T(["mateIn3"], ["mate"]), c_sac: T(["sacrifice", "mateIn2"], ["sacrifice", "mate"]), c_defense: T(["defensiveMove"], []),
+  c_mate2: T(["mateIn2"]), c_quiet: T(["quietMove", "mateIn2"]), c_mate3: T(["mateIn3"]), c_sac: T(["sacrifice", "mateIn2"]), c_defense: T(["defensiveMove"]),
   // 전략과 계획
-  st_openfile: T(["rookEndgame", "middlegame"], []), st_seventh: T(["rookEndgame"], []), st_outpost: T(["middlegame"], []), st_passed: T(["advancedPawn"], []),
-  st_space: T(["middlegame", "quietMove"], []), st_goodtrade: T(["advantage"], []), st_prophylaxis: T(["quietMove", "defensiveMove"], []), st_kingattack: T(["kingsideAttack"], ["mate", "sacrifice"]),
+  st_openfile: T(["rookEndgame", "middlegame"]), st_seventh: T(["rookEndgame"]), st_outpost: T(["middlegame"]), st_passed: T(["advancedPawn"]),
+  st_space: T(["middlegame", "quietMove"]), st_goodtrade: T(["advantage"]), st_prophylaxis: T(["quietMove", "defensiveMove"]), st_kingattack: T(["kingsideAttack"]),
   // 정확한 엔드게임
-  m_queen: T(["queenEndgame", "mateIn2"], ["mate"]), m_ladder: T(["mateIn2"], ["mate"]), e_rookmate: T(["rookEndgame", "mateIn2"], ["mate"]),
-  e_square: T(["pawnEndgame"], []), e_opposition: T(["pawnEndgame", "zugzwang"], []), e_keysquare: T(["pawnEndgame"], []), e_activeking: T(["pawnEndgame"], []),
-  e_rookbehind: T(["rookEndgame"], []), e_cutoff: T(["rookEndgame"], []), e_promote: T(["promotion", "pawnEndgame"], []),
-  e_lucena: T(["rookEndgame"], []), e_philidor: T(["rookEndgame", "defensiveMove"], []), e_perpetual: T(["equality"], []),
+  m_queen: T(["queenEndgame", "mateIn2"]), m_ladder: T(["mateIn2"]), e_rookmate: T(["rookEndgame", "mateIn2"]),
+  e_square: T(["pawnEndgame"]), e_opposition: T(["pawnEndgame", "zugzwang"]), e_keysquare: T(["pawnEndgame"]), e_activeking: T(["pawnEndgame"]),
+  e_rookbehind: T(["rookEndgame"]), e_cutoff: T(["rookEndgame"]), e_promote: T(["promotion", "pawnEndgame"]),
+  e_lucena: T(["rookEndgame"]), e_philidor: T(["rookEndgame", "defensiveMove"]), e_perpetual: T(["equality"]),
   // 희생과 메이트 패턴
-  m_smothered: T(["smotheredMate"], ["mate:smothered"]), m_arabian: T(["arabianMate"], ["mate:arabian"]), m_h7: T(["kingsideAttack", "sacrifice"], ["sacrifice", "mate"]),
-  m_corridor: T(["backRankMate", "mateIn2"], ["mate:backRank", "mate"]), m_boden: T(["bodenMate"], ["mate:boden"]), m_epaulette: T(["dovetailMate", "mateIn2"], ["mate"]),
-  m_anastasia: T(["anastasiaMate"], ["mate"]), t_breakthrough: T(["advancedPawn", "pawnEndgame"], []), b_greek: T(["kingsideAttack", "sacrifice"], ["sacrifice"]),
-  b_legal: T(["attackingF2F7", "opening"], ["mate"]), b_queensac: T(["sacrifice", "mateIn2"], ["sacrifice", "mate"]), b_exchsac: T(["sacrifice"], ["sacrifice"]),
+  m_smothered: T(["smotheredMate"]), m_arabian: T(["arabianMate"]), m_h7: T(["kingsideAttack", "sacrifice"]),
+  m_corridor: T(["backRankMate", "mateIn2"]), m_boden: T(["bodenMate"]), m_epaulette: T(["dovetailMate", "mateIn2"]),
+  m_anastasia: T(["anastasiaMate"]), t_breakthrough: T(["advancedPawn", "pawnEndgame"]), b_greek: T(["kingsideAttack", "sacrifice"]),
+  b_legal: T(["attackingF2F7", "opening"]), b_queensac: T(["sacrifice", "mateIn2"]), b_exchsac: T(["sacrifice"]),
 };
 const STAGE_THEME = {
-  s_rules: T(["mateIn1"], ["mate"]), s_good: T(["hangingPiece"], []), s_inacc: T(["middlegame"], []), s_mistake: T(["hangingPiece"], []),
-  s_blunder: T(["hangingPiece"], []), s_miss: T(["advantage"], []), s_tactic: T(["fork"], []), s_calc: T(["mateIn2"], ["mate"]), s_plan: T(["advantage"], []),
-  s_endgame: T(["endgame"], []), s_brill: T(["sacrifice"], ["sacrifice"]), s_rep: T(["opening"], []),
+  s_rules: T(["mateIn1"]), s_good: T(["hangingPiece"]), s_inacc: T(["middlegame"]), s_mistake: T(["hangingPiece"]),
+  s_blunder: T(["hangingPiece"]), s_miss: T(["advantage"]), s_tactic: T(["fork"]), s_calc: T(["mateIn2"]), s_plan: T(["advantage"]),
+  s_endgame: T(["endgame"]), s_brill: T(["sacrifice"]), s_rep: T(["opening"]),
 };
 export const LESSON_THEME_IDS = Object.keys(BY_LESSON);
 
-/** 레슨 → { angles, oc }. lesson: allLessons()의 항목(id·stage·motif). */
+/** 레슨 → { angles }. lesson: allLessons()의 항목(id·stage·motif). */
 export function lessonTheme(lesson) {
   if (!lesson) return null;
-  if (lesson.motif) return T(["opening"], ["opening:" + lesson.motif]);
-  return BY_LESSON[lesson.id] || STAGE_THEME[lesson.stage] || T(["advantage"], []);
+  if (lesson.motif) return T(["opening"]);
+  return BY_LESSON[lesson.id] || STAGE_THEME[lesson.stage] || T(["advantage"]);
 }
 
 /* ── 테마 이름(화면) ── */
@@ -97,81 +94,16 @@ export function noteLessonViewed(id) {
   try { const next = pushRecent(loadRecentLessons(), id); window.localStorage.setItem(RECENT_KEY, JSON.stringify(next)); listeners.forEach((fn) => { try { fn(next); } catch { /* 화면 쪽 오류는 무시 */ } }); } catch { /* 저장 실패해도 레슨은 계속 */ }
 }
 
-/* ── OpenChess 퍼즐 분석 ── */
-const SQ = (f, r) => "abcdefgh"[f] + (r + 1);
-const fr = (sq) => ["abcdefgh".indexOf(sq[0]), +sq[1] - 1];
-/** 체크메이트 포지션(메이트당한 쪽 차례)의 모양 → "backRank" | "smothered" | "arabian" | "boden" | "mate" | null(메이트 아님). */
-export function mateShape(fen) {
-  let c; try { c = new Chess(fen); } catch { return null; }
-  if (!c.isCheckmate()) return null;
-  const me = c.turn(), op = me === "w" ? "b" : "w";
-  let ks = null; const board = c.board();
-  for (const row of board) for (const p of row) if (p && p.type === "k" && p.color === me) ks = p.square;
-  if (!ks) return "mate";
-  const checkers = c.attackers(ks, op).map((s) => ({ sq: s, p: c.get(s) }));
-  const [kf, kr] = fr(ks);
-  const around = [];
-  for (let df = -1; df <= 1; df++) for (let dr = -1; dr <= 1; dr++) { if (!df && !dr) continue; const f = kf + df, r = kr + dr; if (f >= 0 && f < 8 && r >= 0 && r < 8) around.push(SQ(f, r)); }
-  const ownAround = around.filter((s) => { const p = c.get(s); return p && p.color === me; }).length;
-  if (checkers.length === 1 && checkers[0].p.type === "n" && ownAround === around.length) return "smothered";
-  const home = me === "w" ? 0 : 7, ahead = me === "w" ? 1 : -1;
-  if (checkers.length === 1 && "rq".includes(checkers[0].p.type) && kr === home && fr(checkers[0].sq)[1] === home) {
-    const front = around.filter((s) => fr(s)[1] === home + ahead);
-    if (front.length && front.every((s) => { const p = c.get(s); return p && p.color === me; })) return "backRank";
-  }
-  if (checkers.length === 1 && checkers[0].p.type === "r" && (kf === 0 || kf === 7) && (kr === 0 || kr === 7)) {
-    const [cf, cr] = fr(checkers[0].sq);
-    if (Math.max(Math.abs(cf - kf), Math.abs(cr - kr)) === 1) { for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) { const p = c.get(SQ(f, r)); if (p && p.type === "n" && p.color === op && Math.abs(f - kf) <= 2 && Math.abs(r - kr) <= 2 && c.attackers(checkers[0].sq, op).includes(SQ(f, r))) return "arabian"; } }
-  }
-  const bishops = []; for (const row of board) for (const p of row) if (p && p.type === "b" && p.color === op) bishops.push(p.square);
-  if (checkers.length === 1 && checkers[0].p.type === "b" && bishops.length >= 2) {
-    const covering = bishops.filter((b) => around.some((s) => { const p = c.get(s); return !(p && p.color === me) && c.attackers(s, op).includes(b); }));
-    if (covering.length >= 2) return "boden";
-  }
-  return "mate";
-}
-
-/** OpenChess 퍼즐 data → { fen, sol(SAN, 학습자부터 번갈아), tags:Set } | null. 정답이 합법이 아니면 버린다. */
-export function ocPuzzleInfo(data) {
-  try {
-    if (!data || !Array.isArray(data.solution) || !data.solution.length || data.solution.length > 30) return null;
-    const setup = [...(Array.isArray(data.setupSans) ? data.setupSans : []), ...(data.mistakeSan ? [data.mistakeSan] : [])];
-    const c = data.fen ? new Chess(data.fen) : new Chess();
-    if (!data.fen) for (const s of setup) { if (!c.move(s)) return null; }
-    const fen = c.fen(), sol = [];
-    for (const s of data.solution) { const m = c.move(s); if (!m) return null; sol.push(m.san); }
-    // (v0.8.3) 지원하는 테마(기물 희생하기·게임 끝내기)가 하나도 없는 옛 퍼즐(우위 점하기·실수 응징하기만)은 쓰지 않는다.
-    const themes = (Array.isArray(data.themes) ? data.themes : []).filter((x) => x === "sacrifice" || x === "checkmate");
-    if (!themes.length) return null;
-    const tags = new Set(themes);
-    const shape = mateShape(c.fen());
-    if (shape) { tags.add("mate"); tags.add("mate:" + shape); }
-    if (tags.has("checkmate")) tags.add("mate");
-    if (!data.fen && setup.length) { const o = openingOfGame(setup); if (o && o.family) tags.add("opening:" + o.family); }
-    return { fen, sol, tags };
-  } catch { return null; }
-}
-
-/** 레슨 테마(oc 태그)에 맞는 OpenChess 퍼즐 — rows: [{ no, data }]. 앞쪽 태그에 맞는 것부터, 최대 n개. */
-export function matchOcPuzzles(rows, theme, n = 4) {
-  if (!theme || !theme.oc || !theme.oc.length) return [];
-  const infos = [];
-  for (const r of rows || []) { const i = r && r.data ? ocPuzzleInfo(r.data) : null; if (i) infos.push({ id: "oc" + r.no, no: r.no, fen: i.fen, sol: i.sol, tags: i.tags, rating: null, source: "oc" }); }
-  const out = [], seen = new Set();
-  for (const tag of theme.oc) for (const p of infos) { if (out.length >= n) break; if (!seen.has(p.id) && p.tags.has(tag)) { seen.add(p.id); out.push(p); } }
-  return out;
-}
-
 // Lichess 테마 중 레슨 개념과 꼭 맞지 않는 넓은 테마 — 이런 레슨은 "OpenChess 고유 테마"(레슨 이름)로 보여 준다.
 const BROAD = new Set(["advantage", "crushing", "equality", "middlegame", "opening", "endgame", "defensiveMove", "short", "long", "mateIn1", "mateIn2", "mateIn3", "mate"]);
-/** (v0.7.9) 레슨의 추가 학습 테마 — { lessonId, angle(Lichess), oc, own(고유 테마 여부) }. 정확히 맞는 Lichess 테마가 없으면 own. */
+/** (v0.7.9) 레슨의 추가 학습 테마 — { lessonId, angle(Lichess), own(고유 테마 여부) }. 정확히 맞는 Lichess 테마가 없으면 own. */
 export function themeOf(lesson) {
   const th = lessonTheme(lesson); if (!th) return null;
   const angle = th.angles[0];
   const own = !!lesson.motif || !BY_LESSON[lesson.id] || BROAD.has(angle) && !/mate/i.test(lesson.id);
-  return { lessonId: lesson.id, angle, oc: th.oc, own };
+  return { lessonId: lesson.id, angle, own };
 }
-/** 최근 레슨들 → 퍼즐 묶음 목록 [{ lessonId, angle, oc, own }] — (v0.7.9) 레슨마다 하나(모든 레슨이 고유 퍼즐 은행을 가진다), 최대 max개. */
+/** 최근 레슨들 → 퍼즐 묶음 목록 [{ lessonId, angle, own }] — (v0.7.9) 레슨마다 하나(모든 레슨이 고유 퍼즐 은행을 가진다), 최대 max개. */
 export function recentThemeGroups(recentIds, lessonOf, max = 3) {
   const out = [], seen = new Set();
   for (const id of recentIds || []) {

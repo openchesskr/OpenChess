@@ -12,7 +12,7 @@ import { ReportSheet } from "../components/chatPlus.jsx";
 import { userReport, chatBlockSet } from "../lib/chatApi.js";
 import { isHiddenPost, hidePost, unhidePost, onHiddenChange } from "../lib/hiddenPosts.js";
 import { badgeIcon, postBadge } from "../components/badges.jsx";
-import { PUZZLE_THEME_KEYS, puzzleThemeLabel, isSupportedPuzzle, AnimatedMove, Board, LineStars, GamePhaseBadge, puzzlePhase, GAME_PHASE_LABEL, puzzleNo, livePuzzleName, sortedThemesOf, themeAccentColor, solveCountText, puzzleTreeOf, treeLinesOf, starsOf, solvedLineTagsOf, firstNamedOpening, postTypeInfo, legacyRootOf, gamePostTitle, legacyMoveLabel, LEGACY_FONT, FadeIn } from "./common.jsx";
+import { PUZZLE_THEME_SHOWN, puzzleThemeLabel, isSupportedPuzzle, AnimatedMove, Board, LineStars, GamePhaseBadge, puzzlePhase, GAME_PHASE_LABEL, puzzleNo, livePuzzleName, sortedThemesOf, themeAccentColor, solveCountText, puzzleTreeOf, treeLinesOf, starsOf, solvedLineTagsOf, firstNamedOpening, postTypeInfo, legacyRootOf, gamePostTitle, legacyMoveLabel, LEGACY_FONT, FadeIn } from "./common.jsx";
 import { parseFenFull } from "../lib/chessRules.js";
 import { SB_ON, sbRpc, sbSelect } from "../lib/supabaseClient.js";
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
@@ -24,7 +24,7 @@ import { t, fmtDateOnly } from "../lib/i18n.js";
 
 const PAGE = 10;
 const INK = "#2A1B0E", SOFT = "#7A6648", LINE = "#D6C29A";
-const THEME_LABEL = () => Object.fromEntries(PUZZLE_THEME_KEYS.map((k) => [k, puzzleThemeLabel(k)]));   // (v0.7.7) 테마 목록 공용
+const THEME_LABEL = () => Object.fromEntries(PUZZLE_THEME_SHOWN.map((k) => [k, puzzleThemeLabel(k)]));   // (v0.7.7) 테마 목록 공용
 // (v0.8.0, 사용자 요청) 날짜 뒤 "." 없이 — 한국어 등 로캘이 붙이는 끝 마침표(2026. 11. 27.)를 뗀다
 const fmtDate = (ms) => (ms ? fmtDateOnly(ms, { year: "numeric", month: "2-digit", day: "2-digit" }).replace(/\.\s*$/, "") : "");
 // (v0.7.9, 사용자 요청) 생성자 정보가 없는 게시물의 생성자는 openchesskr, 날짜 정보가 없는 게시물의 날짜는 오늘 — 서버 데이터는 supabase-setup.sql 백필·

@@ -9,8 +9,13 @@ export { normalizeLessonState, markLessonDone, isLessonDone, lessonSummary, wasL
 export function nextLesson(state) {
   return allLessons().find((l) => !isLessonDone(state, l.id)) || null;
 }
-/** 레슨 상태: "done" | "current"(지금 할 레슨) | "open"(열렸지만 지금 할 레슨은 아님 — 끝낸 레슨 뒤 다시 하기용) | "locked" */
-export function lessonStatus(state, id) {
+/** 레슨 상태: "done" | "current"(지금 할 레슨) | "open"(열렸지만 지금 할 레슨은 아님 — 끝낸 레슨 뒤 다시 하기용) | "locked".
+ *  unlockAll(개발자 모드): 잠긴 레슨을 모두 "open"으로 — 완료·지금 할 레슨 표시는 그대로. */
+export function lessonStatus(state, id, unlockAll = false) {
+  const st = lockedStatus(state, id);
+  return unlockAll && st === "locked" ? "open" : st;
+}
+function lockedStatus(state, id) {
   if (isLessonDone(state, id)) return "done";
   // (v0.8.1) 오프닝 서브 레슨("부모__갈래"): 부모를 끝내면 열린다. 주요 순서(다음 레슨)에는 끼지 않는다.
   const cut = id.indexOf("__");

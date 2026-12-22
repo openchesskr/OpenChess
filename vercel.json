@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/puzzle-share.js": { "includeFiles": "src/data/lessonPuzzleBank.json" }
+  },
   "rewrites": [
     { "source": "/((?!api/|\\.well-known/).*)", "destination": "/index.html" }
   ],

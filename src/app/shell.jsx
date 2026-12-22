@@ -487,12 +487,13 @@ export function useOpeningTreeAuto(priorityRef, contentVer, statsOn = true) {
   }, [contentVer]); // eslint-disable-line react-hooks/exhaustive-deps
   return { data: mapRef.current, version };
 } // 6자리
+// (v0.8.8) 아래 다섯 조회는 값이 있는 행만 받는다 — 서버는 한 번에 1000행까지만 주는데, 추가 학습 퍼즐(수백 개)까지 섞이면 사용자 퍼즐의 수가 잘려 나간다.
 // (UX6) 전역 풀이수: Supabase RPC 'puzzle_solve'(증가, 새 카운트 반환) / 테이블 'puzzle_stats' 조회. 미설정·미생성 시 무해하게 비활성.
 export async function puzzleSolveInc(no) { if (!SB_ON) return null; try { const r = await sbRpc("puzzle_solve", { p_no: no }); return typeof r === "number" ? r : (r && r.solves) || null; } catch { return null; } }
-export async function puzzleSolveCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,solves"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.solves; }); return m; } catch { return {}; } }
+export async function puzzleSolveCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,solves&solves=gt.0"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.solves; }); return m; } catch { return {}; } }
 // (사용자 요청) 퍼즐 탭 필터(생성자) — 번호별 생성자 아이디를 한 번에 가져온다. solves/likes와 같은
 // 패턴으로 no,creator_username 두 컬럼만 읽어 가볍다.
-export async function puzzleCreatorUsernames() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,creator_username"); const m = {}; (rows || []).forEach((x) => { if (x.creator_username) m[x.no] = x.creator_username; }); return m; } catch { return {}; } }
+export async function puzzleCreatorUsernames() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,creator_username&data->>study=is.null"); const m = {}; (rows || []).forEach((x) => { if (x.creator_username) m[x.no] = x.creator_username; }); return m; } catch { return {}; } }
 // (기능) 퍼즐 좋아요 — 풀이수(solves)와 달리 취소 가능해야 하므로 RPC 'puzzle_like_toggle'이 현재
 // 상태를 보고 등록/취소를 알아서 판단해, 그 결과(liked·likes)를 한 번에 돌려준다. 테이블/RPC
 // 미생성 시 무해하게 비활성(하트를 눌러도 아무 반응 없음).
@@ -501,15 +502,15 @@ export async function puzzleLikeToggle(no, uid) {
   try { const r = await sbRpc("puzzle_like_toggle", { p_no: no }); const row = Array.isArray(r) ? r[0] : r; return row ? { liked: !!row.liked, likes: row.likes || 0 } : null; }
   catch { return null; }
 }
-export async function puzzleLikeCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,likes"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.likes; }); return m; } catch { return {}; } }
+export async function puzzleLikeCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,likes&likes=gt.0"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.likes; }); return m; } catch { return {}; } }
 // (v0.1.0) 퍼즐 리포스트 — 좋아요와 동일한 토글 패턴(puzzle_repost_toggle RPC가 등록/취소를 알아서 판단).
 export async function puzzleRepostToggle(no, uid) {
   if (!SB_ON || !uid) return null;
   try { const r = await sbRpc("puzzle_repost_toggle", { p_no: no }); const row = Array.isArray(r) ? r[0] : r; return row ? { reposted: !!row.reposted, reposts: row.reposts || 0 } : null; }
   catch { return null; }
 }
-export async function puzzleRepostCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,reposts"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.reposts; }); return m; } catch { return {}; } }
-export async function puzzleShareCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,shares"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.shares; }); return m; } catch { return {}; } }
+export async function puzzleRepostCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,reposts&reposts=gt.0"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.reposts; }); return m; } catch { return {}; } }
+export async function puzzleShareCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,shares&shares=gt.0"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.shares; }); return m; } catch { return {}; } }
 // (사용자 요청) 퍼즐 탭 "인기순" 정렬용 — 좋아요/리포스트/공유를 사람 단위로 결합한 인기 점수
 // (puzzle_popularity_all RPC, 위 7-1번 섹션 근처 참고)를 전체 퍼즐에 대해 한 번에 받아 온다.
 export async function puzzlePopularityScores() {

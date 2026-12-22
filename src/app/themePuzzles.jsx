@@ -1,20 +1,25 @@
 // (v0.7.8, 사용자 요청) 학습 탭 "추가 학습" — 레슨으로 보내는 대신, 가장 최근에 본 레슨들의 테마에 맞는 체스 퍼즐을 그 자리에서 푼다.
-//  · 테마: lib/lessonPuzzles.js(레슨 → Lichess 퍼즐 테마 + OpenChess 퍼즐 태그). 최근 본 레슨은 레슨을 열 때 이 기기에 기록된다.
-//  · 퍼즐: Lichess 테마 퍼즐(api/lichess.js ?puzzles=1 — 서버가 테마별로 모아 쌓는다) + OpenChess 공개 퍼즐 중 그 테마에 맞는 것
-//    (정답을 끝까지 두어 본 메이트 패턴, 오프닝 수순의 레파토리 계열, 퍼즐 테마로 분석).
-//  · 레이아웃: 실수 복습과 같게 체스보드가 맨 위 전체 폭, 그 아래에 테마·안내·버튼.
-import { useState, useMemo, useEffect, useRef } from "react";
+//  · 테마: lib/lessonPuzzles.js(레슨 → Lichess 퍼즐 테마). 최근 본 레슨은 레슨을 열 때 이 기기에 기록된다.
+//  · (v0.8.8, 사용자 요청) 카드를 퍼즐 목록으로 다시 짰다 — 목록을 굴리면 가운데에 온 퍼즐 하나만 펼쳐져 체스보드 미리보기(직전 수 애니메이션)가 나온다(PuzzleReel).
+//    나오는 퍼즐(레슨 퍼즐 은행 + Lichess 테마 퍼즐)은 모두 openchesskr 명의의 6자리 고유번호 퍼즐로 그 자리에서 등록된다(lib/studyPuzzle.js, 서버 api/_lib/studyPuzzles.js).
+//    번호는 서버가 등록을 확인해 준 것만 보인다. 다른 사용자가 만든 공개 퍼즐은 이 카드에 섞지 않는다(생성자가 달라서).
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, memo } from "react";
 import { Chess } from "chess.js";
 import { motion, AnimatePresence } from "framer-motion";
 import { T } from "../lib/theme.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { Board, Mascot, useBoardSize } from "./common.jsx";
-import { Puzzle, Check, Eye, RotateCcw, ChevronRight } from "../components/ocIcons.jsx";
+import { Board, Mascot, useBoardSize, AnimatedMove, puzzleThemeLabel, themeAccentColor } from "./common.jsx";
+import { PieceIcon } from "../components/pieceIcons.jsx";
+import { Puzzle, Check, Eye, RotateCcw, ChevronRight, ArrowLeft } from "../components/ocIcons.jsx";
 import { LICHESS_API } from "../lib/lichessApi.js";
-import { SB_ON, sbSelect } from "../lib/supabaseClient.js";
+import { SB_ON } from "../lib/supabaseClient.js";
+import { apiUrl } from "../lib/siteConfig.js";
+import { parseFenFull } from "../lib/chessRules.js";
+import { studyItems, studyPuzzleData } from "../lib/studyPuzzle.js";
+import { isLite } from "../lib/perfMode.js";
 import { lessonById } from "../lib/lessons/curriculum.js";
 import { boardOf, turnOf, legalTargets, playMove, sqToRc, rcToSq } from "../lib/lessons/engine.js";
-import { loadRecentLessons, onRecentLessonsChange, recentThemeGroups, matchOcPuzzles, angleLabel, puzzleMoveOk, bankPuzzles, themeOf, lessonPositionKeys, puzzleHitsLesson } from "../lib/lessonPuzzles.js";
+import { loadRecentLessons, onRecentLessonsChange, recentThemeGroups, angleLabel, puzzleMoveOk, themeOf } from "../lib/lessonPuzzles.js";
 import { playSfx } from "../lib/prefs.js";
 import { t } from "../lib/i18n.js";
 
@@ -22,12 +27,6 @@ const CREAM = "#F1E6D0", LINE = "#D6C29A", INK = "#2A1B0E", SOFT = "#7A6648", SA
 export const STUDY_COLOR = T.boardDark;   // (v0.7.8, 사용자 요청) 추가 학습의 상징색 = 사이트 보드의 호두나무 갈색(파란색 대신)
 
 /* ── 불러오기 ── */
-let ocRowsPromise = null;   // OpenChess 공개 퍼즐(분석은 화면에서) — 한 번만 받는다
-const loadOcRows = () => {
-  if (!SB_ON) return Promise.resolve([]);
-  if (!ocRowsPromise) ocRowsPromise = sbSelect("puzzles?select=no,data&is_public=eq.true&order=no.desc&limit=300").catch(() => { ocRowsPromise = null; return []; });
-  return ocRowsPromise;
-};
 const liCache = new Map();
 async function loadLichess(angles) {
   const key = angles.join(",");
@@ -49,41 +48,52 @@ function useRecent() {
   return ids;
 }
 
-const keyCache = new Map();
-function keysOf(g) {
-  const ids = [g.lessonId, ...(g.viaSub ? [g.viaSub] : [])], k = ids.join("|");
-  if (!keyCache.has(k)) { const all = new Set(); for (const id of ids) for (const x of lessonPositionKeys(lessonById(id))) all.add(x); keyCache.set(k, all); }
-  return keyCache.get(k);
+// 등록: 레슨 id와 Lichess 퍼즐 id만 보낸다 — 본문은 서버가 만든다. 응답 { ref, id, no }의 ref는 이 화면이 만든 퍼즐 id와 같다(번호가 부딪혀 id가 바뀌어도 짝을 찾는다).
+const regCache = new Map();
+function registerStudy(lesson, li) {
+  if (!SB_ON) return Promise.resolve(null);
+  const key = lesson + "|" + li.join(",");
+  if (!regCache.has(key)) regCache.set(key, fetch(apiUrl("/api/puzzle-share"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "study", items: [{ lesson, li }] }) })
+    .then((r) => { if (!r.ok) throw new Error("study " + r.status); return r.json(); })
+    .then((j) => new Map(((j && j.puzzles) || []).map((x) => [x.ref, x])))
+    .catch(() => { regCache.delete(key); return null; }));   // 실패는 기억하지 않는다 — 다음에 열면 다시 등록한다
+  return regCache.get(key);
 }
-function useThemePuzzles(groups) {
-  const [state, setState] = useState({ loading: false, byLesson: {}, error: false });
-  const key = groups.map((g) => g.lessonId + ":" + g.angle + ":" + g.oc.join("+")).join("|");
+// 퍼즐 본문(직전 수·테마 계산)은 하나에 수 ms — 한 번에 하지 않고 하나씩 쉬어 가며 만든다(휴대폰에서 화면이 멈추지 않게)
+const dataCache = new Map();
+async function buildRows(items, lessonId, alive) {
+  const out = [];
+  for (const it of items) {
+    const k = it.fen + "|" + it.sol.join(" ");
+    if (!dataCache.has(k)) { await new Promise((r) => { setTimeout(r, 0); }); if (!alive()) return null; dataCache.set(k, studyPuzzleData(it, { lessonId, name: "" })); }
+    const data = dataCache.get(k);
+    if (data) out.push({ id: data.id, fen: it.fen, sol: data.solution, oks: it.oks, rating: it.rating, source: it.source, from: it.from, themes: data.themes, prevFen: data.mistakeSan ? data.fen : null, prevSan: data.mistakeSan || null });
+  }
+  return out;
+}
+/** 묶음 하나의 퍼즐 목록 → { loading, rows, reg: Map(ref → { id, no }) | null, registering } — 은행 퍼즐로 먼저 채우고 Lichess 퍼즐이 오면 뒤에 붙인다. */
+function useStudyRows(g) {
+  const [state, setState] = useState({ loading: true, rows: [], reg: null, registering: false });
+  const key = g ? g.lessonId + ":" + (g.viaSub || "") + ":" + g.angle : "";
   useEffect(() => {
-    if (!groups.length) { setState({ loading: false, byLesson: {}, error: false }); return undefined; }
-    let alive = true;
-    setState((s) => ({ ...s, loading: true }));
-    // 은행(즉시) → 화면을 먼저 채우고, Lichess·OpenChess 공개 퍼즐이 오면 뒤에 덧붙인다.
-    const fill = (bank, li, rows) => {
-      const byLesson = {};
-      for (const g of groups) {
-        const own = bankPuzzles(bank, g.lessonId);
-        const oc = rows ? matchOcPuzzles(rows, { oc: g.oc }, 3) : [];
-        const lis = ((li && li[g.angle]) || []).map((p) => ({ id: "li" + p.id, lid: p.id, fen: p.fen, sol: p.sol, rating: p.rating, source: "lichess" }));
-        // (v0.8.1, 사용자 요청) 그 레슨(서브 레슨이면 서브 레슨과 부모)에 나온 포지션을 지나는 퍼즐은 뺀다
-        const keys = keysOf(g);
-        const seen = new Set(); byLesson[g.lessonId] = [...own, ...oc, ...lis].filter((p) => (seen.has(p.fen) ? false : (seen.add(p.fen), true)) && !puzzleHitsLesson(p, keys));
-      }
-      return byLesson;
-    };
-    loadBank().then((bank) => {
-      if (!alive) return;
-      setState({ loading: true, byLesson: fill(bank, null, null), error: false });
-      const angles = [...new Set(groups.map((g) => g.angle))].slice(0, 4);
-      Promise.all([loadLichess(angles).catch(() => null), loadOcRows()]).then(([li, rows]) => {
-        if (alive) setState({ loading: false, byLesson: fill(bank, li, rows), error: !li });
-      });
-    });
-    return () => { alive = false; };
+    if (!g) return undefined;
+    let on = true; const alive = () => on;
+    setState({ loading: true, rows: [], reg: null, registering: SB_ON });
+    // (v0.8.1, 사용자 요청) 그 레슨(서브 레슨이면 서브 레슨과 부모)에 나온 포지션을 지나는 퍼즐은 뺀다
+    const lessons = [g.lessonId, ...(g.viaSub ? [g.viaSub] : [])].map(lessonById).filter(Boolean);
+    (async () => {
+      const bank = await loadBank();
+      const own = await buildRows(studyItems(bank, g.lessonId, [], lessons), g.lessonId, alive);
+      if (!own) return;
+      setState((s) => ({ ...s, rows: own }));
+      const li = await loadLichess([g.angle]).then((r) => r[g.angle] || [], () => []);
+      const rows = li.length ? await buildRows(studyItems(bank, g.lessonId, li, lessons), g.lessonId, alive) : own;
+      if (!rows) return;
+      setState((s) => ({ ...s, rows, loading: false }));
+      const reg = await registerStudy(g.lessonId, li.map((p) => p.id).slice(0, 10));
+      if (on) setState((s) => ({ ...s, reg, registering: false }));
+    })();
+    return () => { on = false; };
   }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
   return state;
 }
@@ -170,8 +180,96 @@ export function PuzzleSolver({ p, onSolved, onNext, label, onStep }) {
 
 const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 6, height: 34, padding: "0 13px", borderRadius: 10, border: on ? "none" : "1px solid " + LINE, background: on ? T.ebony2 : "rgba(255,255,255,.55)", color: on ? T.brassHi : INK, fontSize: 12.5, fontWeight: 800, cursor: "pointer", fontFamily: SITE_FONT });
 
-/** lessonId가 있으면 그 레슨의 테마만(레슨을 마친 화면) — 없으면 최근에 본 레슨 3개(학습 탭 오른쪽). */
-export function ThemePuzzles({ lessonId } = {}) {
+/* ── 퍼즐 목록(굴림판) ── (v0.8.8, 사용자 요청)
+   가운데에 온 퍼즐 하나만 펼쳐진다: 스크롤 위치 pos(= scrollTop / STEP)에서 i번째 줄의 높이 = ROW + (펼친 높이 − ROW)·max(0, 1 − |i − pos|).
+   스크롤 자체는 브라우저 기본(한 칸씩 딱 맞음, scroll-snap)이고, 보이는 줄은 그 위에 고정된(sticky) 층이 pos로 그린다.
+   안쪽 스크롤은 목록이 화면에 거의 다 들어왔을 때만 켠다 — 바깥을 내리던 손가락·휠을 중간에 붙잡지 않게. */
+const STEP = 90, ROW = 58;
+const SOLVED_KEY = "oc_study_solved_v1";
+const loadSolved = () => { try { const a = JSON.parse(window.localStorage.getItem(SOLVED_KEY) || "[]"); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } };
+const saveSolved = (s) => { try { window.localStorage.setItem(SOLVED_KEY, JSON.stringify([...s].slice(-600))); } catch { /* 저장 실패해도 풀이는 계속 */ } };
+const fenRoots = (row) => { try { return parseFenFull(row.prevFen || row.fen); } catch { return null; } };
+const myColor = (row) => (row.fen.split(" ")[1] === "b" ? "b" : "w");
+const NO_SANS = [];
+
+const Preview = memo(function Preview({ row, size, live }) {
+  const root = useMemo(() => fenRoots(row), [row]);
+  if (!root) return null;
+  const flip = myColor(row) === "b";
+  return live && row.prevSan ? <AnimatedMove sans={NO_SANS} san={row.prevSan} fenRoot={root} size={size} loopMs={2400} flip={flip} />
+    : <Board board={boardOf(row.fen)} flip={flip} size={size} showEval={false} showCoords={false} interactive={false} />;
+});
+// 둘 차례 표시 — 백 폰은 어두운 칸, 흑 폰은 밝은 칸 위에(크림색 바탕에서도 또렷하게)
+const SideMark = ({ c, size }) => <span aria-hidden="true" style={{ width: size, height: size, flexShrink: 0, borderRadius: 6, display: "inline-flex", alignItems: "center", justifyContent: "center", background: c === "w" ? T.boardDark : T.boardLight }}><PieceIcon type="P" color={c} size={Math.round(size * 0.8)} /></span>;
+function ThemeChips({ themes, small }) {
+  return themes.map((k) => { const c = themeAccentColor([k]); return (
+    <span key={k} style={{ fontSize: small ? 10.5 : 11, fontWeight: 800, color: c, background: c + "1C", border: "1px solid " + c + "55", borderRadius: 999, padding: small ? "1px 7px" : "2px 9px", whiteSpace: "nowrap" }}>{puzzleThemeLabel(k)}</span>
+  ); });
+}
+function PuzzleReel({ rows, reg, registering, solved, title, index, onIndex, onOpen }) {
+  const boxRef = useRef(null), raf = useRef(0);
+  const [w, setW] = useState(0), [pos, setPos] = useState(index), [free, setFree] = useState(false);
+  useLayoutEffect(() => {
+    const el = boxRef.current; if (!el) return undefined;
+    const read = () => setW(el.clientWidth);
+    read(); el.scrollTop = index * STEP;
+    const ro = new ResizeObserver(read); ro.observe(el);
+    const io = new IntersectionObserver((es) => setFree(es[es.length - 1].intersectionRatio >= 0.95), { threshold: [0, 0.95, 1] }); io.observe(el);
+    return () => { ro.disconnect(); io.disconnect(); cancelAnimationFrame(raf.current); };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const wide = w >= 430, board = wide ? 208 : 200;
+  const big = wide ? board + 24 : board + 158, H = big + ROW * 2;
+  const near = Math.max(0, Math.min(rows.length - 1, Math.round(pos)));
+  const onScroll = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => { const el = boxRef.current; if (el) setPos(el.scrollTop / STEP); }); };
+  useEffect(() => { onIndex(near); }, [near]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const goTo = (i) => { const el = boxRef.current; if (el) el.scrollTo({ top: i * STEP, behavior: isLite() ? "auto" : "smooth" }); };
+  let y = H / 2 - pos * ROW - big / 2;
+  return (
+    <div ref={boxRef} role="group" aria-label={title} onScroll={onScroll} className="ab-noscroll"
+      style={{ position: "relative", height: H, overflowY: free ? "auto" : "hidden", overflowX: "hidden", scrollSnapType: "y mandatory", borderRadius: 12, border: "1px solid " + LINE, background: "rgba(0,0,0,.035)" }}>
+      <div style={{ position: "sticky", top: 0, height: 0, zIndex: 1 }}>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: H, overflow: "hidden" }}>
+          {w > 0 && rows.map((row, i) => {
+            const k = Math.max(0, 1 - Math.abs(i - pos)), h = ROW + (big - ROW) * k, top = y; y += h;
+            if (top > H || top + h < 0) return null;
+            const r = reg && reg.get(row.id), me = myColor(row), done = solved.has(row.id), open = i === near;
+            const turn = me === "w" ? t("백 차례") : t("흑 차례"), moves = t("{0}수", Math.ceil(row.sol.length / 2));
+            const no = r ? "#" + r.no : registering ? t("번호 등록 중") : t("{0}번 문제", i + 1);
+            return (
+              <div key={row.id} style={{ position: "absolute", left: 0, right: 0, top: 0, height: h, transform: "translateY(" + top + "px)", overflow: "hidden", borderTop: i ? "1px solid " + LINE : "none", background: "rgba(255,253,246," + (0.75 * k).toFixed(3) + ")" }}>
+                {k < 1 && <button type="button" onClick={() => goTo(i)} onFocus={() => goTo(i)} tabIndex={open ? -1 : 0} aria-label={no + ", " + turn + ", " + moves + (done ? ", " + t("완료") : "")}
+                  style={{ position: "absolute", left: 0, right: 0, top: "50%", height: ROW, marginTop: -ROW / 2, opacity: 1 - Math.min(1, k * 2), pointerEvents: k > 0.4 ? "none" : "auto", display: "flex", alignItems: "center", gap: 10, padding: "0 14px", border: "none", background: "transparent", cursor: "pointer", fontFamily: SITE_FONT, textAlign: "left" }}>
+                  <SideMark c={me} size={24} />
+                  <span style={{ fontSize: 14, fontWeight: 900, color: INK, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{no}</span>
+                  <span style={{ display: "flex", gap: 5, minWidth: 0, flex: 1, overflow: "hidden" }}><ThemeChips themes={row.themes} small /></span>
+                  {done ? <Check size={16} color={SAGE} /> : <span style={{ fontSize: 11.5, fontWeight: 700, color: SOFT, whiteSpace: "nowrap" }}>{moves}</span>}
+                </button>}
+                {k > 0.3 && <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: big, marginTop: -big / 2, opacity: Math.min(1, (k - 0.3) / 0.5), display: "flex", flexDirection: wide ? "row" : "column", alignItems: wide ? "stretch" : "center", gap: wide ? 14 : 8, padding: 12, boxSizing: "border-box" }}>
+                  <div onClick={() => onOpen(i)} style={{ width: board, height: board, flexShrink: 0, borderRadius: 6, overflow: "hidden", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Preview row={row} size={board} live={open} /></div>
+                  <div style={{ minWidth: 0, flex: 1, width: wide ? undefined : "100%", display: "flex", flexDirection: "column", gap: wide ? 7 : 5 }}>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 7, minWidth: 0 }}>
+                      <span style={{ fontSize: r ? 20 : 15, fontWeight: 900, color: INK, fontVariantNumeric: "tabular-nums", lineHeight: 1.15, whiteSpace: "nowrap" }}>{no}</span>
+                      {r && <span style={{ fontSize: 11.5, fontWeight: 700, color: SOFT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>openchesskr</span>}
+                      {done && <span title={t("완료")} style={{ marginLeft: "auto", alignSelf: "center", display: "inline-flex" }}><Check size={17} color={SAGE} /></span>}
+                    </div>
+                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}><ThemeChips themes={row.themes} /></div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: INK, whiteSpace: "nowrap" }}><SideMark c={me} size={20} /><span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{turn}, {moves}</span></div>
+                    {wide && <div style={{ fontSize: 11.5, color: SOFT, lineHeight: 1.45, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{sourceLabel(row)}{row.rating ? ", " + row.rating : ""}</div>}
+                    <button type="button" onClick={() => onOpen(i)} tabIndex={open ? 0 : -1} className="press" style={{ ...pill(true), marginTop: "auto", justifyContent: "center", width: "100%" }}>{done ? t("다시 풀기") : t("풀기")}<ChevronRight size={14} /></button>
+                  </div>
+                </div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {rows.map((row, i) => <div key={row.id} aria-hidden="true" style={{ height: i === rows.length - 1 ? H : STEP, scrollSnapAlign: "start" }} />)}
+    </div>
+  );
+}
+
+/** lessonId가 있으면 그 레슨의 테마만(레슨을 마친 화면) — 없으면 최근에 본 레슨 3개(학습 탭 오른쪽). onPuzzleSolved(id): 등록된 퍼즐을 풀면 퍼즐 탭의 풀이 기록에도 남긴다(App.jsx onSolved). */
+export function ThemePuzzles({ lessonId, onPuzzleSolved } = {}) {
   const recent = useRecent();
   const groups = useMemo(() => {
     // (v0.8.1) 오프닝 서브 레슨은 부모 오프닝의 퍼즐 묶음을 쓴다(제외할 포지션은 서브 레슨 것까지)
@@ -179,55 +277,54 @@ export function ThemePuzzles({ lessonId } = {}) {
     if (lessonId) { const l = lessonById(lessonId), P = main(lessonId); const g = P ? themeOf(P) : null; return g ? [l && l.branchOf ? { ...g, viaSub: l.id } : g] : []; }
     return recentThemeGroups(recent, main, 3);
   }, [recent, lessonId]);
-  const { loading, byLesson } = useThemePuzzles(groups);
-  const [gi, setGi] = useState(0), [pi, setPi] = useState(0), [solved, setSolved] = useState(() => new Set());
-  useEffect(() => { setGi(0); setPi(0); }, [groups.map((g) => g.lessonId).join()]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [gi, setGi] = useState(0), [pi, setPi] = useState(1), [solving, setSolving] = useState(false), [solved, setSolved] = useState(loadSolved);
+  const gkey = groups.map((g) => g.lessonId).join();
+  useEffect(() => { setGi(0); setPi(1); setSolving(false); }, [gkey]);
   const g = groups[Math.min(gi, groups.length - 1)] || null;
-  const list = (g && byLesson[g.lessonId]) || [];
-  const p = list.length ? list[pi % list.length] : null;
-  const lesson = g ? lessonById(g.lessonId) : null;
+  const { loading, rows, reg, registering } = useStudyRows(g);
+  const p = rows[Math.min(pi, rows.length - 1)] || null, r = p && reg && reg.get(p.id);
+  // 처음엔 두 번째 퍼즐을 가운데에 둔다 — 위아래로 다른 퍼즐이 보여 굴리는 목록임을 알 수 있다
+  const topRef = useRef(null);
+  const toTop = () => { requestAnimationFrame(() => { const el = topRef.current; if (el) el.scrollIntoView({ block: "nearest", behavior: isLite() ? "auto" : "smooth" }); }); };
+  const markSolved = (id) => {
+    setSolved((s) => { if (s.has(id)) return s; const n = new Set([...s, id]); saveSolved(n); return n; });
+    const x = reg && reg.get(id); if (x && onPuzzleSolved) onPuzzleSolved(x.id);
+  };
   return (
-    <div style={{ borderRadius: 16, border: "1px solid " + LINE, background: CREAM, boxShadow: "0 3px 0 #B59A6E", overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "13px 14px", background: "rgba(255,255,255,.35)", borderBottom: "1px solid " + LINE }}>
-        <span style={{ width: 36, height: 36, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", background: STUDY_COLOR + "24", border: "1px solid " + STUDY_COLOR + "66", flexShrink: 0 }}><Puzzle size={19} color={STUDY_COLOR} /></span>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: ".24em", color: STUDY_COLOR }}>THEME PUZZLES</div>
-          <div style={{ fontSize: 16, fontWeight: 800, color: INK, lineHeight: 1.15 }}>{t("추가 학습")}</div>
+    <div ref={topRef} style={{ borderRadius: 16, border: "1px solid #DCCBA8", background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.paper + " 40%)", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)", padding: "12px 14px 14px", fontFamily: SITE_FONT }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span aria-hidden="true" style={{ flexShrink: 0, width: 28, height: 26, borderRadius: 7, display: "inline-flex", alignItems: "center", justifyContent: "center", background: STUDY_COLOR }}><Puzzle size={16} color="#FBF3E3" /></span>
+        <h3 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: INK, lineHeight: 1.2 }}>{t("추가 학습")}</h3>
+        {rows.length > 0 && <span style={{ fontSize: 12, fontWeight: 800, color: SOFT, whiteSpace: "nowrap" }}>{rows.filter((x) => solved.has(x.id)).length}/{rows.length}</span>}
+        {solving && p && <button type="button" onClick={() => setSolving(false)} className="press" style={{ ...pill(false), marginLeft: "auto", height: 30 }}><ArrowLeft size={14} />{t("목록으로")}</button>}
+      </div>
+      {!groups.length ? (
+        <div style={{ textAlign: "center", padding: "16px 4px 4px" }}>
+          <div style={{ display: "flex", justifyContent: "center" }}><Mascot name="kokoa" emotion="think" size={64} /></div>
+          <p style={{ margin: "8px 0 0", fontSize: 13, color: INK, fontWeight: 700, lineHeight: 1.55 }}>{t("레슨을 보면 그 레슨의 테마에 맞는 퍼즐이 여기에 나타납니다.")}</p>
         </div>
-        {list.length > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: "#8A6C2F", background: "rgba(90,58,34,.10)", border: "1px solid " + LINE, borderRadius: 999, padding: "3px 10px", whiteSpace: "nowrap" }}>{list.filter((x) => solved.has(x.id)).length}/{list.length}</span>}
-      </div>
-      <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
-        {!groups.length ? (
-          <div style={{ textAlign: "center", padding: "8px 4px" }}>
-            <div style={{ display: "flex", justifyContent: "center" }}><Mascot name="kokoa" emotion="think" size={64} /></div>
-            <p style={{ margin: "8px 0 0", fontSize: 13, color: INK, fontWeight: 700, lineHeight: 1.55 }}>{t("레슨을 보면 그 레슨의 테마에 맞는 퍼즐이 여기에 나타납니다.")}</p>
+      ) : solving && p ? (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+            <span style={{ fontSize: 15, fontWeight: 900, color: INK, fontVariantNumeric: "tabular-nums" }}>{r ? "#" + r.no : t("{0}번 문제", rows.indexOf(p) + 1)}</span><ThemeChips themes={p.themes} />
           </div>
-        ) : (
-          <>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {groups.length > 1 && groups.map((x, k) => { const on = x === g; const l = lessonById(x.lessonId); return (
-                <button key={x.lessonId} type="button" onClick={() => { setGi(k); setPi(0); }} className="press"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 999, border: "1px solid " + (on ? STUDY_COLOR : LINE), background: on ? STUDY_COLOR : "rgba(255,255,255,.55)", color: on ? "#FBF3E3" : INK, fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: SITE_FONT, maxWidth: "100%" }}>
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{groupLabel(x)}</span>
-                  {l && l.title() !== groupLabel(x) && <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.75, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 120 }}>{l.title()}</span>}
-                </button>
-              ); })}
-            </div>
-            {lesson && <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 11.5, color: SOFT, lineHeight: 1.5 }}>
-              {g.own && <span style={{ fontSize: 10, fontWeight: 800, color: "#FBF3E3", background: STUDY_COLOR, borderRadius: 999, padding: "1px 7px" }}>{t("OpenChess 고유 테마")}</span>}
-              <span>{lessonId ? t("레슨 '{0}'의 테마로 고른 퍼즐", lesson.title()) : t("최근에 본 레슨 '{0}'의 테마로 고른 퍼즐", lesson.title())}</span>
-            </div>}
-            {p ? <PuzzleSolver key={p.id} p={p} onSolved={(id) => setSolved((s) => (s.has(id) ? s : new Set([...s, id])))} onNext={() => setPi((x) => x + 1)} />
-              : <p style={{ margin: 0, fontSize: 13, color: SOFT }}>{loading ? t("퍼즐을 불러오는 중") : t("이 테마의 퍼즐을 아직 불러오지 못했습니다. 잠시 후 다시 열어 보세요.")}</p>}
-            {list.length > 1 && (
-              <div style={{ display: "flex", gap: 5, flexWrap: "wrap", paddingTop: 10, borderTop: "1px solid " + LINE }}>
-                {list.map((x, k) => <button key={x.id} type="button" aria-label={t("{0}번 문제", k + 1)} onClick={() => setPi(k)} className="press"
-                  style={{ width: 20, height: 20, borderRadius: 6, border: k === pi % list.length ? "2px solid " + INK : "1px solid " + LINE, background: solved.has(x.id) ? "#A9C589" : "rgba(255,255,255,.6)", cursor: "pointer", padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{solved.has(x.id) && <Check size={11} color={SAGE} />}</button>)}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+          <PuzzleSolver key={p.id} p={p} onSolved={markSolved} onNext={rows.length > 1 ? () => { setPi((rows.indexOf(p) + 1) % rows.length); toTop(); } : null} />
+        </div>
+      ) : (
+        <>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "10px 0" }}>
+            {groups.map((x, k) => { const on = x === g; const l = lessonById(x.lessonId), name = groupLabel(x); return (
+              <button key={x.lessonId} type="button" aria-pressed={on} onClick={() => { if (!on) { setGi(k); setPi(1); } }} className="press"
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 999, border: "1px solid " + (on ? STUDY_COLOR : LINE), background: on ? STUDY_COLOR : "transparent", color: on ? "#FBF3E3" : INK, fontSize: 11.5, fontWeight: 800, cursor: "pointer", fontFamily: SITE_FONT, maxWidth: "100%" }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                {l && l.title() !== name && <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.75, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 120 }}>{l.title()}</span>}
+              </button>
+            ); })}
+          </div>
+          {rows.length ? <PuzzleReel key={g.lessonId} rows={rows} reg={reg} registering={registering} solved={solved} title={t("추가 학습")} index={Math.min(pi, rows.length - 1)} onIndex={setPi} onOpen={(i) => { setPi(i); setSolving(true); toTop(); }} />
+            : <p style={{ margin: 0, fontSize: 13, color: SOFT }}>{loading ? t("퍼즐을 불러오는 중") : t("이 테마의 퍼즐을 아직 불러오지 못했습니다. 잠시 후 다시 열어 보세요.")}</p>}
+        </>
+      )}
     </div>
   );
 }

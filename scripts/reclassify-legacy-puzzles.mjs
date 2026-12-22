@@ -48,7 +48,7 @@ const overrides = ov.puzzleOverrides || {};
 const hasQ = (n) => !!(n && (n.q || (n.children || []).some(hasQ)));
 let done = 0, saved = 0, skipped = 0, failed = 0;
 for (let page = 0; done < LIMIT; page++) {
-  const rows = await get("puzzles?select=no,data&order=no.asc&limit=200&offset=" + page * 200);
+  const rows = await get("puzzles?select=no,data&data->>study=is.null&order=no.asc&limit=200&offset=" + page * 200);
   if (!rows.length) break;
   for (const { no, data } of rows) {
     if (done >= LIMIT) break;

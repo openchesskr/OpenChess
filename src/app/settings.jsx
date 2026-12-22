@@ -70,12 +70,13 @@ function puzzleReplayOk(data) {
 // (v0.3.4 기능) 개발자 전용 "전체 퍼즐 일괄 재생성" 도구용 — 존재하는 모든 퍼즐 번호를 페이지
 // 단위로 끝까지 모아 온다(PostgREST 기본 최대 반환 행 수 제한을 limit/offset 페이지네이션으로
 // 안전하게 우회 — 퍼즐은 유저가 계속 새로 공유하는 크라우드소싱 구조라 상한이 없다).
+// (v0.8.8) 두 목록 모두 추가 학습 퍼즐(data.study — 서버가 은행에서 만든 것)은 뺀다: 일괄 재생성·중복 정리로 본문이 바뀌거나 지워지면 안 된다.
 async function puzzleListAllNos() {
   if (!SB_ON) return [];
   const out = []; const pageSize = 1000; let offset = 0;
   for (;;) {
     let rows;
-    try { rows = await sbSelect("puzzles?select=no&order=no.asc&limit=" + pageSize + "&offset=" + offset); }
+    try { rows = await sbSelect("puzzles?select=no&data->>study=is.null&order=no.asc&limit=" + pageSize + "&offset=" + offset); }
     catch { break; }
     if (!rows || !rows.length) break;
     out.push(...rows.map((r) => r.no));
@@ -92,7 +93,7 @@ async function puzzleListAllForDedup() {
   const out = []; const pageSize = 1000; let offset = 0;
   for (;;) {
     let rows;
-    try { rows = await sbSelect("puzzles?select=no,data,solves&order=no.asc&limit=" + pageSize + "&offset=" + offset); }
+    try { rows = await sbSelect("puzzles?select=no,data,solves&data->>study=is.null&order=no.asc&limit=" + pageSize + "&offset=" + offset); }
     catch { break; }
     if (!rows || !rows.length) break;
     out.push(...rows);
