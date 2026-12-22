@@ -9,7 +9,8 @@
 //  · 기호 카드: x는 잡는 수, +는 체크(메이트 포함)일 때만 넣을 수 있고, 맞게 넣으면 카드를 1장 더 뽑는다(손패 최대 10장).
 //  · 만능 카드는 기물·파일·랭크 중 아무 글자 하나를 대신한다.
 //  · 카드 교체(1~3장): (v0.8.7, 사용자 요청) 패스는 없다 — 실제 체스처럼 내 차례에는 반드시 수를 둔다. 교체는 차례를 넘기지 않고 차례마다 2번까지.
-//    교체를 다 쓰고도 손패로 둘 수 있는 수가 없으면: 체크가 아니면 무승부, 체크를 받고 있으면 패배. 마지막 교체에는 교체 보정이 꼭 걸린다.
+//    마지막 교체에는 교체 보정이 꼭 걸리고, 그래도 못 두면 내 카드 전부(손패+덱+버린 더미)에서 수를 만들어 손패에 넣는다(BUG-273).
+//    내 카드를 전부 모아도 둘 수 있는 수를 만들 수 없을 때만: 체크가 아니면 무승부, 체크를 받고 있으면 패배.
 //  · 체크메이트로 승리. 스테일메이트·기물 부족·3회 반복·50수 규칙은 무승부. 80수(한쪽 40수)가 지나면 남은 기물 점수가 높은 쪽 승리.
 //  (v0.8.7, 사용자 요청) 오프닝 최적화
 //  · 이론 카드(@, 덱에 4장): 카드 한 장이 수 하나(e4·Nf3·d4 …)다. 오프닝(처음 20차례) 동안만 뽑히고, 내 차례가 오면 지금 포지션의
@@ -432,8 +433,23 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random) {
   const lastSwap = kind === "swap" && !dmSwapsLeft(swaps);
   const np = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...cards] }, keep, rng, { fen, color, plies: nPlies, assist: kind === "swap" ? (lastSwap ? "always" : true) : false });
   let outcome = turn ? dmOutcome(new Chess(fen), nPlies) : null;
-  // 교체를 다 썼는데 손패로 둘 수 있는 수가 없으면 대국 끝 — 체크가 아니면 무승부, 체크를 받고 있으면 패배
-  if (lastSwap && !dmPlayable(chess, np.hand).length) outcome = chess.inCheck() ? { winner: color === "w" ? "b" : "w", reason: "nomove_check" } : { winner: null, reason: "nomove" };
+  // 교체를 다 썼는데 손패로 둘 수 있는 수가 없으면 — (BUG-273) 교체 장수·버린 카드 선택으로 대국을 끝낼 수 없게, 내 카드 전부(손패+덱+버린 더미)에서
+  //  수를 만들 수 있으면 그 카드를 손패로 바꿔 넣는다(대신 손패의 다른 카드가 버린 더미로). 전부 모아도 만들 수 없을 때만 대국 끝:
+  //  체크가 아니면 무승부, 체크를 받고 있으면 패배.
+  if (lastSwap && !dmPlayable(chess, np.hand).length) {
+    const all = [...np.hand, ...np.deck, ...np.discard];
+    const need = dmAssistPick(fen, [], all, np.hand.length, rng, true);
+    if (need && need.length) {
+      const needSet = new Set(need), give = np.hand.filter((c) => !needSet.has(c.id)).slice(0, need.length - np.hand.filter((c) => needSet.has(c.id)).length);
+      const giveSet = new Set(give.map((c) => c.id));
+      const pulled = all.filter((c) => needSet.has(c.id) && !np.hand.some((h) => h.id === c.id)).map((c) => (dmCardKind(c.ch) === "book" ? { ...c, ch: DM_BOOK } : c));
+      np.hand = [...np.hand.filter((c) => !giveSet.has(c.id)), ...pulled];
+      np.deck = np.deck.filter((c) => !needSet.has(c.id));
+      np.discard = [...np.discard.filter((c) => !needSet.has(c.id)), ...give];
+      np.drawn = [...np.drawn, ...pulled.map((c) => c.id)];
+    }
+    if (!dmPlayable(chess, np.hand).length) outcome = chess.inCheck() ? { winner: color === "w" ? "b" : "w", reason: "nomove_check" } : { winner: null, reason: "nomove" };
+  }
   const piles = { ...state.piles, [color]: { hand: np.hand, deck: np.deck, discard: np.discard } };
   // 차례가 넘어갔으면 상대 손패의 이론 카드를 새 포지션에 맞춘다
   const opp = color === "w" ? "b" : "w";

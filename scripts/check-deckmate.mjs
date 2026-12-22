@@ -103,6 +103,14 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   ok(quiet.ok && quiet.outcome && quiet.outcome.reason === "nomove" && quiet.outcome.winner === null, "교체를 다 써도 못 두는데 무승부가 아님");
   const first = (() => { const P = { hand: mk("a", 8, "h"), deck: mk("1", 20, "d"), discard: [] }; return dmStep({ fen: "7k/8/8/8/8/8/8/K6R w - - 0 1", swaps: 0, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", [P.hand[0].id], dmRng(5)); })();
   ok(first.ok && !first.outcome && first.state.swaps === 1 && first.state.fen.split(" ")[1] === "w", "첫 교체가 차례를 넘기거나 대국을 끝냄");
+  // (BUG-273) 지는 쪽이 마지막 교체를 1장만 해서(둘 수 있는 카드는 덱 깊숙이) 무승부로 끝내지 못한다 — 내 카드 전부에서 수를 만들어 손패에 넣는다
+  {
+    const P = { hand: mk("K", 8, "h"), deck: [...mk("1", 30, "d"), { id: "E", ch: "e" }, { id: "F", ch: "4" }], discard: [] };
+    const r = dmStep({ fen: START, swaps: 1, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", [P.hand[0].id], dmRng(8));
+    const tot = r.ok ? r.state.piles.w.hand.length + r.state.piles.w.deck.length + r.state.piles.w.discard.length : 0;
+    ok(r.ok && !r.outcome && dmPlayable(new Chess(START), r.state.piles.w.hand).length > 0 && tot === 40 && r.state.piles.w.hand.length === 8,
+      "(BUG-273) 마지막 교체 1장으로 둘 수 있는 수가 없는 손패를 만들어 대국을 무승부로 끝낼 수 있음(또는 카드 수가 바뀜)");
+  }
   // 마지막 교체는 버린 더미까지 써서 둘 수 있는 수를 꼭 만든다(카드가 있으면)
   const P = { hand: mk("a", 8, "h"), deck: mk("1", 10, "d"), discard: [{ id: "K1", ch: "K" }, { id: "b2", ch: "b" }, { id: "x2", ch: "2" }] };
   const last = dmStep({ fen: "7k/8/8/8/8/8/8/K6R w - - 0 1", swaps: 1, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", P.hand.slice(0, 3).map((c) => c.id), dmRng(5));
