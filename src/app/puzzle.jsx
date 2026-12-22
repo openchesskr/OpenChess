@@ -5,6 +5,7 @@ import { pvUciToSans, fenOfRoot, plyIsWhite, uciToSan, boardOfRoot, stripSuffix,
 import { ownPriorMoveWasSacrifice, materialDiff, posEvalToWhite, isSacrifice, fmtEvalCp } from "../lib/moveQuality.js";
 import { useRef, useMemo, useState, useEffect, useContext, useLayoutEffect } from "react";
 import { DRAG_SCROLL_MULT, T, BOARD_SKINS, BOARD_GLOSS, boardSquareBg } from "../lib/theme.js";
+import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { SEQ_FONT, SITE_FONT, EvalBar } from "../components/engineLines.jsx";
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
 import { isLichessPuzzle, lcSolvedLoad, lcSolvedAdd, lcNextRow, lcOpeningRow, lichessRowToPuzzle, openingIndexKey, lcOpenings, tagLabel } from "../lib/lichessPuzzle.js";
@@ -120,35 +121,20 @@ const CLEAR_TYPO_FONT = "'Alfa Slab One', 'Noto Sans KR', cursive";
 // 스크롤과 충돌하지 않도록 SequenceBar와 동일한 "드래그로 이동했으면 클릭 무시" 패턴을 쓴다),
 // onPick이 없으면(text만 넘어오는 예전 호출부 호환) 예전처럼 순수 텍스트로 표시한다.
 function PuzzlePgnBox({ text, sans, startColor, onPick }) {
-  const scrollRef = useRef(null);
-  const dragRef = useRef(null);
-  const onPointerDown = (e) => {
-    dragRef.current = { x: e.clientX, scrollLeft: scrollRef.current ? scrollRef.current.scrollLeft : 0, moved: false };
-    if (e.currentTarget.setPointerCapture) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* noop */ } }
-  };
-  const onPointerMove = (e) => {
-    const d = dragRef.current;
-    if (!d || !scrollRef.current) return;
-    const dx = e.clientX - d.x;
-    if (Math.abs(dx) > 3) d.moved = true;
-    scrollRef.current.scrollLeft = d.scrollLeft - dx * DRAG_SCROLL_MULT;
-  };
-  const onPointerUpOrCancel = () => { dragRef.current = null; };
-  const onClickCapture = (e) => { if (dragRef.current && dragRef.current.moved) { e.preventDefault(); e.stopPropagation(); } dragRef.current = null; };
+  const strip = useDragScroll();   // (v0.8.8) 공용 스크롤(lib/dragScroll.js)
   const deco = useMemo(() => decorateLine(sans || []), [(sans || []).join(" ")]);
-  const boxStyle = { overflowX: "auto", whiteSpace: "nowrap", fontSize: 12.5, color: T.inkSoft, fontFamily: SEQ_FONT, fontWeight: 600, minHeight: 16, WebkitOverflowScrolling: "touch", userSelect: "none", WebkitUserSelect: "none", touchAction: "pan-y" };
+  const boxStyle = { overflowX: "auto", whiteSpace: "nowrap", fontSize: 12.5, color: T.inkSoft, fontFamily: SEQ_FONT, fontWeight: 600, minHeight: 16, WebkitOverflowScrolling: "touch", userSelect: "none", WebkitUserSelect: "none", touchAction: STRIP_TOUCH };
   return (
-    <div onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerCancel={onPointerUpOrCancel} onPointerUp={onPointerUpOrCancel} onClickCapture={onPick ? onClickCapture : undefined}
-      className="no-pan" style={{ marginBottom: 8, borderRadius: 8, border: "1px solid #DCCBA8", background: "rgba(0,0,0,.03)", padding: "6px 10px", cursor: "grab" }}>
+    <div className="no-pan" style={{ marginBottom: 8, borderRadius: 8, border: "1px solid #DCCBA8", background: "rgba(0,0,0,.03)", padding: "6px 10px", cursor: "grab" }}>
       {onPick
-        ? <div ref={scrollRef} style={boxStyle}>{deco.length === 0 ? " " : deco.map((san, i) => (
+        ? <div ref={strip.ref} style={boxStyle}>{deco.length === 0 ? " " : deco.map((san, i) => (
             <span key={i}>
               {(i === 0 || plyIsWhite(i, startColor)) && <span>{plyMoveNum(i, startColor) + (plyIsWhite(i, startColor) ? "." : "...")} </span>}
               <span onClick={() => onPick(sans.slice(0, i + 1))} style={{ cursor: "pointer" }}>{san}</span>
               {" "}
             </span>
           ))}</div>
-        : <div ref={scrollRef} style={boxStyle}>{text || " "}</div>}
+        : <div ref={strip.ref} style={boxStyle}>{text || " "}</div>}
     </div>
   );
 }

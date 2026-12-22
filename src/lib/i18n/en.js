@@ -2048,7 +2048,6 @@ export default {
   "전체 화면": "Full screen",
   "전체 화면 닫기": "Exit full screen",
   "지우기": "Clear",
-  "뒤집기": "Flip",
   "클립보드에서 붙여넣기": "Paste from clipboard",
   "PGN은 검증 후 그 수순 그대로 분석 탭에서 이어 둘 수 있음. FEN은 그 포지션(차례, 캐슬링 권리, 앙파상 포함)부터 이어 두는 FEN 모드로 전환됨.": "A PGN is checked and then loaded as-is so you can keep playing from it on the Analysis tab. A FEN switches to FEN mode, continuing from that position (turn, castling rights, and en passant included).",
   "구간 × 유형": "Phase × type",
@@ -6318,7 +6317,6 @@ export default {
   "이미 작성함. 댓글의 ⋮ 메뉴에서 수정, 삭제 가능": "Already written. Edit or delete it from the comment's ⋮ menu",
   "댓글 추가…": "Add a comment…",
   "댓글 {0}개 더보기": "Show {0} more {0|comment|comments}",
-  "추천 대국": "Featured games",
   "이 수에 댓글 {0}개 작성함(최대 {1}개). 댓글의 ⋮ 메뉴에서 수정, 삭제 가능": "{0} {0|comment|comments} written on this move (max {1}). Edit or delete from the comment's ⋮ menu",
   // (v0.7.9) 일반 대국 설정 화면 소개 카드
   "실시간 상대 또는 봇과 한 판. 시간 분류별 레이팅 반영": "One game against a live opponent or a bot. Ratings tracked per time category",
@@ -6768,7 +6766,6 @@ export default {
   "분석 탭에서 고른 퀘스트": "Quest picked in Analysis",
   "대국이 많아 연대별 대표 대국 {0}판만 표시. 전체 {1}판": "Many games: showing {0} representative games by decade. {1} in total",
   "{0}가 수를 계산하는 중입니다": "{0} is calculating moves",
-  "후보 수와 평가치를 차례로 채웁니다": "Filling in candidate moves and evaluations",
   "무작위 좌표가 뜨면 {0} 그 칸을 클릭합니다. 15라운드 동안 더 많이 맞힌 쪽이 이깁니다": "When a random coordinate appears, click that square {0}. Whoever gets more right over 15 rounds wins",
   "오답을 눌러도 라운드는 끝나지 않습니다. 누군가 맞힐 때까지 계속됩니다": "A wrong click doesn't end the round. It continues until someone gets it right",
   "혼자 플레이는 {0}입니다. 난이도는 하(×1), 중(좌표 없음, ×2), 상(좌표 없음 + 흑 시점, ×3)이고, 기록은 맞힌 개수에 배율을 곱합니다": "Solo play is a {0}. Difficulty Low (×1), Mid (no coordinates, ×2), High (no coordinates + Black's view, ×3); your score is correct answers × multiplier",

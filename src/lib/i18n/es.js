@@ -2048,7 +2048,6 @@ export default {
   "전체 화면": "Pantalla completa",
   "전체 화면 닫기": "Salir de pantalla completa",
   "지우기": "Vaciar",
-  "뒤집기": "Girar",
   "클립보드에서 붙여넣기": "Pegar del portapapeles",
   "PGN은 검증 후 그 수순 그대로 분석 탭에서 이어 둘 수 있음. FEN은 그 포지션(차례, 캐슬링 권리, 앙파상 포함)부터 이어 두는 FEN 모드로 전환됨.": "Un PGN se verifica y se carga tal cual para seguir jugando en la pestaña Análisis. Un FEN cambia al modo FEN y continúa desde esa posición (turno, derechos de enroque y captura al paso incluidos).",
   "구간 × 유형": "Fase × tipo",
@@ -6318,7 +6317,6 @@ export default {
   "이미 작성함. 댓글의 ⋮ 메뉴에서 수정, 삭제 가능": "Ya escrita. Puedes editarla o eliminarla desde el menú ⋮ del comentario",
   "댓글 추가…": "Añade un comentario…",
   "댓글 {0}개 더보기": "Ver {0} {0|comentario|comentarios} más",
-  "추천 대국": "Partidas destacadas",
   "이 수에 댓글 {0}개 작성함(최대 {1}개). 댓글의 ⋮ 메뉴에서 수정, 삭제 가능": "{0} {0|comentario|comentarios} en esta jugada (máx. {1}). Puedes editar o eliminar desde el menú ⋮ del comentario",
   // (v0.7.9) 일반 대국 설정 화면 소개 카드
   "실시간 상대 또는 봇과 한 판. 시간 분류별 레이팅 반영": "Una partida contra un rival en directo o un bot. Rating por categoría de tiempo",
@@ -6768,7 +6766,6 @@ export default {
   "분석 탭에서 고른 퀘스트": "Misión elegida en Análisis",
   "대국이 많아 연대별 대표 대국 {0}판만 표시. 전체 {1}판": "Muchas partidas: se muestran {0} representativas por década. {1} en total",
   "{0}가 수를 계산하는 중입니다": "{0} está calculando jugadas",
-  "후보 수와 평가치를 차례로 채웁니다": "Completando jugadas candidatas y evaluaciones",
   "무작위 좌표가 뜨면 {0} 그 칸을 클릭합니다. 15라운드 동안 더 많이 맞힌 쪽이 이깁니다": "Cuando aparezca una coordenada al azar, haz clic en esa casilla {0}. Gana quien acierte más en 15 rondas",
   "오답을 눌러도 라운드는 끝나지 않습니다. 누군가 맞힐 때까지 계속됩니다": "Un clic erróneo no termina la ronda. Continúa hasta que alguien acierte",
   "혼자 플레이는 {0}입니다. 난이도는 하(×1), 중(좌표 없음, ×2), 상(좌표 없음 + 흑 시점, ×3)이고, 기록은 맞힌 개수에 배율을 곱합니다": "El modo en solitario es una {0}. Dificultad Baja (×1), Media (sin coordenadas, ×2), Alta (sin coordenadas + vista de las negras, ×3); tu marca son los aciertos × el multiplicador",

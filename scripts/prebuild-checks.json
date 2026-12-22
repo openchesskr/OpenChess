@@ -111,7 +111,8 @@
     "check-economy-constants",
     "check-security-headers",
     "check-about-shots",
-    "check-puzzle-path"
+    "check-puzzle-path",
+    "check-notation-strip"
   ],
   "manual": {
     "check-bundle-size": "빌드 뒤 postbuild에서 실행",

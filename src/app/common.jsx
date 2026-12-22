@@ -13,7 +13,8 @@ import { isNativeApp, openExternal } from "../lib/nativeApp.js";
 import { MOVE_FX_MODES, DEFAULT_MOVE_FX_MODE, normalizeMoveFxMode, moveFxModeFromSaved, moveFxKindOn } from "../lib/moveFxPrefs.js";
 import { canWebShare, copyText, shareTargets, webShare } from "../lib/share.js";
 import { motion } from "framer-motion";
-import { MOTION_EASE, FILES, BOARD_SKINS, PIECE_SKINS, BOARD_GLOSS, boardSquareBg, T, DRAG_SCROLL_MULT } from "../lib/theme.js";
+import { MOTION_EASE, FILES, BOARD_SKINS, PIECE_SKINS, BOARD_GLOSS, boardSquareBg, T } from "../lib/theme.js";
+import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { sbClient, SB_ON, SB_TOKEN, sbSelect, sbRpc, sbUpsert, sbInsert, sbPatch } from "../lib/supabaseClient.js";
 import { apiUrl, SITE_URL } from "../lib/siteConfig.js";
 import { moveTactics, replyTactics, pinnedMoveFact, bestMoveTactic, checkmateInfo } from "../lib/mecTactics.js";
@@ -2829,11 +2830,13 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
           것처럼 보이는 회귀였다. 이 틀의 목적은 "높이를 고정해 아래 요소가 안 흔들리게" 뿐이므로
           overflow는 visible로 두고 height만 고정한다(높이 고정 자체는 overflow와 무관하게 동작한다). */}
       {reserveEvalGap
-        ? <div style={{ height: 28 }}>{showEval && <EvalBar cp={evalCp} width={inner} depth={evalDepth} />}</div>
+        ? showEval && <div style={{ height: 28 }}><EvalBar cp={evalCp} width={inner} depth={evalDepth} /></div>
         : (showEval && <EvalBar cp={evalCp} width={inner} depth={evalDepth} />)}
       {/* (v0.1.3 기능) 분석 탭 메인 보드에서 평가치 바와 보드 사이에 엔진 상위 3줄을 끼워 넣기
           위한 자리 — Board는 여러 화면에서 재사용되므로 이 슬롯을 안 쓰는 곳은 그대로다. */}
       {belowEval}
+      {/* (v0.8.8, 사용자 요청) 평가치 막대를 숨기는 포지션(둘 수 있는 수 3개 미만)은 그 높이를 위가 아니라 엔진 라인 아래에 비워, 라인이 맨 위부터 채워진다(전체 높이는 같아 보드는 안 움직인다). */}
+      {reserveEvalGap && !showEval && <div aria-hidden="true" style={{ height: 28 }} />}
       {/* (버그) 예전에는 각 칸을 flex row 안의 고정 px(width:cell,height:cell)로 두었는데, 이 그리드를
           담는 바깥 레이아웃이 계산된 폭보다 조금이라도 좁아지면(반응형 계산 오차 등) flex-shrink가
           가로 폭만 줄이고 세로 높이는 그대로 둬 칸이 정사각형이 아니게 눌렸다 — 좌표 라벨이 칸 경계를
@@ -3012,53 +3015,34 @@ export function SequenceBar({ sans, future = [], onJump, drawn, startColor, font
   // 시킨다 — 모바일 실기기에서 페이지 전체가 오른쪽으로 밀려나며 보드가 화면 밖으로 잘려 보이는
   // 왜곡의 원인이었다. 이 바 자신(scrollRef)의 scrollLeft만 직접 계산해 옮기고, 다른 조상은 절대
   // 건드리지 않는다.
-  const scrollRef = useRef(null);
+  const strip = useDragScroll();   // (v0.8.8) 끌기·휠·관성·클릭 구분은 공용(lib/dragScroll.js)
   const curSpanRef = useRef(null);
   // (v0.8.2 렉 수정) 위치 읽기(offsetLeft 등)를 다음 프레임 직전(requestAnimationFrame)으로 미룬다 — effect 안에서 바로 읽으면
   //  수를 둔 직후 아직 다른 갱신이 줄 서 있는 상태에서 브라우저가 화면 배치를 한 번 더 강제로 계산했다(휴대폰에서 수십 ms).
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      const el = scrollRef.current;
+      const el = strip.el;
       if (!el) return;
       const span = curSpanRef.current;
-      if (span) el.scrollLeft = Math.max(0, span.offsetLeft + span.offsetWidth - el.clientWidth);
-      else el.scrollLeft = el.scrollWidth;
+      if (!span) { strip.scrollTo(sans.length ? el.scrollWidth : 0); return; }
+      // (v0.8.8) 이미 보이는 수로 옮겼으면(기보를 눌러 이동) 줄을 움직이지 않는다. 이후 수가 남아 있으면 가운데, 마지막 수면 오른쪽 끝에 맞춘다.
+      const eb = el.getBoundingClientRect(), sb = span.getBoundingClientRect(), left = sb.left - eb.left + el.scrollLeft;
+      if (sb.left >= eb.left + 4 && sb.right <= eb.right - 4) return;
+      strip.scrollTo(future && future.length ? left + sb.width / 2 - eb.width / 2 : left + sb.width - eb.width + 4);
     });
     return () => cancelAnimationFrame(raf);
   }, [sans.join(" ")]);
-  // (v0.2.5 버그 수정) 엔진 라인과 같은 이유로 이 기보 줄도 overflow-x:auto의 브라우저 기본 스크롤에만
-  // 기대고 있어 데스크톱 마우스로는 스크롤이 거의 안 됐다 — 포인터 이벤트로 직접 scrollLeft를 옮기는
-  // 드래그 스크롤을 추가한다. 각 수는 개별 span에 onJump(i+1) onClick이 걸려 있어(줄 전체가 아니라
-  // 수마다), 드래그로 실제 스크롤을 했을 때(moved) 캡처 단계(onClickCapture)에서 그 클릭을 막아 손을
-  // 뗀 자리의 수로 잘못 점프하지 않게 한다.
-  const dragRef = useRef(null);
-  const onPointerDown = (e) => {
-    dragRef.current = { x: e.clientX, scrollLeft: scrollRef.current ? scrollRef.current.scrollLeft : 0, moved: false };
-    if (e.currentTarget.setPointerCapture) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* noop */ } }
-  };
-  const onPointerMove = (e) => {
-    const d = dragRef.current;
-    if (!d) return;
-    const dx = e.clientX - d.x;
-    if (Math.abs(dx) > 3) d.moved = true;
-    if (scrollRef.current) scrollRef.current.scrollLeft = d.scrollLeft - dx * DRAG_SCROLL_MULT;
-  };
-  const onClickCapture = (e) => {
-    if (dragRef.current && dragRef.current.moved) { e.preventDefault(); e.stopPropagation(); }
-    dragRef.current = null;
-  };
-  const dragHandlers = { onPointerDown, onPointerMove, onPointerCancel: () => { dragRef.current = null; }, onClickCapture };
   if (!all.length) return <div style={{ color: T.ivoryHi, fontWeight: 700, fontSize: 13.5, fontFamily: seqFont, letterSpacing: ".02em" }}><span style={{ opacity: .72 }}>{t("시작 위치")}</span></div>;
   if (!onJump) {
     const parts = []; all.slice(0, sans.length).forEach((san, i) => { if (plyIsWhite(i, startColor)) parts.push(plyMoveNum(i, startColor) + "." + san); else if (parts.length) parts[parts.length - 1] += " " + san; else parts.push(plyMoveNum(i, startColor) + "..." + san); });
     // (사용자 요청) 스테일메이트·3회 동형 반복을 별도 알림 박스로 띄우지 않고, 기보 표시 창 맨
     // 끝에 결과 기호(½-½)만 덧붙인다.
     if (drawn) parts.push("0.5-0.5");
-    return <div ref={scrollRef} {...dragHandlers} style={{ flex: "1 1 auto", minWidth: 0, overflowX: "auto", whiteSpace: "nowrap", color: T.ivoryHi, fontWeight: 700, fontSize: 13.5, fontFamily: seqFont, letterSpacing: ".02em", WebkitOverflowScrolling: "touch", scrollBehavior: "smooth", userSelect: "none", WebkitUserSelect: "none", touchAction: "pan-y" }}>{parts.join("  ")}</div>;
+    return <div ref={strip.ref} style={{ flex: "1 1 auto", minWidth: 0, overflowX: "auto", whiteSpace: "nowrap", color: T.ivoryHi, fontWeight: 700, fontSize: 13.5, fontFamily: seqFont, letterSpacing: ".02em", WebkitOverflowScrolling: "touch", userSelect: "none", WebkitUserSelect: "none", touchAction: STRIP_TOUCH }}>{parts.join("  ")}</div>;
   }
   const cur = sans.length - 1; // 현재(마지막으로 둔) 수의 인덱스
   return (
-    <div ref={scrollRef} className="flex items-center no-pan" {...dragHandlers} style={{ flex: "1 1 auto", minWidth: 0, color: T.ivoryHi, fontSize: 13.5, fontFamily: seqFont, letterSpacing: ".02em", gap: "0 2px", flexWrap: "nowrap", overflowX: "auto", whiteSpace: "nowrap", WebkitOverflowScrolling: "touch", scrollBehavior: "smooth", userSelect: "none", WebkitUserSelect: "none", touchAction: "pan-y" }}>
+    <div ref={strip.ref} className="flex items-center no-pan" style={{ flex: "1 1 auto", minWidth: 0, color: T.ivoryHi, fontSize: 13.5, fontFamily: seqFont, letterSpacing: ".02em", gap: "0 2px", flexWrap: "nowrap", overflowX: "auto", whiteSpace: "nowrap", WebkitOverflowScrolling: "touch", userSelect: "none", WebkitUserSelect: "none", touchAction: STRIP_TOUCH }}>
       {all.map((san, i) => {
         const isCur = i === cur;
         const isFuture = i > cur;

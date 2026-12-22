@@ -11,6 +11,7 @@
     "prebuild": "node scripts/run-checks.mjs",
     "attack": "node scripts/attack/run.mjs",
     "check:session-sync": "node scripts/check-session-sync.mjs",
+    "check:notation-strip": "node scripts/check-notation-strip.mjs",
     "build": "vite build",
     "postbuild": "node scripts/check-bundle-size.mjs",
     "build:app": "vite build && node scripts/prune-app-engines.mjs",

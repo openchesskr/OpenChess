@@ -296,6 +296,8 @@ const DEF = {
   List: () => [...disc(4.5, 6, 1.6, 6), ...disc(4.5, 12, 1.6, 6), ...disc(4.5, 18, 1.6, 6), ...bar([[8.6, 6], [20.6, 6]], 2.3), ...bar([[8.6, 12], [20.6, 12]], 2.3), ...bar([[8.6, 18], [20.6, 18]], 2.3)],
   Rows3: () => [...plate(rr(3, 3, 18, 18, 2), 1.4), ...bar([[5, 9], [19, 9]], 1.4, { tone: "e" }), ...bar([[5, 15], [19, 15]], 1.4, { tone: "e" })],
   PanelBottom: () => [...plate(rr(3, 3, 18, 18, 2), 1.4), ...bar([[4.6, 15.4], [19.4, 15.4]], 1.5, { tone: "e" }), ...tint(gem([[5.4, 16.4], [18.6, 16.4], [18.6, 19.6], [5.4, 19.6]]), "a")],
+  // (v0.8.8) 지우개 — 기울인 몸통 두 토막과 밑줄
+  Eraser: () => [...plate([[13.8, 2.8], [21, 10], [14.8, 16.2], [7.6, 9]], 1.5), ...shade(gem([[6.8, 9.8], [14, 17], [11.4, 19.6], [7.4, 19.6], [2.8, 15], [2.8, 13.8]])), ...bar([[8, 21], [21, 21]], 1.9)],
   Grid3x3: () => [3, 9.5, 16].flatMap((x) => [3, 9.5, 16].flatMap((y) => plate(rr(x, y, 5, 5, 0.9), 0.9))),
   ScanLine: () => [...bar([[3, 8], [3, 3], [8, 3]], 2.4), ...bar([[16, 3], [21, 3], [21, 8]], 2.4), ...bar([[21, 16], [21, 21], [16, 21]], 2.4), ...bar([[8, 21], [3, 21], [3, 16]], 2.4), ...bar([[6.5, 12], [17.5, 12]], 2.2, { tone: "a" })],
   SlidersHorizontal: () => [...bar([[3, 6], [21, 6]], 1.7, { tone: "d" }), ...bar([[3, 12], [21, 12]], 1.7, { tone: "d" }), ...bar([[3, 18], [21, 18]], 1.7, { tone: "d" }), ...plate(rr(12.6, 3.4, 3.6, 5.2, 1), 0.8), ...plate(rr(6.4, 9.4, 3.6, 5.2, 1), 0.8), ...plate(rr(15.2, 15.4, 3.6, 5.2, 1), 0.8)],
@@ -397,6 +399,6 @@ export const { X, Check, ChevronRight, ChevronLeft, ChevronUp, ChevronDown, Chev
   MoveDiagonal, Maximize2, Minimize2, ExternalLink, PopOut, MoreVertical, Search, Filter, Circle, Square, Ban, Info, HelpCircle, RotateCcw, RotateCw, RefreshCw, Repeat2, Undo2, Reply, Shuffle, Route,
   User, Users, UserPlus, UserCheck, Lock, Shield, ShieldAlert, Crown, Trophy, Medal, Gem, Star, Sparkles, Heart, Flame, Zap, Coins, HandCoins, Sword, Swords, Castle, Target, Crosshair, Dices,
   Puzzle, Scale, GitFork, Pin, PinOff, Flag, Shell, BookOpen, Book, BookMarked, Bookmark, Library, FileText, FolderOpen, ClipboardPaste, Copy, Save, Pencil, Trash2, Image, Camera, ListChecks,
-  List, Rows3, PanelBottom, Grid3x3, ScanLine, SlidersHorizontal, Languages, MessageCircle, MessageSquare, Send, Mail, Share2, ThumbsUp, ThumbsDown, Handshake, Smile, Bell, BellOff, Globe,
+  List, Rows3, PanelBottom, Grid3x3, Eraser, ScanLine, SlidersHorizontal, Languages, MessageCircle, MessageSquare, Send, Mail, Share2, ThumbsUp, ThumbsDown, Handshake, Smile, Bell, BellOff, Globe,
   Wifi, WifiOff, Volume2, VolumeX, Settings, Wrench, Cpu, Lightbulb, Rocket, Compass, Cloud, Palette, Clock, Timer, Hourglass, CalendarDays, CalendarCheck, Play, Pause, SkipForward, SkipBack,
   Eye, EyeOff, TrendingUp, TrendingDown, BarChart3, Brain, Sun, Moon, MoonStar, GraduationCap, MousePointer, Server, ShieldCheck, History, ClipboardList } = made;

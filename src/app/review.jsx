@@ -3,7 +3,8 @@
 import { sansToFen, uciToSan, boardFromSans, sanSrc, canMove, applySan, kingPos, isAttacked, hasAnyLegalMove, isInCheck, gameEndState, boardOfRoot, stripSuffix, displaySans, colorOfRoot, sqName, startBoard, decorateLine, moveNumber, parseFenFull, replayFromFen, plyIsWhite, epTarget, boardToFen, castleRightsStr, fenLegalDests, liveLegalDests, buildSan, pvUciToSans, MAX_SEARCH_DEPTH, fenOfRoot } from "../lib/chessRules.js";
 import { seeSquare, canCaptureSquareLegally, VAL, hangingLossSq, lva, newCumulativeAccuracy, matePliesOf, ownPriorMoveWasSacrifice } from "../lib/moveQuality.js";
 import React, { useRef, useState, useEffect, useLayoutEffect, useMemo, useContext, useCallback } from "react";
-import { T, DRAG_SCROLL_MULT, BOARD_SKINS, boardSquareBg } from "../lib/theme.js";
+import { T, BOARD_SKINS, boardSquareBg } from "../lib/theme.js";
+import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { QCOLOR, ANALYSIS_KIND_ROWS } from "../lib/moveKinds.js";
 import { motion, AnimatePresence } from "framer-motion";
 import { SITE_FONT, EvalBadge, dedupeEngineLines, EvalBar, EngineLines } from "../components/engineLines.jsx";
@@ -620,37 +621,18 @@ function ReviewSummary({ game, result, onStart, onPickMove, narrow, sharpOn }) {
 // (v0.2.1) moves·dotPlies가 주어지면, 그래프에 원이 찍히는 수(dotPlies)만 그 등급 색을 입히고 왼쪽에
 // 수 체계 아이콘을 붙인다 — 나머지 수는 평범한 흰 글씨로 둔다(모바일 스트립이 아이콘으로 뒤덮이지 않게).
 function ReviewMoveStrip({ sans, moves, dotPlies, curPly, onJump, onPrev, onNext, canPrev, canNext, drawn }) {
-  const scrollRef = useRef(null);
+  const strip = useDragScroll();   // (v0.8.8) 분석 탭 기보와 같은 공용 스크롤(lib/dragScroll.js)
   const curRef = useRef(null);
   useEffect(() => {
-    const el = scrollRef.current, cur = curRef.current;
+    const el = strip.el, cur = curRef.current;
     if (!el || !cur) return;
-    const target = cur.offsetLeft + cur.offsetWidth / 2 - el.clientWidth / 2;
-    el.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
+    const eb = el.getBoundingClientRect(), cb = cur.getBoundingClientRect();
+    strip.scrollTo(cb.left - eb.left + el.scrollLeft + cb.width / 2 - eb.width / 2);
   }, [curPly]);
-  // 데스크톱 마우스로도 끌어서 스크롤할 수 있게(터치는 overflow-x:auto 네이티브 스크롤로 이미 동작) —
-  // SequenceBar·기보 줄과 동일한 포인터 드래그 스크롤 패턴, 드래그로 실제 스크롤했으면 클릭(점프)을 막는다.
-  const dragRef = useRef(null);
-  const onPointerDown = (e) => {
-    dragRef.current = { x: e.clientX, scrollLeft: scrollRef.current ? scrollRef.current.scrollLeft : 0, moved: false };
-    if (e.currentTarget.setPointerCapture) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* noop */ } }
-  };
-  const onPointerMove = (e) => {
-    const d = dragRef.current; if (!d) return;
-    const dx = e.clientX - d.x;
-    if (Math.abs(dx) > 3) d.moved = true;
-    if (scrollRef.current) scrollRef.current.scrollLeft = d.scrollLeft - dx * DRAG_SCROLL_MULT;
-  };
-  const endDrag = () => { dragRef.current = null; };
-  const onClickCapture = (e) => {
-    if (dragRef.current && dragRef.current.moved) { e.preventDefault(); e.stopPropagation(); }
-    dragRef.current = null;
-  };
   return (
     <div className="flex items-center" style={{ gap: 4, padding: "8px 4px" }}>
       <button onClick={onPrev} disabled={!canPrev} aria-label={t("이전 수")} className="press" style={{ width: 30, height: 30, borderRadius: 8, border: "none", background: "transparent", color: canPrev ? RV.text : RV.dim, cursor: canPrev ? "pointer" : "default", flexShrink: 0 }}><ChevronLeft size={18} /></button>
-      <div ref={scrollRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onClickCapture={onClickCapture}
-        className="flex items-center no-pan" style={{ gap: 6, flex: 1, minWidth: 0, overflowX: "auto", whiteSpace: "nowrap", WebkitOverflowScrolling: "touch", userSelect: "none", WebkitUserSelect: "none", touchAction: "pan-y", cursor: "grab" }}>
+      <div ref={strip.ref} className="flex items-center no-pan" style={{ gap: 6, flex: 1, minWidth: 0, overflowX: "auto", whiteSpace: "nowrap", WebkitOverflowScrolling: "touch", userSelect: "none", WebkitUserSelect: "none", touchAction: STRIP_TOUCH, cursor: "grab" }}>
         {sans.map((s, ply) => {
           const isCur = ply === curPly - 1;
           const showNum = ply % 2 === 0;
