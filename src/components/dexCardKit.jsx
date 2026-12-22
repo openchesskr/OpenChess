@@ -14,7 +14,7 @@ import { FacetPieceShape } from "./pieceIcons.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./facetIcons.jsx";
 
 const TILE = facetRamp("#4A2E18");
-/** 종류별 엠블럼 — 어두운 파셋 마름모 타일 위에 금빛 그림. kind: champ·sat·fide·dbm·tour */
+/** 종류별 엠블럼 — 어두운 파셋 마름모 타일 위에 금빛 그림. kind: champ·sat·fide·dbm·tour·skin */
 export function CardEmblem({ kind, size = 42, rank }) {
   const s = size;
   const facet = (
@@ -28,21 +28,21 @@ export function CardEmblem({ kind, size = 42, rank }) {
     <svg viewBox="0 0 24 24" width={s * 0.58} height={s * 0.58} aria-hidden="true" style={{ position: "relative" }}><FacetPieceShape type={type} R={GOLD} /></svg>
   );
   const inner = kind === "champ" ? piece("K") : kind === "dbm" ? piece("N") : kind === "sat" ? <Swords size={s * 0.46} color={GOLD.l1} style={{ position: "relative" }} />
-    : kind === "tour" ? <Trophy size={s * 0.46} color={GOLD.l1} style={{ position: "relative" }} />
+    : kind === "skin" ? piece("Q") : kind === "tour" ? <Trophy size={s * 0.46} color={GOLD.l1} style={{ position: "relative" }} />
       : rank ? <span style={{ position: "relative", fontFamily: "Georgia,serif", fontWeight: 900, fontSize: s * (String(rank).length > 2 ? 0.3 : 0.38), color: GOLD.l1, fontVariantNumeric: "lining-nums" }}>{rank}</span>
         : <Medal size={s * 0.46} color={GOLD.l1} style={{ position: "relative" }} />;
   return <span style={{ position: "relative", width: s, height: s, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{facet}{inner}</span>;
 }
 
 /** 카드 머리띠. title은 글자나 노드(MasterNameLink), chips는 요약 문구 배열, right는 국기 칩 등. */
-export function CardHero({ kind, rank, title, eyebrow, chips = [], right, onClose }) {
+export function CardHero({ kind, rank, emblem, slim, title, eyebrow, chips = [], right, onClose }) {
   return (
     <div style={{ position: "sticky", top: -14, zIndex: 2, margin: "-14px -14px 12px", padding: "12px 12px 11px 12px", background: "linear-gradient(160deg," + T.ebony3 + "," + T.ebony + ")", borderRadius: "14px 14px 0 0", borderBottom: "2px solid " + T.brass }}>
       <div className="flex items-center gap-2">
-        <CardEmblem kind={kind} rank={rank} />
+        {emblem || (slim ? null : <CardEmblem kind={kind} rank={rank} />)}
         <div style={{ flex: 1, minWidth: 0 }}>
           {eyebrow && <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: 0.6, color: T.brassHi, textTransform: "uppercase", fontFamily: SITE_FONT }}>{eyebrow}</div>}
-          <div className="dex-card-title" style={{ fontSize: 16.5, fontWeight: 800, color: T.ivoryHi, lineHeight: 1.2, overflowWrap: "anywhere" }}>{title}</div>
+          <div className="dex-card-title" style={{ fontSize: slim ? 14.5 : 16.5, fontWeight: 800, color: T.ivoryHi, lineHeight: 1.2, overflowWrap: "anywhere" }}>{title}</div>
         </div>
         <div className="flex items-center gap-1" style={{ flexShrink: 0, alignSelf: "flex-start" }}>
           {right}
@@ -72,6 +72,21 @@ export function StatGrid({ items }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** (v0.8.8) 폭이 좁은 카드용 핵심 정보 — 타일 대신 "이름표 위 · 값 아래"의 얇은 줄을 한 단으로 쌓는다. items는 StatGrid와 같다. */
+export function StatList({ items }) {
+  const list = items.filter((x) => x && x.value != null && x.value !== "");
+  return (
+    <dl style={{ margin: 0 }}>
+      {list.map((x, i) => (
+        <div key={i} style={{ padding: "5px 0", borderBottom: "1px dashed #E6D8BC" }}>
+          <dt style={{ fontSize: 9.5, fontWeight: 800, color: T.inkSoft, fontFamily: SITE_FONT }}>{x.label}</dt>
+          <dd style={{ margin: "1px 0 0", fontSize: 12, fontWeight: 700, color: T.ink, fontFamily: SITE_FONT, lineHeight: 1.35, overflowWrap: "anywhere" }}>{x.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

@@ -18,6 +18,9 @@ const FaqPage = lazy(afterFullCatalog(() => import("./FaqPage.jsx")));
 // (v0.6.0, 앱 출시 준비) 스토어 심사용 개인정보처리방침·이용약관 — 로그인 없이 열리는 정적 페이지.
 const LegalPage = lazy(afterFullCatalog(() => import("./LegalPage.jsx")));
 
+// (v0.8.8, 사용자 요청) 설정 탭 개발진 블록에서 떼어 낸 개발자 기록 전용 페이지.
+const DeveloperLogPage = lazy(afterFullCatalog(() => import("./DeveloperLogPage.jsx")));
+
 const path = window.location.pathname.replace(/\/$/, "") || "/";
 // 배포 직후 예전 파일을 찾지 못해 동적 import가 실패하면 Vite가 이 이벤트를 보낸다. 한 번만 새로고침해서 새 파일로 바꾼다.
 window.addEventListener("vite:preloadError", (e) => { if (reloadOnceForChunkError(e && e.payload)) e.preventDefault(); });
@@ -25,6 +28,6 @@ window.addEventListener("unhandledrejection", (e) => { reloadOnceForChunkError(e
 initPerfMode(); // (v0.7.2) 저사양 기기 성능 모드(렉 방지) — 기기 성능만 본다
 createRoot(document.getElementById("root")).render(
   <AppErrorBoundary>
-    {path === "/about" ? <Suspense fallback={null}><AboutPage /></Suspense> : path === "/faq" ? <Suspense fallback={null}><FaqPage /></Suspense> : path === "/privacy" || path === "/terms" || path === "/account-deletion" ? <Suspense fallback={null}><LegalPage kind={path.slice(1)} /></Suspense> : <App />}
+    {path === "/about" ? <Suspense fallback={null}><AboutPage /></Suspense> : path === "/faq" ? <Suspense fallback={null}><FaqPage /></Suspense> : path === "/developer-log" ? <Suspense fallback={null}><DeveloperLogPage /></Suspense> : path === "/privacy" || path === "/terms" || path === "/account-deletion" ? <Suspense fallback={null}><LegalPage kind={path.slice(1)} /></Suspense> : <App />}
   </AppErrorBoundary>
 );

@@ -12,7 +12,7 @@ import { loadMasterProfiles } from "../lib/tournamentData.js";
 import { masterName, masterFlag } from "../data/masterNames.js";
 import { siteUrl } from "../lib/siteConfig.js";
 import { useNarrow } from "./common.jsx";
-import { t } from "../lib/i18n.js";
+import { t, WORD_BREAK } from "../lib/i18n.js";
 
 const pct = (a, n) => (n ? Math.round((a / n) * 100) : 0);
 
@@ -60,7 +60,7 @@ export function MasterPage({ slug, onClose, onOpenGame, onOpenGameAnalyze, onOpe
                 <span aria-hidden="true" style={{ width: narrow ? 56 : 68, height: narrow ? 56 : 68, borderRadius: "50%", flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "rgba(236,203,134,.12)", border: "1px solid rgba(236,203,134,.35)", fontSize: narrow ? 30 : 36 }}>{flag || "♔"}</span>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", color: T.brassHi }}>GRANDMASTER</div>
-                  <h1 style={{ margin: "2px 0 0", fontSize: narrow ? 24 : 30, fontWeight: 900, color: T.ivoryHi, lineHeight: 1.15, letterSpacing: "-.02em", wordBreak: "keep-all" }}>{info.name}</h1>
+                  <h1 style={{ margin: "2px 0 0", fontSize: narrow ? 24 : 30, fontWeight: 900, color: T.ivoryHi, lineHeight: 1.15, letterSpacing: "-.02em", wordBreak: WORD_BREAK }}>{info.name}</h1>
                   {ko && ko !== info.name && <div style={{ fontSize: 13.5, fontWeight: 700, color: "#CDBA98", marginTop: 3 }}>{ko}</div>}
                 </div>
               </div>

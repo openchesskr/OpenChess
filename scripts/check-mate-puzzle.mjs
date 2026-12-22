@@ -106,7 +106,7 @@ ok(/create index if not exists idx_puzzles_mate_key/.test(sql), "mateKey 색인�
   ok(!/onCreatePuzzle|tilePuzzleSeed|canPuzzle/.test(an) && !lib.tilePuzzleTheme, "분석 탭 수 블록에 퍼즐 생성 버튼(onCreatePuzzle·tilePuzzleSeed)이 다시 생김");
   ok(/setComposeType\("puzzle"\);[^\n]*\n\s*setPuzzleMode\("create"\);\n\s*setPcInput\(createSeed\.pgn\)/.test(puzzle), "퍼즐 마법사 seed가 작성기를 퍼즐 탭으로 열지 않음");
 }
-// (v0.8.3, 사용자 요청) 퍼즐 테마는 기물 희생하기(sacrifice)·게임 끝내기(checkmate) 두 가지만 — 없앤 테마(advantage·punish)가 다시 생기지 않게 지킨다.
+// (v0.8.3, 사용자 요청) 퍼즐 테마는 기물 희생하기(sacrifice)·게임 끝내기(checkmate) 두 가지만 — 없앤 테마(advantage·punish)가 다시 생기지 않게 지킨다. (v0.8.8) "학습하기"(study)는 서버가 만드는 추가 학습 퍼즐에만 붙는 표시용 테마(check-study-puzzles)
 {
   const keys = (common.match(/export const PUZZLE_THEME_KEYS = \[([^\]]*)\]/) || [, ""])[1].match(/"(\w+)"/g) || [];
   ok(keys.map((x) => x.slice(1, -1)).sort().join() === "checkmate,sacrifice" && [...api.PUZZLE_THEMES].sort().join() === "checkmate,sacrifice", "클라이언트(PUZZLE_THEME_KEYS)·서버(PUZZLE_THEMES)의 퍼즐 테마가 기물 희생하기·게임 끝내기 두 가지가 아님");
@@ -115,7 +115,7 @@ ok(/create index if not exists idx_puzzles_mate_key/.test(sql), "mateKey 색인�
   ok(api.validatePuzzle(api.puzzleNoOf("w0"), { id: "w0", setupSans: ["e4"], tree: { children: [{ san: "e5", children: [] }] } }) === "unsupported theme", "서버가 테마 없는 퍼즐을 받음");
   ok(api.validatePuzzle(api.puzzleNoOf("w1"), { ...base("w1", ["sacrifice"]), theme: "punish" }) === "unsupported theme", "서버가 옛 단수 theme 필드의 없앤 테마를 받음");
   ok(api.validatePuzzle(api.puzzleNoOf("w2"), base("w2", ["sacrifice"])) === null, "서버가 기물 희생하기 퍼즐을 거부함");
-  ok(/export function themesOf\(p\) \{[^}]*\.filter\(\(x\) => PUZZLE_THEME_KEYS\.includes\(x\)\)/.test(common) && /export function isSupportedPuzzle\(p\) \{ return !!p && themesOf\(p\)\.length > 0; \}/.test(common), "클라이언트가 없앤 테마를 걸러 내지 않음(themesOf·isSupportedPuzzle)");
+  ok(/export function themesOf\(p\) \{[^}]*\.filter\(\(x\) => PUZZLE_THEME_SHOWN\.includes\(x\)\)/.test(common) && /STUDY_THEME = "study", PUZZLE_THEME_SHOWN = \[STUDY_THEME, \.\.\.PUZZLE_THEME_KEYS\]/.test(common) && /export function isSupportedPuzzle\(p\) \{ return !!p && themesOf\(p\)\.length > 0; \}/.test(common), "클라이언트가 없앤 테마를 걸러 내지 않음(themesOf·isSupportedPuzzle)");
   ok(/return r && isSupportedPuzzle\(r\.data/.test(common) && /isSupportedPuzzle\(x\.puzzle\)/.test(rd("src/app/socialFeed.jsx")) && /if \(!isSupportedPuzzle\(pzIn\)\) return;/.test(rd("src/App.jsx")), "서버·피드·저장 경로가 없앤 테마 퍼즐을 걸러 내지 않음");
   // 퍼즐 테마를 만들거나 고르는 소스에 없앤 테마 문자열이 다시 나타나면 실패(레슨의 Lichess 각도 "advantage"는 lessonPuzzles.js·themePuzzles.js라 대상 밖)
   for (const f of ["src/app/common.jsx", "src/app/puzzle.jsx", "src/app/analysis.jsx", "src/app/socialFeed.jsx", "src/App.jsx", "src/lib/matePuzzle.js", "api/puzzle-share.js"]) {

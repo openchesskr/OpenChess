@@ -17,6 +17,11 @@ if (/NotationTools sans=\{sans\}[^>]*onLoad/.test(learn)) fails.push("NotationTo
 const ed = learn.slice(learn.indexOf("function BoardEditorModal("));
 if (!/const loadImport = /.test(ed) || !/pushSnap\(\{ board: p\.board, turn: p\.turn, rights: p\.rights, ep: p\.ep \|\| null \}\); setImportErr\(""\)/.test(ed) || !/onLoadPgn\(moves\)/.test(ed)) fails.push("보드 편집 화면에 FEN/PGN 불러오기(loadImport)가 없음");
 if (!/onLoadPgn=\{\(moves\) => \{ onLoadPgn\(moves\); setEditorOpen\(false\); \}\}/.test(learn)) fails.push("편집 화면의 PGN 불러오기가 분석 탭 기보로 연결되지 않음");
+// ②-2 (v0.8.8, 사용자 요청) 편집 도구 7개는 글자 없는 같은 크기의 정사각형 버튼, 기물 상자는 카드 없이 그 바로 아래
+{ const row = (ed.match(/const toolRow = \([\s\S]*?\n  \);/) || [""])[0];
+  if ((row.match(/\{toolBtn\(t\(/g) || []).length !== 7 || /<button/.test(row)) fails.push("보드 편집 도구 줄이 toolBtn 7개로만 이루어지지 않음");
+  if (!/width: toolSq, height: toolSq/.test(ed) || !/title=\{label\} aria-label=\{label\}/.test(ed)) fails.push("보드 편집 도구 버튼이 정사각형이 아니거나 이름(title·aria-label)이 없음");
+  if (!/\{boardEl\}\{toolRow\}\{paletteEl\}/.test(ed) || /const paletteCard/.test(ed)) fails.push("기물 상자가 도구 줄 바로 아래에 있지 않거나 바깥 카드로 감싸짐"); }
 // ③
 // (v0.7.5) 내 프로필 카드(MyProfileCard)는 새 프로필 편집 화면으로 대체돼 없어졌다 — 남은 프로필 헤더(/user 페이지의 @아이디 줄)가 같은 말줄임 규칙을 지키는지 본다.
 const hdr = social.match(/minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" \}\}>\{pub \|\| pubUsername \? <>@/g) || [];

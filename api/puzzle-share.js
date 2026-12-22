@@ -104,6 +104,8 @@ export const PUZZLE_THEMES = ["sacrifice", "checkmate"];
 export function validatePuzzle(no, d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "invalid";
   if (typeof d.id !== "string" || d.id.length > 400 || puzzleNoOf(d.id) !== no) return "number does not match id";
+  // (v0.8.8) "study:" id와 study 필드는 추가 학습 퍼즐(openchesskr 명의, 서버가 만든 본문) 전용 — 이 길로는 받지 않는다(번호 선점·사칭 방지)
+  if (d.id.startsWith("study:") || d.study != null) return "reserved id";
   if (d.name != null && (typeof d.name !== "string" || d.name.length > 120)) return "invalid name";
   if (JSON.stringify(d).length > 300000) return "too large";
   delete d.qtree;   // (v0.8.7 5단계) 다시 분류본은 quiz_classify로만(올리는 사람이 임의 정리본으로 라인 수를 정하지 못하게)
@@ -248,6 +250,12 @@ export default async function handler(req, res) {
   if (req.body && req.body.mode === "quiz_classify") {
     if (await rateLimited(env, user ? [["pqclass:u:" + user.id, 30, 60]] : [["pqclass:ip:" + clientIp(req), 10, 60]])) { res.status(429).json({ error: "rate_limited" }); return; }
     await quizClassify(env, user, req.body, res); return;
+  }
+  // (v0.8.8, 사용자 요청) 추가 학습 카드의 퍼즐을 openchesskr 명의로 실시간 등록 — 레슨 id·Lichess 퍼즐 id만 받는다(api/_lib/studyPuzzles.js)
+  if (req.body && req.body.mode === "study") {
+    if (await rateLimited(env, [["pstudy:ip:" + clientIp(req), 30, 60]])) { res.status(429).json({ error: "rate_limited" }); return; }
+    const { studyRegister } = await import("./_lib/studyPuzzles.js");
+    await studyRegister(env, req.body, res, puzzleNoOf); return;
   }
   const rules = user ? [["pshare:u:" + user.id, 60, 60]] : [["pshare:ip:" + clientIp(req), 30, 60]];
   if (await rateLimited(env, rules)) { res.status(429).json({ error: "rate_limited" }); return; }

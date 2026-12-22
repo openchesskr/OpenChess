@@ -30,8 +30,8 @@ for (const f of OPENING_FAMILIES) if (/indian/i.test(f.label) && !new RegExp("^ 
 for (const s of TITLE_SERIES) if (s.cat === "opening" && s.mins[4] > 20) fail(s.key + ": 오프닝 칭호 퍼즐 기준(5단계 " + s.mins[4] + ")이 너무 높음(20 이하)");
 if (!TITLE_CATEGORIES.some((c) => c.key === "rare" && c.label === "히든 칭호")) fail("희귀 갈래의 이름이 \"히든 칭호\"가 아님");
 if (!/hiddenLock/.test(common) || !/t\("히든 칭호"\)/.test(common)) fail("히든 칭호가 해금 조건 대신 \"히든 칭호\"만 표시하지 않음(common.jsx hiddenLock)");
-const dexSrc = fs.readFileSync(new URL("../src/app/dex.jsx", import.meta.url), "utf8");
-if (!/seriesDisplayLabel\(cur, earnedOf\(cur\)\)/.test(dexSrc) || !/masked=\{x\.cat === "rare" && !n\}/.test(dexSrc)) fail("업적 화면이 못 얻은 히든 칭호 계열의 이름·아이콘을 \"???\"로 가리지 않음");
+const dexSrc = fs.readFileSync(new URL("../src/app/dexTitles.jsx", import.meta.url), "utf8");   // (v0.8.8) 업적 도감 모식도
+if (!/seriesDisplayLabel\(s, n\)/.test(dexSrc) || !/seriesDisplayLabel\(cur, n\)/.test(dexSrc) || !/masked = s\.cat === "rare" && !n;/.test(dexSrc) || !/masked=\{masked\}/.test(dexSrc) || !/masked=\{cur\.cat === "rare" && !n\}/.test(dexSrc)) fail("업적 화면이 못 얻은 히든 칭호 계열의 이름·아이콘을 \"???\"로 가리지 않음");
 if (!/const nameText = hiddenLock \? "\?\?\?"/.test(common)) fail("칭호 배너가 못 얻은 히든 칭호의 이름을 \"???\"로 가리지 않음");
 // (v0.6.9) 친구 창·/user 페이지 연결: 친구 줄 점 3개 메뉴, 프로필은 /user 페이지로, 토글은 /user 헤더, 아이디 옆 왕관·개발자 표시 없음
 const socialSrc = fs.readFileSync(new URL("../src/app/social.jsx", import.meta.url), "utf8");

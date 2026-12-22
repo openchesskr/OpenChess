@@ -33,12 +33,12 @@ function useFriendLessons(friendUids) {
   return rows;
 }
 
-export function LearnTab({ user, uid, friendUids, chesscom, ccName, lessonState, onLessonComplete, lessonCoins, onOpenReview, onGoAnalysis }) {
+export function LearnTab({ user, uid, friendUids, chesscom, ccName, lessonState, onLessonComplete, lessonCoins, onOpenReview, onGoAnalysis, unlockAll, onPuzzleSolved }) {
   const mobile = useNarrow(720);
   const src = useRecentSources({ user, uid, chesscom, ccName });
   const friends = useFriendLessons(friendUids);
-  const lessonsNode = (h) => <LessonPath lessonState={lessonState} onComplete={onLessonComplete} coins={lessonCoins} height={h} friends={friends} />;
-  const practiceNode = <PracticePanel recent={src.recent} onReview={onOpenReview} onGoAnalysis={onGoAnalysis} loggedIn={!!uid} uid={uid} />;
+  const lessonsNode = (h) => <LessonPath lessonState={lessonState} onComplete={onLessonComplete} coins={lessonCoins} height={h} friends={friends} unlockAll={unlockAll} onPuzzleSolved={onPuzzleSolved} />;
+  const practiceNode = <PracticePanel recent={src.recent} onPuzzleSolved={onPuzzleSolved} onReview={onOpenReview} onGoAnalysis={onGoAnalysis} loggedIn={!!uid} uid={uid} />;
   if (mobile) {
     return <SwipePager pages={[{ key: "lessons", node: lessonsNode("calc(100dvh - 168px)") }, { key: "practice", node: practiceNode }]} />;
   }

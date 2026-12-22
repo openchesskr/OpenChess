@@ -14,6 +14,8 @@ import { bracket, crosstable, pairTotal, filterGames, fmtScore, matchSummary, ro
 import { enName } from "../data/playerNames.js";
 import { flagEmoji } from "../lib/flags.js";
 import Dropdown from "./Dropdown.jsx";
+import { useCardArea } from "./schematicFrame.jsx";
+import { SCHEM_CARD } from "../lib/schematicCard.js";
 
 const FMT_LABEL = () => ({ rr: t("라운드로빈"), swiss: t("스위스"), ko: t("녹아웃"), match: t("매치"), list: t("기록") });
 const ROUND_LABEL = () => ({ final: t("결승"), semi: t("준결승"), qf: t("8강"), r16: t("16강"), r32: t("32강"), r64: t("64강") });
@@ -65,7 +67,7 @@ function Crosstable({ ed, ct, onPick, onPlayer, sel }) {
             {rows.map((q, b) => {
               if (a === b) return <td key={b} style={{ ...td, background: "rgba(0,0,0,.08)" }} />;
               const c = cells[a][b], on = sel && sel.a === a && sel.b === b;
-              return <td key={b} style={{ ...td, padding: 0, background: on ? "rgba(34,211,240,.25)" : undefined }}>
+              return <td key={b} style={{ ...td, padding: 0, background: on ? "rgba(212,162,58,.3)" : undefined }}>
                 {c.length ? (() => { const pt = pairTotal(c); return <button onClick={() => onPick(a, b)} className="press" title={c.map((x) => x.t).join(", ")} style={{ width: "100%", minWidth: 34, padding: pt.n > 1 ? "3px 3px" : "7px 3px", border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 800, lineHeight: 1.1, fontFamily: SITE_FONT, background: CELL[pt.kind].bg, color: CELL[pt.kind].fg }}>
                   {fmtScore(pt.tot * 2)}{pt.n > 1 && <div style={{ fontSize: 9, fontWeight: 700, opacity: 0.75, marginTop: 1, whiteSpace: "nowrap" }}>{c.map((x) => x.t).join(", ")}</div>}
                 </button>; })() : <span style={{ color: "#C9B58C" }}>, </span>}
@@ -119,7 +121,7 @@ function Bracket({ ed, onMatch, sel }) {
                   const on = sel && sel.r === rd.r && sel.a === m.a && sel.b === m.b;
                   const line = (i, sc) => <div style={{ display: "flex", justifyContent: "space-between", gap: 6, fontWeight: m.win === i ? 900 : 600, color: m.win === i ? T.ink : T.inkSoft, fontSize: 11.5 }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.win === i ? "✓ " : ""}{nm(ed, i)}</span><span>{sc}</span></div>;
                   return (
-                    <button key={m.a + "-" + m.b} onClick={() => onMatch(rd.r, m)} className="press" style={{ textAlign: "left", padding: "6px 8px", borderRadius: 9, cursor: "pointer", fontFamily: SITE_FONT, background: on ? "rgba(34,211,240,.18)" : "#FBF5E8", border: "1.5px solid " + (on ? "#22D3F0" : m.bronze ? "#C9B58C" : "#DCCBA8") }}>
+                    <button key={m.a + "-" + m.b} onClick={() => onMatch(rd.r, m)} className="press" style={{ textAlign: "left", padding: "6px 8px", borderRadius: 9, cursor: "pointer", fontFamily: SITE_FONT, background: on ? "rgba(212,162,58,.22)" : "#FBF5E8", border: "1.5px solid " + (on ? "#D4A23A" : m.bronze ? "#C9B58C" : "#DCCBA8") }}>
                       {line(m.a, m.sa)}{line(m.b, m.sb)}
                       {(m.tb || m.bronze) && <div style={{ fontSize: 9.5, color: T.inkSoft, marginTop: 2 }}>{m.bronze ? t("3위전") : t("타이브레이크")}</div>}
                     </button>
@@ -172,7 +174,8 @@ function GamesTab({ ed, filter, setFilter, onOpenGame, onOpenGameAnalyze }) {
 }
 
 /** 대회(tour)의 year 회차 화면. years = 이 대회에 자료가 있는 연도(오름차순). */
-export default function EditionView({ tour, year, years, onYear, onClose, onOpenGame, onOpenGameAnalyze }) {
+export default function EditionView({ boxRef, tour, year, years, onYear, onClose, onOpenGame, onOpenGameAnalyze }) {
+  const area = useCardArea(boxRef, true);   // (v0.8.8) 박스 안에서 지금 보이는 부분에 맞춘다
   const [data, setData] = useState(undefined);   // undefined 불러오는 중, null 자료 없음
   const [which, setWhich] = useState(0);         // 같은 해 회차가 여럿일 때 선택
   const [mode, setMode] = useState("table");
@@ -190,8 +193,8 @@ export default function EditionView({ tour, year, years, onYear, onClose, onOpen
   const go = (d) => { const y = years[yi + d]; if (y != null) onYear(y); };
   const playerFilter = (i) => { setFilter({ round: 0, text: String(ed.pl[i][0]).split(",")[0], res: null, stage: null }); setMode("games"); };
   return (
-    <div className="no-pan" onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={tour.name + " " + year}
-      style={{ position: "absolute", inset: 8, zIndex: 70, display: "flex", flexDirection: "column", borderRadius: 14, background: T.paper, border: "1px solid #DCCBA8", boxShadow: "0 12px 30px -8px rgba(0,0,0,.45)", overflow: "hidden", cursor: "default" }}>
+    <div className="no-pan" {...SCHEM_CARD} onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={tour.name + " " + year}
+      style={{ position: "absolute", left: 8, right: 8, top: area ? area.top : 8, height: area ? area.bottom - area.top : "calc(100% - 16px)", zIndex: 70, display: "flex", flexDirection: "column", borderRadius: 14, background: T.paper, border: "1px solid #DCCBA8", boxShadow: "0 12px 30px -8px rgba(0,0,0,.45)", overflow: "hidden", cursor: "default" }}>
       <div style={{ padding: "10px 12px", borderBottom: "1px solid #E4D5B6", background: "#F6EEDC" }}>
         <div className="flex items-start justify-between gap-2">
           <div style={{ minWidth: 0 }}>
@@ -208,7 +211,7 @@ export default function EditionView({ tour, year, years, onYear, onClose, onOpen
         </div>
         {eds.length > 1 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{eds.map((e, k) => <button key={e.k} onClick={() => { setWhich(k); setSelPair(null); }} className="press" style={tab(k === which)}>{e.ev || e.k}</button>)}</div>}
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 12 }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: 12 }}>
         {data === undefined && <div style={{ fontSize: 12, color: T.inkSoft }}>{t("불러오는 중…")}</div>}
         {data === null && <div style={{ fontSize: 12, color: T.inkSoft }}>{t("이 대회의 대국 자료가 없음")}</div>}
         {data && !ed && <div style={{ fontSize: 12, color: T.inkSoft }}>{t("이 연도의 대국 자료가 없음")}</div>}

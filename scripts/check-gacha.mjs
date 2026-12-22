@@ -62,7 +62,8 @@ ok(!/^  ocean: \{/m.test(theme), "삭제한 푸른 바다 스킨이 theme에 남
 ok(/pieceTypes/.test(app) && /ownedPieceTypes/.test(app), "App이 장착 세트의 보유 기물(pieceTypes)을 SkinContext로 넘기지 않음");
 ok(/ctx\.pieceTypes/.test(read("src/components/pieces.jsx")), "PieceGlyph가 못 얻은 기물을 기본 모양으로 돌리지 않음");
 ok(!/절약|savings/.test(read("src/app/gacha.jsx")), "뽑기 화면에 지시하지 않은 설명 문구가 있음");
-ok(/<GachaSection /.test(dex) && dex.indexOf("<GachaSection ") < dex.indexOf("<SkinBook "), "도감 스킨 페이지 맨 위에 뽑기 상자가 없음");
+const skinsPane = read("src/app/dexSkins.jsx");   // (v0.8.8) 뽑기는 스킨 모식도의 북쪽 갈래에 놓인다(배치: lib/dexSmallLayouts.js)
+ok(/<SkinsSchematic /.test(dex) && /useGacha\(\{ coins, onPull: onPullGacha \}\)/.test(skinsPane) && /<GachaNode /.test(skinsPane) && /\{gacha\.stage\}/.test(skinsPane), "스킨 모식도에 뽑기 갈래가 없음");
 ok(!/SkinShopCard|StoreTab|storeProps/.test(play), "플레이 탭에 스킨 상점 UI가 남아 있음");
 if (fails.length) { console.error("✖ check-gacha 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-gacha: 가격(500/2400)·코인 계산·중복 환급·확률 시뮬레이션·뽑기 전용 스킨·도감 연결이 유지된다");

@@ -1,3 +1,6 @@
+import { decideSession, loadRefresh, loadSessUid, watchSession } from "./lib/sessionSync.js";
+import { onTabMessage, rememberSynced, shareIfChanged } from "./lib/tabSync.js";
+import { chatPath, parseWindowPath, popoutPath, WINDOW_PATH } from "./lib/windowPages.js";
 import { setUgcSelf } from "./components/UgcText.jsx";
 import { isLichessPuzzle } from "./lib/lichessPuzzle.js";   // (v0.8.7 7단계) Lichess 전술 퍼즐
 import { PATH_KEY, PATH_EVENT, readPathAt } from "./lib/puzzlePathProgress.js";
@@ -10,7 +13,7 @@ import { parseMasterPath, masterPath, setMasterPageHandler } from "./lib/masterP
 import { setTitleNav } from "./lib/titleNav.js";
 import { useRef, useState, useEffect, useCallback, useMemo, useLayoutEffect } from "react";
 import { tierFromXp, rollLineXp, TIERS } from "./lib/tierSystem.js";
-import { SB_ON, sbRpc } from "./lib/supabaseClient.js";
+import { SB_ON, sbRpc, sbSelect } from "./lib/supabaseClient.js";
 import { engineNeedsDownload, initDownloadedEngines } from "./lib/engineDownload.js";
 import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink } from "./lib/nativeApp.js";
 import { loadBgmVolume, loadBgmPref, saveBgmPref, saveBgmVolume, loadSfxPref, loadSfxVolume, saveSfxPref, saveSfxVolume, playSfx, loadReviewSpeedPref, saveReviewSpeedPref, loadReviewVolatilityPref, saveReviewVolatilityPref, loadQuickReviewPref, saveQuickReviewPref, QUICK_REVIEW_ENGINE } from "./lib/prefs.js";
@@ -26,7 +29,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
-import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, lichessPuzzleResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
+import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, dropLocalToken, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, lichessPuzzleResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
 import { PLAY_PVP_GAMES } from "./app/playSpecialGames.jsx";
 import { DockHost, useDockWindows } from "./components/DockWindows.jsx";
@@ -37,7 +40,7 @@ import { addPost, removePost, toggleSaved, normalizeSaved, parseLegacyPath, lega
 import { applyPlayEvent, normalizePlayQuest, normalizeServerPlayQuest, unclaimedKeys, onPlayEvent } from "./lib/playQuest.js";
 import { AnalysisTab } from "./app/analysis.jsx";
 // (v0.7.9 성능) 분석 탭(기본 첫 화면) 밖의 탭·창은 처음 열 때 받는다 — src/app/lazyScreens.jsx
-import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
+import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, WindowPage, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
 import { ATTEND_EMPTY, ATTEND_CELEBRATE_KEY, attendShown, attendTick, normalizeAttend } from "./lib/attendance.js";
 import { DAILY_STREAK_EMPTY, normalizeDailyStreak, isDailyLine } from "./lib/dailyLine.js";
 import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos, consumeFreshVisit, posHasMoves, restoreOfferOf, saveRestoreOffer, loadRestoreOffer } from "./lib/analysisPos.js";
@@ -61,12 +64,22 @@ export default function App() {
   // (16차) 주소창의 서브패스(/analysis, /book, /puzzle, /learn, /setting)로 직접 들어온 경우 그 탭을 우선한다.
   const urlTabRef = useRef(typeof window !== "undefined" ? tabFromPath(window.location.pathname) : null);
   // (v0.7.5, 사용자 요청 — 새로고침 UX) 첫 렌더부터 맞는 탭(shell.jsx initialTabForPath): 탭 주소 → 그 탭, 퍼즐 딥링크 → 퍼즐, 그 밖 → 마지막으로 보던 탭.
-  const [tab, setTab] = useState(() => (typeof window !== "undefined" ? initialTabForPath(window.location.pathname) : "analysis"));
+  // (v0.8.8, 사용자 요청) 작은 창의 외부 창 버튼으로 여는 전용 페이지(/search·/chat·/friend·/user — lib/windowPages.js, 화면은 app/windowPages.jsx). null이면 보통 탭 화면.
+  const [winPage, setWinPage] = useState(() => (typeof window !== "undefined" ? parseWindowPath(window.location.pathname, window.location.search) : null));
+  const winPageRef = useRef(winPage); winPageRef.current = winPage;
+  const [tab, setTabRaw] = useState(() => (typeof window !== "undefined" ? initialTabForPath(window.location.pathname) : "analysis"));
+  // 탭으로 옮기면 전용 페이지를 닫는다. keepPath: 부른 쪽이 주소를 직접 바꾼다(그 밖에는 /chat 같은 주소가 남지 않게 탭 주소로 바꾼다).
+  const setTab = useCallback((k, keepPath) => {
+    if (winPageRef.current) {
+      setWinPage(null);
+      if (!keepPath) { try { if (parseWindowPath(window.location.pathname) && TAB_PATH[k]) window.history.pushState({ screens: [] }, "", TAB_PATH[k]); } catch { } }
+    }
+    setTabRaw(k);
+  }, []);
   // (v0.7.9 성능) 첫 화면이 뜬 뒤 쉬는 시간에 나머지 탭·창 파일을 미리 받아 둔다(지금 탭 먼저) — 탭을 눌러도 기다림이 없게.
   useEffect(() => prefetchScreens({ store: "play", puzzle: "puzzle", learn: "learn", dex: "dex", set: "settings" }[tab]), []);   // eslint-disable-line react-hooks/exhaustive-deps
-  const lastTabKnownRef = useRef(typeof window !== "undefined" && !!lastTabStored());   // 동기 저장된 마지막 탭이 있으면 늦게 오는 저장 상태(d.tab)로 다시 바꾸지 않는다
+  const lastTabKnownRef = useRef(typeof window !== "undefined" && (!!lastTabStored() || !!winPage));   // 동기 저장된 마지막 탭이 있으면 늦게 오는 저장 상태(d.tab)로 다시 바꾸지 않는다
   useEffect(() => { rememberLastTab(tab); }, [tab]);
-  usePageTitle((TABS.find((x) => x.key === tab) || {}).label);   // (v0.8.0) 탭 제목 "분석 · OpenChess"
   // 서버 응답을 기다려야 화면이 정해지는 딥링크(/puzzle/번호-라인·/review…·초대 링크)는 그동안 엉뚱한 탭 대신 불러오는 중 화면을 덮는다
   const [deepLinkPending, setDeepLinkPending] = useState(() => typeof window !== "undefined" && isPendingDeepLink(window.location.pathname, window.location.search));
   // (버그 수정) 도감 오프닝 트리를 배경에서 계속 더 깊이 채워나가는 useOpeningTreeAuto가 도감 탭
@@ -231,6 +244,8 @@ export default function App() {
     if (switchTabRef.current) switchTabRef.current("store", "/play"); else setTab("store");   // (v0.7.4) 일일 퀘스트는 플레이 탭으로 옮겼다.
     if (openingName) setQuestHighlight({ opening: openingName, nonce: Date.now() });
   }, []);
+  // (v0.8.8, 사용자 요청) 다른 탭으로 옮기면 하이라이트를 지운다 — 돌아왔을 때 도는 테두리가 다시 나오지 않게(새로고침은 메모리 값이라 저절로 사라진다).
+  useEffect(() => { if (tab !== "store") setQuestHighlight(null); }, [tab]);
   // (20차 UI4) 하단 "퀘스트" 탭 아이콘 상태 — 전부 클리어하면 assignment_turned_in, 클리어했지만
   // 아직 확인(seen) 안 한 항목이 있으면 assignment_late, 그 외엔 기본 assignment.
   const questIconName = useMemo(() => {
@@ -268,7 +283,7 @@ export default function App() {
   const dock = useDockWindows();   // (v0.6.5) 데스크톱 도킹 창 — 채팅·검색·친구를 여러 개 동시에(좁은 화면은 enabled=false라 기존 모달)
   // (v0.8.0, BUG-192) 도킹 창 영역(DockHost)은 로그인했을 때만 그려진다 — 창을 도킹으로 열지는 이 값 하나로만 판단한다.
   //  예전엔 dock.enabled만 보고 도킹 창에 넣어, 로그아웃 상태 데스크톱에서 검색·프로필 창이 목록에만 추가되고 화면엔 아무것도 뜨지 않았다.
-  const dockOn = !!user && dock.enabled;
+  const dockOn = !!user && !winPage && dock.enabled;   // 전용 페이지에서는 작은 창 대신 페이지끼리 오간다
   const dockKey = dock.wins.map((w) => w.id).join(",");
   useEffect(() => { if (!user && dock.wins.length) dock.wins.forEach((w) => dock.close(w.id)); }, [user]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -298,6 +313,24 @@ export default function App() {
     if (r && r.mid) openUserProfile(r.mid);
   }, [openUserProfile]);
   // (v0.7.4, 사용자 요청) 프로필 카드를 띄우던 곳(헤더 메뉴·설정 탭)은 모두 내 계정의 /user 페이지로 이어진다(데스크톱에서도 도킹 창이 아니라 전체 페이지). 편집은 그 페이지의 설정(⋮) 버튼에서.
+  // (v0.8.8) 내 MID — 전용 페이지 /user와, 내 프로필 작은 창을 /user로 여는 데 쓴다(필요할 때만 조회).
+  const [myMid, setMyMid] = useState(null);
+  const needMyMid = !!uid && ((winPage && winPage.kind === "user") || dock.wins.some((w) => w.type === "profile"));
+  useEffect(() => { setMyMid(null); }, [uid]);
+  useEffect(() => {
+    if (!needMyMid || myMid) return undefined;
+    let off = false;
+    sbSelect("profiles?id=eq." + uid + "&select=mid&limit=1").then((r) => { if (!off && r && r[0] && r[0].mid) setMyMid(r[0].mid); }).catch(() => { });
+    return () => { off = true; };
+  }, [needMyMid, myMid, uid]);
+  const shownProfileMid = viewedProfileMid || (winPage && winPage.kind === "user" && uid ? myMid : null);
+  usePageTitle(viewedProfileMid ? t("프로필") : winPage ? { search: t("검색"), chat: t("채팅"), friend: t("친구"), user: t("프로필") }[winPage.kind] : (TABS.find((x) => x.key === tab) || {}).label);   // (v0.8.0) 탭 제목 "분석 · OpenChess"
+  const openWinPage = useCallback((kind, peer) => {
+    const path = kind === "chat" ? chatPath(peer) : WINDOW_PATH[kind];
+    try { if (window.location.pathname + window.location.search !== path) window.history.pushState({ winPage: true }, "", path); } catch { }
+    setViewedProfileMid(null); setViewedProfileAutoInvite(false);
+    setWinPage({ kind, peer: peer || null });
+  }, []);
   const openMyProfilePage = useCallback(async () => {
     if (!user) return;
     const r = await userProfile(user);
@@ -305,7 +338,13 @@ export default function App() {
   }, [user, openUserProfile]);
   const closeUserProfile = useCallback(() => {
     setViewedProfileMid(null); setViewedProfileAutoInvite(false);
-    try { if (window.location.pathname.startsWith("/user/")) window.history.back(); } catch { }
+    // 앱 안에서 연 페이지면 뒤로, 주소로 바로 들어온 페이지(새 탭·공유 링크)면 돌아갈 곳이 없으므로 홈 탭으로 보낸다(v0.8.8, BUG-279: 예전엔 아무 일도 없이 주소만 남았다).
+    try {
+      if (!/^\/user(\/|$)/.test(window.location.pathname)) return;
+      const st = window.history.state || {};
+      if (st.userProfile || st.winPage) window.history.back();
+      else { setWinPage(null); window.history.replaceState(null, "", "/"); }
+    } catch { }
   }, []);
   // (v0.7.6, 사용자 요청) 마스터 페이지 /master/<slug> — 마스터 이름 링크(components/masterLink.jsx)가 openMasterPage(slug)로 연다. 주소로 바로 들어와도 열린다.
   const [masterSlug, setMasterSlug] = useState(() => (typeof window !== "undefined" ? parseMasterPath(window.location.pathname) : null));
@@ -590,8 +629,9 @@ export default function App() {
   const ccCurInfo = useMemo(() => (ccCur ? { rec: recordAround(chesscom.games, ccCur), ratingDelta: ratingDeltaOf(chesscom.games, ccCur) } : null), [ccCur, chesscom.games]);
   // 화면에 뜬 순간 "본 것"으로 기록 — 여러 장을 보다가 새로고침해도 이미 본 대국은 다시 뜨지 않는다.
   useEffect(() => { if (ccUser && ccCur && ccCur.endTime) saveCcSeen(ccUser, ccCur.endTime); }, [ccUser, ccCur]);
+  // (v0.8.8, 사용자 요청) 쓸어 넘기기·자동 닫힘은 한 장만 닫고 다음 대국으로 넘어간다.
   const dismissCcToast = useCallback(() => setCcQueue((q) => q.slice(1)), []);
-  // (v0.8.4, 사용자 요청) 쓸어 넘겨 닫으면 남은 대국까지 모두 본 것으로 두고 대기열을 비운다(새로고침해도 다시 뜨지 않게 가장 늦게 끝난 대국까지 기록).
+  // (v0.8.8, 사용자 요청) × 버튼은 남은 대국까지 모두 본 것으로 두고 대기열을 비운다(새로고침해도 다시 뜨지 않게 가장 늦게 끝난 대국까지 기록).
   const ccQueueRef = useRef(ccQueue);
   ccQueueRef.current = ccQueue;
   const stopCcToasts = useCallback(() => {
@@ -653,7 +693,8 @@ export default function App() {
     // (UX7) 세션 복구를 먼저 시도해 uid를 확정한 뒤, 그 uid(없으면 guest) 전용 로컬 캐시만 읽는다 —
     // 순서를 바꾸지 않으면 이전에 이 기기에서 로그인했던 "다른" 계정의 로컬 캐시를 먼저 읽어버린다.
     let acc = null;
-    try { if (!_rec && !_oauth) acc = await authRestore(); } catch { }
+    try { if (!_rec && !_oauth) acc = await authRestore(); } catch { /* 일시적 실패 — 저장된 로그인은 남아 있고, 아래 checkSession이 다시 시도한다(BUG-275) */ }
+    if (acc && !acc.username) { setNeedUser(acc); acc = null; }   // 첫 소셜 로그인 뒤 아이디를 정하지 않고 새로고침한 경우
     const activeUid = acc ? acc.uid : null;
     const raw = await store.get(localKeyFor(activeUid));
     if (raw) { try { const d = JSON.parse(raw); setUnlocked(new Set(d.unlocked || [])); setProfile(d.profile || { nickname: "", chesscom: "" }); setSavedLegacies(normalizeSaved(d.savedLegacies)); setPlayQuest(normalizePlayQuest(d.playQuest)); setPuzzles(supportedPuzzleList(d.puzzles)); setSolved(new Set(d.solved || [])); setLikedPuzzles(new Set(d.likedPuzzles || [])); setRepostedPuzzles(new Set(d.repostedPuzzles || [])); setLineSolves(d.lineSolves || {}); setPuzzleRating(d.puzzleRating || 800); if (d.puzzleMomentum != null) setPuzzleMomentum(d.puzzleMomentum); setReviewUnlocked(new Set(d.reviewUnlocked || [])); setDeletedPuzzles(new Set(d.deleted || [])); if (d.archivedPuzzles) setArchivedPuzzles(supportedPuzzleMap(d.archivedPuzzles)); setEarnedTitles(sanitizeTitleSet(d.titles)); setSeenTitles(d.seenTitles ? sanitizeTitleSet(d.seenTitles) : sanitizeTitleSet(d.titles)); if (d.currentTitle) setCurrentTitle(validTitleId(d.currentTitle) ? d.currentTitle : null); if (d.boardSkin) setBoardSkin(d.boardSkin); if (d.pieceSkin) setPieceSkin(d.pieceSkin); if (d.dailyQuest) setDailyQuest(d.dailyQuest); if (d.lessons) setLessonState(normalizeLessonState(d.lessons)); setBotWins(normalizeBotWins(d.botWins)); if (Array.isArray(d.recentOpenings)) setRecentOpenings(d.recentOpenings); if (d.dismissedAnnounceVersion) setDismissedAnnounceVersion(d.dismissedAnnounceVersion); if (d.dailyPuzzleLastShownAt) setDailyPuzzleLastShownAt(d.dailyPuzzleLastShownAt); if (d.dailyPuzzleHideDate) setDailyPuzzleHideDate(d.dailyPuzzleHideDate); setDailyPuzzleStreak(normalizeDailyStreak(d.dailyPuzzleStreak)); if (d.attendStreak) setAttendStreak(normalizeAttend(d.attendStreak)); if (d.lineClearOn === false) setLineClearOn(false); if (d.puzzleClearOn === false) setPuzzleClearOn(false); if (d.coachBubbleOn === true) setCoachBubbleOn(true); if (d.mgDangerOn === true) setMgDangerOn(true); { const _fx = moveFxModeFromSaved(d); if (_fx) setMoveFxMode(_fx); }
@@ -797,6 +838,7 @@ export default function App() {
     const st = localSaveRef.current, key = localKeyFor(uid);
     if (st.build && st.key !== key) flushLocalSave();
     st.posKey = analysisPosKey(uid); st.posBuild = () => serializeAnalysisPos({ sans: analysisSans, future: analysisFuture, fenRoot: analysisFenRoot, extra: analysisExtra, focus: analysisFocus, t: posChangedAtRef.current });
+    if (winPageRef.current) st.posBuild = null;   // (v0.8.8) 전용 페이지 탭은 보드를 쓰지 않으므로, 다른 탭의 최신 포지션을 옛 값으로 덮지 않는다
     st.key = key; st.build = () => JSON.stringify({ savedLegacies, playQuest, unlocked: [...unlocked], profile, puzzles, solved: [...solved], likedPuzzles: [...likedPuzzles], repostedPuzzles: [...repostedPuzzles], lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked: [...reviewUnlocked], deleted: [...deletedPuzzles], archivedPuzzles, titles: [...earnedTitles], seenTitles: [...seenTitles], currentTitle, boardSkin, pieceSkin, dailyQuest, lessons: lessonState, botWins, recentOpenings, liveOn, analysisSans, analysisFenRoot, analysisExtra, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode });
     clearTimeout(st.timer); st.timer = setTimeout(flushLocalSave, LOCAL_SAVE_MS);
   }, [savedLegacies, playQuest, unlocked, profile, puzzles, solved, likedPuzzles, repostedPuzzles, lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked, deletedPuzzles, archivedPuzzles, earnedTitles, seenTitles, currentTitle, boardSkin, pieceSkin, dailyQuest, lessonState, botWins, recentOpenings, liveOn, loaded, analysisSans, analysisFenRoot, analysisExtra, uid, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -955,23 +997,32 @@ export default function App() {
     setToast({ type: "exitHint" });
     setTimeout(() => setToast((x) => (x && x.type === "exitHint" ? null : x)), 2000);
   }), []);
-  const onAuth = useCallback((acc) => { if (!acc) return; setUser(acc.username); setUid(acc.uid); const pr = acc.progress || {};
-    economyGet().then((e) => e && applyEconomyRef.current(e)).catch(() => { });   // (v0.7.0 BUG-113) 서버 원장 값으로 시작(로그인 전 게스트가 쌓은 값은 이어받지 않는다)
-    setUnlocked(new Set(pr.unlocked || [])); setPuzzles(supportedPuzzleList(pr.puzzles)); setSolved(new Set(pr.solved || [])); setLikedPuzzles(new Set(pr.likedPuzzles || [])); setRepostedPuzzles(new Set(pr.repostedPuzzles || [])); setLineSolves(pr.lineSolves || {}); prevTierIndexRef.current = null; setPuzzleRating(pr.puzzleRating != null ? pr.puzzleRating : 800); setPuzzleMomentum(pr.puzzleMomentum != null ? pr.puzzleMomentum : 0.5); setReviewUnlocked(new Set(pr.reviewUnlocked || [])); setDeletedPuzzles(new Set(pr.deleted || [])); setArchivedPuzzles(supportedPuzzleMap(pr.archivedPuzzles)); setEarnedTitles(sanitizeTitleSet(pr.titles)); setSeenTitles(pr.seenTitles ? sanitizeTitleSet(pr.seenTitles) : sanitizeTitleSet(pr.titles)); setCurrentTitle(validTitleId(pr.currentTitle) ? pr.currentTitle : null); setBoardSkin(pr.boardSkin || "classic"); setPieceSkin(pr.pieceSkin || "classic"); setDailyQuest(pr.dailyQuest || null); setLessonState(normalizeLessonState(pr.lessons)); setBotWins(normalizeBotWins(pr.botWins)); setRecentOpenings(Array.isArray(pr.recentOpenings) ? pr.recentOpenings : []);
+  // 계정의 진행 정보로 화면 상태를 통째로 바꾼다 — 로그인(onAuth)과 다른 탭에서 온 진행(tabSync)이 함께 쓴다.
+  const applyAccountProgress = useCallback((pr) => {
+    setUnlocked(new Set(pr.unlocked || [])); setPuzzles(supportedPuzzleList(pr.puzzles)); setSolved(new Set(pr.solved || [])); setLikedPuzzles(new Set(pr.likedPuzzles || [])); setRepostedPuzzles(new Set(pr.repostedPuzzles || [])); setLineSolves(pr.lineSolves || {}); setPuzzleRating(pr.puzzleRating != null ? pr.puzzleRating : 800); setPuzzleMomentum(pr.puzzleMomentum != null ? pr.puzzleMomentum : 0.5); setReviewUnlocked(new Set(pr.reviewUnlocked || [])); setDeletedPuzzles(new Set(pr.deleted || [])); setArchivedPuzzles(supportedPuzzleMap(pr.archivedPuzzles)); setEarnedTitles(sanitizeTitleSet(pr.titles)); setSeenTitles(pr.seenTitles ? sanitizeTitleSet(pr.seenTitles) : sanitizeTitleSet(pr.titles)); setCurrentTitle(validTitleId(pr.currentTitle) ? pr.currentTitle : null); setBoardSkin(pr.boardSkin || "classic"); setPieceSkin(pr.pieceSkin || "classic"); setDailyQuest(pr.dailyQuest || null); setLessonState(normalizeLessonState(pr.lessons)); setBotWins(normalizeBotWins(pr.botWins)); setRecentOpenings(Array.isArray(pr.recentOpenings) ? pr.recentOpenings : []);
     // (버그 수정) 다른 필드들과 달리 이 값은 "값이 있으면만 덮어쓰기"로 두면 안 된다 — 계정이
     // 한 번도 공지를 닫은 적이 없으면 pr.dismissedAnnounceVersion이 undefined인데, 그때 이
     // if를 건너뛰면 로그인 직전(게스트 상태)의 로컬 값이 그대로 남아 "이 계정도 이미 닫았다"고
     // 잘못 판단해 공지 모달이 안 뜬다 — 계정의 실제 값(없으면 null)으로 항상 동기화한다.
     setDismissedAnnounceVersion(pr.dismissedAnnounceVersion || null);
     setDailyPuzzleLastShownAt(pr.dailyPuzzleLastShownAt || 0); setDailyPuzzleHideDate(pr.dailyPuzzleHideDate || null); setDailyPuzzleStreak(normalizeDailyStreak(pr.dailyPuzzleStreak)); setAttendStreak(normalizeAttend(pr.attendStreak));
+    // (v0.8.8, BUG-276) 저장한 게시물·플레이 퀘스트·표시 설정이 여기서 빠져 있어, 로그인 창으로 로그인하면 게스트(또는 직전 계정) 값이 이 계정에 저장돼 원래 값을 지웠다.
+    //  진행 저장(progressSave)에 싣는 필드는 모두 여기서 채워야 한다 — scripts/check-session-sync.mjs가 대조한다.
+    setSavedLegacies(normalizeSaved(pr.savedLegacies)); setPlayQuest(normalizePlayQuest(pr.playQuest));
+    setLineClearOn(pr.lineClearOn !== false); setPuzzleClearOn(pr.puzzleClearOn !== false); setCoachBubbleOn(pr.coachBubbleOn === true); setMgDangerOn(pr.mgDangerOn === true); setMoveFxMode(moveFxModeFromSaved(pr) || DEFAULT_MOVE_FX_MODE);
+  }, []);
+  const onAuth = useCallback((acc) => { if (!acc) return; setUser(acc.username); setUid(acc.uid); const pr = acc.progress || {};
+    economyGet().then((e) => e && applyEconomyRef.current(e)).catch(() => { });   // (v0.7.0 BUG-113) 서버 원장 값으로 시작(로그인 전 게스트가 쌓은 값은 이어받지 않는다)
+    prevTierIndexRef.current = null; applyAccountProgress(pr);
     // (버그 수정) 이전엔 각 필드를 "없으면 직전 상태(p) 값 유지"로 병합했다 — 새 계정에 닉네임/사진이
     // 아직 없으면 직전 계정(또는 게스트) 것이 화면에 그대로 남아 보이는, 훨씬 눈에 띄는 형태의 같은
     // 버그였다. 병합 대신 이 계정의 실제 값(없으면 빈 값)으로 완전히 교체한다.
     const pub = acc.pub || {}; setProfile({ chesscom: pub.chesscom || "", nickname: pub.nickname || "", bio: pub.bio || "", displayId: pub.displayId || "", photo: pub.photo || "", firstMoves: pub.firstMoves || null, legacies: pub.legacies || null, legacyHistory: pub.legacyHistory || null, featuredTitles: Array.isArray(pub.featuredPick) ? pub.featuredPick : null /* featuredPick: 사용자가 고른 대표 칭호(featuredTitles는 빈자리를 채운 표시용) */ }); setAuthOpen(false); }, []);
   // (UX7) 로그아웃 시 메모리에 남아있던 이전 계정 데이터를 완전히 비운다 — 그대로 두면 로그아웃 화면에서도
   // 잠깐 보이거나, 다음 로그인이 서버에서 못 채운 필드에 이전 계정 값이 남는 사고로 이어질 수 있음.
-  const logout = useCallback(() => {
-    authLogout();
+  const resetAccountState = useCallback(() => {
+    setAccountCenterOpen(false); setProfileWinOpen(false); setFriendsOpen(false); setChatsOpen(false);
+    setSavedLegacies([]); setPlayQuest(normalizePlayQuest(null)); setMgDangerOn(false); setMoveFxMode(DEFAULT_MOVE_FX_MODE); setPuzzleRating(800); setPuzzleMomentum(0.5);   // (v0.8.8, BUG-276) 로그아웃한 계정의 값이 게스트·다음 계정으로 넘어가지 않게
     setUser(null); setUid(null); setDeletionAt(null); setDevOn(false); setConfirmLogout(false);
     setUnlocked(new Set()); setPuzzles([]); setSolved(new Set()); setLikedPuzzles(new Set()); setRepostedPuzzles(new Set()); setLineSolves({}); prevTierIndexRef.current = null; setTotalXp(0); setOcCoins(0); setReviewUnlocked(new Set()); setDeletedPuzzles(new Set()); setArchivedPuzzles({});
     setEarnedTitles(new Set()); setSeenTitles(new Set()); setCurrentTitle(null); setOwnedSkins(new Set()); setBoardSkin("classic"); setPieceSkin("classic"); setProfile({ nickname: "", chesscom: "", displayId: "", photo: "", firstMoves: null, legacies: null }); setDevBonusGranted(false); setLineClearOn(true); setPuzzleClearOn(true); setCoachBubbleOn(false);
@@ -987,6 +1038,54 @@ export default function App() {
     // (v0.8.4 BUG-239) 연속 기록도 비운다: 그대로 두면 로그아웃한 계정의 일수가 헤더에 남고 게스트 로컬 저장에도 써졌다.
     setDailyPuzzleStreak({ ...DAILY_STREAK_EMPTY }); setAttendStreak(ATTEND_EMPTY);
   }, []);
+  const logout = useCallback(() => { authLogout(); resetAccountState(); }, [resetAccountState]);
+  // (v0.8.8, 사용자 요청) 같은 브라우저의 다른 탭과 로그인 상태를 맞춘다(lib/sessionSync.js): 다른 탭에서 로그아웃하면 이 탭도 로그아웃, 로그인하면 이 탭도 같은 계정으로.
+  //  접속할 때 서버 오류로 로그인을 되살리지 못한 탭도 여기서 다시 시도한다.
+  const sessionRef = useRef({});
+  sessionRef.current = { ready: loaded && !needUser && !recovery, uid };
+  const sessionBusyRef = useRef(false);
+  const checkSession = useCallback(async () => {
+    if (sessionBusyRef.current || !sessionRef.current.ready) return;
+    sessionBusyRef.current = true;
+    try {
+      for (let i = 0, myUid = sessionRef.current.uid; i < 4; i++) {
+        const act = decideSession({ token: loadRefresh(), storedUid: loadSessUid(), myUid });
+        if (act === "none") break;
+        if (act === "logout") { dropLocalToken(); resetAccountState(); myUid = null; continue; }
+        const acc = await authRestore();
+        if (!acc || !sessionRef.current.ready) { if (!acc) continue; break; }
+        if (loadSessUid() && loadSessUid() !== acc.uid) continue;   // 읽는 사이 계정이 또 바뀜
+        if (!loadRefresh()) continue;                                // 읽는 사이 로그아웃함
+        if (!acc.username) { setNeedUser(acc); break; }
+        if (myUid && myUid !== acc.uid) resetAccountState();
+        onAuth(acc);
+        break;
+      }
+    } catch { /* 서버·네트워크 문제 — 다음 확인에서 다시 */ } finally { sessionBusyRef.current = false; }
+  }, [onAuth, resetAccountState]);
+  useEffect(() => watchSession(checkSession), [checkSession]);
+  useEffect(() => { if (loaded) checkSession(); }, [loaded, checkSession]);
+  // (v0.8.8, BUG-277) 같은 계정의 다른 탭이 저장한 진행·프로필을 받아 이 탭에도 반영한다(lib/tabSync.js) — 오래 열어 둔 탭이 옛 값으로 덮어쓰지 않게.
+  const tabMsgRef = useRef({});   // 이 탭이 아직 불러오는 중일 때 온 값은 다 불러온 뒤 반영
+  const applyTabMsg = useCallback((d) => {
+    rememberSynced(d.kind, d.uid, d.value);
+    if (d.kind === "progress") { prevTierIndexRef.current = null; applyAccountProgress(d.value); } else setProfile(d.value);   // 승급 연출은 실제로 오른 탭에서만
+  }, [applyAccountProgress]);
+  useEffect(() => onTabMessage((d) => {
+    if (!sessionRef.current.ready || !sessionRef.current.uid) { tabMsgRef.current[d.kind] = d; return; }
+    if (d.uid === sessionRef.current.uid) applyTabMsg(d);
+  }), [applyTabMsg]);
+  useEffect(() => {
+    if (!loaded || !uid) return;
+    const q = tabMsgRef.current; tabMsgRef.current = {};
+    for (const d of Object.values(q)) if (d.uid === uid) applyTabMsg(d);
+  }, [loaded, uid, applyTabMsg]);
+  const profileOwnerRef = useRef(null);
+  useEffect(() => {
+    if (!loaded || !uid) { profileOwnerRef.current = null; return; }
+    if (profileOwnerRef.current !== uid) { profileOwnerRef.current = uid; rememberSynced("profile", uid, profile); return; }   // 막 불러온 값은 기준점으로만
+    shareIfChanged("profile", uid, profile);
+  }, [profile, loaded, uid]);
   // (v0.7.2) 로그인하면 탈퇴 유예 중인 계정인지 서버에 묻고, 그렇다면 앱을 막고 탈퇴 취소·로그아웃만 고르게 한다.
   useEffect(() => {
     if (!uid) { setDeletionAt(null); return; }
@@ -1015,9 +1114,9 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     const REFRESH_INTERVAL_MS = 50 * 60 * 1000; // 50분마다(액세스 토큰 만료 전에 여유를 두고 갱신)
-    const id = setInterval(() => { refreshAccessToken().catch(() => { }); }, REFRESH_INTERVAL_MS);
+    const id = setInterval(() => { refreshAccessToken(uid).catch(() => { }); }, REFRESH_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [user]);
+  }, [user, uid]);
   const unlockOpening = useCallback((keyStr) => { let isNew = false; setUnlocked((p) => { if (p.has(keyStr)) return p; isNew = true; const n = new Set(p); const parts = keyStr.split(" ").filter(Boolean); for (let i = 1; i <= parts.length; i++) n.add(parts.slice(0, i).join(" ")); return n; }); if (isNew) setNewUnlocks((n) => n + 1); return isNew; }, []);
   // (v0.5.6, 사용자 요청) 도감 잠금 해제 토스트(onLearned)는 없앴다 — 같은 자리에 chess.com 대국 요약 알림(ChesscomGameToast)이 뜬다.
   const onSavePuzzle = useCallback((pzIn) => {
@@ -1426,9 +1525,9 @@ export default function App() {
   const switchTab = (k, pathOverride) => {
     if (k === "dex") { setNewUnlocks(0); setNewTitles(0); }
     const same = k === tab;
-    try { rememberTabPlace(tab, window.location.pathname, window.scrollY); } catch { }
+    if (!winPageRef.current) try { rememberTabPlace(tab, window.location.pathname, window.scrollY); } catch { }
     if (same) setNavNonce((n) => n + 1);
-    setTab(k);
+    setTab(k, true);
     urlTabRef.current = k;
     if (!pathOverride && !same) { const lp = tabLastPath(k); if (lp && tabFromPath(lp) === k) pathOverride = lp; }
     if (!pathOverride && k === "dex") pathOverride = dexEntryPath();   // (v0.7.7) 첫 화면 대신 마지막에 보던 구역(처음엔 오프닝)
@@ -1530,6 +1629,8 @@ export default function App() {
       const userMatch = /^\/user\/([A-Za-z]{5}[0-9]{4})$/.exec(p);
       setViewedProfileMid(userMatch ? userMatch[1].toUpperCase() : null);
       if (!userMatch) setViewedProfileAutoInvite(false);
+      const wp = parseWindowPath(p, window.location.search);   // (v0.8.8) 전용 페이지도 뒤로/앞으로 가기에 반응(리뷰·남의 프로필은 그 위에 덮이므로 그대로 둔다)
+      if (wp) setWinPage(wp); else if (!userMatch && !p.startsWith("/review")) setWinPage(null);
       const k = tabFromPath(p);
       if (k) { urlTabRef.current = k; setTab(k); }
       const screens = (window.history.state && window.history.state.screens) || [];
@@ -1611,6 +1712,12 @@ export default function App() {
     // 이 경로도 분석 탭에 남는 게 목적이므로, 혹시 남아 있을 도감 자동 복귀 예약은 취소한다
     // (그대로 두면 방금 부른 analysisFocus(null)이 도감으로 되돌아가는 신호로 잘못 해석될 수 있다).
     setFocusReturnTab(null);
+    // (BUG-291) 주소도 분석 탭으로 — 예전엔 /book에 그대로 남아, 분석 탭에서 새로고침하면 도감이 열렸다. 떠나는 탭의 주소·스크롤도 탭 이동과 같게 기억한다.
+    urlTabRef.current = "analysis";
+    try {
+      const p = window.location.pathname, from = tabFromPath(p);
+      if (from && from !== "analysis" && !winPageRef.current) { rememberTabPlace(from, p, window.scrollY); window.history.pushState({ screens: [] }, "", TAB_PATH.analysis); window.scrollTo(0, 0); }
+    } catch { }
   }, []);
   const onOpenGame = useCallback((moves) => openSansOnBoard(moves, 1), [openSansOnBoard]);
   const onOpenBoardSans = useCallback((moves) => openSansOnBoard(moves, moves ? moves.length : 0), [openSansOnBoard]);
@@ -1724,7 +1831,7 @@ export default function App() {
   // (v0.5.0 개편, 사용자 요청) 상점 탭 → 플레이 탭 — 이 탭으로 처음 전환될 때 분석 탭의 PLAY 버튼과 완전히 같은 진입 경로(openPlay)로 대국 설정 화면을 연다.
   // (v0.6.9) 예전에는 그 화면 밑에 스킨 상점을 이어 붙였지만, 스킨 구매·장착·뽑기는 도감 탭 스킨 페이지로 일원화하고 플레이 탭의 스킨 UI는 모두 지웠다.
   // playGame이 이미 있으면(진행 중인 대국을 두고 다른 탭에 갔다가 돌아온 경우, 또는 도전장 수락처럼 openPlay가 직접 이 탭으로 이미 옮겨 둔 경우) 건너뛴다.
-  useLayoutEffect(() => { if (tab === "store" && !playGame) openPlay({ sans: [], fenRoot: null }); }, [tab, playGame, openPlay]);
+  useLayoutEffect(() => { if (tab === "store" && !playGame && !winPage) openPlay({ sans: [], fenRoot: null }); }, [tab, playGame, openPlay, winPage]);
   // (사용자 요청) /play에서 봇이 아닌 실시간 상대와 결과 없이 대국이 진행 중인지 — PlayPage가 렌더마다
   // 최신값을 알려준다(popstate 핸들러가 컴포넌트 밖에서도 읽어야 해서 상태 대신 ref로 둔다).
   const pvpPlayActiveRef = useRef(false);
@@ -1819,9 +1926,15 @@ export default function App() {
     let seen = null;
     try { seen = window.localStorage.getItem(ATTEND_CELEBRATE_KEY); } catch { }
     if (seen === day) return;
-    try { window.localStorage.setItem(ATTEND_CELEBRATE_KEY, day); } catch { }
+    // (v0.8.8) 전용 페이지(/chat 등)에서는 출석만 세고 연출은 미뤄 뒀다가, 그날 보통 화면을 처음 열 때 띄운다.
+    if (winPageRef.current) { try { window.localStorage.setItem(ATTEND_CELEBRATE_KEY + "_wait", JSON.stringify({ day, v })); } catch { } return; }
+    try { window.localStorage.setItem(ATTEND_CELEBRATE_KEY, day); window.localStorage.removeItem(ATTEND_CELEBRATE_KEY + "_wait"); } catch { }
     setAttendCelebrate({ ...v, today: day });
   };
+  useEffect(() => {
+    if (!loaded || winPage) return;
+    try { const w = JSON.parse(window.localStorage.getItem(ATTEND_CELEBRATE_KEY + "_wait") || "null"); if (w && w.day === attendDay && w.v) celebrateOnce(w.day, w.v); } catch { }
+  }, [loaded, winPage, attendDay]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loaded || attendStreak.lastDate === attendDay) return;
     const local = () => {
@@ -1978,7 +2091,7 @@ export default function App() {
       {deepLinkPending && <div role="status" aria-live="polite" style={{ position: "fixed", inset: 0, zIndex: 250, background: "radial-gradient(120% 90% at 50% 0%, #2E1B10, #120904)", display: "flex", alignItems: "center", justifyContent: "center", color: T.brassHi, fontSize: 13, fontWeight: 800, fontFamily: SITE_FONT, letterSpacing: ".04em" }}>{t("불러오는 중…")}</div>}
       {/* (17차) 버튼 각진 클리핑(geo-cut)과 카드 모서리 금색 삼각형(geo-card) 장식은 제거하고,
           기하학적 밀도는 배경(GeoBackdrop)에만 추가한다 — 버튼은 원래의 둥근 모서리로 복구. */}
-      <style>{"button{transition:transform .08s ease, box-shadow .08s ease} button:not(:disabled):active{transform:scale(.94)} @keyframes lockpop{0%{transform:scale(.6);opacity:0}50%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}} @keyframes xpStarPop{0%{transform:scale(.3) rotate(-20deg);opacity:0}35%{transform:scale(1.25) rotate(10deg);opacity:1}55%{transform:scale(1) rotate(0deg);opacity:1}100%{transform:translateY(-34px) scale(.85);opacity:0}} @keyframes questclear{0%{transform:scale(1)}30%{transform:scale(1.035);box-shadow:0 0 0 3px rgba(120,200,120,.55)}70%{transform:scale(1);box-shadow:0 0 0 6px rgba(120,200,120,0)}100%{transform:scale(1);box-shadow:none}} @keyframes dotbounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-4px)}} @keyframes dotbounceSm{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-2.5px)}} @keyframes lineShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px)}40%{transform:translateX(3px)}60%{transform:translateX(-2.5px)}80%{transform:translateX(2px)}} @keyframes hintPieceWobble{0%,100%{transform:rotate(0deg)}20%{transform:rotate(-9deg)}45%{transform:rotate(7deg)}70%{transform:rotate(-5deg)}90%{transform:rotate(3deg)}} @keyframes hintSquarePulse{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:1;transform:scale(1.04)}} @keyframes hintSquarePop{0%{opacity:0;transform:scale(.5)}40%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1)}} @keyframes condPop{0%{opacity:0;transform:scale(.85)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}} .dex-current-line{animation:dexCurrentFlow .5s linear infinite} @keyframes dexCurrentFlow{to{stroke-dashoffset:-24}} .gm-board-shine{position:absolute;inset:0;border-radius:4px;overflow:hidden;pointer-events:none;z-index:4} .gm-board-shine::before{content:\"\";position:absolute;top:-40%;left:0;width:42%;height:180%;background:linear-gradient(105deg,transparent 0%,rgba(255,255,255,.05) 32%,rgba(255,255,255,.42) 50%,rgba(255,255,255,.05) 68%,transparent 100%);filter:blur(2px);transform:translateX(-140%) rotate(8deg);animation:gmBoardShine 5s ease-in-out infinite} @keyframes gmBoardShine{0%{transform:translateX(-140%) rotate(8deg)}55%{transform:translateX(240%) rotate(8deg)}100%{transform:translateX(240%) rotate(8deg)}} .dex-surge-line{animation:dexCurrentFlow .5s linear infinite, dexSurgeGlow 1.3s ease-out} @keyframes dexSurgeGlow{0%{stroke:#EAF9FF;filter:drop-shadow(0 0 7px rgba(34,211,240,.95))}55%{filter:drop-shadow(0 0 5px rgba(34,211,240,.75))}100%{filter:drop-shadow(0 0 0 rgba(34,211,240,0))}} .dex-surge-node{animation:dexNodeSurge 1.2s ease-out} @keyframes dexNodeSurge{0%{box-shadow:0 0 0 0 rgba(34,211,240,0)}22%{box-shadow:0 0 15px 2px rgba(34,211,240,.9);border-color:#22D3F0}100%{box-shadow:0 0 0 0 rgba(34,211,240,0)}} .dex-chip-surge{animation:dexChipSurge 1.2s ease-out} @keyframes dexChipSurge{0%{transform:scale(1)}16%{transform:scale(1.13);box-shadow:0 0 24px 6px rgba(34,211,240,.9),0 0 0 3px rgba(34,211,240,.55)}100%{transform:scale(1)}} .dex-intro-node{animation:dexIntroNode .55s cubic-bezier(.2,.8,.3,1.15) both} @keyframes dexIntroNode{0%{opacity:0;transform:scale(.35)}100%{opacity:1;transform:scale(1)}} .dex-intro-line{stroke-dasharray:1;animation:dexIntroDraw .6s ease-out both} @keyframes dexIntroDraw{0%{stroke-dashoffset:1}100%{stroke-dashoffset:0}} .dex-intro-fade{animation:dexIntroFade .6s ease-out both} @keyframes dexIntroFade{0%{opacity:0}100%{opacity:1}} @keyframes kwMarquee{from{transform:translateX(0)}to{transform:translateX(calc(-1 * var(--kw-period)))}} .mt-appear{animation:mtAppear .45s ease-out both} @keyframes mtAppear{0%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:translateY(0)}} @keyframes questRaySpin{to{transform:translate(-50%,-50%) rotate(360deg)}} @keyframes questGlowPulse{0%,100%{box-shadow:inset 0 1px 2px rgba(255,255,255,.5), inset 0 -3px 6px rgba(0,0,0,.25), 0 4px 16px -2px rgba(0,0,0,.5), 0 0 0 0 rgba(243,223,174,.5)}50%{box-shadow:inset 0 1px 2px rgba(255,255,255,.5), inset 0 -3px 6px rgba(0,0,0,.25), 0 4px 16px -2px rgba(0,0,0,.5), 0 0 0 9px rgba(243,223,174,0)}} @keyframes questConfettiFall{0%{transform:translateY(-8px) rotate(0deg);opacity:0}12%{opacity:1}100%{transform:translateY(96px) rotate(300deg);opacity:0}} @keyframes questBadgePop{0%{transform:scale(0) rotate(-8deg)}60%{transform:scale(1.15) rotate(3deg)}100%{transform:scale(1) rotate(0deg)}} @keyframes questRowHighlight{0%{box-shadow:0 0 0 0 rgba(196,154,80,0);transform:scale(1)}15%{box-shadow:0 0 0 7px rgba(196,154,80,.55);transform:scale(1.015)}55%{box-shadow:0 0 0 3px rgba(196,154,80,.25);transform:scale(1)}100%{box-shadow:0 0 0 0 rgba(196,154,80,0);transform:scale(1)}} @keyframes puzzleClearFade{0%{opacity:0}8%{opacity:1}88%{opacity:1}100%{opacity:0}} @keyframes puzzleStarPop{0%{transform:scale(0) rotate(-30deg);opacity:0}55%{transform:scale(1.3) rotate(8deg);opacity:1}100%{transform:scale(1) rotate(0deg);opacity:1}} @keyframes checkDraw{to{stroke-dashoffset:0}} @keyframes miniAccDotPop{0%{transform:translate(-50%,-50%) scale(0);opacity:0}60%{transform:translate(-50%,-50%) scale(1.15);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:1}} @keyframes puzzleLetterPop{0%{transform:translateY(34px) rotate(var(--tr,0deg)) scale(.3);opacity:0}55%{transform:translateY(-7px) rotate(calc(var(--tr,0deg) * -0.3)) scale(1.2);opacity:1}80%{transform:translateY(2px) rotate(0deg) scale(.96)}100%{transform:translateY(0) rotate(0deg) scale(1);opacity:1}} @keyframes tierGlowPulse{0%,100%{opacity:.5;transform:scale(.94)}50%{opacity:1;transform:scale(1.06)}} @keyframes tierFirework{0%{transform:translate(0,0) scale(.3);opacity:0}22%{opacity:1;transform:translate(calc(var(--dx) * .35),calc(var(--dy) * .35)) scale(1)}100%{transform:translate(var(--dx),var(--dy)) scale(.5);opacity:0}} @keyframes pieceBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-13px)}} @keyframes legacyHeroPop{0%{transform:scale(.4);opacity:0}55%{transform:scale(1.35);opacity:1}75%{transform:scale(.92)}100%{transform:scale(1);opacity:1}} @keyframes legacyWaveShake{0%{transform:translateY(0) rotate(0deg)}25%{transform:translateY(-3px) rotate(-4deg)}50%{transform:translateY(2px) rotate(3deg)}75%{transform:translateY(-1px) rotate(-1deg)}100%{transform:translateY(0) rotate(0deg)}} @keyframes legacyPieceShake{0%{transform:translate(0,0) rotate(0deg) scale(1)}20%{transform:translate(-4px,3px) rotate(-8deg) scale(1.1)}40%{transform:translate(4px,-3px) rotate(7deg) scale(1.06)}60%{transform:translate(-3px,2px) rotate(-5deg) scale(1.03)}80%{transform:translate(2px,-1px) rotate(2deg) scale(1.01)}100%{transform:translate(0,0) rotate(0deg) scale(1)}} @keyframes legacyBoardFlicker{0%,100%{filter:brightness(1)}25%{filter:brightness(.92)}50%{filter:brightness(1.06)}75%{filter:brightness(.96)}} .hide-scrollbar{scrollbar-width:none;-ms-overflow-style:none} .hide-scrollbar::-webkit-scrollbar{display:none} .puzzle-search-preview{border-radius:12px;cursor:pointer;transition:box-shadow .15s ease} .puzzle-search-preview:hover{box-shadow:0 0 0 2px #C49A50} @keyframes lessonSiren{0%,100%{opacity:.35}50%{opacity:.85}} @keyframes lessonCaretBlink{0%,55%{opacity:1}56%,100%{opacity:0}} @keyframes pvpRadarPulse{0%{transform:scale(.6);opacity:.55}100%{transform:scale(1.9);opacity:0}} @keyframes titleUnlockPop{0%{transform:scale(.94)}35%{transform:scale(1.045)}65%{transform:scale(.99)}100%{transform:scale(1)}} @keyframes titleUnlockRing{0%{box-shadow:0 0 0 0 rgba(255,225,140,.9),0 0 18px 2px rgba(255,225,140,.7)}100%{box-shadow:0 0 0 20px rgba(255,225,140,0),0 0 0 0 rgba(255,225,140,0)}} @keyframes titleUnlockFlash{0%{opacity:0}18%{opacity:1}100%{opacity:0}} @keyframes titleUnlockText{0%{opacity:0;transform:translateY(8px) scale(.85)}18%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0;transform:translateY(-4px)}} @keyframes titleSpark{0%{transform:translate(0,0) scale(.2);opacity:0}30%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1);opacity:0}} @keyframes titleBoardGlow{0%,100%{opacity:0}50%{opacity:1}} @keyframes titleFindShake{0%,100%{transform:translateX(0) rotate(0)}15%{transform:translateX(-4px) rotate(-1.2deg)}30%{transform:translateX(4px) rotate(1.2deg)}45%{transform:translateX(-3px) rotate(-.8deg)}60%{transform:translateX(3px) rotate(.8deg)}75%{transform:translateX(-1px) rotate(0)}} @keyframes titleQueenGlow{0%,100%{opacity:.2}50%{opacity:.42}}"}</style>
+      <style>{"button{transition:transform .08s ease, box-shadow .08s ease} button:not(:disabled):active{transform:scale(.94)} @keyframes lockpop{0%{transform:scale(.6);opacity:0}50%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}} @keyframes xpStarPop{0%{transform:scale(.3) rotate(-20deg);opacity:0}35%{transform:scale(1.25) rotate(10deg);opacity:1}55%{transform:scale(1) rotate(0deg);opacity:1}100%{transform:translateY(-34px) scale(.85);opacity:0}} @keyframes questclear{0%{transform:scale(1)}30%{transform:scale(1.035);box-shadow:0 0 0 3px rgba(120,200,120,.55)}70%{transform:scale(1);box-shadow:0 0 0 6px rgba(120,200,120,0)}100%{transform:scale(1);box-shadow:none}} @keyframes dotbounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-4px)}} @keyframes dotbounceSm{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-2.5px)}} @keyframes lineShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px)}40%{transform:translateX(3px)}60%{transform:translateX(-2.5px)}80%{transform:translateX(2px)}} @keyframes hintPieceWobble{0%,100%{transform:rotate(0deg)}20%{transform:rotate(-9deg)}45%{transform:rotate(7deg)}70%{transform:rotate(-5deg)}90%{transform:rotate(3deg)}} @keyframes hintSquarePulse{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:1;transform:scale(1.04)}} @keyframes hintSquarePop{0%{opacity:0;transform:scale(.5)}40%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1)}} @keyframes condPop{0%{opacity:0;transform:scale(.85)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}} .dex-current-line{animation:dexCurrentFlow .5s linear infinite} @keyframes dexCurrentFlow{to{stroke-dashoffset:-24}} .gm-board-shine{position:absolute;inset:0;border-radius:4px;overflow:hidden;pointer-events:none;z-index:4} .gm-board-shine::before{content:\"\";position:absolute;top:-40%;left:0;width:42%;height:180%;background:linear-gradient(105deg,transparent 0%,rgba(255,255,255,.05) 32%,rgba(255,255,255,.42) 50%,rgba(255,255,255,.05) 68%,transparent 100%);filter:blur(2px);transform:translateX(-140%) rotate(8deg);animation:gmBoardShine 5s ease-in-out infinite} @keyframes gmBoardShine{0%{transform:translateX(-140%) rotate(8deg)}55%{transform:translateX(240%) rotate(8deg)}100%{transform:translateX(240%) rotate(8deg)}} .dex-surge-line{animation:dexCurrentFlow .5s linear infinite, dexSurgeGlow 1.3s ease-out} @keyframes dexSurgeGlow{0%{filter:drop-shadow(0 0 7px rgba(212,162,58,.95))}55%{filter:drop-shadow(0 0 5px rgba(212,162,58,.75))}100%{filter:drop-shadow(0 0 0 rgba(212,162,58,0))}} .dex-surge-node{animation:dexNodeSurge 1.2s ease-out} @keyframes dexNodeSurge{0%{box-shadow:0 0 0 0 rgba(212,162,58,0)}22%{box-shadow:0 0 15px 2px rgba(212,162,58,.9);border-color:#D4A23A}100%{box-shadow:0 0 0 0 rgba(212,162,58,0)}} .dex-chip-surge{animation:dexChipSurge 1.2s ease-out} @keyframes dexChipSurge{0%{transform:scale(1)}16%{transform:scale(1.13)}100%{transform:scale(1)}} .dex-intro-node{animation:dexIntroNode .55s cubic-bezier(.2,.8,.3,1.15) both} @keyframes dexIntroNode{0%{opacity:0;transform:scale(.35)}100%{opacity:1;transform:scale(1)}} .dex-intro-line{stroke-dasharray:1;animation:dexIntroDraw .6s ease-out both} @keyframes dexIntroDraw{0%{stroke-dashoffset:1}100%{stroke-dashoffset:0}} .dex-intro-fade{animation:dexIntroFade .6s ease-out both} @keyframes dexIntroFade{0%{opacity:0}100%{opacity:1}} @keyframes kwMarquee{from{transform:translateX(0)}to{transform:translateX(calc(-1 * var(--kw-period)))}} .mt-appear{animation:mtAppear .45s ease-out both} @keyframes mtAppear{0%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:translateY(0)}} @keyframes questRaySpin{to{transform:translate(-50%,-50%) rotate(360deg)}} @keyframes questGlowPulse{0%,100%{box-shadow:inset 0 1px 2px rgba(255,255,255,.5), inset 0 -3px 6px rgba(0,0,0,.25), 0 4px 16px -2px rgba(0,0,0,.5), 0 0 0 0 rgba(243,223,174,.5)}50%{box-shadow:inset 0 1px 2px rgba(255,255,255,.5), inset 0 -3px 6px rgba(0,0,0,.25), 0 4px 16px -2px rgba(0,0,0,.5), 0 0 0 9px rgba(243,223,174,0)}} @keyframes questConfettiFall{0%{transform:translateY(-8px) rotate(0deg);opacity:0}12%{opacity:1}100%{transform:translateY(96px) rotate(300deg);opacity:0}} @keyframes questBadgePop{0%{transform:scale(0) rotate(-8deg)}60%{transform:scale(1.15) rotate(3deg)}100%{transform:scale(1) rotate(0deg)}} @keyframes questRowHighlight{0%{box-shadow:0 0 0 0 rgba(196,154,80,0);transform:scale(1)}15%{box-shadow:0 0 0 7px rgba(196,154,80,.55);transform:scale(1.015)}55%{box-shadow:0 0 0 3px rgba(196,154,80,.25);transform:scale(1)}100%{box-shadow:0 0 0 0 rgba(196,154,80,0);transform:scale(1)}} @keyframes puzzleClearFade{0%{opacity:0}8%{opacity:1}88%{opacity:1}100%{opacity:0}} @keyframes puzzleStarPop{0%{transform:scale(0) rotate(-30deg);opacity:0}55%{transform:scale(1.3) rotate(8deg);opacity:1}100%{transform:scale(1) rotate(0deg);opacity:1}} @keyframes checkDraw{to{stroke-dashoffset:0}} @keyframes miniAccDotPop{0%{transform:translate(-50%,-50%) scale(0);opacity:0}60%{transform:translate(-50%,-50%) scale(1.15);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:1}} @keyframes puzzleLetterPop{0%{transform:translateY(34px) rotate(var(--tr,0deg)) scale(.3);opacity:0}55%{transform:translateY(-7px) rotate(calc(var(--tr,0deg) * -0.3)) scale(1.2);opacity:1}80%{transform:translateY(2px) rotate(0deg) scale(.96)}100%{transform:translateY(0) rotate(0deg) scale(1);opacity:1}} @keyframes tierGlowPulse{0%,100%{opacity:.5;transform:scale(.94)}50%{opacity:1;transform:scale(1.06)}} @keyframes tierFirework{0%{transform:translate(0,0) scale(.3);opacity:0}22%{opacity:1;transform:translate(calc(var(--dx) * .35),calc(var(--dy) * .35)) scale(1)}100%{transform:translate(var(--dx),var(--dy)) scale(.5);opacity:0}} @keyframes pieceBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-13px)}} @keyframes legacyHeroPop{0%{transform:scale(.4);opacity:0}55%{transform:scale(1.35);opacity:1}75%{transform:scale(.92)}100%{transform:scale(1);opacity:1}} @keyframes legacyWaveShake{0%{transform:translateY(0) rotate(0deg)}25%{transform:translateY(-3px) rotate(-4deg)}50%{transform:translateY(2px) rotate(3deg)}75%{transform:translateY(-1px) rotate(-1deg)}100%{transform:translateY(0) rotate(0deg)}} @keyframes legacyPieceShake{0%{transform:translate(0,0) rotate(0deg) scale(1)}20%{transform:translate(-4px,3px) rotate(-8deg) scale(1.1)}40%{transform:translate(4px,-3px) rotate(7deg) scale(1.06)}60%{transform:translate(-3px,2px) rotate(-5deg) scale(1.03)}80%{transform:translate(2px,-1px) rotate(2deg) scale(1.01)}100%{transform:translate(0,0) rotate(0deg) scale(1)}} @keyframes legacyBoardFlicker{0%,100%{filter:brightness(1)}25%{filter:brightness(.92)}50%{filter:brightness(1.06)}75%{filter:brightness(.96)}} .hide-scrollbar{scrollbar-width:none;-ms-overflow-style:none} .hide-scrollbar::-webkit-scrollbar{display:none} .puzzle-search-preview{border-radius:12px;cursor:pointer;transition:box-shadow .15s ease} .puzzle-search-preview:hover{box-shadow:0 0 0 2px #C49A50} @keyframes lessonSiren{0%,100%{opacity:.35}50%{opacity:.85}} @keyframes lessonCaretBlink{0%,55%{opacity:1}56%,100%{opacity:0}} @keyframes pvpRadarPulse{0%{transform:scale(.6);opacity:.55}100%{transform:scale(1.9);opacity:0}} @keyframes titleUnlockPop{0%{transform:scale(.94)}35%{transform:scale(1.045)}65%{transform:scale(.99)}100%{transform:scale(1)}} @keyframes titleUnlockRing{0%{box-shadow:0 0 0 0 rgba(255,225,140,.9),0 0 18px 2px rgba(255,225,140,.7)}100%{box-shadow:0 0 0 20px rgba(255,225,140,0),0 0 0 0 rgba(255,225,140,0)}} @keyframes titleUnlockFlash{0%{opacity:0}18%{opacity:1}100%{opacity:0}} @keyframes titleUnlockText{0%{opacity:0;transform:translateY(8px) scale(.85)}18%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0;transform:translateY(-4px)}} @keyframes titleSpark{0%{transform:translate(0,0) scale(.2);opacity:0}30%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1);opacity:0}} @keyframes titleBoardGlow{0%,100%{opacity:0}50%{opacity:1}} @keyframes titleFindShake{0%,100%{transform:translateX(0) rotate(0)}15%{transform:translateX(-4px) rotate(-1.2deg)}30%{transform:translateX(4px) rotate(1.2deg)}45%{transform:translateX(-3px) rotate(-.8deg)}60%{transform:translateX(3px) rotate(.8deg)}75%{transform:translateX(-1px) rotate(0)}} @keyframes titleQueenGlow{0%,100%{opacity:.2}50%{opacity:.42}}"}</style>
       {/* (v0.8.2 렉·깜빡임 수정) 배경 그라데이션과 기하학 도형(GeoBackdrop)을 고정 레이어 하나로 합친다 — 예전엔 둘이 따로 고정 배치(z-index -2·-1)돼
           브라우저가 둘을 각각 합성 레이어로 만들고, 그 위에 겹치는 도형·페이지 내용까지 줄줄이 별도 레이어로 올렸다(휴대폰 GPU 메모리 부족 → 수를 둘 때 화면 깜빡임). */}
       <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: -2, contain: "strict", pointerEvents: "none", background: "radial-gradient(130% 120% at 50% -10%, #34230F 0%, #150C06 65%)" }}><GeoBackdrop /></div>
@@ -1991,7 +2104,7 @@ export default function App() {
           본문과 동일한 maxWidth 컨테이너로 헤더 내용을 감싸 정렬을 맞춘다. */}
       {/* (사용자 요청, 롤백) 헤더 배경색을 밝게 올렸던 시도는 되돌리고, 하단 본문과의 경계 구분은
           금색(T.brass) 경계선만으로 남긴다 — 배경 자체는 원래 톤(#3A2516→#2A1810) 그대로. */}
-      <header style={{ borderBottom: "1px solid " + T.brass, background: "linear-gradient(180deg,#3A2516,#2A1810)" }}>
+      <header style={{ display: winPage ? "none" : undefined, borderBottom: "1px solid " + T.brass, background: "linear-gradient(180deg,#3A2516,#2A1810)" }}>
       {/* (버그 수정) 계정 정보 줄과 아이콘 줄을 따로 두고 줄바꿈에 맡겼더니 헤더가 항상 2줄로 보였다 —
           티어 배지·검색/친구/채팅 묶음·알림·계정(또는 로그인) 메뉴까지 네 덩어리를 한 줄에 두고,
           space-between으로 중앙 공백을 그룹 사이 여백으로 흡수한다. 모바일에서는 아이디 텍스트를
@@ -2063,11 +2176,11 @@ export default function App() {
       {recovery && <NewPasswordModal recovery={recovery} onDone={(acc) => { setRecovery(null); if (acc) onAuth(acc); }} onClose={() => setRecovery(null)} />}
       {/* (v0.8.4) 하루 첫 접속 연속 출석 애니메이션: 다른 창(공지·오늘의 퍼즐)보다 위에 먼저 보이고, 닫으면 그 창들이 드러난다. */}
       <AnimatePresence>{attendCelebrate && <AttendCelebration key="attend" {...attendCelebrate} onClose={closeAttendCelebrate} />}</AnimatePresence>
-      {announceOpen && <AnnouncementModal onClose={() => { setAnnounceOpen(false); setDismissedAnnounceVersion(APP_VERSION); }} />}
+      {announceOpen && !winPage && <AnnouncementModal onClose={() => { setAnnounceOpen(false); setDismissedAnnounceVersion(APP_VERSION); }} />}
       {/* (사용자 요청) 기보의 수를 눌러 집중 분석으로 들어가면 이 팝업은 닫히지만(onOpenLearnFocus가
           호출 전에 기억해 둠), 집중 분석을 나가면 App.jsx가 puzzleNoticeOpen을 다시 true로 되돌려
           같은 팝업이 그대로 다시 뜬다. */}
-      {puzzleNoticeOpen && todayPuzzle && <DailyPuzzleNoticeModal puzzle={todayPuzzle} solveCount={Math.max((solveCounts && solveCounts[puzzleNo(todayPuzzle.id)]) || 0, solved.has(todayPuzzle.id) ? 1 : 0)} onOpen={() => { openDailyPuzzle(); closePuzzleNotice(false); }} onClose={(hideToday) => closePuzzleNotice(hideToday)} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "dailypuzzle")} />}
+      {puzzleNoticeOpen && !winPage && todayPuzzle && <DailyPuzzleNoticeModal puzzle={todayPuzzle} solveCount={Math.max((solveCounts && solveCounts[puzzleNo(todayPuzzle.id)]) || 0, solved.has(todayPuzzle.id) ? 1 : 0)} onOpen={() => { openDailyPuzzle(); closePuzzleNotice(false); }} onClose={(hideToday) => closePuzzleNotice(hideToday)} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "dailypuzzle")} />}
       <AnimatePresence>{questClearOpen && <DailyQuestClearedModal key="questClearModal" dailyQuest={dailyQuest} chesscom={chesscom} onOpenGameAnalyze={onOpenGameAnalyze} onClose={() => setQuestClearOpen(false)} />}</AnimatePresence>
       {authNotice && <div onClick={() => setAuthNotice("")} style={{ position: "fixed", left: "50%", bottom: 90, transform: "translateX(-50%)", zIndex: 95, maxWidth: 340, width: "calc(100% - 32px)", background: "#241509", color: "#F2E8D5", border: "1px solid #C49A50", borderRadius: 12, padding: "12px 14px", fontSize: 13, lineHeight: 1.5, boxShadow: "0 12px 30px -8px rgba(0,0,0,.6)", cursor: "pointer" }}>{authNotice} <span style={{ opacity: .7, fontSize: 11 }}>{t("(탭하여 닫기)")}</span></div>}
       {needUser && <UsernameSetupModal account={needUser} onDone={(acc) => { setNeedUser(null); if (acc) onAuth(acc); }} onCancel={async () => { try { await authLogout(); } catch { } setNeedUser(null); setUser(null); setUid(null); }} />}
@@ -2082,8 +2195,13 @@ export default function App() {
           : w.type === "profile" ? <UserProfilePage onEditProfile={() => { setProfileWinOpen(true); pushScreen("profile"); }} docked mid={w.mid} autoInvite={!!w.autoInvite} onClose={() => dock.close(w.id)} me={user} myUid={uid} onOpenOpening={onOpenOpening} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} mySolved={solved} myLineSolves={lineSolves} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
           : w.type === "chat" ? <ChatWindow {...common} other={{ uid: w.uid, username: w.username, photo: w.photo }} onClose={() => dock.close(w.id)} />
           : w.type === "blocklist" ? <BlockListDocked myUid={uid} /> : null;   // (v0.7.8) 설정 탭 차단 목록 "더보기"
-        return <DockHost dock={dock} renderBody={body} titleOf={(w) => (w.type === "search" ? t("검색") : w.type === "friends" ? t("친구") : w.type === "chats" ? t("채팅") : w.type === "profile" ? t("프로필") : w.type === "blocklist" ? t("차단 목록") : (w.username || t("채팅")))} />;
+        return <DockHost dock={dock} popoutOf={(w) => popoutPath(w, myMid)} renderBody={body} titleOf={(w) => (w.type === "search" ? t("검색") : w.type === "friends" ? t("친구") : w.type === "chats" ? t("채팅") : w.type === "profile" ? t("프로필") : w.type === "blocklist" ? t("차단 목록") : (w.username || t("채팅")))} />;
       })()}
+      {/* (v0.8.8, 사용자 요청) 외부 창(새 탭) 전용 페이지 /search·/chat·/friend·/user — 데스크톱 비율로 새로 짠 레이아웃 */}
+      {winPage && !(winPage.kind === "user" && shownProfileMid) && <WindowPage page={winPage} ready={loaded} onNav={openWinPage} onLogin={() => openAuth("login")} me={user} myUid={uid} unread={unreadChatTotal} requests={pendingFriendCount} profile={profile}
+        onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
+        puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze}
+        mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
       {searchOpen && <UserSearchModal me={user} myUid={uid} onClose={() => { setSearchOpen(false); popScreen("search"); }} onOpenUserProfile={openUserProfileByUsername} puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onPicked={() => setSearchOpen(false)} />}
       {friendsOpen && <FriendsModal me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setFriendsOpen(false); popScreen("friends"); }} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenPuzzle={onOpenPuzzle} onOpenUserProfile={openUserProfileByUsername} mySolved={solved} myLineSolves={lineSolves} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
         solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
@@ -2114,7 +2232,7 @@ export default function App() {
       {masterSlug && <MasterPage key={masterSlug} slug={masterSlug} onClose={closeMasterPage}
         onOpenGame={(sans) => { dismissMasterPage(); onOpenGame(sans); }} onOpenGameAnalyze={(g) => { dismissMasterPage(); onOpenGameAnalyze(g); }} onOpenTour={(id) => { dismissMasterPage(); onOpenTournament({ tourId: id }); }} />}
       {legacyLink && <LegacyPostPage key={legacyLink.mid + legacyLink.id} mid={legacyLink.mid} id={legacyLink.id} viewerUid={uid} onClose={closeLegacyLink} onOpenProfile={(mid) => { closeLegacyLink(); openUserProfile(mid); }} />}
-      {viewedProfileMid && <UserProfilePage onEditProfile={() => { setProfileWinOpen(true); pushScreen("profile"); }} mid={viewedProfileMid} autoInvite={viewedProfileAutoInvite} onClose={closeUserProfile} me={user} myUid={uid} onOpenOpening={onOpenOpening} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} mySolved={solved} myLineSolves={lineSolves} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
+      {shownProfileMid && <UserProfilePage onNav={openWinPage} unread={unreadChatTotal} requests={pendingFriendCount} myPhoto={profile.photo} onEditProfile={() => { setProfileWinOpen(true); pushScreen("profile"); }} mid={shownProfileMid} autoInvite={viewedProfileAutoInvite} onClose={closeUserProfile} me={user} myUid={uid} onOpenOpening={onOpenOpening} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} mySolved={solved} myLineSolves={lineSolves} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
       {profileWinOpen && user && (
         <ProfileEditSheet onClose={() => { setProfileWinOpen(false); popScreen("profile"); }} profile={profile} setProfile={setProfile} totalXp={totalXp} earnedTitles={earnedTitles} chesscom={chesscom} isDev={isDev} isCodev={isCodev} devOn={devOn} codevOn={codevOn} />
       )}
@@ -2173,9 +2291,9 @@ export default function App() {
           소식·오늘의 퍼즐·퀘스트 완료)이 위에 있거나 다른 토스트가 떠 있는 동안에는 띄우지 않고 기다린다(대기열은 그대로, 닫히면 이어서). */}
       <div style={{ position: "fixed", top: "calc(8px + env(safe-area-inset-top, 0px))", left: "50%", transform: "translateX(-50%)", zIndex: 80, width: "calc(100% - 32px)", maxWidth: 360, pointerEvents: "none" }}>
         <AnimatePresence mode="wait">
-          {ccCur && ccCurInfo && !reviewGame && !playVisible && !attendCelebrate && !announceOpen && !puzzleNoticeOpen && !questClearOpen && !(toast && toast.type !== "xp" && toast.type !== "coins") && (
+          {ccCur && ccCurInfo && !winPage && !reviewGame && !playVisible && !attendCelebrate && !announceOpen && !puzzleNoticeOpen && !questClearOpen && !(toast && toast.type !== "xp" && toast.type !== "coins") && (
             <ChesscomGameToast key={ccGameKey(ccCur)} game={ccCur} rec={ccCurInfo.rec} ratingDelta={ccCurInfo.ratingDelta} more={ccQueue.length - 1}
-              onClose={dismissCcToast} onSwipeAway={stopCcToasts}
+              onClose={dismissCcToast} onCloseAll={stopCcToasts}
               onOpen={() => { dismissCcToast(); switchTab("analysis"); }}
               onSearch={() => { dismissCcToast(); onOpenGame(ccCur.moves); }}
               onReview={() => { const g = ccCur; dismissCcToast(); onOpenGameAnalyze({ sans: g.moves, color: g.color, result: g.result, rating: g.rating, timeClass: g.timeClass, opening: g.opening, endTime: g.endTime, username: profile.chesscom, white: g.white, black: g.black, id: g.id }); }} />
@@ -2232,13 +2350,13 @@ export default function App() {
             채워 넣는 바람에 PlayPage의 봉 수 요청(engine.evaluateMulti)이 차례를 영영 못 받고 무한정
             "생각하는 중..."에 멈춰 있던 문제(사용자 제보)의 원인이었다. */}
         {/* (v0.7.6, 사용자 요청) 학습 탭의 성장 분석·최근 대국을 분석 탭으로 — 데스크톱은 아래쪽, 모바일은 옆으로 넘기는 2·3페이지(growthHome.jsx). 집중 분석 중에는 숨긴다. */}
-        {tab === "analysis" && <AnalysisWithGrowth focusActive={focusActive} analysisNode={<AnalysisTab engine={engine} liveOn={liveOn && !reviewGame && !playVisible} onFocusActive={setFocusActive} unlockOpening={unlockOpening} chesscom={chesscom} contentVer={contentVer} canEdit={canEdit} canAdd={canAdd} bumpContent={bumpContent} sans={analysisSans} setSans={setAnalysisSans} fenRoot={analysisFenRoot} setFenRoot={setAnalysisFenRoot} future={analysisFuture} setFuture={setAnalysisFuture} extra={analysisExtra} setExtra={setAnalysisExtra} focus={analysisFocus} setFocus={setAnalysisFocus} puzzles={puzzles} onOpenPuzzle={onOpenPuzzle} onOpenPuzzleWizard={onOpenPuzzleWizard} onOpenFocusBranch={setTab} onOpenReview={openReview} onOpenPlay={goToPlayTab} onOpenTournament={onOpenTournament} dailyQuest={dailyQuest} uid={uid} user={user} noteCap={moveNoteCap} onQuestBadgeClick={onQuestBadgeClick} fenSeed={analysisFenSeed} onConsumeFenSeed={() => setAnalysisFenSeed(null)} restoreOffer={analysisOffer} onLoadRestoreOffer={loadAnalysisOffer} onDismissRestoreOffer={dismissAnalysisOffer} />}
+        {!winPage && tab === "analysis" && <AnalysisWithGrowth focusActive={focusActive} analysisNode={<AnalysisTab engine={engine} liveOn={liveOn && !reviewGame && !playVisible} onFocusActive={setFocusActive} unlockOpening={unlockOpening} chesscom={chesscom} contentVer={contentVer} canEdit={canEdit} canAdd={canAdd} bumpContent={bumpContent} sans={analysisSans} setSans={setAnalysisSans} fenRoot={analysisFenRoot} setFenRoot={setAnalysisFenRoot} future={analysisFuture} setFuture={setAnalysisFuture} extra={analysisExtra} setExtra={setAnalysisExtra} focus={analysisFocus} setFocus={setAnalysisFocus} puzzles={puzzles} onOpenPuzzle={onOpenPuzzle} onOpenPuzzleWizard={onOpenPuzzleWizard} onOpenFocusBranch={setTab} onOpenReview={openReview} onOpenPlay={goToPlayTab} onOpenTournament={onOpenTournament} dailyQuest={dailyQuest} uid={uid} user={user} noteCap={moveNoteCap} onQuestBadgeClick={onQuestBadgeClick} fenSeed={analysisFenSeed} onConsumeFenSeed={() => setAnalysisFenSeed(null)} restoreOffer={analysisOffer} onLoadRestoreOffer={loadAnalysisOffer} onDismissRestoreOffer={dismissAnalysisOffer} />}
           user={user} uid={uid} openAuth={openAuth} chesscom={chesscom} ccName={profile.chesscom} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} growthUid={uid} growthGames={chesscom.games} me={user ? { username: user, nickname: profile.nickname, displayId: profile.displayId, bio: profile.bio, photo: profile.photo, xp: totalXp, puzzleRating, title: currentTitle, legacies: profile.legacies } : null} onOpenTitle={onOpenTitle} engine={engine} reviewSpeed={reviewSpeed} quickReview={quickReview} />}
         {/* (사용자 요청) 도감 탭에서 오프닝 이름을 눌러 집중 분석으로 이동한 경우(focusReturnTab === "dex"),
             집중 분석이 열려 있는 동안에도 이 탭을 언마운트하지 않고 화면에서만 숨긴다 — 그래야 집중
             분석을 닫고 돌아왔을 때 모식도의 팬·줌·펼친 카드가 떠나기 전 그대로 남아 있다(언마운트했다
             재마운트하면 이 상태가 전부 초기화되고, 트리 로딩 연출도 처음부터 다시 재생된다). */}
-        {(tab === "dex" || focusReturnTab === "dex") && (
+        {!winPage && (tab === "dex" || focusReturnTab === "dex") && (
           <div style={tab === "dex" ? undefined : { display: "none" }}>
             <CollectionTab onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} key={"dex-" + navNonce} unlockAll={devUnlockAll} liveOn={liveOn} contentVer={contentVer} chesscom={chesscom} earnedTitles={devUnlockAll ? new Set(ALL_TITLE_IDS) : earnedTitles} seenTitles={devUnlockAll ? new Set(ALL_TITLE_IDS) : seenTitles} onSeeTitle={markTitleSeen} titleMetrics={titleMetrics} currentTitle={currentTitle} onEquipTitle={equipTitle} coins={ocCoins} ownedSkins={ownedSkins} boardSkin={boardSkinOk} pieceSkin={pieceSkinOk} onPullGacha={pullGacha} onEquipSkinSet={equipSkinSet} canAdd={canAdd} bumpContent={bumpContent} onOpenOpening={onOpenOpening} onOpenAnalysis={onOpenGame} treeData={dexTreeData} treeVersion={dexTreeVersion} genPriorityRef={dexGenPriorityRef} />
           </div>
@@ -2247,8 +2365,8 @@ export default function App() {
             (onOpenAnalysis → PuzzleSolver의 pickToLearn이 onClose도 함께 부름), App.jsx의
             onOpenLearnFocus가 닫히기 전 puzzleActive를 기억해 뒀다가 집중 분석을 나가면 그 퍼즐을
             같은 라인 그대로 다시 열어준다. */}
-        {tab === "puzzle" && <PuzzleTab onDailySolved={onSolved} puzzles={puzzles} archivedPuzzles={archivedPuzzles} solved={solved} lineSolves={lineSolves} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} onSavePuzzle={onSavePuzzle} onDeletePuzzle={onDeletePuzzle} onPuzzleRenamed={onPuzzleRenamed} solveCounts={solveCounts} puzzleSolvers={puzzleSolvers} friendUids={friendUids} solverNames={solverNames} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} popularityScores={popularityScores} myUid={uid} myUsername={user} puzzleRating={puzzleRating} chesscom={chesscom} chesscomUsername={profile.chesscom} active={puzzleActive} setActive={setPuzzleActive} engine={engine} liveOn={liveOn && !reviewGame && !playVisible} canEdit={canEdit} bumpContent={bumpContent} totalXp={totalXp} onOpenTierMap={() => setTierMapOpen(true)} targetLineNo={puzzleTargetLineNo} onLineChange={onPuzzleLineChange} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "puzzle")} creatorUsernames={creatorUsernames} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} contentVer={contentVer} createSeed={puzzleWizardSeed} onConsumeCreateSeed={() => setPuzzleWizardSeed(null)} onOpenProfile={openUserProfileByUsername} onOpenAnalysisFen={onOpenAnalysisFen} dailyPuzzleStreak={dailyPuzzleStreak} puzzleMomentum={puzzleMomentum} onPublishPost={saveLegacyFromReview} />}
-        {tab === "learn" && <LearnTab user={user} uid={uid} friendUids={friendUids} chesscom={chesscom} ccName={profile.chesscom} lessonState={lessonState} onLessonComplete={onLessonComplete} lessonCoins={!!uid} onOpenReview={onOpenGameAnalyze} onGoAnalysis={() => setTab("analysis")} />}
+        {!winPage && tab === "puzzle" && <PuzzleTab onDailySolved={onSolved} puzzles={puzzles} archivedPuzzles={archivedPuzzles} solved={solved} lineSolves={lineSolves} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} onSavePuzzle={onSavePuzzle} onDeletePuzzle={onDeletePuzzle} onPuzzleRenamed={onPuzzleRenamed} solveCounts={solveCounts} puzzleSolvers={puzzleSolvers} friendUids={friendUids} solverNames={solverNames} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} popularityScores={popularityScores} myUid={uid} myUsername={user} puzzleRating={puzzleRating} chesscom={chesscom} chesscomUsername={profile.chesscom} active={puzzleActive} setActive={setPuzzleActive} engine={engine} liveOn={liveOn && !reviewGame && !playVisible} canEdit={canEdit} bumpContent={bumpContent} totalXp={totalXp} onOpenTierMap={() => setTierMapOpen(true)} targetLineNo={puzzleTargetLineNo} onLineChange={onPuzzleLineChange} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "puzzle")} creatorUsernames={creatorUsernames} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} contentVer={contentVer} createSeed={puzzleWizardSeed} onConsumeCreateSeed={() => setPuzzleWizardSeed(null)} onOpenProfile={openUserProfileByUsername} onOpenAnalysisFen={onOpenAnalysisFen} dailyPuzzleStreak={dailyPuzzleStreak} puzzleMomentum={puzzleMomentum} onPublishPost={saveLegacyFromReview} />}
+        {!winPage && tab === "learn" && <LearnTab unlockAll={devUnlockAll} onPuzzleSolved={onSolved} user={user} uid={uid} friendUids={friendUids} chesscom={chesscom} ccName={profile.chesscom} lessonState={lessonState} onLessonComplete={onLessonComplete} lessonCoins={!!uid} onOpenReview={onOpenGameAnalyze} onGoAnalysis={() => setTab("analysis")} />}
         {/* (v0.5.0 리디자인, 사용자 요청) 플레이 탭도 다른 탭처럼 상단 헤더·하단 탭바가 보이도록,
             화면을 통째로 덮는 오버레이 대신 <main> 안에서 그려지는 평범한 탭 콘텐츠로 바꿨다. 도감
             탭과 같은 이유(위 CollectionTab 주석 참고)로 언마운트는 하지 않고 display:none으로만
@@ -2257,17 +2375,17 @@ export default function App() {
             않는다(위 openPlay/useLayoutEffect가 이 탭으로 자동 전환해 곧장 보여준다). */}
         {playGame && (
           <div style={tab === "store" ? undefined : { display: "none" }}>
-            <PlayPage seed={playGame} playQuest={playQuestSrv || playQuest} loggedIn={!!uid} onClose={requestClosePlay} engine={engine} onOpenReview={openReview} profile={profile} username={user} myUid={uid} onOpenProfile={openUserProfileByUsername} onPvpActiveChange={onPvpActiveChange} specialResume={specialResume} onConsumeSpecialResume={() => setSpecialResume(null)} onResumeSpecial={(g) => setSpecialResume({ gameType: g.game_type, game: g })} myPuzzleRating={puzzleRating} canEditContent={isDev || isCodev} questActive={tab === "store"} dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={!!profile.chesscom} questHighlight={questHighlight} puzzles={puzzles} puzzleSolved={solved} onOpenPuzzle={onOpenPuzzle} puzzleCtx={{ lineSolves, likedPuzzles, repostedPuzzles, creatorUsernames, popularityScores, puzzleMomentum, contentVer, myUsername: user, puzzleRating }} />
+            <PlayPage seed={playGame} playQuest={playQuestSrv || playQuest} loggedIn={!!uid} onClose={requestClosePlay} engine={engine} onOpenReview={openReview} profile={profile} username={user} myUid={uid} onOpenProfile={openUserProfileByUsername} onPvpActiveChange={onPvpActiveChange} specialResume={specialResume} onConsumeSpecialResume={() => setSpecialResume(null)} onResumeSpecial={(g) => setSpecialResume({ gameType: g.game_type, game: g })} myPuzzleRating={puzzleRating} canEditContent={isDev || isCodev} questActive={tab === "store"} dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={!!profile.chesscom} questHighlight={questHighlight} puzzles={puzzles} puzzleSolved={solved} onOpenPuzzle={onOpenPuzzle} puzzleCtx={{ deleted: deletedPuzzles, lineSolves, likedPuzzles, repostedPuzzles, creatorUsernames, popularityScores, puzzleMomentum, contentVer, myUsername: user, puzzleRating }} />
           </div>
         )}
-        {tab === "set" && <SettingsTab onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
+        {!winPage && tab === "set" && <SettingsTab onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
       </main>
 
       {/* (버그 수정) 안드로이드 Chrome은 스크롤 중 주소창이 접히고 펼쳐지며 뷰포트 높이가 실시간으로
           바뀌는데, 이때 하단 고정 내비게이션이 별도의 GPU 합성 레이어로 승격돼 있지 않으면 방금
           스크롤된 페이지 내용이 잠깐 다시 그려지며 내비게이션 위로 겹쳐 보이는 경우가 있었다.
           transform으로 강제로 자체 레이어를 만들고 z-index를 명시해 항상 맨 위에 고정되게 한다. */}
-      <nav style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "linear-gradient(180deg,#2E1B10,#160C06)", borderTop: "1px solid #000", height: 66, paddingBottom: "env(safe-area-inset-bottom)", transform: "translateZ(0)", willChange: "transform" }}>
+      <nav style={{ display: winPage ? "none" : undefined, position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "linear-gradient(180deg,#2E1B10,#160C06)", borderTop: "1px solid #000", height: 66, paddingBottom: "env(safe-area-inset-bottom)", transform: "translateZ(0)", willChange: "transform" }}>
         {(
           /* (버그·모바일) 6개 탭을 균등 분배 — 고정폭+큰 gap이면 좁은 화면에서 버튼이 찌그러져 라벨이 세로로 깨졌다. */
           <div className="flex" style={{ margin: "0 auto", height: "100%", maxWidth: 560, padding: "0 4px" }}>

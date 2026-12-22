@@ -16,6 +16,7 @@ const LOADERS = {
   review: afterFullCatalog(() => import("./review.jsx")),
   master: afterFullCatalog(() => import("./masterPage.jsx")),
   social: afterFullCatalog(() => import("./social.jsx")),
+  windowPage: afterFullCatalog(() => import("./windowPages.jsx")),   // (v0.8.8) 외부 창 전용 페이지
   profileEdit: afterFullCatalog(() => import("./profileEdit.jsx")),
   legacy: afterFullCatalog(() => import("./legacyFeed.jsx")),
   attend: afterFullCatalog(() => import("../components/attendCelebration.jsx")),   // (v0.8.4) 하루 첫 접속 출석 애니메이션
@@ -53,6 +54,7 @@ export const ChatWindow = lazyScreen("social", "ChatWindow");
 export const FriendsModal = lazyScreen("social", "FriendsModal");
 export const UserProfilePage = lazyScreen("social", "UserProfilePage");
 export const UserSearchModal = lazyScreen("social", "UserSearchModal");
+export const WindowPage = lazyScreen("windowPage", "WindowPage");
 export const ProfileEditSheet = lazyScreen("profileEdit", "ProfileEditSheet");
 export const AttendCelebration = lazyScreen("attend", "AttendCelebration");
 

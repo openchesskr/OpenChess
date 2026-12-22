@@ -143,23 +143,29 @@ export function KeywordScroll({ kws, chipStyle }) {
 }
 
 // (v0.6.6, 사용자 요청) 한 줄 고정 높이의 오프닝 이름 — 칸보다 길면 KeywordScroll과 같은 CSS 흐름(kwMarquee)으로 자동으로 흘러가며 전체 명칭을 보여준다. 짧으면 그대로 멈춰 있다.
-export function MarqueeText({ children, height = 18, style }) {
+// (v0.8.8, 사용자 요청) bounce: 한 바퀴 도는 대신 왼쪽 끝에서 시작해 이름 끝까지 간 뒤 잠시 멈췄다가 다시 왼쪽 끝으로 돌아온다(일일 퀘스트 이름).
+const BOUNCE_CSS = "@keyframes kwBounce{0%,14%{transform:translateX(0)}46%,64%{transform:translateX(calc(-1*var(--kw-over)))}96%,100%{transform:translateX(0)}}";
+export function MarqueeText({ children, height = 18, style, bounce = false }) {
   const ref = useRef(null), oneRef = useRef(null);
-  const [over, setOver] = useState(false), [period, setPeriod] = useState(0);
+  const [over, setOver] = useState(0), [period, setPeriod] = useState(0);   // over: 칸 밖으로 넘친 폭(px), 넘치지 않으면 0
   const sig = typeof children === "string" ? children : "";
   // (v0.8.0 렉 수정) KeywordScroll과 같이 폭 재기는 ResizeObserver 알림 안에서만(강제 레이아웃 없음). 글 묶음(one)도 관찰해 글이 바뀌면 다시 잰다.
   useEffect(() => {
     const el = ref.current, one = oneRef.current; if (!el || !one) return undefined;
-    const check = () => { const w = one.offsetWidth; setOver(w > el.clientWidth + 1); setPeriod(w + MARQUEE_GAP); };
+    const check = () => { const w = one.offsetWidth, o = w - el.clientWidth; setOver(o > 1 ? o : 0); setPeriod(w + MARQUEE_GAP); };
     if (typeof ResizeObserver === "undefined") { check(); return undefined; }
     const ro = new ResizeObserver(check); ro.observe(el); ro.observe(one);
     return () => ro.disconnect();
   }, [sig]);
+  // 왕복: 가는 데 전체 시간의 32%를 쓰므로 초당 약 30px로 움직인다(짧게 넘쳐도 최소 5초 — 양 끝에서 읽을 틈).
+  const move = !over ? null : bounce ? { "--kw-over": over + "px", animation: "kwBounce " + Math.max(5, over / 30 / 0.32) + "s ease-in-out infinite" }
+    : period > MARQUEE_GAP ? { "--kw-period": period + "px", animation: "kwMarquee " + (period / 24) + "s linear infinite" } : null;
   return (
     <div ref={ref} style={{ overflow: "hidden", whiteSpace: "nowrap", height, lineHeight: height + "px", ...style }}>
-      <div style={{ display: "flex", gap: MARQUEE_GAP, width: "max-content", willChange: over ? "transform" : undefined, ...(over && period > MARQUEE_GAP ? { "--kw-period": period + "px", animation: "kwMarquee " + (period / 24) + "s linear infinite" } : null) }}>
+      {bounce && over > 0 && <style>{BOUNCE_CSS}</style>}
+      <div style={{ display: "flex", gap: MARQUEE_GAP, width: "max-content", willChange: over ? "transform" : undefined, ...move }}>
         <span ref={oneRef}>{children}</span>
-        {over && <span aria-hidden="true">{children}</span>}
+        {over > 0 && !bounce && <span aria-hidden="true">{children}</span>}
       </div>
     </div>
   );

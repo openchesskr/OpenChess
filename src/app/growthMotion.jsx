@@ -7,7 +7,7 @@ import { useOnScreen } from "../components/offscreenPause.jsx";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { T } from "../lib/theme.js";
-import { t } from "../lib/i18n.js";
+import { t, WORD_BREAK } from "../lib/i18n.js";
 import { isLite } from "../lib/perfMode.js";
 import { K, KIT_CSS } from "../components/AboutKit.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
@@ -249,7 +249,7 @@ export function AnalysisScanner({ phase, games = [], states = {}, activeKey = nu
             className={running ? "gx-stripe" : undefined} style={{ height: "100%", background: "linear-gradient(90deg,#8A6C2F,#ECCB86)", borderRadius: 4 }} />
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6, fontSize: 11.5, fontWeight: 700, color: "rgba(235,221,196,.6)" }}>
-          <span style={{ minWidth: 0, lineHeight: 1.4, wordBreak: "keep-all", color: T.ivoryHi }}>{analyzing ? null : msg}</span>
+          <span style={{ minWidth: 0, lineHeight: 1.4, wordBreak: WORD_BREAK, color: T.ivoryHi }}>{analyzing ? null : msg}</span>
           <span style={{ flexShrink: 0, color: T.brassHi, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{Math.round(totalPct * 100)}%</span>
         </div>
       </motion.div>

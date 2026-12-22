@@ -34,10 +34,10 @@ ok("이력: 잘못된 항목은 뺌", (() => { const r = normalizeLegacyHistory(
 // 화면 연결 — 남의 데이터가 들어오는 두 곳
 const profile = readFileSync(new URL("../src/app/profile.jsx", import.meta.url), "utf8");
 const social = readFileSync(new URL("../src/app/social.jsx", import.meta.url), "utf8");
-{ // (v0.7.4) 프로필 유산은 피드(legacyFeed.jsx)가 listPosts·normalizeSaved(둘 다 normalizeLegacyEntry로 검증)를 거쳐 그린다.
-  const feed = readFileSync(new URL("../src/app/legacyFeed.jsx", import.meta.url), "utf8");
+{ // (v0.8.8) 프로필·소셜 유산은 소셜 피드(socialFeed.jsx)가, 공유 링크는 LegacyPostPage(legacyFeed.jsx)가 normalizeLegacyEntry로 검증한 뒤 그린다.
+  const feed = readFileSync(new URL("../src/app/socialFeed.jsx", import.meta.url), "utf8"), page = readFileSync(new URL("../src/app/legacyFeed.jsx", import.meta.url), "utf8");
   const posts = readFileSync(new URL("../src/lib/legacyPosts.js", import.meta.url), "utf8");
-  ok("유산 피드가 listPosts·normalizeSaved로 검증한 항목만 그림", /listPosts\(legacies\)/.test(feed) && /normalizeSaved\(/.test(feed));
+  ok("유산 피드·공유 링크 페이지가 검증한 항목만 그림", /normalizeLegacyEntry\(x\.entry\)/.test(feed) && /normalizeLegacyEntry\(pub\.legacies && pub\.legacies\[id\]\)/.test(page));
   ok("listPosts·normalizeSaved가 normalizeLegacyEntry로 검증", (posts.match(/normalizeLegacyEntry\(/g) || []).length >= 3);
   ok("(v0.7.6) /user 유산은 소셜 섹션(ProfileSocial: 게시물·리포스트)으로 보인다", /ProfileSocialLazy = React\.lazy/.test(profile) && /\{showLegacy && <React\.Suspense fallback=\{null\}><ProfileSocialLazy /.test(profile));
 }

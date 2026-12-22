@@ -10,7 +10,7 @@ import { SwipePager } from "../components/swipePager.jsx";
 import { emitPlayEvent } from "../lib/playQuest.js";
 import { ownPriorMoveWasSacrifice, isSacrifice } from "../lib/moveQuality.js";
 import { CHESS_RATING_CATS, TC_CAT_KEY, TC_KEY_CAT, chessRatingGame, isChessRatingGame } from "../lib/chessRating.js";
-import { Fragment, useMemo, useRef, useEffect, useState, useCallback, useContext, createContext, lazy, Suspense } from "react";
+import { useMemo, useRef, useEffect, useState, useCallback, useContext, createContext, lazy, Suspense } from "react";
 import { loadLastGameQuality, playSfx, saveLastGameQuality, playMoveSfx } from "../lib/prefs.js";
 import { T, MOTION_EASE, BOARD_SKINS, boardSquareBg, BOARD_GLOSS } from "../lib/theme.js";
 import { badgeIcon, PendingDots } from "../components/badges.jsx";
@@ -34,8 +34,9 @@ import { LICHESS_API } from "../lib/lichessApi.js";
 import { NavBtn } from "../components/uiPrimitives.jsx";
 import { Mascot, Board, COORD_GRID_CSS, COORD_NG_BG, COORD_OK_BG, DEFAULT_TIME_CONTROL, END_FX_GAP_MS, EngineContext, GAME_END_COLOR, GAME_END_MS, GameEndFx, MINIGAME_PLACEMENT, MgRatingChip, MOVE_FX_MS, moveFxKindOn, MgOppBadge, MinigamePrefsContext, MoveClassFx, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, TIME_CONTROLS, VisualPrefsContext, fetchMinigameStats, fmtClock, fmtFull, friendEdges, gradeMoveKindConfirmed, inviteFailText, minigameBestFromServer, minigameBestLabel, minigameRecordText, presenceLabel, singleRecaptureCheck, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, PIECE_KOR } from "./common.jsx";
 
-import { t, tx, lang } from "../lib/i18n.js";
+import { t, tx, lang, WORD_BREAK } from "../lib/i18n.js";
 import { PLAY_SPECIAL_GAMES, PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
+import { STAGE_COLS, STAGE_ROWS, stageBlocked } from "../lib/hubStage.js";   // (v0.8.8) 미니게임 버튼에서 기물이 설 수 있는 칸
 import { ModeHero, ModeIcon, MODE_TAGS, modeHeading } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
 import { BotTierButton, SideSwatch } from "../components/botTierButton.jsx";
 import { openLeaderboard, leaderboardTarget } from "../lib/leaderboardNav.js";   // (v0.8.1) 랭킹 → 소셜 탭 리더보드   // (v0.8.0) 봇 수준 버튼
@@ -998,8 +999,8 @@ const MG_STRIP = { rows: 4, cols: 7 };                               // 버튼�
 const MG_STRIP_CELL = (MG_SQ + 2 * MG_BLEED) / MG_STRIP.cols;
 // (v0.8.5, 사용자 요청) 네 버튼마다 전체 8×8 보드(버튼 정사각형 + 번짐). 애니메이션은 이름 반대쪽 절반에서 돈다.
 const MG_BOARD_CELL = (MG_SQ + 2 * MG_BLEED) / 8;
-const MG_KN = { cols: 8, rows: 5 };   // 나이트 레이스가 뛰는 영역(위 버튼, 이름이 있는 아래쪽은 비운다)
-const MG_SCENE_OFF = { attack: [1, 4], rush: [0, 4] };   // 아래 버튼 장면(4×7 창)을 놓는 칸 — 이름 반대쪽(아래 절반), 칸 색 홀짝이 실제 보드와 같게
+// (v0.8.8, 사용자 요청) 기물이 서고 움직이는 칸은 위 다섯 줄(이름·레이팅은 그 아래)이고, 가운데 육각형·둥근 모서리 칸은 뺀다 — lib/hubStage.js
+const MG_KN = { cols: STAGE_COLS, rows: STAGE_ROWS };
 const MG_HEX_S = 17;                                                  // 정육각형 한 변(= 중심에서 꼭짓점까지)
 const MG_HEX_A = MG_HEX_S * Math.sqrt(3) / 2;                         // 중심에서 변까지(아포템)
 const MG_HEX_CY = 50;
@@ -1036,19 +1037,19 @@ function mgShapes() {
 }
 const MG_KEYS = ["coord", "knight", "attack", "rush"];
 const MG_NAMES = { coord: t("좌표 인지 게임"), knight: t("나이트 레이스"), attack: t("무한 체크메이트 게임"), rush: t("백랭크 러시아워") };
-// 버튼 글자 자리 — 보드 반대편(가운데 가로선 쪽)에 둔다: 위 버튼은 보드 아래, 아래 버튼은 보드 위. 육각형 홈을
-// 피하도록 왼쪽 버튼은 왼쪽 정렬, 오른쪽 버튼은 오른쪽 정렬(x는 정렬한 쪽 끝, top은 viewBox 좌표).
-const MG_STRIP_H = MG_STRIP.rows * MG_STRIP_CELL - MG_BLEED;            // 버튼 안에 보이는 보드 높이
-const MG_LABEL_UP_TOP = MG_STRIP_H + 2.4, MG_LABEL_DN_TOP = 50 + MG_GAP / 2 + 2.2;
-// (v0.6.3, 사용자 요청) 나이트 레이스: 레이팅을 글자 왼쪽 · 무한 체크메이트: 아래쪽 보드에 붙이고 "체크메이트 게임"을 한 줄로, 레이팅은 "무한" 오른쪽 ·
-// 백랭크 러시아워: 아래쪽 보드에 붙이고 레이팅은 왼쪽 빈 공간. bottom은 아래 보드 윗변에서의 거리(컨테이너 높이 %).
-const MG_LABEL_BOTTOM = MG_STRIP_H + 1.6;
+// (v0.8.8, 사용자 요청) 네 버튼 모두 이름을 버튼 맨 아래에 둔다(왼쪽 버튼은 왼쪽 정렬, 오른쪽 버튼은 오른쪽 정렬). bottom은 허브 아래에서의 %.
+//  레이팅은 이름 줄 안(끝 또는 왼쪽)에 붙어, 위 다섯 줄 무대를 침범하지 않는다.
+const MG_LABEL_DN = 2.6, MG_LABEL_UP = 50 + MG_GAP / 2 + 2.6;
 const MG_LABELS = [
-  { gameType: "coord", lines: [t("좌표 인지"), t("게임")], x: MG_PAD + 1, top: MG_LABEL_UP_TOP },
-  { gameType: "knight", lines: [t("나이트"), t("레이스")], x: 100 - MG_PAD - 1, top: MG_LABEL_UP_TOP, right: true, chip: "left" },
-  { gameType: "attack", lines: [t("무한"), t("체크메이트 게임")], x: MG_PAD + 1, bottom: MG_LABEL_BOTTOM, chip: "line0", small: 1 },
-  { gameType: "rush", lines: [t("백랭크"), t("러시아워")], x: 100 - MG_PAD - 1, bottom: MG_LABEL_BOTTOM, right: true, chip: "farLeft" },
+  { gameType: "coord", lines: [t("좌표 인지"), t("게임")], bottom: MG_LABEL_UP, chip: 1 },
+  { gameType: "knight", lines: [t("나이트"), t("레이스")], bottom: MG_LABEL_UP, right: true, chip: "left" },
+  { gameType: "attack", lines: [t("무한"), t("체크메이트 게임")], bottom: MG_LABEL_DN, chip: 0, small: 1 },
+  { gameType: "rush", lines: [t("백랭크"), t("러시아워")], bottom: MG_LABEL_DN, right: true, chip: "left" },
 ];
+// 어두운 막 없이 밝은 보드 위에 놓이므로, 글자 둘레를 짙은 갈색으로 또렷하게 두른다(번지는 그림자 아님).
+const MG_LABEL_EDGE = [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]].map(([x, y]) => x * 0.085 + "em " + y * 0.085 + "em 0 #2A1708").join(",") + ",0 .13em .1em rgba(30,16,6,.75)";
+// 레이팅 — 완전히 불투명한 금색 상자에 크림색 글자
+const MG_CHIP_STYLE = { background: "#9C6D1C", color: "#FFF6E2", borderRadius: "0.45em", border: "1px solid #E2B45A", boxShadow: "0 1px 0 #4A2F0A", textShadow: "none", lineHeight: 1.2 };
 // 앱 체스보드 조각 — 장착한 보드 스킨·기물 스킨을 그대로 쓴다. rows×cols와 전역 좌표 오프셋(rowOffset·colOffset,
 // 위에서 아래·왼쪽에서 오른쪽)을 받아, 조각끼리 이어 붙이거나 8×8의 일부를 잘라도 체크 무늬가 실제 보드와 같다.
 // 테두리 없이 그려, 버튼 윤곽(clip-path)이 그대로 보드의 가장자리가 된다.
@@ -1082,7 +1083,7 @@ function MgBoardPiece({ rows, cols, colOffset = 0, rowOffset = 0, cellPx, pieceA
 }
 // (v0.5.5 연출, 사용자 요청) 좌표 인지 게임 띠 — 칸 곳곳에 조준경이 차례로 튀어나왔다 사라지며 그 칸의 좌표를
 // 띄운다(띠 왼쪽 절반을 a–g 파일 × 8–5랭크로 본다). 다섯 칸이 시차를 두고 돌아 늘 한두 개가 떠 있다.
-const MG_PINGS = [{ c: 2, r: 1 }, { c: 6, r: 1 }, { c: 1, r: 3 }, { c: 4, r: 2 }, { c: 5, r: 4 }, { c: 3, r: 0 }];   // 8×8 보드 위쪽(이름 반대편)
+const MG_PINGS = [{ c: 2, r: 1 }, { c: 6, r: 0 }, { c: 1, r: 4 }, { c: 4, r: 2 }, { c: 7, r: 3 }, { c: 3, r: 0 }, { c: 5, r: 4 }, { c: 0, r: 2 }];   // 이름에 가리지 않는 위 다섯 줄
 const MG_PING_MS = 4000;
 // (v0.7.5, 사용자 요청) 파셋 규칙으로 다시 그림 — 고리 네 면·쐐기 눈금·가운데 보석(components/facetIcons.jsx FacetCrosshair).
 function MgCrosshair({ size, color = "#fff", flat }) {
@@ -1137,9 +1138,10 @@ function MgArrowSvg({ routes, color = T.arrow, opacity = 0.9, cols = MG_STRIP.co
 // 밟으면 지배하던 기물이 날아와 나이트를 잡고, 라운드가 끝난 듯 띠 전체가 사라졌다가 새로 시작한다. 둥근 버튼 모서리에 걸리는
 // 귀퉁이 칸(위 두 모서리)에는 나이트도 기물도 가지 않는다.
 const MG_KNIGHT_JUMPS = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
-const MG_KNIGHT_AVOID = new Set(["0,0", MG_KN.cols - 1 + ",0"]);
+const MG_KNIGHT_AVOID = stageBlocked("knight");
 const MG_HOP_MS = 560;
 const MG_KNIGHT_DOOM_P = 0.3;
+const mgRowY = (r) => (r === 0 ? 9 : r * 100);   // (v0.8.8) 맨 윗줄은 보드가 버튼 밖으로 번진 만큼 조금 내려, 기물 머리가 잘리지 않게
 const mgKey = (p) => p[0] + "," + p[1];
 const mgInStrip = (c, r) => c >= 0 && r >= 0 && c < MG_KN.cols && r < MG_KN.rows;
 // blocked: 지나갈 수 없는 칸(키 Set) — 상대 기물 칸, 그리고 안전하게 갈 때는 그 기물들이 지배하는 칸까지.
@@ -1248,14 +1250,14 @@ function MgKnightRun({ cellPx }) {
       {/* 잡힌 칸 — 빨갛게 번쩍인다. */}
       {caught && <div style={{ position: "absolute", left: st.pos[0] * w + "%", top: st.pos[1] * h + "%", width: w + "%", height: h + "%", background: "radial-gradient(circle, rgba(229,52,42,.75) 0%, rgba(229,52,42,.25) 72%)", animation: "mgMateFlash .4s ease-out " + (hopMs + 260) + "ms both" }} />}
       {/* 잡히면 나이트가 내려앉은 뒤(잡는 기물이 닿는 순간) 흐려지며 사라진다 — 뛸 때마다 새로 그려지는 안쪽이 아니라 바깥에 건다. */}
-      <div style={{ position: "absolute", left: 0, top: 0, width: w + "%", height: h + "%", zIndex: 2, transform: "translate(" + st.pos[0] * 100 + "%," + st.pos[1] * 100 + "%)", opacity: caught ? 0 : 1, transition: "transform " + hopMs + "ms cubic-bezier(.45,.05,.3,1)" + (caught ? ", opacity .3s ease " + (hopMs + 280) + "ms" : "") }}>
+      <div style={{ position: "absolute", left: 0, top: 0, width: w + "%", height: h + "%", zIndex: 2, transform: "translate(" + st.pos[0] * 100 + "%," + mgRowY(st.pos[1]) + "%)", opacity: caught ? 0 : 1, transition: "transform " + hopMs + "ms cubic-bezier(.45,.05,.3,1)" + (caught ? ", opacity .3s ease " + (hopMs + 280) + "ms" : "") }}>
         <div key={"h" + st.hop} style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 3px 3px rgba(0,0,0,.45))", animation: st.hop ? "mgHop " + hopMs + "ms ease-out" : "none" }}>
           <PieceGlyph type="N" color="b" size={cellPx * 0.82} />
         </div>
       </div>
       {/* 상대(백) 비숍·룩 — 목표가 바뀔 때마다 새로 놓인다. 잡는 기물은 나이트가 내려앉은 뒤 그 칸으로 날아간다. */}
       {st.foes.map((f) => (
-        <div key={f.id} style={{ position: "absolute", left: 0, top: 0, width: w + "%", height: h + "%", zIndex: f.id === st.catcher ? 4 : 1, transform: "translate(" + f.c * 100 + "%," + f.r * 100 + "%)", transition: "transform 320ms cubic-bezier(.5,0,.25,1) " + (hopMs - 40) + "ms", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div key={f.id} style={{ position: "absolute", left: 0, top: 0, width: w + "%", height: h + "%", zIndex: f.id === st.catcher ? 4 : 1, transform: "translate(" + f.c * 100 + "%," + mgRowY(f.r) + "%)", transition: "transform 320ms cubic-bezier(.5,0,.25,1) " + (hopMs - 40) + "ms", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <span style={{ display: "flex", animation: "mgPop .35s cubic-bezier(.2,.9,.3,1.3)", filter: "drop-shadow(0 2px 2px rgba(0,0,0,.35))" }}>
             <PieceGlyph type={f.t} color="w" size={cellPx * 0.78} />
           </span>
@@ -1264,10 +1266,10 @@ function MgKnightRun({ cellPx }) {
     </div>
   );
 }
-// (v0.5.5 연출, 사용자 요청) 아래쪽 두 보드 — src/data/hubScenes.json(scripts/build-hub-scenes.mjs가 4×7 창에 들어오는 것만
-// 골라 둔 장면)에서 무작위로 하나씩 골라, 수순의 기물이 한 칸씩 미끄러지고(잡힌 기물은 사라진다) 메이트 순간 킹 칸이
-// 빨갛게 번쩍인 뒤 다른 장면으로 넘어가길 반복한다. 무한 체크메이트는 실전 1·2수 메이트, 러시아워는 주인공 룩(금색 링·왕관)이
-// 빠져나가 백랭크 메이트하는 퍼즐. 남은 수순은 분석 탭 화살표로 보인다.
+// (v0.5.5 연출 → v0.8.8 전체 보드로 다시 설계, 사용자 요청) 아래쪽 두 버튼 — src/data/hubScenes.json(scripts/build-hub-scenes.mjs)의 장면을 무작위로
+//  이어 재생한다. 잘라 낸 창이 아니라 8×8 보드에서 그대로 성립하는 포지션이라, 보이는 기물만으로 메이트가 된다.
+//  무한 체크메이트: 1~3수 강제 메이트를 끝없이. 러시아워: 주인공 룩(금색 링·왕관)이 길을 열고 빛나는 백랭크로 들어가 메이트.
+//  직전 수는 두 칸을 금빛으로, 다음 한 수는 화살표로만 보여 준다(남은 수를 다 그리면 기물이 화살표에 묻힌다).
 const MG_SCENE_MS = 760;
 const MG_LOOP_CSS = "@keyframes mgPop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}"
   + "@keyframes mgBurst{0%{transform:scale(.8)}45%{transform:scale(1.3);box-shadow:0 0 0 3px " + T.brassHi + ",0 0 22px 8px rgba(236,203,134,.95)}100%{transform:scale(1)}}"
@@ -1279,8 +1281,8 @@ function mgSceneStart(sc, n) {
   const heroP = sc.h ? pieces.find((p) => p.c === sc.h[0] && p.r === sc.h[1]) : null;
   return { n, sc, pieces, step: 0, phase: "intro", hold: 1, hero: heroP ? heroP.id : null };
 }
-function MgScenePlayer({ scenes, cellPx, off = [0, 0] }) {
-  const w = 12.5, h = 12.5, [oc, or] = off;   // (v0.8.5) 8×8 보드 위 off 칸에 4×7 장면 창을 놓는다
+function MgScenePlayer({ scenes, cellPx }) {
+  const w = 12.5, h = 12.5;
   const pick = (not) => { let i = Math.floor(Math.random() * scenes.length); if (scenes.length > 1 && i === not) i = (i + 1) % scenes.length; return i; };
   const [st, setSt] = useState(() => { const i = pick(-1); return { ...mgSceneStart(scenes[i], 0), idx: i }; });
   useEffect(() => {
@@ -1290,7 +1292,7 @@ function MgScenePlayer({ scenes, cellPx, off = [0, 0] }) {
         if (s.step >= s.sc.m.length) return { ...s, phase: "mate", hold: 3 };
         const [fc, fr, tc, tr] = s.sc.m[s.step];
         const pieces = s.pieces.filter((p) => !(p.c === tc && p.r === tr)).map((p) => (p.c === fc && p.r === fr ? { ...p, c: tc, r: tr } : p));
-        return { ...s, pieces, step: s.step + 1, phase: "play" };
+        return { ...s, pieces, step: s.step + 1, phase: "play", last: [[fc, fr], [tc, tr]] };
       }
       if (s.phase === "mate") return { ...s, phase: "out", hold: 0 };
       const i = pick(s.idx);
@@ -1298,22 +1300,25 @@ function MgScenePlayer({ scenes, cellPx, off = [0, 0] }) {
     }), MG_SCENE_MS);
     return () => clearInterval(id);
   }, [scenes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const remaining = st.sc.m.slice(st.step).map(([a, b, c, d]) => [[a + oc, b + or], [c + oc, d + or]]);
+  const nx = st.sc.m[st.step];
   const mated = st.phase === "mate" || st.phase === "out";
   const [kc, kr] = st.sc.k;
   return (
     <div key={st.n} aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 3, animation: "mgSceneIn .35s ease-out", opacity: st.phase === "out" ? 0 : 1, transition: "opacity .3s ease" }}>
       {mated && (
-        <div style={{ position: "absolute", left: (kc + oc) * w + "%", top: (kr + or) * h + "%", width: w + "%", height: h + "%", display: "flex", alignItems: "flex-start", justifyContent: "flex-end", animation: "mgMateFlash .4s ease-out both" }}>
+        <div style={{ position: "absolute", left: kc * w + "%", top: kr * h + "%", width: w + "%", height: h + "%", display: "flex", alignItems: "flex-start", justifyContent: "flex-end", animation: "mgMateFlash .4s ease-out both" }}>
           <span style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(229,52,42,.75) 0%, rgba(229,52,42,.28) 72%)" }} />
           <span style={{ position: "relative", zIndex: 3, margin: "4% 8% 0 0", fontSize: Math.max(8, cellPx * 0.26), fontWeight: 900, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.8)", fontFamily: SITE_FONT }}>#</span>
         </div>
       )}
-      {!mated && remaining.length > 0 && <MgArrowSvg cols={8} rows={8} routes={remaining} />}
+      {/* 러시아워의 목표 — 상대 백랭크 */}
+      {st.hero && <span style={{ position: "absolute", left: 0, right: 0, top: 0, height: h + "%", background: "rgba(236,203,134,.38)", boxShadow: "inset 0 -2px 0 " + T.brassHi }} />}
+      {st.last && st.last.map(([c, r], i) => <span key={i} style={{ position: "absolute", left: c * w + "%", top: r * h + "%", width: w + "%", height: h + "%", background: "rgba(236,203,134,.5)" }} />)}
+      {!mated && nx && <MgArrowSvg cols={8} rows={8} routes={[[[nx[0], nx[1]], [nx[2], nx[3]]]]} />}
       {st.pieces.map((p) => {
         const isHero = p.id === st.hero;
         return (
-          <div key={p.id} style={{ position: "absolute", left: 0, top: 0, width: w + "%", height: h + "%", zIndex: 2, transform: "translate(" + (p.c + oc) * 100 + "%," + (p.r + or) * 100 + "%)", transition: "transform " + Math.round(MG_SCENE_MS * 0.62) + "ms cubic-bezier(.4,.1,.3,1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div key={p.id} style={{ position: "absolute", left: 0, top: 0, width: w + "%", height: h + "%", zIndex: 2, transform: "translate(" + p.c * 100 + "%," + mgRowY(p.r) + "%)", transition: "transform " + Math.round(MG_SCENE_MS * 0.62) + "ms cubic-bezier(.4,.1,.3,1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}>
               {isHero && <span style={{ position: "absolute", inset: "8%", borderRadius: "50%", boxShadow: "0 0 0 2px " + T.brassHi + ", 0 0 10px 2px rgba(236,203,134,.75)" }} />}
               <PieceGlyph type={p.t} color={p.color} size={cellPx * 0.8} style={{ position: "relative", filter: "drop-shadow(0 2px 2px rgba(0,0,0,.3))" }} />
@@ -1476,10 +1481,10 @@ function PlayBlockText({ kicker, title, sub, bottom }) {
       <span data-play-text="" style={{ position: "absolute", top: PLAY_TEXT_TOP, transform: "translateY(-50%)", left: "3cqw", right: "4.5cqw", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "1.6cqw" }}>
         <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F", lineHeight: 1.2 }}>{kicker}</span>
         {/* (v0.8.6, BUG-261) 휴대폰에서 "데크메이트"가 "데크메이/트"로 끊기던 문제: 글자 크기를 오른쪽 칸 폭에 맞게 낮추고, 낱말 중간에서 줄을 바꾸지 않는다 */}
-        <span data-play-title="" style={{ fontSize: "clamp(18px, 6cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05, wordBreak: "keep-all", overflowWrap: "normal" }}>{title}</span>
-        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{sub}</span>
+        <span data-play-title="" style={{ fontSize: "clamp(18px, 6cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05, wordBreak: "keep-all", overflowWrap: "normal", ...((lang === "ja" || lang === "zh") && title.length > 5 ? { fontSize: "clamp(15px, 4.8cqw, 42px)" } : {}) }}>{title}</span>
+        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: WORD_BREAK }}>{sub}</span>
       </span>
-      {bottom && <span style={{ position: "absolute", bottom: "5%", left: "3cqw", right: "4.5cqw", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: "2cqw" }}>{bottom}</span>}
+      {bottom && <span style={{ position: "absolute", bottom: "10%", left: "3cqw", right: "4.5cqw", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: "2cqw" }}>{bottom}</span>}
     </span>
   );
 }
@@ -1675,23 +1680,20 @@ function MinigameHubBoard({ stats, onPick, maxWidth = PLAY_HUB_MAX_W }) {
       </svg>
       {/* 보드 레이어 — 네 버튼 윤곽으로 잘라 버튼 바깥 모서리에 여백 없이 붙인다. 클릭은 아래 SVG 버튼으로 통과. */}
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", clipPath: clip, WebkitClipPath: clip }}>
-        {/* (v0.8.5, 사용자 요청) 버튼마다 전체 8×8 체스보드 — 버튼 정사각형(가운데 육각형 홈이 잘린 모양)에 꽉 차게. 애니메이션은 이름 반대쪽 절반에서 돌고,
-            그 위에 어두운 반투명 막과 이름 쪽으로 짙어지는 비네트를 덮는다(글자는 밝은 색). */}
+        {/* (v0.8.5, 사용자 요청) 버튼마다 전체 8×8 체스보드 — 버튼 정사각형(가운데 육각형 홈이 잘린 모양)에 꽉 차게.
+            (v0.8.8, 사용자 요청) 어두운 막·비네트 없이 보드 색 그대로. 애니메이션은 이름·레이팅에 가리지 않는 칸에서만 돈다(lib/hubStage.js). */}
         {MG_KEYS.map((k) => {
           const right = k === "knight" || k === "rush", bottom = k === "attack" || k === "rush";
           const x = right ? 50 + MG_GAP / 2 - MG_BLEED : -MG_BLEED, y = bottom ? 50 + MG_GAP / 2 - MG_BLEED : -MG_BLEED, side = MG_SQ + 2 * MG_BLEED;
-          // 비네트 중심 = 이름 자리(위 버튼은 아래쪽, 아래 버튼은 위쪽 · 왼쪽 버튼은 왼쪽, 오른쪽 버튼은 오른쪽)
-          const vx = right ? "84%" : "16%", vy = bottom ? "26%" : "74%";
-          const lit = hover === k;
           return (
             <div key={k} data-mg-board={k} style={box(x, y, side, side)}>
               <MgBoardPiece rows={8} cols={8} cellPx={boardCell}>
                 {k === "coord" && <MgCoordPings cellPx={boardCell} />}
                 {k === "knight" && <MgKnightRun cellPx={boardCell} />}
-                {k === "attack" && <MgScenePlayer scenes={HUB_SCENES.mate} cellPx={boardCell} off={MG_SCENE_OFF.attack} />}
-                {k === "rush" && <MgScenePlayer scenes={HUB_SCENES.rush} cellPx={boardCell} off={MG_SCENE_OFF.rush} />}
+                {k === "attack" && <MgScenePlayer scenes={HUB_SCENES.mate} cellPx={boardCell} />}
+                {k === "rush" && <MgScenePlayer scenes={HUB_SCENES.rush} cellPx={boardCell} />}
               </MgBoardPiece>
-              <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 5, pointerEvents: "none", background: "radial-gradient(ellipse 95% 70% at " + vx + " " + vy + ", rgba(14,8,3,.88) 0%, rgba(14,8,3,.55) 38%, rgba(14,8,3,0) 78%), rgba(24,14,7," + (lit ? ".14" : ".28") + ")", transition: "background .2s ease" }} />
+              {hover === k && <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 5, background: "rgba(255,246,222,.16)" }} />}
             </div>
           );
         })}
@@ -1705,25 +1707,19 @@ function MinigameHubBoard({ stats, onPick, maxWidth = PLAY_HUB_MAX_W }) {
         {MG_LABELS.map((lb) => {
           const st = stats && stats[lb.gameType];
           const rated = st && st.rated_games >= MINIGAME_PLACEMENT;
-          const chip = rated ? <MgRatingChip>{st.rating}</MgRatingChip> : null;
-          const vert = lb.bottom != null ? { bottom: lb.bottom + "%" } : { top: lb.top + "%" };
-          const pos = { ...(lb.right ? { right: (100 - lb.x) + "%" } : { left: lb.x + "%" }), ...vert };
-          const chipLine = lb.chip === "line0" ? 0 : lb.chip === undefined ? lb.lines.length - 1 : -1;   // 레이팅을 줄 끝에 붙일 줄(없으면 -1)
+          const chip = rated ? <MgRatingChip style={MG_CHIP_STYLE}>{st.rating}</MgRatingChip> : null;
           return (
-            <Fragment key={lb.gameType}>
-              <div style={{ position: "absolute", ...pos, display: "flex", flexDirection: "row", alignItems: "center", gap: "1.6cqw", color: T.ivoryHi, textShadow: "0 1px 3px rgba(0,0,0,.7)" }}>
-                {lb.chip === "left" && chip}
-                <span style={{ display: "flex", flexDirection: "column", alignItems: lb.right ? "flex-end" : "flex-start", textAlign: lb.right ? "right" : "left", fontSize: labelFont, fontWeight: 900, lineHeight: 1.15, letterSpacing: "-.03em", whiteSpace: "nowrap" }}>
-                  {lb.lines.map((l, i) => (
-                    <span key={l} style={{ display: "flex", alignItems: "center", gap: "1.2cqw", justifyContent: lb.right ? "flex-end" : "flex-start", ...(lb.small === i ? { fontSize: "0.86em" } : null) }}>
-                      {l}
-                      {i === chipLine && chip}
-                    </span>
-                  ))}
-                </span>
-              </div>
-              {lb.chip === "farLeft" && chip && <div style={{ position: "absolute", left: "60%", bottom: lb.bottom + "%", display: "flex", alignItems: "center" }}>{chip}</div>}
-            </Fragment>
+            <div key={lb.gameType} data-mg-label={lb.gameType} style={{ position: "absolute", [lb.right ? "right" : "left"]: MG_PAD + 1 + "%", bottom: lb.bottom + "%", display: "flex", flexDirection: "row", alignItems: "center", gap: "1.6cqw", color: T.ivoryHi, textShadow: MG_LABEL_EDGE }}>
+              {lb.chip === "left" && chip}
+              <span style={{ display: "flex", flexDirection: "column", alignItems: lb.right ? "flex-end" : "flex-start", textAlign: lb.right ? "right" : "left", fontSize: labelFont, fontWeight: 900, lineHeight: 1.12, letterSpacing: "-.03em", whiteSpace: "nowrap" }}>
+                {lb.lines.map((l, i) => (
+                  <span key={l} style={{ display: "flex", alignItems: "center", gap: "1.2cqw", justifyContent: lb.right ? "flex-end" : "flex-start", ...(lb.small === i ? { fontSize: "0.86em" } : null) }}>
+                    {l}
+                    {lb.chip === i && chip}
+                  </span>
+                ))}
+              </span>
+            </div>
           );
         })}
       </div>
@@ -6022,10 +6018,10 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
             {setupPhase === "choose" ? (
               <>
                 <div style={{ fontSize: 12.5, fontWeight: 800, color: T.ink, marginBottom: 8 }}>{t("타임 컨트롤")}</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 14 }}>
+                <div data-tc-grid="" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginBottom: 14 }}>
                   {TIME_CONTROL_CATS.map((cat) => (
-                    <div key={cat} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft, textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 3, flexWrap: "nowrap", whiteSpace: "nowrap", minHeight: 20 }}>
+                    <div key={cat} style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft, textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 3, flexDirection: narrow ? "column" : "row", whiteSpace: "nowrap", minHeight: 20 }}>
                         {tcCatLabel(cat)}
                         {/* (v0.6.3) 분류별 레이팅 — 미니게임 허브 버튼의 레이팅 칩과 같은 디자인, 배치 전이어도 항상 표시(기본 1200) */}
                         <MgRatingChip style={{ fontSize: 11.5 }}>{(chessAll["chess_" + TC_CAT_KEY[cat]] || { rating: 1200 }).rating}</MgRatingChip>
@@ -6349,7 +6345,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
           <>
             <div style={{ gridArea: "hub", minWidth: 0 }}>{hubTopNode}</div>
             <div style={{ gridArea: "dq", minWidth: 0 }}>
-              <DailyQuestCard dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={hasChesscom} highlight={questHighlight} fill />
+              <DailyQuestCard dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={hasChesscom} highlight={questHighlight} fill grow />
             </div>
             <div style={{ gridArea: "mg", minWidth: 0 }}>{specialNode}</div>
             {/* 플레이 퀘스트 칸은 높이를 갖지 않고(absolute) 줄 높이 = 미니게임 블록 높이에 맞춰 채운다 — 미니게임 블록은 그대로 둔다 */}

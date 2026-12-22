@@ -8,7 +8,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import { motion, AnimatePresence } from "framer-motion";
 import { Chess } from "chess.js";
 import { T, BOARD_SKINS, boardSquareBg } from "../lib/theme.js";
-import { t } from "../lib/i18n.js";
+import { t, WORD_BREAK } from "../lib/i18n.js";
 import { PieceGlyph, SkinContext } from "../components/pieces.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { DeckCardFace, DeckCardBack, DeckBookFace, DeckCardSlot, DeckBanFace } from "../components/deckmateAnim.jsx";
@@ -238,7 +238,7 @@ function DmHandArea({ hand: rawHand, sel, setSel, myTurn, cardW, fresh, read, ac
                 );
               })}
             </div>
-            <div style={{ minWidth: 0, flex: 1, fontSize: 12, fontWeight: 800, lineHeight: 1.35, wordBreak: "keep-all", color: !selCards.length || building ? "rgba(250,242,226,.55)" : good ? "#BFE6A8" : "#F2B8A8" }}>
+            <div style={{ minWidth: 0, flex: 1, fontSize: 12, fontWeight: 800, lineHeight: 1.35, wordBreak: WORD_BREAK, color: !selCards.length || building ? "rgba(250,242,226,.55)" : good ? "#BFE6A8" : "#F2B8A8" }}>
               {!selCards.length ? comboHint : building ? t("이어서 도착 칸 카드를 고르세요") : good && read.ban ? t("상대 다음 수에 {0} 금지", read.banned.join(" ")) : good ? <>{read.move.san}{read.bonus ? <span style={{ color: "#F8E2A0" }}> {t("+{0}장 보너스", read.bonus)}</span> : null}</> : read ? REASON[read.reason]() : null}
             </div>
             {rawHand.length > 1 && (

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { T } from "../lib/theme.js";
-import { t } from "../lib/i18n.js";
+import { t, WORD_BREAK } from "../lib/i18n.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { ChevronLeft } from "../components/ocIcons.jsx";
 import { FacetCrown, FacetDiamond, GOLD, facetRamp } from "../components/facetIcons.jsx";
@@ -70,7 +70,7 @@ export function DailyPuzzleScreen({ puzzle, solved, streak, onClose, onSolved, o
     <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
       <div style={{ borderRadius: 16, background: "linear-gradient(180deg," + T.ebony3 + "," + T.ebony2 + ")", border: "1px solid #000", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06), 0 8px 18px -10px rgba(0,0,0,.7)", padding: 16 }}>
         <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", color: ACCENT }}>DAILY LINE</div>
-        <div style={{ marginTop: 4, fontSize: 17, fontWeight: 900, color: T.ivoryHi, lineHeight: 1.3, wordBreak: "keep-all" }}>{puzzle.name || puzzle.opening || t("일일 퍼즐")}</div>
+        <div style={{ marginTop: 4, fontSize: 17, fontWeight: 900, color: T.ivoryHi, lineHeight: 1.3, wordBreak: WORD_BREAK }}>{puzzle.name || puzzle.opening || t("일일 퍼즐")}</div>
         {puzzle.opening && puzzle.name && puzzle.opening !== puzzle.name && <div style={{ marginTop: 3, fontSize: 12.5, fontWeight: 700, color: "rgba(235,221,196,.62)" }}>{puzzle.opening}</div>}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
           {puzzle.srcNo != null && chip(t("퍼즐 #{0}", puzzle.srcNo), true)}

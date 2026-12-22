@@ -2,12 +2,12 @@
 /** (v0.7.4 개편) 성장 분석 안전장치.
  *  ① 최근 대국 5판 자동 리뷰: 어떤 대국을 고르는가(최근순·짧은 대국/변형/우편/중복 제외), 분석 기록 모양, 엔진 자동 리뷰·게이지 연결.
  *  ② 분석: 구간·원인·수 유형·곡선·성장 가능성·실수 기록(승률 전후·대안 수) 계산과 분류 캐시, 서버 공유 분석 검증.
- *  ③ 하이라이트, ④ 마스터 스타일(막대 그래프·후퇴 수·캐슬링 방향), ⑤ 연결과 삭제한 코드가 되살아나지 않는지. */
+ *  ④ 마스터 스타일(막대 그래프·후퇴 수·캐슬링 방향), ⑤ 연결과 삭제한 코드가 되살아나지 않는지. */
 import { readFileSync } from "node:fs";
 const fails = [];
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) fails.push(m + ": " + JSON.stringify(a) + " ≠ " + JSON.stringify(b)); };
 const ok = (c, m) => { if (!c) fails.push(m); };
-const R = await import("../src/lib/recentGames.js"), A = await import("../src/lib/growthAnalysis.js"), H = await import("../src/lib/highlights.js"), S = await import("../src/lib/masterStyle.js");
+const R = await import("../src/lib/recentGames.js"), A = await import("../src/lib/growthAnalysis.js"), S = await import("../src/lib/masterStyle.js");
 const { CRITERIA_GROUPS } = S;
 
 // ── ① 최근 대국 5판 선택 ──
@@ -100,19 +100,6 @@ const fakeStore = (entries) => { const m = new Map(entries); return { get length
   // 같은 원인을 없앤 정확도는 원래보다 높거나 같다(계산식이 단조)
   ok(gr.focus.gain >= 0, "성장 가능성 추정은 음수가 아님");
 }
-// ── ② 하이라이트 ──
-const mk = (san, white, kind, extra = {}) => ({ san, white, kind, lossWinPct: 20, best: null, ...extra });
-const long = { moves: Array.from({ length: 30 }, (_, i) => mk(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5", "Bb3", "d6", "c3", "O-O", "h3", "Nb8", "d4", "Nbd7", "c4", "c6", "cxb5", "axb5", "Nc3", "Bb7", "Bg5", "b4", "Nb1", "h6"][i], i % 2 === 0, "good", { lossWinPct: 0 })), evalWin: new Array(31).fill(50) };
-long.moves[6].kind = "blunder"; long.moves[6].lossWinPct = 40; long.moves[8].kind = "blunder"; long.moves[8].lossWinPct = 35;   // 가까운 둘(ply 6·8)은 하나만
-long.moves[14].kind = "brilliant"; long.moves[22].kind = "mistake"; long.moves[22].lossWinPct = 25;
-const hl = H.pickHighlights(long, 3);
-ok(hl.length === 3, "하이라이트 3개(가까운 것은 하나만)"); eq(hl.map((h) => h.ply), [...hl.map((h) => h.ply)].sort((a, b) => a - b), "시간순");
-ok(hl.every((h, i) => i === 0 || h.ply - hl[i - 1].ply >= H.HIGHLIGHT_MIN_GAP), "서로 4수 이상 떨어짐");
-ok(hl.every((h) => h.score >= H.HIGHLIGHT_MIN_SCORE && /\//.test(h.fen) && h.from && h.to), "점수 하한 · 포지션·이동 칸 채움");
-ok(hl.some((h) => h.ply === 14 && h.kind === "brilliant"), "탁월한 수 포함");
-eq(H.pickHighlights({ moves: long.moves.map((m) => ({ ...m, kind: "good", lossWinPct: 0 })), evalWin: new Array(31).fill(50) }).length, 0, "깨끗한 판은 하이라이트 없음");
-eq(H.pickHighlights({ moves: [] }).length, 0, "빈 결과");
-
 // ── ③ 마스터 스타일 ──
 const G = (moves, color, result = "win") => ({ moves, color, result });
 const f = S.styleFeatures([G(["e4", "c5", "Nf3", "d6", "d4", "cxd4", "Nxd4", "Nf6"], "w"), G(["d4", "d5", "c4", "e6", "Nc3", "Nf6"], "b"), G(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "O-O-O", "Nf6"], "w", "draw")]);
@@ -220,7 +207,6 @@ ok(S.sharedTraits(mm.z, twin, data).every((tr) => S.STYLE_KEYS.includes(tr.key))
 // ── ④ 연결 ──
 const rd = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const review = rd("src/app/review.jsx"), growth = rd("src/app/growth.jsx"), app = rd("src/App.jsx"), quest = rd("src/app/learn.jsx"), common = rd("src/app/common.jsx");
-ok(/pickHighlights\(/.test(review) && /drawHighlightCard/.test(review), "리뷰 공유 시트가 하이라이트 카드를 쓰지 않음");
 // (v0.7.6, 사용자 요청) 성장 분석은 학습 탭에서 분석 탭(growthHome.jsx AnalysisWithGrowth)으로 옮겼다.
 const ghome = rd("src/app/growthHome.jsx");
 ok(/<GrowthPanel /.test(ghome) && /p\.growthUid/.test(ghome) && /p\.growthGames/.test(ghome), "분석 탭(AnalysisWithGrowth)이 성장 분석(GrowthPanel)을 펼쳐 보이지 않음");
@@ -245,9 +231,9 @@ ok(!/GROWTH_MIN_REVIEWS|collectMyReviews|countMyReviewedGames|touchReviewMeta/.t
 { const common = rd("src/app/common.jsx"), api = rd("api/review-put.js");
   ok(/alts\b/.test(common) && /REVIEW_ALTS_KINDS\.includes\(kind\)/.test(common) && /cands: \[p0, p1, p2\]/.test(common), "리뷰 분석이 나쁜 등급의 수에 대안 수(alts)를 저장하지 않음");
   ok(/validAlts\(m\.alts\)/.test(api), "서버가 공유 분석의 alts를 검증하지 않음(남의 분석이 내 화면에 그려짐)");
-  const log = (growth.match(/function MistakeBlock[\s\S]*?\nconst PAGE/) || [""])[0];
+  const log = (growth.match(/export function MistakeHead[\s\S]*?\nconst PAGE/) || [""])[0];   // (v0.8.8) 머리(MistakeHead)·이유 상자(MistakeWhy)는 학습 탭 실수 복습과 함께 쓰는 부품
   ok(/<MiniBoard /.test(log) && /<WinDrop /.test(log) && /phaseLabel\(m\.phase\)/.test(log) && /g\.opening/.test(log) && /betterMoves\(m\)/.test(log) && /useWhy\(m\)/.test(log), "실수 블록: 미니 보드·구간·오프닝·승률 변동·승률이 떨어진 이유·대안 수가 모두 있어야 함");
-  ok(/late = m\.phase !== "opening"/.test(log) && /\{late && /.test(log), "실수 블록: 유형 칩은 미들게임·엔드게임 실수에만 표시");
+  ok(/late = m\.phase !== "opening"/.test(log) && /causePill = late && m\.cause/.test(log), "실수 블록: 유형 칩은 미들게임·엔드게임 실수에만 표시");
   ok(/explainMistake\(/.test(growth) && /explainQueue/.test(growth) && !/mecFacts/.test(growth), "실수 기록은 코치(mecFacts)를 재사용하지 않고 승률 하락 원인 설명기(explainMistake)를 한 번에 하나씩 대기열로 계산해야 함"); }
 for (const sec of ["Overview", "GrowthCurve", "FocusCard", "PhaseCard", "CauseCard", "TypeCard", "MistakeLog"]) ok(new RegExp("<" + sec + " ").test(growth), "성장 분석 본문에 " + sec + " 구획이 없음");
 ok(/classifyPending\(/.test(growth) && /saveCauseCache\(/.test(growth), "원인 분류는 시간 예산으로 나눠 돌리고 캐시를 저장해야 함(전술 탐색이 느려 한꺼번에 돌리면 화면이 멈춤)");
@@ -325,7 +311,8 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
 { const gh = rd("src/app/growthHome.jsx"), sp = rd("src/components/swipePager.jsx");
   ok(/useState\(\(\) => \(SB_ON && uid \? loadRecentRows\(uid\) : null\)\)/.test(gh) && /saveRecentRows\(uid, list\)/.test(gh), "성장 분석: 새로고침 때 OpenChess 대국 목록을 기기 저장값으로 바로 시작하지 않음(서버 응답을 기다려 다시 계산)");
   ok(/markGrowthShown\(gateSig\)/.test(growth), "성장 분석: 결과를 보여 준 5판을 기록하지 않아 새로고침마다 연출이 다시 나옴");
-  const mb = (growth.match(/function MistakeBlock\([\s\S]*?\n}\n/) || [""])[0];
+  const mb = (growth.match(/export function MistakeHead\([\s\S]*?\nfunction MistakeBlock\([\s\S]*?\n}\n/) || [""])[0];
+  ok(/<MistakeHead m=\{m\}/.test(mb) && /<MistakeWhy m=\{m\} \/>/.test(mb), "실수 블록: 공용 부품(MistakeHead·MistakeWhy)을 쓰지 않음");
   ok(mb && !/PHASE_TINT/.test(growth) && !/QLABEL\[m\.kind\]/.test(mb) && /style=\{phasePill\}/.test(mb), "실수 블록: 진행도 알약은 사이트 색(phasePill), 수 등급 글자 없음");
   ok(/<div style=\{brassBox\}>[\s\S]{0,400}\{causePill\}/.test(mb), "실수 블록: 실수 유형 알약이 승률이 떨어진 이유 박스 안에 있어야 함");
   ok(/\{focused && <MistakeReplayBoard /.test(mb) && /useViewportCenterPick\(/.test(growth) && /focused=\{focusKey === keyOf\(m\)\}/.test(growth), "실수 기록: 화면 가운데 블록 하나에만 체스보드를 넣어야 함");
@@ -349,4 +336,4 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
   ok(!/3E7CC4/i.test(gr) && /STACK_COLORS = \[T\.brass, T\.boardDark,/.test(gr), "마스터 스타일 그래프: 파란색 대신 사이트 갈색이어야 함");
   ok(/const tint = st === "done" \? T\.best : st === "active" \? T\.brass/.test(gm) && /state === "done" \? facetRamp\(T\.best\) : state === "active" \? GOLD/.test(gm) && !/16B5A6/i.test(gm), "성장 분석 애니메이션: 분석 중 금색, 완료 초록이어야 함"); }
 if (fails.length) { console.error("✖ check-growth 실패:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-growth: 최근 5판 자동 리뷰(대국 선택·엔진 분석 연결·게이지), 승률 하락 원인 설명기, 하이라이트 선정, 마스터 스타일 매칭과 화면 연결이 유지된다");
+console.log("✔ check-growth: 최근 5판 자동 리뷰(대국 선택·엔진 분석 연결·게이지), 승률 하락 원인 설명기, 마스터 스타일 매칭과 화면 연결이 유지된다");

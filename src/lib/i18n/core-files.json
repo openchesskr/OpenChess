@@ -38,13 +38,10 @@
   "lib/chatApi.js",
   "lib/chatCommands.js",
   "lib/chessRules.js",
-  "lib/highlightCard.js",
-  "lib/highlights.js",
   "lib/masterProfile.js",
   "lib/masterStyle.js",
   "lib/moveCodec.js",
   "lib/moveKinds.js",
-  "lib/shareCard.js",
   "lib/theme.js",
   "lib/tierSystem.js",
   "lib/tournamentData.js",
@@ -74,5 +71,8 @@
   "app/themePuzzles.jsx",
   "lib/lessonPuzzles.js",
   "components/communityBlock.jsx",
-  "lib/lessons/openingSubs.js"
+  "lib/lessons/openingSubs.js",
+  "DeveloperLogPage.jsx",
+  "app/windowPages.jsx",
+  "components/deskHeader.jsx"
 ]

@@ -1,4 +1,4 @@
-// (v0.7.9, 사용자 요청) OpenChess 기물 아이콘 6종(폰·나이트·비숍·룩·퀸·킹) + 8×8 체스보드 아이콘 — 사이트 아이콘 규칙(CLAUDE.md 파셋)에 맞춰 새로 그렸다.
+// (v0.7.9, 사용자 요청) OpenChess 기물 아이콘 6종(폰·나이트·비숍·룩·퀸·킹) + 체스보드 아이콘(v0.8.8부터 4×4 + 추상 기물) — 사이트 아이콘 규칙(CLAUDE.md 파셋)에 맞춰 새로 그렸다.
 //  · 24×24 좌표. 윤곽선 없이 채운 면만, 빛은 왼쪽 위 — 가운데 세로선 왼쪽이 밝고(l1·l2) 오른쪽이 어둡다(l3·l4). 받침·밑단은 가장 어두운 톤(base).
 //  · 하이라이트는 기물마다 한 점(hi). 12~16px에서도 뭉개지지 않게 면은 4~6개, 면끼리 틈 없이 맞닿는다.
 //  · 레슨 아이콘(app/lessons.jsx LessonGlyph)·업적 아이콘(common.jsx SeriesGlyph 등)이 이 부품을 조합해 쓴다.
@@ -101,19 +101,31 @@ export function PieceIcon({ type, size = 24, color = "w", style, title }) {
   );
 }
 
-/** 8×8 체스보드 — 네 테두리 면(위 밝음·왼쪽·오른쪽·아래 가장 어두움) + 64칸 + 왼쪽 위 모서리 하이라이트. */
-export function FacetBoardShape({ light = "#EED9AE", dark = "#8E5E36", R = facetRamp("#8A6440") }) {
-  const cells = [];
-  const s = 18 / 8;
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2) cells.push(<rect key={r * 8 + c} x={3 + c * s} y={3 + r * s} width={s + 0.02} height={s + 0.02} fill={dark} />);
+// 보드 아이콘 위의 추상 기물 — 왼쪽·위 면(l), 오른쪽·아래 면(d) 두 면만. 원점은 칸 가운데, 칸 한 변은 4.5.
+const MINI = {
+  P: { l: "M0 -1.75 A1.05 1.05 0 0 0 -0.62 0.15 L-1.5 1.75 L0 1.75Z", d: "M0 -1.75 A1.05 1.05 0 0 1 0.62 0.15 L1.5 1.75 L0 1.75Z" },
+  R: { l: "M-1.45 -1.8 L-0.55 -1.8 L-0.55 -1.15 L0 -1.15 L0 1.75 L-1.55 1.75 L-1.05 -0.35 L-1.45 -0.7Z", d: "M1.45 -1.8 L0.55 -1.8 L0.55 -1.15 L0 -1.15 L0 1.75 L1.55 1.75 L1.05 -0.35 L1.45 -0.7Z" },
+  B: { l: "M0 -2 C-1.5 -0.9 -1.35 0.2 -0.65 0.6 L-1.5 1.75 L0 1.75Z", d: "M0 -2 C1.5 -0.9 1.35 0.2 0.65 0.6 L1.5 1.75 L0 1.75Z" },
+  K: { l: "M-0.3 -2.1 L0 -2.1 L0 1.75 L-1.35 1.75 L-1.75 -0.35 Q-1 -1.05 -0.3 -0.6 L-0.3 -1.05 L-0.75 -1.05 L-0.75 -1.6 L-0.3 -1.6Z", d: "M0.3 -2.1 L0 -2.1 L0 1.75 L1.35 1.75 L1.75 -0.35 Q1 -1.05 0.3 -0.6 L0.3 -1.05 L0.75 -1.05 L0.75 -1.6 L0.3 -1.6Z" },
+};
+const MINI_WHITE = ["#FFFDF6", "#D9C6A0"], MINI_BLACK = ["#5A4430", "#22170E"];
+// [기물, 색, 열, 행] — 네 개만(더 놓으면 작은 크기에서 뭉개진다). 흰 기물은 어두운 칸, 검은 기물은 밝은 칸에 놓아 작아도 구별된다
+const MINI_PIECES = [["K", "b", 2, 0], ["P", "b", 1, 1], ["B", "w", 3, 2], ["R", "w", 0, 3]];
+/** (v0.8.8, 사용자 요청) 4×4 체스보드 + 흑백 추상 기물 네 개 — 네 테두리 면(위 밝음·왼쪽·오른쪽·아래 가장 어두움), 왼쪽 위 모서리에 하이라이트 하나. */
+export function FacetBoardShape({ light = "#F0DDB4", dark = "#9A6239", R = facetRamp("#8A6440") }) {
+  const s = 4.5, cells = [];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if ((r + c) % 2) cells.push(<rect key={r * 4 + c} x={3 + c * s} y={3 + r * s} width={s} height={s} fill={dark} />);
   return <g>
-    <path d={P([[2, 2], [22, 2], [21, 3], [3, 3]])} fill={R.l1} />
-    <path d={P([[2, 2], [3, 3], [3, 21], [2, 22]])} fill={R.l2} />
-    <path d={P([[22, 2], [22, 22], [21, 21], [21, 3]])} fill={R.l4} />
-    <path d={P([[2, 22], [3, 21], [21, 21], [22, 22]])} fill={R.base} />
+    <path d={P([[1.6, 1.6], [22.4, 1.6], [21, 3], [3, 3]])} fill={R.l1} />
+    <path d={P([[1.6, 1.6], [3, 3], [3, 21], [1.6, 22.4]])} fill={R.l2} />
+    <path d={P([[22.4, 1.6], [22.4, 22.4], [21, 21], [21, 3]])} fill={R.l4} />
+    <path d={P([[1.6, 22.4], [3, 21], [21, 21], [22.4, 22.4]])} fill={R.base} />
     <rect x={3} y={3} width={18} height={18} fill={light} />
     {cells}
-    <path d={P([[2, 2], [4.2, 2], [2, 4.2]])} fill={R.hi} />
+    {MINI_PIECES.map(([k, c, x, y]) => { const F = c === "w" ? MINI_WHITE : MINI_BLACK; return (
+      <g key={x + "-" + y} transform={"translate(" + (3 + s * (x + 0.5)) + " " + (3 + s * (y + 0.5)) + ") scale(1.12)"}><path d={MINI[k].l} fill={F[0]} /><path d={MINI[k].d} fill={F[1]} /></g>
+    ); })}
+    <path d={P([[1.6, 1.6], [4.4, 1.6], [1.6, 4.4]])} fill={R.hi} />
   </g>;
 }
 export function BoardIcon({ size = 24, style, title, light, dark }) {

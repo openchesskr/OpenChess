@@ -10,7 +10,7 @@ import { GOLD, FacetDiamond, facetRamp } from "./facetIcons.jsx";
 import { ModeIcon, TargetGlyph, KnightGlyph, LoopRing, HashMark, GarageFrame, JamBlock, RUSH_IVORY, FacetCard } from "./modeIcons.jsx";
 import { FacetPieceShape, FacetPieceAt, IVORY, EBONY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
-import { lang } from "../lib/i18n.js";
+import { lang, WORD_BREAK } from "../lib/i18n.js";
 
 const P = (pts) => "M" + pts.map((p) => p[0].toFixed(2) + " " + p[1].toFixed(2)).join("L") + "Z";
 
@@ -215,7 +215,7 @@ export function ModeHero({ mode, name, accent = T.brass, big = false }) {
         </span>
         <span style={{ minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 10, fontWeight: 900, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: accent }}>{head.kicker}</span>
-          <span className="mh-name" style={{ display: "block", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.12, color: T.ivoryHi, wordBreak: "keep-all", overflowWrap: "break-word" }}>{head.title}</span>
+          <span className="mh-name" style={{ display: "block", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.12, color: T.ivoryHi, wordBreak: WORD_BREAK, overflowWrap: "break-word" }}>{head.title}</span>
         </span>
       </div>
       <svg className="mh-scene" viewBox="0 0 200 120" aria-hidden="true" style={{ position: "relative", flexShrink: 0, marginLeft: "auto", width: 150, height: 90, overflow: "visible" }}>

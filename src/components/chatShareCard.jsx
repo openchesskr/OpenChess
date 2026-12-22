@@ -2,7 +2,7 @@
 // 최신 소셜 게시물 디자인에 맞춰 하나로 통일한다.
 //  · 카드: 게시물(PostShell)과 같은 상아색 바탕 + 금빛 테두리 + 아래로 떨어지는 그림자(0 3px 0).
 //  · 머리줄: 종류 아이콘 + 종류 이름(금색 굵게) + 짧은 설명.
-//  · 보드·미디어: 게시물과 같은 금색 배경(GoldPostBackdrop) 위에 얇은 금빛 테를 두른 보드.
+//  · 보드·미디어: 금색 배경(GoldPostBackdrop) 위에 얇은 금빛 테를 두른 보드.
 //  · 아랫줄: 키워드 박스는 왼쪽, 버튼(보기·풀기 등)은 오른쪽 — 게시물의 키워드 좌하단 규칙과 같다.
 import React from "react";
 import { T } from "../lib/theme.js";
@@ -29,7 +29,7 @@ export function ChatCardHead({ icon, label, detail, right }) {
 export function ChatGoldMat({ children, pad = 10, style }) {
   return (
     <div style={{ position: "relative", background: POST_BG_GOLD, padding: pad, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", ...style }}>
-      <GoldPostBackdrop ornament={false} />
+      <GoldPostBackdrop />
       <div style={{ position: "relative", zIndex: 1, borderRadius: 5, boxShadow: "0 0 0 1px rgba(235,198,99,.55), 0 8px 18px -8px rgba(0,0,0,.85)", lineHeight: 0 }}>{children}</div>
     </div>
   );
@@ -63,7 +63,7 @@ export function ChatShareCard({ width = 220, icon, label, detail, headRight, med
 export function ChatGoldPanel({ children, style }) {
   return (
     <div style={{ position: "relative", background: POST_BG_GOLD, overflow: "hidden", color: T.ivoryHi, ...style }}>
-      <GoldPostBackdrop ornament={false} />
+      <GoldPostBackdrop />
       <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
     </div>
   );

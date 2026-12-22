@@ -24,7 +24,8 @@ import { parsePgnMoves, sansToPgnText, parsePgnSans, autoResultFromPgn, splitPgn
 import { mateWhiteWins, SITE_FONT, dedupeEngineLines, SEQ_FONT, EngineLines } from "../components/engineLines.jsx";
 import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, startTransition } from "react";
 import { T, BOARD_GLOSS } from "../lib/theme.js";
-import { ListChecks, Check, Copy, ClipboardPaste, RefreshCw, Trash2, Save, ChevronsLeft, RotateCcw, RotateCw, ChevronsRight, Play, X, ChevronLeft, ChevronRight, ThumbsUp, ThumbsDown, BookOpen, MessageSquare, ChevronUp, ChevronDown, ArrowLeft, Book, Pencil, Crown, Sparkles, Search, ArrowUpDown, Cpu, Plus, MoreVertical } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
+import { ListChecks, Check, Copy, ClipboardPaste, RefreshCw, Eraser, Trash2, Save, ChevronsLeft, RotateCcw, RotateCw, ChevronsRight, Play, X, ChevronLeft, ChevronRight, ThumbsUp, ThumbsDown, BookOpen, MessageSquare, ChevronUp, ChevronDown, ArrowLeft, Book, Pencil, Crown, Sparkles, Search, ArrowUpDown, Cpu, Plus, MoreVertical } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { PieceGlyph } from "../components/pieces.jsx";
 import { motion } from "framer-motion";
 import { QCOLOR } from "../lib/moveKinds.js";
@@ -36,7 +37,7 @@ import { BestMoveJumpButton, ListPager, NavBtn } from "../components/uiPrimitive
 import { playMoveSfx } from "../lib/prefs.js";
 import { kwSettled, AnimatedMove, BoardWithMaterial, CONTENT, ChesscomLogo, CircleBadge, FadeIn, ImageSourceMenu, Mascot, MaterialIcon, ReviewPromoPrompt, SNAP, SequenceBar, WinBar, _lichessCache, addsFor, analyzePoolSize, assignTiers, bootAnalysisWorker, callEvaluateMulti, containsBannedWord, devAddEntry, fetchLichess, lichessCachedFresh, findOpeningPathByFuzzyName, fmtFull, forceKindFor, getAnalysisPool, gradeMoveKindConfirmed, isBookMoveAt, isUnbooked, lichessFetchJson, moverEval, nameOverride, poolWorker, relTime, sacCheckSync, sacConfirmListeners, sacVerdict, scanImageFile, singleRecaptureCheck, snapNode, useBoardSize, useNarrow, useSacConfirmTick, usersProfiles } from "./common.jsx";
 
-import { t, tx } from "../lib/i18n.js";
+import { t, tx, WORD_BREAK } from "../lib/i18n.js";
 import { LoadingRows } from "../components/motionKit.jsx";
 import UgcText from "../components/UgcText.jsx";
 import { useTabMemory } from "../lib/tabMemory.js";
@@ -540,7 +541,8 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   };
   const handleDone = () => { const p = parseFenFull(fenText); if (p) onApply(p); };
   const boardSize = narrow ? Math.min(320, (typeof window !== "undefined" ? window.innerWidth : 360) - 64) : 400;
-  const paletteSq = narrow ? Math.min(40, Math.floor((boardSize + 15) / 7) - 4) : 42;
+  // (v0.8.8, 사용자 요청) 기물 상자를 크게 — 데스크톱은 보드 폭, 모바일은 화면 폭에 맞춘다(안쪽 여백 8×2, 칸 사이 4×6, 테두리 2).
+  const paletteSq = Math.min(54, Math.floor(((narrow ? window.innerWidth - 28 : boardSize + 15) - 42) / 7));
 
   // (v0.6.4 재디자인) 보드 편집 화면 — 보드를 가운데 무대로 두고, 아래로 "도구 줄 → 기물 → 대국 설정 → 불러오기 → FEN" 카드를 순서대로 쌓는다.
   // 같은 조각을 모바일(전체 화면 한 칼럼)·데스크톱(보드 왼쪽 / 카드 오른쪽)이 나눠 쓴다. 기물 배치·드래그 로직은 그대로다.
@@ -548,21 +550,21 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   const edTitle = { fontSize: 11, fontWeight: 800, letterSpacing: ".05em", color: "rgba(244,238,226,.5)", marginBottom: 8 };
   const edPill = (on) => ({ padding: "7px 12px", borderRadius: 999, fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: SITE_FONT, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid " + (on ? T.brass : "rgba(255,255,255,.18)"), background: on ? "rgba(196,154,80,.24)" : "rgba(255,255,255,.05)", color: on ? T.brassHi : "rgba(244,238,226,.75)" });
   const edBtn = (disabled) => ({ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, minHeight: 32, padding: "0 9px", borderRadius: 9, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.16)", color: T.ivoryHi, fontWeight: 700, fontSize: 12, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.4 : 1, fontFamily: SITE_FONT, whiteSpace: "nowrap", flexShrink: 0 });
-  // (v0.6.4) 도구 줄 — 글자가 낱글자 단위로 줄바꿈되지 않도록 버튼은 nowrap, 자리가 모자라면 "버튼 묶음" 단위로만 아랫줄로 내려간다.
-  const resetClearRow = (
-    <div className="flex items-center" style={{ gap: "6px 10px", justifyContent: "center", flexWrap: "wrap" }}>
-      <div className="flex items-center" style={{ gap: 5, flexWrap: "wrap", justifyContent: "center" }}>
-        <button onClick={doReset} className="press" style={edBtn(false)}><RefreshCw size={13} />{t("초기화")}</button>
-        <button onClick={doClear} className="press" style={{ ...edBtn(false), color: "#F4A0A0", borderColor: "rgba(200,69,59,.5)" }}><Trash2 size={13} />{t("지우기")}</button>
-        {/* (v0.6.2) 보드 뒤집기는 눈에 띄는 자리의 ⇅ 버튼 */}
-        <button onClick={() => setFlipped((f) => !f)} title={t("보드 뒤집기")} aria-label={t("보드 뒤집기")} aria-pressed={flipped} className="press" style={{ ...edBtn(false), ...(flipped ? { background: "rgba(196,154,80,.24)", borderColor: T.brass, color: T.brassHi } : {}) }}><ArrowUpDown size={13} />{t("뒤집기")}</button>
-      </div>
-      <div className="flex items-center" style={{ gap: 4 }}>
-        <button onClick={rewind} disabled={!canUndo} title={t("처음으로")} aria-label={t("처음으로")} className="press" style={{ ...edBtn(!canUndo), width: 30, padding: 0 }}><ChevronsLeft size={15} /></button>
-        <button onClick={undo} disabled={!canUndo} title={t("되돌리기")} aria-label={t("되돌리기")} className="press" style={{ ...edBtn(!canUndo), width: 30, padding: 0 }}><RotateCcw size={14} /></button>
-        <button onClick={redo} disabled={!canRedo} title={t("다시하기")} aria-label={t("다시하기")} className="press" style={{ ...edBtn(!canRedo), width: 30, padding: 0 }}><RotateCw size={14} /></button>
-        <button onClick={fastForward} disabled={!canRedo} title={t("마지막으로")} aria-label={t("마지막으로")} className="press" style={{ ...edBtn(!canRedo), width: 30, padding: 0 }}><ChevronsRight size={15} /></button>
-      </div>
+  // (v0.8.8, 사용자 요청) 도구 줄 — 버튼 7개를 글자 없이 같은 크기의 정사각형 아이콘으로 보드 폭에 맞춰 한 줄에 둔다(이름은 title·aria-label로).
+  const toolSq = Math.min(44, Math.floor((boardSize - 6 * 6) / 7));
+  const toolBtn = (label, Icon, onClick, { disabled = false, on, style } = {}) => (
+    <button key={label} onClick={onClick} disabled={disabled} title={label} aria-label={label} aria-pressed={on} className="press"
+      style={{ ...edBtn(disabled), width: toolSq, height: toolSq, padding: 0, ...(on ? { background: "rgba(196,154,80,.24)", borderColor: T.brass, color: T.brassHi } : {}), ...style }}><Icon size={Math.round(toolSq * 0.46)} /></button>
+  );
+  const toolRow = (
+    <div className="flex items-center" style={{ gap: 6, justifyContent: "center" }}>
+      {toolBtn(t("초기화"), RefreshCw, doReset)}
+      {toolBtn(t("지우기"), Trash2, doClear, { style: { color: "#F4A0A0", borderColor: "rgba(200,69,59,.5)" } })}
+      {toolBtn(t("보드 뒤집기"), ArrowUpDown, () => setFlipped((f) => !f), { on: flipped })}
+      {toolBtn(t("처음으로"), ChevronsLeft, rewind, { disabled: !canUndo })}
+      {toolBtn(t("되돌리기"), RotateCcw, undo, { disabled: !canUndo })}
+      {toolBtn(t("다시하기"), RotateCw, redo, { disabled: !canRedo })}
+      {toolBtn(t("마지막으로"), ChevronsRight, fastForward, { disabled: !canRedo })}
     </div>
   );
   const turnCastleGrid = (
@@ -585,9 +587,11 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   const paletteBtnStyle = (armed) => ({ width: paletteSq, height: paletteSq, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", border: armed ? "2px solid " + T.brassHi : "2px solid transparent", background: armed ? "rgba(255,255,255,.3)" : "transparent", touchAction: "none" });
   const isArmed = (color, piece) => !!(tool && tool !== "delete" && tool.color === color && tool.piece === piece);
   const paletteEl = (
-    <div style={{ background: "linear-gradient(180deg,#D9A93A,#B8862A)", borderRadius: 10, padding: 6, border: "1px solid #8A6A2F" }}>
+    <div style={{ background: "linear-gradient(180deg,#D9A93A,#B8862A)", borderRadius: 12, padding: 8, border: "1px solid #8A6A2F", display: "flex", gap: 4, flexShrink: 0 }}>
+      {/* 지우개는 두 줄 높이로 — 예전엔 아래 칸이 비어 있었다. 보드 전체를 비우는 휴지통과 헷갈리지 않게 아이콘도 지우개로 */}
+      <button onClick={() => setTool((cur) => (cur === "delete" ? null : "delete"))} title={t("지우개(칸 비우기)")} aria-label={t("지우개(칸 비우기)")} aria-pressed={tool === "delete"} className="press" style={{ ...paletteBtnStyle(tool === "delete"), height: paletteSq * 2 + 4, background: tool === "delete" ? "rgba(255,255,255,.3)" : "rgba(0,0,0,.15)" }}><Eraser size={Math.round(paletteSq * 0.52)} color="#3A1E0E" /></button>
+      <div>
       <div className="flex" style={{ gap: 4, marginBottom: 4 }}>
-        <button onClick={() => setTool((cur) => (cur === "delete" ? null : "delete"))} title={t("지우개(칸 비우기)")} className="press" style={{ ...paletteBtnStyle(tool === "delete"), background: tool === "delete" ? "rgba(255,255,255,.3)" : "rgba(0,0,0,.15)" }}><Trash2 size={Math.round(paletteSq * 0.42)} color="#3A1E0E" /></button>
         {EDITOR_PALETTE_PIECES.map((p) => (
           <button key={"w" + p}
             onClick={paletteClick(() => setTool((cur) => (cur && cur !== "delete" && cur.piece === p && cur.color === "w") ? null : { piece: p, color: "w" }))}
@@ -596,13 +600,13 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
         ))}
       </div>
       <div className="flex" style={{ gap: 4 }}>
-        <div style={{ width: paletteSq, height: paletteSq }} aria-hidden="true" />
         {EDITOR_PALETTE_PIECES.map((p) => (
           <button key={"b" + p}
             onClick={paletteClick(() => setTool((cur) => (cur && cur !== "delete" && cur.piece === p && cur.color === "b") ? null : { piece: p, color: "b" }))}
             onPointerDown={(e) => startDragFromPalette(e, "b", p)} onPointerMove={onDragPointerMove} onPointerUp={onDragPointerUp} onPointerCancel={onDragPointerCancel}
             className="press" style={paletteBtnStyle(isArmed("b", p))}><PieceGlyph type={p} color="b" size={Math.round(paletteSq * 0.8)} /></button>
         ))}
+      </div>
       </div>
     </div>
   );
@@ -667,12 +671,6 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
       {fenErr && <div style={{ fontSize: 11.5, color: T.blunder, marginTop: 5 }}>{fenErr}</div>}
     </div>
   );
-  const paletteCard = (
-    <div style={edCard}>
-      <div style={edTitle}>{t("기물")}</div>
-      <div className="flex justify-center">{paletteEl}</div>
-    </div>
-  );
   const footerButtons = (
     <div className="flex gap-2">
       <button onClick={onClose} className="press" style={{ flex: 1, padding: "11px 0", borderRadius: 10, border: "1px solid rgba(255,255,255,.2)", background: "transparent", color: T.ivoryHi, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("취소")}</button>
@@ -694,8 +692,8 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
           <div style={{ padding: "calc(env(safe-area-inset-top) + 12px) 16px 12px", borderBottom: "1px solid rgba(255,255,255,.1)" }}>{header}</div>
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
             <div className="flex justify-center">{boardEl}</div>
-            {resetClearRow}
-            {paletteCard}
+            {toolRow}
+            <div className="flex justify-center">{paletteEl}</div>
             {turnCastleGrid}
             {importCard}
             {fenCard}
@@ -710,11 +708,10 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
     <div className="oc-modal-bg" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(10,6,3,.7)", zIndex: 95, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
       {ghostEl}
       <div onClick={(e) => e.stopPropagation()} style={{ width: "min(940px, 100%)", maxHeight: "min(720px, 100%)", display: "flex", gap: 24, background: bg, borderRadius: 18, border: "1px solid #000", boxShadow: "0 30px 70px -16px rgba(0,0,0,.7)", padding: 22 }}>
-        <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>{boardEl}{resetClearRow}</div>
+        <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", gap: 12, alignItems: "center", minHeight: 0, overflowY: "auto" }}>{boardEl}{toolRow}{paletteEl}</div>
         <div style={{ flex: 1, minWidth: 300, display: "flex", flexDirection: "column", gap: 12, minHeight: 0 }}>
           {header}
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, paddingRight: 2 }}>
-            {paletteCard}
             {turnCastleGrid}
             {importCard}
             {fenCard}
@@ -818,8 +815,26 @@ const THINK_CSS = `
 .oc-think-dot{display:inline-block;animation:ocThinkDot 1.2s ease-in-out infinite}
 .oc-think-bob{animation:ocThinkBob 2.4s ease-in-out infinite}
 .oc-think-bar{animation:ocThinkBar 1.6s cubic-bezier(.45,0,.35,1) infinite}
-html[data-perf="lite"] .oc-think-hop,html[data-perf="lite"] .oc-think-mark,html[data-perf="lite"] .oc-think-bob,html[data-perf="lite"] .oc-think-bar,html[data-perf="lite"] .oc-think-dot{animation-iteration-count:2}
+@keyframes ocThinkRun{from{transform:translateX(-33.3333%)}to{transform:translateX(0)}}
+@keyframes ocThinkStride{0%,100%{transform:translateY(0) rotate(3deg) scale(1.06,.93)}45%{transform:translateY(-7px) rotate(9deg) scale(.97,1.04)}80%{transform:translateY(-1px) rotate(5deg)}}
+.oc-think-run{animation:ocThinkRun 5.6s linear infinite}
+.oc-think-stride{display:block;flex-shrink:0;transform-origin:50% 100%;animation:ocThinkStride .56s cubic-bezier(.4,0,.5,1) infinite}
+html[data-perf="lite"] .oc-think-run,html[data-perf="lite"] .oc-think-stride,html[data-perf="lite"] .oc-think-hop,html[data-perf="lite"] .oc-think-mark,html[data-perf="lite"] .oc-think-bob,html[data-perf="lite"] .oc-think-bar,html[data-perf="lite"] .oc-think-dot{animation-iteration-count:2}
 `;
+// (v0.8.8, 사용자 요청) 문구 아래 줄 — 백과 흑 기물이 줄지어 오른쪽으로 뛰어간다. 같은 묶음 3개를 이어 붙여 한 묶음만큼 옮기면 이음매 없이 돈다.
+const RUN_PIECES = ["w", "b"].flatMap((c) => ["P", "N", "B", "R", "Q", "K"].map((p) => [p, c]));
+function PieceRun() {
+  const fade = "linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)";
+  return (
+    <div aria-hidden="true" style={{ marginTop: 4, height: 32, overflow: "hidden", contain: "strict", WebkitMaskImage: fade, maskImage: fade }}>
+      <div className="oc-think-run" style={{ display: "flex", alignItems: "flex-end", width: "max-content", height: 30, willChange: "transform" }}>
+        {[0, 1, 2].flatMap((k) => RUN_PIECES.map(([p, c], i) => (
+          <span key={k + "_" + i} className="oc-think-stride" style={{ width: 22, marginRight: 8, animationDelay: -((i * 0.14) % 0.56) + "s", filter: c === "w" ? "drop-shadow(0 0 1px rgba(60,40,20,.9))" : undefined }}><PieceIcon type={p} color={c} size={22} /></span>
+        )))}
+      </div>
+    </div>
+  );
+}
 function CoachThinkingBox({ coach = "milku", compact = false }) {
   const side = coach === "kokoa" ? "b" : "w", other = side === "w" ? "b" : "w";
   const name = coach === "kokoa" ? "KOKOA" : "MILKU";
@@ -854,13 +869,11 @@ function CoachThinkingBox({ coach = "milku", compact = false }) {
         </div>
       </div>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: compact ? 12.5 : 14.5, fontWeight: 800, color: T.ink, lineHeight: 1.35, fontFamily: SITE_FONT }}>
+        <div style={{ fontSize: compact ? 12.5 : 14.5, fontWeight: 800, color: T.ink, lineHeight: 1.35, wordBreak: WORD_BREAK, fontFamily: SITE_FONT }}>
           {tx("{0}가 수를 계산하는 중입니다", name)}
           <span aria-hidden="true" style={{ marginLeft: 2, letterSpacing: 1, color: side === "w" ? "#A8842F" : "#5A3E22" }}>{[0, 1, 2].map((i) => <span key={i} className="oc-think-dot" style={{ animationDelay: i * 0.18 + "s" }}>•</span>)}</span>
         </div>
-        {!compact && <div style={{ marginTop: 5, display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 700, color: T.inkSoft }}>
-          <PieceIcon type="K" color={side} size={14} /><span>{side === "w" ? t("백") : t("흑")}</span><span style={{ opacity: .5 }}>, </span><PieceIcon type="P" color={other} size={13} /><span>{t("후보 수와 평가치를 차례로 채웁니다")}</span>
-        </div>}
+        {!compact && <PieceRun />}
         <div aria-hidden="true" style={{ position: "relative", marginTop: compact ? 6 : 10, height: compact ? 4 : 5, borderRadius: 3, background: "rgba(90,58,34,.12)", overflow: "hidden" }}>
           <span className="oc-think-bar" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "38%", borderRadius: 3, background: side === "w" ? "linear-gradient(90deg,rgba(232,185,60,0),#E8B93C,rgba(232,185,60,0))" : "linear-gradient(90deg,rgba(90,62,34,0),#6E4E2C,rgba(90,62,34,0))", willChange: "transform" }} />
         </div>
@@ -2464,17 +2477,12 @@ function MasterPlayerLine({ side, name, rating, winner, plain, delta, noRating }
 // (v0.6.6, 사용자 요청) 마스터 대국의 기보 — 한 줄(nowrap)로 두고 일일 퍼즐 팝업(puzzle.jsx PuzzlePgnBox)처럼 좌우로 끌어 스크롤한다. 집중 분석 중인 수부터 보이게 열고,
 // 수를 누르면 그 수까지 진행된 보드로 연다(드래그로 이동했으면 클릭 무시).
 function MasterPgnBox({ sans, focusPly, onPick }) {
-  const scrollRef = useRef(null), markRef = useRef(null), dragRef = useRef(null);
+  const strip = useDragScroll(), markRef = useRef(null);   // (v0.8.8) 공용 스크롤(lib/dragScroll.js)
   const deco = useMemo(() => decorateLine(sans || []), [(sans || []).join(" ")]);
-  useEffect(() => { const box = scrollRef.current, mk = markRef.current; if (box && mk) box.scrollLeft = Math.max(0, mk.offsetLeft - 6); }, [sans, focusPly]);
-  // 터치는 브라우저 기본 가로 스크롤(touch-action: pan-x)에 맡기고, 마우스만 끌어서 스크롤한다.
-  const onPointerDown = (e) => { if (e.pointerType !== "mouse") return; dragRef.current = { x: e.clientX, left: scrollRef.current ? scrollRef.current.scrollLeft : 0, moved: false }; if (e.currentTarget.setPointerCapture) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* noop */ } } };
-  const onPointerMove = (e) => { const d = dragRef.current; if (!d || !scrollRef.current) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 3) d.moved = true; scrollRef.current.scrollLeft = d.left - dx; };
-  const end = () => { dragRef.current = null; };
-  const onClickCapture = (e) => { if (dragRef.current && dragRef.current.moved) { e.preventDefault(); e.stopPropagation(); } dragRef.current = null; };
+  useEffect(() => { const box = strip.el, mk = markRef.current; if (box && mk) box.scrollLeft = Math.max(0, mk.offsetLeft - 6); }, [sans, focusPly]);
   return (
-    <div className="no-pan" data-no-pager="1" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={end} onPointerCancel={end} onClickCapture={onClickCapture} style={{ borderRadius: 8, border: "1px solid #DCCBA8", background: "rgba(0,0,0,.03)", padding: "6px 10px", cursor: "grab" }}>
-      <div ref={scrollRef} style={{ position: "relative", overflowX: "auto", whiteSpace: "nowrap", fontSize: 12.5, fontFamily: SEQ_FONT, fontWeight: 600, WebkitOverflowScrolling: "touch", userSelect: "none", WebkitUserSelect: "none", touchAction: "pan-x pan-y" }}>
+    <div className="no-pan" data-no-pager="1" style={{ borderRadius: 8, border: "1px solid #DCCBA8", background: "rgba(0,0,0,.03)", padding: "6px 10px", cursor: "grab" }}>
+      <div ref={strip.ref} style={{ position: "relative", overflowX: "auto", whiteSpace: "nowrap", fontSize: 12.5, fontFamily: SEQ_FONT, fontWeight: 600, WebkitOverflowScrolling: "touch", userSelect: "none", WebkitUserSelect: "none", touchAction: STRIP_TOUCH }}>
         {deco.map((san, i) => (
           <span key={i} ref={i === focusPly ? markRef : undefined}>
             {(i === 0 || plyIsWhite(i)) && <span style={{ color: T.inkSoft }}>{moveNumber(i)} </span>}
@@ -2511,9 +2519,9 @@ function summarizeForStats(list, ply, bucket) {
 }
 /* (v0.7.8, 사용자 요청) 집중 분석 유저 통계의 "전체 통계" — Lichess 오프닝 탐색기(lichess DB)의 이 수순 최고 레이팅 대국·최근 대국을 서버(api/lichess.js?games=1)가
    받을 때마다 OpenChess DB에 쌓고(빅데이터), 전체 승·무·패와 다음 수 통계, 지금까지 쌓인 대국 목록을 보여 준다.
-   (v0.7.9, 사용자 요청) 설명 문구·"쌓인 대국 n판" 삭제, 목록을 "추천 대국"(최고 레이팅)·"최근 대국"으로 나눔, 레이팅은 숨기고 나머지는 마스터·내 통계 대국 행과 같게.
+   (v0.7.9, 사용자 요청) 설명 문구·"쌓인 대국 n판" 삭제, 목록은 "최근 대국"만(v0.8.8에 "추천 대국" 삭제), 레이팅은 숨기고 나머지는 마스터·내 통계 대국 행과 같게.
    대국을 눌러도 lichess.org로 나가지 않는다 — 기보는 서버가 PGN으로 받아 저장해 둔 것(api/lichess.js?gpgn=1)을 펼치고, 보기·리뷰 버튼으로 OpenChess 안에서 연다. */
-const EXPLORER_PAGE = 5;   // 섹션(추천·최근)마다 한 쪽에 5판
+const EXPLORER_PAGE = 5;   // 한 쪽에 5판
 const explorerCache = new Map();   // 수순 → 응답(같은 화면 안에서 오갈 때 다시 부르지 않음)
 function useExplorerGames(active, path) {
   const key = path.join(",");
@@ -2631,8 +2639,7 @@ function ExplorerStatsCard({ path, ply, onPickMove, onOpenGame, onOpenReview }) 
     const tt = data && data.totals, n = tt ? tt.white + tt.draws + tt.black : 0;
     return n > 0 ? { ...base, w: tt.white, d: tt.draws, b: tt.black, n } : base;
   }, [games, data, ply]);
-  // 추천 대국 = Lichess "최고 레이팅" 대국(높은 순), 최근 대국 = Lichess "최근 대국"(최근 달 순)
-  const topGames = useMemo(() => games.filter((g) => g.source === "top"), [games]);
+  // (v0.8.8, 사용자 요청) 추천 대국(최고 레이팅)은 보이지 않는다(승률 추이 집계에는 그대로 쓴다). 최근 대국 = Lichess "최근 대국"(최근 달 순)
   const recentGames = useMemo(() => games.filter((g) => g.source !== "top").sort((a, b) => (b._month ?? -1) - (a._month ?? -1)), [games]);
   const run = async (g, kind, fn) => {
     if (busy.id) return;
@@ -2652,7 +2659,6 @@ function ExplorerStatsCard({ path, ply, onPickMove, onOpenGame, onOpenReview }) 
           <StatsSummaryCard loading={loading} summary={summary} title={t("전체 승률")} moves={data ? data.moves : []} onPickMove={onPickMove} ply={ply} />
           {!loading && data && (games.length === 0 ? <p style={{ marginTop: 10, fontSize: 12, color: T.inkSoft }}>{t("이 수순의 대국 없음")}</p> : (
             <>
-              <ExplorerGameSection title={t("추천 대국")} games={topGames} {...sectionProps} />
               <ExplorerGameSection title={t("최근 대국")} games={recentGames} {...sectionProps} />
             </>
           ))}

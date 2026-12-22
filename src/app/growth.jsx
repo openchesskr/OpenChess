@@ -27,7 +27,7 @@ import { MasterNameLink } from "../components/masterLink.jsx";   // (v0.7.6) 마
 import { masterInfoLine } from "../lib/masterSearchInfo.js";
 import { rankMasterMatches } from "../lib/masterNameSearch.js";
 import { SearchResultRow, searchDropStyle } from "../components/searchResultRow.jsx";
-import { t } from "../lib/i18n.js";
+import { t, WORD_BREAK } from "../lib/i18n.js";
 
 // 학습 탭의 다른 카드와 같은 종이 카드 톤.
 // (v0.7.4, 사용자 요청) 성장 분석의 모든 구획은 프로필의 크림색 블록 안에 들어간다 — 구획마다 따로 카드를 두지 않고 얇은 선으로 나눈다.
@@ -210,7 +210,7 @@ function MasterStyle({ games, bare }) {
     return (
       <div key={k} style={narrow ? { display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", columnGap: 10, rowGap: 4, alignItems: "center", padding: "7px 0", borderTop: "1px solid rgba(0,0,0,.06)" } : { display: "flex", alignItems: "center", gap: 10, padding: "5px 0", borderTop: "1px solid rgba(0,0,0,.06)" }}>
         {/* 좁은 화면: 기준 이름 한 줄(끝에 일치 점) → 아래 줄에 막대 두 개를 전체 폭으로. 예전엔 이름이 40% 칸에서 두 줄로 꺾이고 막대가 짧아졌다. */}
-        <span style={narrow ? { minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: "keep-all" } : { flex: "0 0 40%", minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: "keep-all" }} title={criterionLabel(k)}>{criterionLabel(k)}</span>
+        <span style={narrow ? { minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: WORD_BREAK } : { flex: "0 0 40%", minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: WORD_BREAK }} title={criterionLabel(k)}>{criterionLabel(k)}</span>
         {narrow && <span title={levelLabel(byKey[k].level) + (byKey[k].diff != null ? ", " + formatDiff(k, byKey[k].diff) : "")} style={{ justifySelf: "end" }}>{dot(byKey[k].level, 10)}</span>}
         <div style={narrow ? { gridColumn: "1 / -1", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 } : { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>{bar(a, T.brass, t("나"))}{bar(b, "#9A8B72", lastName)}</div>
         {!narrow && <span title={levelLabel(byKey[k].level) + (byKey[k].diff != null ? ", " + formatDiff(k, byKey[k].diff) : "")} style={{ flexShrink: 0 }}>{dot(byKey[k].level, 10)}</span>}
@@ -303,7 +303,7 @@ function useMyMid(uid) {
   return mid;
 }
 /* (v0.8.3) 성장 분석의 크림색 카드 — 분석 탭 다음 수 블록(MoveTile)과 같은 종이색·아래 두께 그림자 */
-const GROWTH_CARD = { background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.paper + " 40%)", border: "1px solid #DCCBA8", borderRadius: 16, marginBottom: 12, overflow: "hidden", position: "relative", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)" };
+export const GROWTH_CARD = { background: "linear-gradient(180deg," + T.ivoryHi + " 0%," + T.paper + " 40%)", border: "1px solid #DCCBA8", borderRadius: 16, marginBottom: 12, overflow: "hidden", position: "relative", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)" };
 // (v0.8.4, 사용자 요청) 프로필 머리(사진·닉네임·소개)는 분석이 끝난 뒤에만, 성장 분석 결과와 같은 카드 하나의 맨 위에 둔다.
 //  분석 중(자동 리뷰 진행 화면)에는 보이지 않는다. 예전엔 프로필이 따로 카드 하나로 늘 떠 있었다.
 function ProfileHead({ uid, me }) {
@@ -322,7 +322,7 @@ function ProfileHead({ uid, me }) {
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
           <span style={{ fontSize: 17, fontWeight: 800, color: T.ink, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{name}</span>
-          {!!mid && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace" }}>#{mid}</span>}
+          {!!mid && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: T.inkSoft, fontFamily: SITE_FONT }}>#{mid}</span>}
         </div>
         {me.bio ? <div style={{ fontSize: 12, color: T.inkSoft, marginTop: 2, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><UgcText text={me.bio} kind="bio" mine inline render={(shown, tg) => <>{tg}{shown}</>} /></div> : null}
       </div>
@@ -429,11 +429,11 @@ function Overview({ g, onReview, perf }) {
   const wk = g.weakPhase ? g.phases.find((p) => p.key === g.weakPhase.key) : null;
   // (v0.7.4, 사용자 요청: UI·폰트 정리) 세 타일 모두 같은 구조 — 한 줄 라벨 · 숫자(굵은 기본 글꼴, 같은 높이·밑줄 정렬) · 보조 문구. 숫자 글꼴은 세리프를 버리고 사이트 기본 글꼴의 고정폭 숫자.
   const tile = { borderRadius: 14, background: "rgba(255,255,255,.05)", border: "1px solid rgba(236,203,134,.16)", padding: "11px 11px 10px", minWidth: 0, minHeight: 116, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 6 };
-  const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, minHeight: 27, letterSpacing: "-.01em", wordBreak: "keep-all" };
+  const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, minHeight: 27, letterSpacing: "-.01em", wordBreak: WORD_BREAK };
   const row = { display: "flex", alignItems: "baseline", gap: 2, minHeight: 30, whiteSpace: "nowrap", fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums" };
   const big = { fontSize: 25, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1 };
   const unit = { fontSize: 12, fontWeight: 800, opacity: 0.85 };
-  const note = { fontSize: 10.5, color: "#A8987C", lineHeight: 1.3, minHeight: 27, wordBreak: "keep-all" };
+  const note = { fontSize: 10.5, color: "#A8987C", lineHeight: 1.3, minHeight: 27, wordBreak: WORD_BREAK };
   const dc = up ? "#7DB68A" : down ? "#FF8A7A" : "#E3CC93";
   return (
     <div style={{ padding: "0 16px 14px" }}>
@@ -463,7 +463,7 @@ function Overview({ g, onReview, perf }) {
           ) : (
           <StatPop i={3} style={tile}>
             <div style={lab}>{t("가장 약한 구간")}</div>
-            <div style={{ ...row, whiteSpace: "normal", color: g.weakPhase ? "#FFB066" : T.ivoryHi }}><span style={{ ...big, fontSize: g.weakPhase && phaseLabel(g.weakPhase.key).length > 7 ? 14 : 18, letterSpacing: "-.02em", lineHeight: 1.1, wordBreak: "keep-all" }}>{g.weakPhase ? phaseLabel(g.weakPhase.key) : "–"}</span></div>
+            <div style={{ ...row, whiteSpace: "normal", color: g.weakPhase ? "#FFB066" : T.ivoryHi }}><span style={{ ...big, fontSize: g.weakPhase && phaseLabel(g.weakPhase.key).length > 7 ? 14 : 18, letterSpacing: "-.02em", lineHeight: 1.1, wordBreak: WORD_BREAK }}>{g.weakPhase ? phaseLabel(g.weakPhase.key) : "–"}</span></div>
             <div style={note}>{wk && wk.acc != null ? t("정확도 {0}%", wk.acc.toFixed(1)) : "\u00A0"}</div>
           </StatPop>
           )}
@@ -795,11 +795,47 @@ function useInnerWidth(ref) {
 }
 // (v0.8.5, 사용자 요청) 색을 줄였다: 대국 진행도 알약은 사이트 기본 흑단·황동(구획 번호 표지와 같은 색), 승률이 떨어진 이유 박스는 "지금 고칠 한 가지"와 같은 황동 상자,
 //  실수 유형 알약은 그 박스 안 제목 옆에 칩(chipStyle)으로. 진행도 알약 오른쪽 수 등급 글자는 없앴다(아이콘이 이미 등급을 보여 줌).
-const phasePill = { fontSize: 10.5, fontWeight: 900, color: T.brassHi, background: T.ebony2, borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap" };
-const brassBox = { marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "rgba(196,154,80,.1)", border: "1px solid rgba(196,154,80,.4)" };
-const brassBoxTitle = { fontSize: 11, fontWeight: 900, color: "#8A6C2F", letterSpacing: ".02em" };
+export const phasePill = { fontSize: 10.5, fontWeight: 900, color: T.brassHi, background: T.ebony2, borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap" };
+export const brassBox = { marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "rgba(196,154,80,.1)", border: "1px solid rgba(196,154,80,.4)" };
+export const brassBoxTitle = { fontSize: 11, fontWeight: 900, color: "#8A6C2F", letterSpacing: ".02em" };
+/* (v0.8.8, 사용자 요청) 학습 탭 "실수 복습" 카드(practice.jsx)가 실수 기록과 같은 부품을 쓴다 — 여기를 고치면 두 곳이 함께 바뀐다.
+   mistakeBox: 블록 테두리 · MistakeHead: 등급 아이콘·수·진행도 알약·대국 보기·리뷰, 오프닝·날짜, 승률 변동 · MistakeWhy: 승률이 떨어진 이유 상자 · logPill: 걸러 보기 알약 */
+export const mistakeBox = (focused) => ({ borderRadius: 14, border: "1px solid " + (focused ? "rgba(196,154,80,.75)" : "#DCCBA8"), background: "rgba(0,0,0,.025)", padding: 10, transition: "border-color .25s" });
+export const logPill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 11px", borderRadius: 999, flexShrink: 0, cursor: "pointer", whiteSpace: "nowrap", fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 800, border: "1px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.2)" : "transparent", color: on ? T.ink : T.inkSoft });
+export const altPill = (on, best) => ({ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 10, cursor: "pointer", fontFamily: SITE_FONT, border: "1px solid " + (on ? T.brass : best ? T.best : "#DCCBA8"), background: on ? "rgba(196,154,80,.25)" : best ? "rgba(63,122,58,.1)" : "rgba(0,0,0,.03)", fontSize: 12, fontWeight: 800, color: T.ink });
+export function MistakeHead({ m, onReview }) {
+  const g = m.game;
+  return (
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        {badgeIcon(m.kind, 16)}
+        <span style={{ fontSize: 15, fontWeight: 900, color: T.ink, fontFamily: SITE_FONT }}>{moveNumber(m.ply)}{m.san}</span>
+        <span style={phasePill}>{phaseLabel(m.phase)}</span>
+        <span style={{ marginLeft: "auto" }}><GameActions g={g} onReview={onReview} /></span>
+      </div>
+      <div style={{ ...sub, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={g.opening || undefined}>{g.opening || t("오프닝 정보 없음")}, {fmtDate(g.endTime)}</div>
+      <WinDrop before={m.winBefore} after={m.winAfter} />
+    </>
+  );
+}
+export function MistakeWhy({ m }) {
+  const why = useWhy(m), late = m.phase !== "opening";
+  const causePill = late && m.cause ? <span style={{ ...chipStyle, fontSize: 10.5, padding: "1px 8px" }}>{causeLabel(m.cause)}{m.detail ? ", " + tacLabel(m.detail) : ""}</span> : null;
+  if (!(why === null || why.reasons.length > 0 || causePill)) return null;
+  return (
+    <div style={brassBox}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: why && why.reasons.length ? 3 : 0 }}>
+        <span style={brassBoxTitle}>{t("승률이 떨어진 이유")}</span>
+        {causePill}
+        {late && !m.cause && <span style={{ ...sub, fontSize: 10.5 }}>…</span>}
+      </div>
+      {why === null ? <p style={{ ...sub, margin: 0 }}>{t("설명 분석 중…")}</p>
+        : why.reasons.map((r) => <p key={r.id} style={{ fontSize: 12, color: T.ink, lineHeight: 1.6, margin: "0 0 3px" }}>{r.text}</p>)}
+    </div>
+  );
+}
 function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
-  const g = m.game, why = useWhy(m), better = betterMoves(m), late = m.phase !== "opening";
+  const g = m.game, better = betterMoves(m);
   const [alt, setAlt] = useState(null);
   const wasFocused = useRef(focused);
   useEffect(() => { if (wasFocused.current && !focused) setAlt(null); wasFocused.current = focused; }, [focused]);   // 가운데에서 벗어나면 처음(실수 재생)으로
@@ -816,35 +852,16 @@ function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
     setAlt((cur) => (cur === san ? null : san));
     if (!focused && blockRef && blockRef.current) { try { blockRef.current.scrollIntoView({ behavior: isLite() ? "auto" : "smooth", block: "center" }); } catch { /* ignore */ } }
   };
-  const causePill = late && m.cause ? <span style={{ ...chipStyle, fontSize: 10.5, padding: "1px 8px" }}>{causeLabel(m.cause)}{m.detail ? ", " + tacLabel(m.detail) : ""}</span> : null;
-  const showWhy = why === null || why.reasons.length > 0 || causePill;
   return (
-    <div ref={blockRef} style={{ borderRadius: 14, border: "1px solid " + (focused ? "rgba(196,154,80,.75)" : "#DCCBA8"), background: "rgba(0,0,0,.025)", padding: 10, marginBottom: 10, transition: "border-color .25s" }}>
+    <div ref={blockRef} style={{ ...mistakeBox(focused), marginBottom: 10 }}>
       <div style={{ display: "flex", gap: 12 }}>
         {!noBoard && !focused && <MiniBoard sans={g.sans} ply={m.ply} color={g.color} />}
         <div ref={innerRef} style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            {badgeIcon(m.kind, 16)}
-            <span style={{ fontSize: 15, fontWeight: 900, color: T.ink, fontFamily: SITE_FONT }}>{moveNumber(m.ply)}{m.san}</span>
-            <span style={phasePill}>{phaseLabel(m.phase)}</span>
-            <span style={{ marginLeft: "auto" }}><GameActions g={g} onReview={onReview} /></span>
-          </div>
-          <div style={{ ...sub, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={g.opening || undefined}>{g.opening || t("오프닝 정보 없음")}, {fmtDate(g.endTime)}</div>
-          <WinDrop before={m.winBefore} after={m.winAfter} />
+          <MistakeHead m={m} onReview={onReview} />
           {focused && <MistakeReplayBoard sans={g.sans} ply={m.ply} color={g.color} san={m.san} alt={altPick ? altPick.san : null} kind={m.kind} altKind={altPick ? (altPick.best ? "best" : "good") : null} size={boardSize} />}
         </div>
       </div>
-      {showWhy && (
-        <div style={brassBox}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: why && why.reasons.length ? 3 : 0 }}>
-            <span style={brassBoxTitle}>{t("승률이 떨어진 이유")}</span>
-            {causePill}
-            {late && !m.cause && <span style={{ ...sub, fontSize: 10.5 }}>…</span>}
-          </div>
-          {why === null ? <p style={{ ...sub, margin: 0 }}>{t("설명 분석 중…")}</p>
-            : why.reasons.map((r) => <p key={r.id} style={{ fontSize: 12, color: T.ink, lineHeight: 1.6, margin: "0 0 3px" }}>{r.text}</p>)}
-        </div>
-      )}
+      <MistakeWhy m={m} />
       {better.length > 0 && (
         <div style={{ marginTop: 8 }}>
           <div style={{ ...sub, fontSize: 11, fontWeight: 800, marginBottom: 4 }}>{t("대신 둘 수 있는 수")}</div>
@@ -853,7 +870,7 @@ function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
               const on = alt === b.san;
               return (
                 <button key={b.san} type="button" className="press" onClick={() => pickAlt(b.san)} aria-pressed={on} title={b.best ? t("최선의 수") : undefined}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 10, cursor: "pointer", fontFamily: SITE_FONT, border: "1px solid " + (on ? T.brass : b.best ? T.best : "#DCCBA8"), background: on ? "rgba(196,154,80,.25)" : b.best ? "rgba(63,122,58,.1)" : "rgba(0,0,0,.03)", fontSize: 12, fontWeight: 800, color: T.ink }}>
+                  style={altPill(on, b.best)}>
                   <span>{moveNumber(m.ply)}{b.san}</span>
                   {b.win != null && <span style={{ fontSize: 11, fontWeight: 800, color: b.best ? T.best : T.inkSoft }}>{Math.round(b.win)}%</span>}
                 </button>
@@ -925,7 +942,7 @@ function MistakeLog({ g, onReview, bare }) {
   };
   const focusKey = useViewportCenterPick(visibleList.map(keyOf), refs);
   if (!all.length) return null;
-  const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 11px", borderRadius: 999, flexShrink: 0, cursor: "pointer", whiteSpace: "nowrap", fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 800, border: "1px solid " + (on ? T.brass : "#DCCBA8"), background: on ? "rgba(196,154,80,.2)" : "transparent", color: on ? T.ink : T.inkSoft });
+  const pill = logPill;
   return (
     <div style={wrap(bare)}>
       <div style={{ display: "flex", gap: 6, overflowX: "auto", margin: "0 -2px 8px", padding: "2px", scrollbarWidth: "none" }}>

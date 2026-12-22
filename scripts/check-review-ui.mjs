@@ -106,5 +106,8 @@ else {
   if (!/normalizeReviewGame\(rows\[0\]\.data\)/.test(cm)) fails.push("common.jsx reviewedGameFetch — 서버 대국을 normalizeReviewGame으로 맞추지 않음");
   if (!/const openReview = useCallback\(\(rawGame\) => \{\s*const game = normalizeReviewGame\(rawGame\)/.test(app)) fails.push("App.jsx openReview — 받은 대국을 normalizeReviewGame으로 맞추지 않음");
 }
+{ // (v0.8.8, 사용자 요청) 대국 요약의 등급별 개수 표: 격자 하나라 아이콘이 한 x좌표에 서고, 숫자 칸은 프로필 이미지 가운데((폭 - gap) / 4)에 맞춘다
+  const rv = fs.readFileSync(new URL("../src/app/review.jsx", import.meta.url), "utf8"), tb = (rv.match(/function ReviewKindTable\([\s\S]*?\n}\n/) || [""])[0];
+  if (!/PROFILE_GAP \+ "px\) \/ 4 - " \+ KIND_NUM_W \/ 2/.test(tb) || !/display: "grid"/.test(tb) || !/data-kind-icon=""[^\n]*gridColumn: 4/.test(tb) || !/gap: PROFILE_GAP, marginBottom: 16/.test(rv)) fails.push("ReviewKindTable — 아이콘 x좌표 정렬 또는 숫자와 프로필 이미지 정렬이 깨짐"); }
 if (fails.length) { console.error("✗ review-ui check 실패:\n" + fails.map((x) => "  " + x).join("\n")); process.exit(1); }
 console.log("✓ review-ui check: 자유 탐색 ply·빠른 리뷰 연출 구성·전술 기물 칸 중앙 배치·내 진영 아래·코치 말풍선 고정 높이·리뷰 링크 왕복 유지");

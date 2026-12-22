@@ -1,5 +1,7 @@
 // (v0.6.0, App.jsx 분할) App 껍데기: 헤더·알림·모달 등 App만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { saveSession, refreshStoredSession } from "../lib/sessionSync.js";
+import { shareIfChanged, rememberSynced } from "../lib/tabSync.js";
 import { setItemRoomy } from "../lib/storageRoom.js";
 import { CC_TOAST_LABEL_FONT, ccWrColor } from "../lib/ccToastStyle.js";
 import React, { useRef, useState, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
@@ -485,12 +487,13 @@ export function useOpeningTreeAuto(priorityRef, contentVer, statsOn = true) {
   }, [contentVer]); // eslint-disable-line react-hooks/exhaustive-deps
   return { data: mapRef.current, version };
 } // 6자리
+// (v0.8.8) 아래 다섯 조회는 값이 있는 행만 받는다 — 서버는 한 번에 1000행까지만 주는데, 추가 학습 퍼즐(수백 개)까지 섞이면 사용자 퍼즐의 수가 잘려 나간다.
 // (UX6) 전역 풀이수: Supabase RPC 'puzzle_solve'(증가, 새 카운트 반환) / 테이블 'puzzle_stats' 조회. 미설정·미생성 시 무해하게 비활성.
 export async function puzzleSolveInc(no) { if (!SB_ON) return null; try { const r = await sbRpc("puzzle_solve", { p_no: no }); return typeof r === "number" ? r : (r && r.solves) || null; } catch { return null; } }
-export async function puzzleSolveCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,solves"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.solves; }); return m; } catch { return {}; } }
+export async function puzzleSolveCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,solves&solves=gt.0"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.solves; }); return m; } catch { return {}; } }
 // (사용자 요청) 퍼즐 탭 필터(생성자) — 번호별 생성자 아이디를 한 번에 가져온다. solves/likes와 같은
 // 패턴으로 no,creator_username 두 컬럼만 읽어 가볍다.
-export async function puzzleCreatorUsernames() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,creator_username"); const m = {}; (rows || []).forEach((x) => { if (x.creator_username) m[x.no] = x.creator_username; }); return m; } catch { return {}; } }
+export async function puzzleCreatorUsernames() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,creator_username&data->>study=is.null"); const m = {}; (rows || []).forEach((x) => { if (x.creator_username) m[x.no] = x.creator_username; }); return m; } catch { return {}; } }
 // (기능) 퍼즐 좋아요 — 풀이수(solves)와 달리 취소 가능해야 하므로 RPC 'puzzle_like_toggle'이 현재
 // 상태를 보고 등록/취소를 알아서 판단해, 그 결과(liked·likes)를 한 번에 돌려준다. 테이블/RPC
 // 미생성 시 무해하게 비활성(하트를 눌러도 아무 반응 없음).
@@ -499,15 +502,15 @@ export async function puzzleLikeToggle(no, uid) {
   try { const r = await sbRpc("puzzle_like_toggle", { p_no: no }); const row = Array.isArray(r) ? r[0] : r; return row ? { liked: !!row.liked, likes: row.likes || 0 } : null; }
   catch { return null; }
 }
-export async function puzzleLikeCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,likes"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.likes; }); return m; } catch { return {}; } }
+export async function puzzleLikeCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,likes&likes=gt.0"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.likes; }); return m; } catch { return {}; } }
 // (v0.1.0) 퍼즐 리포스트 — 좋아요와 동일한 토글 패턴(puzzle_repost_toggle RPC가 등록/취소를 알아서 판단).
 export async function puzzleRepostToggle(no, uid) {
   if (!SB_ON || !uid) return null;
   try { const r = await sbRpc("puzzle_repost_toggle", { p_no: no }); const row = Array.isArray(r) ? r[0] : r; return row ? { reposted: !!row.reposted, reposts: row.reposts || 0 } : null; }
   catch { return null; }
 }
-export async function puzzleRepostCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,reposts"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.reposts; }); return m; } catch { return {}; } }
-export async function puzzleShareCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,shares"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.shares; }); return m; } catch { return {}; } }
+export async function puzzleRepostCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,reposts&reposts=gt.0"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.reposts; }); return m; } catch { return {}; } }
+export async function puzzleShareCounts() { if (!SB_ON) return {}; try { const rows = await sbSelect("puzzles?select=no,shares&shares=gt.0"); const m = {}; (rows || []).forEach((x) => { m[x.no] = x.shares; }); return m; } catch { return {}; } }
 // (사용자 요청) 퍼즐 탭 "인기순" 정렬용 — 좋아요/리포스트/공유를 사람 단위로 결합한 인기 점수
 // (puzzle_popularity_all RPC, 위 7-1번 섹션 근처 참고)를 전체 퍼즐에 대해 한 번에 받아 온다.
 export async function puzzlePopularityScores() {
@@ -1077,9 +1080,9 @@ function CcFlipNum({ value, hot, color }) {
     </CcShake>
   );
 }
-// (v0.8.4, 사용자 요청) onSwipeAway: 좌우로 쓸어 넘겨 닫으면 쌓인 대국 수와 상관없이 알림 표시를 그 자리에서 멈춘다(App이 대기열 전체를 비움).
-//  × 버튼·자동 닫힘은 예전처럼 이 한 장만 닫고 다음 대국으로 넘어간다.
-export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onReview, onClose, onOpen, onSwipeAway }) {
+// (v0.8.8, 사용자 요청) × 버튼(onCloseAll)은 쌓인 알림을 한 번에 모두 지우고, 좌우로 쓸어 넘기거나 시간이 지나 닫힐 때(onClose)는 이 한 장만 닫고
+//  다음 대국으로 넘어간다(v0.8.4와 반대).
+export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onReview, onClose, onOpen, onCloseAll }) {
   const won = game.result === "win", lost = game.result === "loss";
   const resColor = won ? T.best : lost ? T.blunder : T.inkSoft;
   const opp = game.color === "w" ? game.black : game.white;
@@ -1096,8 +1099,6 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
   const ctlRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const swipeRef = useRef(onSwipeAway || onClose);
-  swipeRef.current = onSwipeAway || onClose;
   const [hover, setHover] = useState(false);
   useEffect(() => {
     const c = animateMv(left, 0, { duration: CC_TOAST_MS / 1000, ease: "linear", onComplete: () => closeRef.current() });
@@ -1137,7 +1138,7 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
       onClick={onOpen ? () => { if (!draggedRef.current) onOpen(); } : undefined}
       onDragEnd={(_, info) => {
         const far = Math.abs(info.offset.x) > CC_SWIPE_DIST || Math.abs(info.velocity.x) > CC_SWIPE_VEL;
-        if (far) animateMv(dragX, (info.offset.x < 0 ? -1 : 1) * CC_SWIPE_OUT, { duration: 0.18, ease: "easeIn", onComplete: () => swipeRef.current() });
+        if (far) animateMv(dragX, (info.offset.x < 0 ? -1 : 1) * CC_SWIPE_OUT, { duration: 0.18, ease: "easeIn", onComplete: () => closeRef.current() });
         else { setDragging(false); animateMv(dragX, 0, { type: "spring", stiffness: 520, damping: 34 }); }
       }}
       style={{ x: dragX, opacity: dragFade, touchAction: "pan-y", position: "relative", overflow: "hidden", cursor: onOpen ? "pointer" : undefined, background: "linear-gradient(160deg,#F3E6CC,#E2C89A)", color: T.ink, padding: "9px 12px 12px", borderRadius: 12, border: "2px solid " + T.book, boxShadow: "inset 0 0 0 1px rgba(138,90,43,.35), 0 12px 30px -8px rgba(0,0,0,.6)" }}>
@@ -1146,7 +1147,7 @@ export function ChesscomGameToast({ game, rec, ratingDelta, more, onSearch, onRe
         {game.timeClass && <span style={{ fontSize: 10, fontWeight: 700, color: T.inkSoft }}>, {TIME_CLASS_LABEL[game.timeClass] || game.timeClass}</span>}
         <span style={{ flex: 1 }} />
         {more > 0 && <span style={{ fontSize: 9.5, fontWeight: 800, color: "#FFF6DE", background: T.book, borderRadius: 999, padding: "1px 7px" }}>{tx("다음 {0}판", more)}</span>}
-        <button onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label={t("닫기")} className="press" style={{ width: 20, height: 20, padding: 0, border: "none", background: "transparent", color: T.inkSoft, cursor: "pointer", fontSize: 15, lineHeight: 1 }}>×</button>
+        <button onClick={(e) => { e.stopPropagation(); (onCloseAll || onClose)(); }} aria-label={more > 0 ? t("알림 모두 지우기") : t("닫기")} title={more > 0 ? t("알림 모두 지우기") : undefined} className="press" style={{ width: 20, height: 20, padding: 0, border: "none", background: "transparent", color: T.inkSoft, cursor: "pointer", fontSize: 15, lineHeight: 1 }}>×</button>
       </div>
       <div className="flex items-center gap-2">
         <span title={game.color === "w" ? t("백") : t("흑")} style={{ width: 5, alignSelf: "stretch", minHeight: 34, flexShrink: 0, borderRadius: 3, background: game.color === "w" ? "linear-gradient(180deg,#FFFDF7,#E7DABB)" : "linear-gradient(180deg,#4A3826,#241509)", border: "1px solid " + (game.color === "w" ? "#C9B58C" : "#000") }} />
@@ -1245,22 +1246,26 @@ export function isPendingDeepLink(pathname, search) {
 // 로그인 안 한 상태(게스트)는 별도로 "guest" 버킷에 담아 계정 데이터와 절대 섞이지 않게 한다.
 export function localKeyFor(uidVal) { return "chess_state_v5:" + (uidVal || "guest"); }
 /* ---- Supabase Auth (이메일+비번, GoTrue REST 직접 호출). 세션은 refresh_token 만 영속화 ---- */
-const SESS_KEY = "occ_sess";
-function saveRefresh(t) { try { if (t) window.localStorage.setItem(SESS_KEY, t); else window.localStorage.removeItem(SESS_KEY); } catch { } }
-function loadRefresh() { try { return window.localStorage.getItem(SESS_KEY) || null; } catch { return null; } }
+// (v0.8.8) 세션 저장·갱신·탭 동기화는 lib/sessionSync.js가 맡는다.
 async function gotrue(path, body) {
   const r = await fetch(SB_URL + "/auth/v1/" + path, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
   return { ok: r.ok, status: r.status, data: j };
 }
-function applySession(d) { if (!d || !d.access_token) return null; setSbToken(d.access_token); saveRefresh(d.refresh_token || null); return (d.user && d.user.id) || null; }
-function clearSession() { setSbToken(null); saveRefresh(null); }
-/* uid → { uid, username, pub, progress } */
+function applySession(d) { if (!d || !d.access_token) return null; const id = (d.user && d.user.id) || null; setSbToken(d.access_token); saveSession(d.refresh_token || null, id); return id; }
+function clearSession() { setSbToken(null); saveSession(null); }
+/** (v0.8.8) 다른 탭에서 로그아웃했을 때 — 저장소는 건드리지 않고 이 탭의 접근 토큰만 버린다(그 사이 다른 계정으로 다시 로그인했을 수 있다). */
+export function dropLocalToken() { setSbToken(null); }
+/* uid → { uid, username, pub, progress }. 조회에 실패하면 잠깐 뒤 다시 시도하고, 그래도 안 되면 예외를 던진다.
+   (v0.8.8, BUG-276) 예전엔 실패를 삼켜 빈 진행 정보를 돌려줬고, 로그인 직후 그 빈 값이 서버에 저장돼 계정 진행이 지워질 수 있었다. */
 async function loadAccount(uid) {
-  let username = "", pub = {}, progress = {};
-  try { const rows = await sbSelect("profiles?id=eq." + uid + "&select=username,pub&limit=1"); if (rows && rows[0]) { username = rows[0].username || ""; pub = rows[0].pub || {}; } } catch { }
-  try { const rows = await sbSelect("user_progress?id=eq." + uid + "&select=progress&limit=1"); if (rows && rows[0]) progress = rows[0].progress || {}; } catch { }
-  return { uid, username, pub, progress };
+  const read = async (path) => {
+    for (let i = 0; ; i++) { try { return await sbSelect(path); } catch (e) { if (i >= 2) throw e; await new Promise((r) => setTimeout(r, 400 * (i + 1))); } }
+  };
+  const [pr, pg] = await Promise.all([read("profiles?id=eq." + uid + "&select=username,pub&limit=1"), read("user_progress?id=eq." + uid + "&select=progress&limit=1")]);
+  const p = (pr && pr[0]) || {}, progress = (pg && pg[0] && pg[0].progress) || {};
+  rememberSynced("progress", uid, progress);
+  return { uid, username: p.username || "", pub: p.pub || {}, progress };
 }
 /* 가입: 이메일+비번 → Auth → profiles insert(username). 반환 { ok, error?, account? } */
 async function authSignup(email, password, username) {
@@ -1298,7 +1303,7 @@ async function authLogin(loginOrEmail, password) {
   if (!r.ok) return { ok: false, error: r.status === 429 ? "rate_limited" : "invalid", providers: (r.data && r.data.providers) || null };
   const uid = applySession(r.data);
   if (!uid) return { ok: false, error: "invalid" };
-  return { ok: true, account: await loadAccount(uid) };
+  try { return { ok: true, account: await loadAccount(uid) }; } catch { clearSession(); return { ok: false, error: "offline" }; }
 }
 /* 이메일이 어떤 제공자(이메일/구글)로 가입돼 있는지 조회 → 같은 메일 다른 방식 가입 시 안내용 */
 async function accountProviders(email) {
@@ -1324,31 +1329,34 @@ export function parseOAuthError() {
     return p.get("error_description") || p.get("error") || null;
   } catch { return null; }
 }
-/* 세션 복원(앱 로드): refresh_token → 새 access_token. 반환 account | null */
+/* 세션 복원(앱 로드·다른 탭에서 로그인): refresh_token → 새 access_token. 반환 account | null(저장된 로그인 없음).
+   서버 오류·네트워크 끊김은 예외 — 저장된 로그인은 그대로 두고 App이 다시 시도한다(BUG-275). */
+const postRefresh = (token) => gotrue("token?grant_type=refresh_token", { refresh_token: token });
 export async function authRestore() {
   if (!SB_ON) return null;
-  const refresh = loadRefresh();
-  if (!refresh) return null;
-  const r = await gotrue("token?grant_type=refresh_token", { refresh_token: refresh });
-  if (!r.ok) { clearSession(); return null; }
-  const uid = applySession(r.data);
+  const r = await refreshStoredSession(postRefresh);
+  if (!r) { setSbToken(null); return null; }
+  setSbToken(r.data.access_token);
+  const uid = (r.data.user && r.data.user.id) || null;
   if (!uid) { clearSession(); return null; }
   return await loadAccount(uid);
 }
 // (v0.4.3 기능) authRestore와 같은 refresh_token 갱신이지만, 프로필·진도까지 다시 불러오는
 // loadAccount는 건너뛴다 — 액세스 토큰이 조용히 만료되기 전에 주기적으로 미리 갱신만 해 두는
 // 가벼운 백그라운드 유지용(App 루트의 REFRESH_INTERVAL_MS 타이머 전용).
-export async function refreshAccessToken() {
+// (v0.8.8) expectUid: 저장된 세션이 이 탭의 계정이 아니면(다른 탭에서 계정을 바꾼 직후) 갱신하지 않는다.
+export async function refreshAccessToken(expectUid) {
   if (!SB_ON) return false;
-  const refresh = loadRefresh();
-  if (!refresh) return false;
-  const r = await gotrue("token?grant_type=refresh_token", { refresh_token: refresh });
-  if (!r.ok) return false;
-  return !!applySession(r.data);
+  const r = await refreshStoredSession(postRefresh, { clearOnReject: false, expectUid });
+  if (!r) return false;
+  setSbToken(r.data.access_token);
+  return true;
 }
+/* (v0.8.8) 저장된 세션을 먼저 지워 다른 탭이 바로 로그아웃되게 한 뒤 서버에 알린다(예전엔 서버 응답을 기다려, 느린 회선에서는 그동안 로그인이 남았다). */
 export async function authLogout() {
-  if (SB_ON && SB_TOKEN) { try { await fetch(SB_URL + "/auth/v1/logout", { method: "POST", headers: sbHeaders() }); } catch { } }
+  const headers = SB_ON && SB_TOKEN ? sbHeaders() : null;
   clearSession();
+  if (headers) { try { await fetch(SB_URL + "/auth/v1/logout", { method: "POST", headers, keepalive: true }); } catch { } }
 }
 /* 비밀번호 재설정 요청: 아이디 또는 이메일 → 연동된 이메일로 재설정 링크 발송. 존재 여부는 노출하지 않음(항상 성공 응답).
    (v0.7.0 보안 BUG-107) 아이디 → 이메일 변환은 서버(/api/auth-recover)가 한다. */
@@ -1380,11 +1388,14 @@ async function authSetPassword(recovery, password) {
     const uid = applySession({ access_token: recovery.access_token, refresh_token: recovery.refresh_token, user: j });
     try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch { }
     if (!uid) return { ok: true };
-    return { ok: true, account: await loadAccount(uid) };
+    let account = null;
+    try { account = await loadAccount(uid); } catch { /* 비밀번호는 이미 바뀌었다. 계정 정보는 세션 확인(App watchSession)이 다시 읽는다 */ }
+    return { ok: true, account };
   } catch { clearSession(); return { ok: false, error: "reset_failed" }; }
 }
 /* 진도 저장(본인만; RLS 가 auth.uid()=id 강제) */
-export async function progressSave(uid, progress) { if (!SB_ON || !uid) return; try { await sbUpsert("user_progress", { id: uid, progress }); } catch { } }
+// (v0.8.8, BUG-277) 다른 탭에서 받은 값·서버에서 막 읽은 값과 같으면 저장하지 않고, 새 값이면 저장하면서 다른 탭에도 보낸다(lib/tabSync.js).
+export async function progressSave(uid, progress) { if (!SB_ON || !uid) return; if (!shareIfChanged("progress", uid, progress)) return; try { await sbUpsert("user_progress", { id: uid, progress }); } catch { } }
 // (기능2) 공개 프로필: 별도 테이블 profiles_public 에 클라이언트가 업서트/조회(계정 스키마와 독립). 미설정 시 무해하게 비활성.
 export async function publishProfile(uid, username, pub) { if (!SB_ON || !uid) return; try { await sbUpsert("profiles", { id: uid, username: (username || "").toLowerCase(), pub }); } catch { } }
 async function notifyList(uid) { if (!SB_ON || !uid) return []; try { return (await sbSelect("notifications?to_uid=eq." + uid + "&order=created_at.desc&limit=30")) || []; } catch { return []; } }
@@ -1868,10 +1879,11 @@ export function parseOAuthHash() {
 /* OAuth 해시 → 세션 적용 + 계정 로드. username 이 비어 있으면(최초 구글 로그인) 아이디 설정 필요 */
 export async function authFromHash(h) {
   if (!SB_ON) return null;
-  setSbToken(h.access_token); saveRefresh(h.refresh_token || null);
+  setSbToken(h.access_token);
   let uid = null;
   try { const r = await fetch(SB_URL + "/auth/v1/user", { headers: sbHeaders() }); if (r.ok) { const u = await r.json(); uid = (u && u.id) || null; } } catch { }
   if (!uid) { clearSession(); return null; }
+  saveSession(h.refresh_token || null, uid);
   return await loadAccount(uid);
 }
 /* 최초 구글 로그인 후 아이디 확정 → profiles 행 생성(기존 username 체계 공유) */
