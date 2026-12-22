@@ -5519,7 +5519,9 @@ begin
     'hand', v_st.piles #> array[v_my, 'hand'],
     'deck', jsonb_array_length(v_st.piles #> array[v_my, 'deck']), 'discard', jsonb_array_length(v_st.piles #> array[v_my, 'discard']),
     'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']), 'opp_deck', jsonb_array_length(v_st.piles #> array[v_op, 'deck']),
-    'opp_discard', jsonb_array_length(v_st.piles #> array[v_op, 'discard']));
+    'opp_discard', jsonb_array_length(v_st.piles #> array[v_op, 'discard']),
+    -- (v0.8.7 금지 카드) 양쪽에 걸린 금지 글자 — 공개 정보(상대가 무엇을 막았는지 둘 다 본다)
+    'bans', coalesce(v_st.piles -> 'bans', '{}'::jsonb));
 end; $$;
 
 -- 처음 상태 — 이미 있으면 그대로(두 참가자가 동시에 열어도 한 번만).

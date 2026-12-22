@@ -11,7 +11,7 @@ import { DM_BOOK_DATA } from "../src/data/deckmateBook.js";
 import { buildDeckmateBook } from "./build-deckmate-book.mjs";
 import {
   DM_DECK_SPEC, DM_DECK_SIZE, DM_HAND, DM_HAND_MAX, DM_WILD, dmSwapsLeft, DM_SWAPS_PER_TURN, dmShuffle, dmNewDeck, dmDraw, dmReadCombo, dmPlayable, dmPickCards, dmPassFen, dmOutcome,
-  DM_BOOK, DM_OPENING_PLIES, DM_BOOK_HOLD, dmPhase, dmDecentMoves, dmAssistPick, DM_ASSIST_P, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
+  DM_BOOK, DM_OPENING_PLIES, DM_BOOK_HOLD, dmPhase, DM_BAN, dmBanFor, dmReadBan, dmBanSize, dmPassedFiles, DM_END_WILD_P, dmDecentMoves, dmAssistPick, DM_ASSIST_P, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
   dmBotTurn, DM_BOT_LEVELS, dmRng, dmInitState, dmStep, dmMateInOneFrom, dmRushHand, dmRushScore, dmMinimalChars,
 } from "../src/lib/deckmate.js";
 
@@ -20,7 +20,7 @@ const ok = (c, m) => { if (!c) fails.push(m); };
 const rd = (fen, s) => dmReadCombo(new Chess(fen), [...s]);
 
 // ①
-ok(DM_DECK_SIZE === 63 && dmNewDeck("t").length === 63 && DM_DECK_SPEC[DM_BOOK] === 4, "덱이 63장(이론 카드 4장 포함)이 아님");
+ok(DM_DECK_SIZE === 66 && dmNewDeck("t").length === 66 && DM_DECK_SPEC[DM_BOOK] === 4 && DM_DECK_SPEC[DM_BAN] === 3, "덱이 66장(이론 카드 4장, 금지 카드 3장 포함)이 아님");
 
 // ②
 const START = new Chess().fen();
@@ -64,10 +64,11 @@ ok(rd(CAP, "xxd5").reason === "dup", "x 카드 두 장이 허용됨");
 
 // ④ 봇끼리 한 판 — dmStep(봇 대전 화면·실시간 대전 서버가 함께 쓰는 한 차례 진행)으로. 카드·덱 수가 보존되고 수가 모두 합법, 반드시 끝난다.
 //   (v0.8.7) dmStep이 남의 차례·손패에 없는 카드·중복을 거부하는지(교체 장수는 제한 없음)도 본다(서버 검증이 이 함수 하나라서).
+let banCount = 0;
 for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   const rng = dmRng(seed);
   let st = dmInitState(rng), plies = 0, guard = 0, out = null;
-  while (!out && guard++ < 400) {
+  while (!out && guard++ < 500) {
     const side = new Chess(st.fen).turn(), other = side === "w" ? "b" : "w", P = st.piles[side];
     if (guard === 1) {
       ok(!dmStep(st, plies, other, "swap", [st.piles[other].hand[0].id], rng).ok, "dmStep이 남의 차례 동작을 받음");
@@ -75,10 +76,14 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
       ok(!dmStep(st, plies, side, "swap", [P.hand[0].id, P.hand[0].id], rng).ok, "dmStep이 같은 카드 두 번을 받음");
       ok(dmStep(st, plies, side, "swap", P.hand.map((c) => c.id), rng).ok, "(교체 장수 제한 없음) dmStep이 손패 전부 교체를 거부");
     }
-    const turn = dmBotTurn(st.fen, P.hand, DM_BOT_LEVELS[li], rng);
+    const myBan = dmBanFor(st, side);
+    const turn = dmBotTurn(st.fen, P.hand, DM_BOT_LEVELS[li], rng, { plies, banned: myBan, banUsed: !!(st.piles.bans && st.piles.bans[other]) });
     const r = dmStep(st, plies, side, turn.kind, turn.cards.map((x) => x.id), rng);
     if (!r.ok) { fails.push(`봇 동작(${turn.kind} ${turn.move ? turn.move.san : ""})을 dmStep이 거부: ${r.error}`); break; }
     if (turn.kind === "play" && (r.move.from !== turn.move.from || r.move.to !== turn.move.to)) { fails.push(`봇 수 ${turn.move.san}를 그 카드로 읽지 못함`); break; }
+    if (turn.kind === "ban") { banCount++; if (r.turn || new Chess(r.state.fen).turn() !== side || !r.state.piles.bans[other]) { fails.push("금지 카드가 차례를 넘기거나 금지를 걸지 않음"); break; } }
+    if (r.turn && myBan && r.turn.cards.some((c) => myBan.includes(c))) { fails.push("금지된 글자로 수를 둠: " + r.turn.san); break; }
+    if (r.turn && r.state.piles.bans && r.state.piles.bans[side]) { fails.push("수를 둔 뒤에도 내게 걸린 금지가 남음"); break; }
     if (r.turn) plies++;
     if (r.turn && r.turn.k !== "play") { fails.push("패스 차례가 생김(v0.8.7: 교체는 차례를 넘기지 않음)"); break; }
     if (turn.kind === "swap" && !r.outcome && r.state.swaps >= DM_SWAPS_PER_TURN && dmStep(r.state, plies, side, "swap", [r.state.piles[side].hand[0].id], rng).ok) { fails.push("한 차례에 교체를 3번 할 수 있음"); break; }
@@ -86,8 +91,9 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
     const total = (s) => st.piles[s].hand.length + st.piles[s].deck.length + st.piles[s].discard.length;
     if (total("w") !== DM_DECK_SIZE || total("b") !== DM_DECK_SIZE) { fails.push("카드 수가 덱 장수에서 바뀜(손패+덱+버린 더미)"); break; }
   }
-  ok(!!out, `봇끼리 대국(난이도 ${li}, 시드 ${seed})이 400차례 안에 끝나지 않음`);
+  ok(!!out, `봇끼리 대국(난이도 ${li}, 시드 ${seed})이 500번 동작 안에 끝나지 않음`);
 }
+ok(banCount > 0, "봇끼리 4판에서 금지 카드를 한 번도 쓰지 않음");
 
 // ④-2 (v0.8.7) 패스 없음: 교체를 다 쓰고도 둘 수 있는 수가 없으면 — 체크가 아니면 무승부, 체크 중이면 패배
 {
@@ -115,6 +121,55 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   const P = { hand: mk("a", 8, "h"), deck: mk("1", 10, "d"), discard: [{ id: "K1", ch: "K" }, { id: "b2", ch: "b" }, { id: "x2", ch: "2" }] };
   const last = dmStep({ fen: "7k/8/8/8/8/8/8/K6R w - - 0 1", swaps: DM_SWAPS_PER_TURN - 1, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", P.hand.slice(0, 3).map((c) => c.id), dmRng(5));
   ok(last.ok && !last.outcome && dmPlayable(new Chess(last.state.fen), last.state.piles.w.hand).length > 0, "마지막 교체가 버린 더미의 카드로 둘 수 있는 수를 만들지 않음");
+}
+
+// ④-3 (사용자 요청) 엔드게임 카드 규칙 + 금지 카드
+{
+  // 엔드게임 ① 통과한 폰: 백 e폰(앞·옆 파일에 흑 폰 없음) → e·8 카드가 잘 나온다
+  const EG = "4k3/8/8/8/4P3/8/6p1/R3K3 w - - 0 40";
+  ok(dmPhase(EG, 40) === "endgame" && [...dmPassedFiles(EG, "w")].join() === "e" && [...dmPassedFiles(EG, "b")].join() === "g", "통과한 폰 판정 오류");
+  let promo = 0, promoBase = 0, kings = 0, wilds = 0, wildsMid = 0, N = 60;
+  for (let i = 0; i < N; i++) {
+    const rng = dmRng(1500 + i);
+    const d = dmDraw({ hand: [], deck: dmNewDeck("E" + i, rng), discard: [] }, 8, rng, { fen: EG, color: "w", plies: 40 });
+    promo += d.hand.filter((c) => c.ch === "e" || c.ch === "8").length;
+    if (d.hand.some((c) => c.ch === "K")) kings++;
+    const big = dmDraw({ hand: [], deck: dmNewDeck("W" + i, rng), discard: [] }, 30, rng, { fen: EG, color: "w", plies: 40 });
+    wilds += big.hand.filter((c) => c.ch === DM_WILD).length;
+    const MG = "r3k2r/ppp2ppp/8/8/8/8/PPP2PPP/R2QK2R w - - 0 30";
+    const mid = dmDraw({ hand: [], deck: dmNewDeck("W" + i, rng), discard: [] }, 30, rng, { fen: MG, color: "w", plies: 40 });
+    wildsMid += mid.hand.filter((c) => c.ch === DM_WILD).length;
+    const base = dmDraw({ hand: [], deck: dmNewDeck("E" + i, rng), discard: [] }, 8, rng, { fen: MG, color: "w", plies: 40 });
+    promoBase += base.hand.filter((c) => c.ch === "e" || c.ch === "8").length;
+  }
+  ok(kings === N, `엔드게임 손패에 K 카드가 늘 들어오지 않음(${kings}/${N})`);
+  ok(promo > promoBase * 1.3, `엔드게임에 통과한 폰의 파일·승진 줄 카드가 더 잘 나오지 않음(${promo} 대 미들게임 ${promoBase})`);
+  ok(wilds >= wildsMid, `엔드게임 만능 카드가 미들게임보다 적음(${wilds} 대 ${wildsMid})`);
+
+  // 금지 카드 조합 규칙
+  ok(dmBanSize("opening") === 0 && dmBanSize("middlegame") === 1 && dmBanSize("endgame") === 2, "금지 카드 장수 규칙 오류");
+  ok(dmReadBan([DM_BAN, "e"], "opening").reason === "ban_phase" && dmReadBan([DM_BAN, "e"], "middlegame").ok && dmReadBan([DM_BAN, "e", "4"], "middlegame").reason === "ban_count"
+    && dmReadBan([DM_BAN, "e", "4"], "endgame").ok && dmReadBan([DM_BAN, "e"], "endgame").reason === "ban_count" && dmReadBan([DM_BAN, "x"], "middlegame").reason === "ban_kind"
+    && dmReadBan([DM_BAN, DM_WILD], "middlegame").reason === "ban_kind" && dmReadBan([DM_BAN, "e"], "middlegame", true).reason === "ban_used" && dmReadBan([DM_BAN, "e", "e"], "endgame").reason === "dup", "금지 카드 조합 읽기 오류");
+  // dmStep: 금지는 차례를 넘기지 않고, 상대는 다음 수에 그 글자를 못 쓰고(만능 카드로도), 수를 두면 풀린다
+  const MF = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 30";
+  const W = { hand: [{ id: "B1", ch: DM_BAN }, { id: "N1", ch: "N" }, { id: "c1", ch: "c" }, { id: "33", ch: "3" }, { id: "b1", ch: "b" }, { id: "51", ch: "5" }, { id: "x1", ch: "f" }, { id: "y1", ch: "1" }], deck: dmNewDeck("bw", dmRng(2)).filter((c) => c.ch !== DM_BAN), discard: [] };
+  const Bk = { hand: [{ id: "n2", ch: "N" }, { id: "f2", ch: "f" }, { id: "62", ch: "6" }, { id: "w2", ch: DM_WILD }, { id: "a2", ch: "a" }, { id: "d2", ch: "d" }, { id: "42", ch: "4" }, { id: "g2", ch: "g" }], deck: dmNewDeck("bb", dmRng(3)), discard: [] };
+  const st0 = { fen: MF, swaps: 0, piles: { w: W, b: Bk } };
+  const b1 = dmStep(st0, 30, "w", "ban", ["B1", "N1"], dmRng(4));
+  ok(b1.ok && !b1.turn && b1.state.fen === MF && b1.state.piles.bans.b.join() === "N" && b1.state.piles.w.hand.length === 8, "금지 카드가 차례를 넘기거나 금지를 걸지 않음(또는 손패를 채우지 않음)");
+  const again = b1.state.piles.w.hand.find((c) => c.ch === DM_BAN);
+  if (again) ok(dmStep(b1.state, 30, "w", "ban", [again.id, b1.state.piles.w.hand.find((c) => dmCardKind(c.ch) === "file").id], dmRng(4)).error === "ban_used", "한 차례에 금지 카드를 두 번 냄");
+  const p1 = dmStep(b1.state, 30, "w", "play", ["c1", "33"], dmRng(5));   // c3
+  ok(p1.ok && p1.turn && p1.state.piles.bans.b.join() === "N", "금지를 건 쪽이 수를 두자 금지가 풀림");
+  ok(dmStep(p1.state, 31, "b", "play", ["n2", "f2", "62"], dmRng(6)).error === "banned", "금지된 N 카드로 수를 둠");
+  ok(dmStep(p1.state, 31, "b", "play", ["w2", "f2", "62"], dmRng(6)).ok === false, "금지된 글자를 만능 카드로 채워 수를 둠");
+  ok(!dmPlayable(new Chess(p1.state.fen), p1.state.piles.b.hand, dmBanFor(p1.state, "b")).some((x) => x.move.piece === "n"), "금지 중에 나이트 수가 둘 수 있는 수로 나옴");
+  const p2 = dmStep(p1.state, 31, "b", "play", ["d2", "62"], dmRng(6));   // d6
+  ok(p2.ok && !p2.state.piles.bans.b, "금지당한 쪽이 수를 둔 뒤에도 금지가 남음");
+  // 금지 글자를 빼면 둘 수 있는 수가 없으면 금지가 풀린다(금지로 상대를 "둘 수 없음"에 몰 수 없음)
+  const lone = { fen: "7k/8/8/8/8/8/8/K6R b - - 0 50", swaps: 0, piles: { w: { hand: [], deck: [], discard: [] }, b: { hand: [], deck: [], discard: [] }, bans: { b: ["K"] } } };
+  ok(dmBanFor(lone, "b") === null, "둘 수 있는 수가 킹 수뿐인데 K 금지가 풀리지 않음");
 }
 
 // ⑤ 메이트 러시
@@ -298,4 +353,4 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
 }
 
 if (fails.length) { console.error("✘ check-deckmate:\n  " + fails.slice(0, 30).join("\n  ")); process.exit(1); }
-console.log("✔ check-deckmate: 덱 63장, 교체 보정(나쁘지 않은 수 50% 이상·계산 150ms 미만), 이론 카드(한 장 = 수, 오프닝에만, 내 차례에 이론 수)·숫자 카드 조절(백 3~5·흑 4~6, 갈 수 있는 줄), 카드 → 수 읽기(모호함·기호·만능·캐슬링·승진), 둘 수 있는 수 일치, 봇 대국 4판 종료·카드 보존, 메이트 러시 퍼즐 손패, 무료 교체 뒤 막힘 20% 미만, 화면 연결");
+console.log("✔ check-deckmate: 덱 66장(금지 카드 포함), 교체 보정(나쁘지 않은 수 50% 이상·계산 150ms 미만), 이론 카드(한 장 = 수, 오프닝에만, 내 차례에 이론 수)·숫자 카드 조절(백 3~5·흑 4~6, 갈 수 있는 줄), 카드 → 수 읽기(모호함·기호·만능·캐슬링·승진), 둘 수 있는 수 일치, 봇 대국 4판 종료·카드 보존, 메이트 러시 퍼즐 손패, 무료 교체 뒤 막힘 20% 미만, 화면 연결");

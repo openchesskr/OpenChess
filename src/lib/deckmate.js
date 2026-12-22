@@ -28,10 +28,12 @@ import { bookPositionKey, ecoHash } from "./ecoHash.js";
 // (사용자 요청) 교체 장수 제한 없음 — 손패 전부까지(DM_SWAP_MAX = 손패 최대 장수)
 export const DM_HAND = 8, DM_HAND_MAX = 10, DM_SWAP_MAX = DM_HAND_MAX, DM_PLY_LIMIT = 80;
 export const DM_WILD = "?", DM_BOOK = "@", DM_OPENING_PLIES = 20;
+/** (사용자 요청) 금지 카드 — 미들게임부터. 다른 카드 1장(엔드게임은 2장)과 함께 내면 그 글자를 상대가 다음 수 기보에 쓰지 못한다. 차례는 그대로(내고 나서 수를 둔다). */
+export const DM_BAN = "!";
 /** (사용자 요청) 이론 카드는 손패에 2장까지, 처음 손패에 2장 */
 export const DM_BOOK_HOLD = 2;
 const PIECES = "KQRBN", FILES = "abcdefgh", RANKS = "12345678";
-export const DM_DECK_SPEC = { K: 1, Q: 2, R: 2, B: 3, N: 3, ...Object.fromEntries([...FILES, ...RANKS].map((c) => [c, "cdef3456".includes(c) ? 3 : 2])), x: 3, "+": 2, [DM_WILD]: 3, [DM_BOOK]: 4 };
+export const DM_DECK_SPEC = { K: 1, Q: 2, R: 2, B: 3, N: 3, ...Object.fromEntries([...FILES, ...RANKS].map((c) => [c, "cdef3456".includes(c) ? 3 : 2])), x: 3, "+": 2, [DM_WILD]: 3, [DM_BOOK]: 4, [DM_BAN]: 3 };
 export const DM_DECK_SIZE = Object.values(DM_DECK_SPEC).reduce((a, b) => a + b, 0);
 /** (v0.8.7) 차례마다 교체 횟수 — 교체는 차례를 넘기지 않는다(패스 없음) */
 export const DM_SWAPS_PER_TURN = 3;
@@ -42,6 +44,25 @@ export const DM_PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
  *  엔드게임 조건이 먼저다(오프닝에 기물을 다 바꿔도 엔드게임). 이론 카드는 오프닝에만, x·+ 카드는 미들게임부터 나온다. */
 export const DM_ENDGAME_MATERIAL = 26;
 export const DM_PHASES = ["opening", "middlegame", "endgame"];
+/** 금지 카드와 함께 낼 카드 장수 — 오프닝 0(못 냄), 미들게임 1, 엔드게임 2 */
+export const dmBanSize = (phase) => (phase === "middlegame" ? 1 : phase === "endgame" ? 2 : 0);
+// (사용자 요청) 엔드게임 카드 규칙: ① 통과한 폰의 파일·승진 줄 카드가 잘 나옴 ② 킹이 움직일 수 있으면 손패에 K 카드 1장 보장 ③ 만능 카드 확률 2배
+export const DM_END_PROMO_P = 0.3, DM_END_WILD_P = 0.05;
+/** color의 통과한 폰(앞쪽과 옆 파일에 상대 폰이 없음)이 있는 파일들 */
+export function dmPassedFiles(fen, color) {
+  const rows = fen.split(" ")[0].split("/").map((r) => r.replace(/\d/g, (d) => ".".repeat(+d)));   // rows[0] = 8랭크
+  const out = new Set(), mine = color === "w" ? "P" : "p", theirs = color === "w" ? "p" : "P";
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    if (rows[r][f] !== mine) continue;
+    let blocked = false;
+    for (let rr = 0; rr < 8 && !blocked; rr++) {
+      if (color === "w" ? rr >= r : rr <= r) continue;
+      for (let ff = Math.max(0, f - 1); ff <= Math.min(7, f + 1); ff++) if (rows[rr][ff] === theirs) blocked = true;
+    }
+    if (!blocked) out.add(FILES[f]);
+  }
+  return out;
+}
 export function dmPhase(fen, plies) {
   let m = 0;
   for (const ch of fen.split(" ")[0]) { const v = { n: 3, b: 3, r: 5, q: 9 }[ch.toLowerCase()]; if (v) m += v; }
@@ -53,6 +74,7 @@ export function dmPhase(fen, plies) {
 export function dmCardKind(ch) {
   if (ch === DM_WILD) return "wild";
   if (ch && ch[0] === DM_BOOK) return "book";
+  if (ch === DM_BAN) return "ban";
   if (ch === "x" || ch === "+") return "sym";
   if (PIECES.includes(ch)) return "piece";
   if (FILES.includes(ch)) return "file";
@@ -120,10 +142,14 @@ function drawRule(ctx) {
   const reach = new Set((legal || []).map((m) => m.to[1]));
   const movers = new Set((legal || []).map((m) => m.piece.toUpperCase()));   // (사용자 요청) 지금 움직일 수 있는 기물 — 캐슬링은 킹
   const base = opening ? OPENING_RANKS[ctx.color] : "";
-  const kindOk = (k) => (k === "book" ? opening && books < DM_BOOK_HOLD : k === "sym" ? !opening : true);
-  return { opening, phase, kindOk, took(card) { if (dmCardKind(card.ch) === "book") books++; }, accept(card, rng) {
+  const kindOk = (k) => (k === "book" ? opening && books < DM_BOOK_HOLD : k === "sym" || k === "ban" ? !opening : true);
+  // 엔드게임 ①: 통과한 폰의 파일 카드와 승진 줄 숫자 카드(백 8, 흑 1)를 잘 나오게
+  const passed = phase === "endgame" ? dmPassedFiles(ctx.fen, ctx.color) : new Set();
+  const prefer = new Set(passed.size ? [...passed, ctx.color === "w" ? "8" : "1"] : []);
+  return { opening, phase, kindOk, prefer, kingMoves: !!legal && movers.has("K"), took(card) { if (dmCardKind(card.ch) === "book") books++; }, accept(card, rng) {
     const k = dmCardKind(card.ch);
     if (!kindOk(k)) return false;
+    if (prefer.has(card.ch)) return true;
     if (k === "book") return true;
     if (k === "piece") return !legal || movers.has(card.ch);   // 움직일 수 없는 기물 카드는 뽑지 않는다(첫 수의 Q·B·R·K 등)
     if (k !== "rank") return true;
@@ -188,25 +214,25 @@ export function dmDecentMoves(fen, margin = DM_DECENT_MARGIN) {
 }
 /** 손패 hand(남긴 카드)에 덱에서 최대 k장을 더해 나쁘지 않은 수 하나를 만들 수 있게 하는 덱 카드 id 목록. 못 만들면 null.
  *  좋은 수일수록·더 적은 장으로 될수록 자주 고르되(상위 몇 개 중 무작위), 이미 손패로 둘 수 있으면 [](보정 불필요). */
-export function dmAssistPick(fen, hand, deck, k, rng = Math.random, anyLegal = false) {
+export function dmAssistPick(fen, hand, deck, k, rng = Math.random, anyLegal = false, banned = null) {
   const chess = new Chess(fen);
   let decent = dmDecentMoves(fen);
   if (!decent.length) return null;
   const okSet = new Set(decent.map((d) => d.move.from + d.move.to));
-  if (dmPlayable(chess, hand).some((p) => okSet.has(p.move.from + p.move.to))) return [];
-  const first = assistOptions(chess, decent, hand, deck, k, rng);
+  if (dmPlayable(chess, hand, banned).some((p) => okSet.has(p.move.from + p.move.to))) return [];
+  const first = assistOptions(chess, decent, hand, deck, k, rng, banned);
   if (first || !anyLegal) return first;
   // (마지막 교체) 나쁘지 않은 수를 못 만들면 둘 수 있는 아무 수라도 — 이미 손패로 둘 수 있으면 그대로
-  if (dmPlayable(chess, hand).length) return [];
+  if (dmPlayable(chess, hand, banned).length) return [];
   decent = chess.moves({ verbose: true }).filter((m) => !m.promotion || m.promotion === "q").map((m) => ({ move: m, score: 0 }));
-  return assistOptions(chess, decent, hand, deck, k, rng);
+  return assistOptions(chess, decent, hand, deck, k, rng, banned);
 }
-function assistOptions(chess, decent, hand, deck, k, rng) {
+function assistOptions(chess, decent, hand, deck, k, rng, banned = null) {
   const options = [];
   decent.forEach((d, rank) => {
     const m = d.move, pc = m.piece === "p" ? "" : m.piece.toUpperCase();
     for (const s of [pc + m.to, pc + m.from[0] + m.to, pc + m.from[1] + m.to, pc + m.from + m.to]) {
-      const r = dmReadCombo(chess, [...s]);
+      const r = dmReadCombo(chess, [...s], banned);
       if (!r.ok || r.move.from !== m.from || r.move.to !== m.to) continue;
       // 손패로 채울 수 있는 글자는 손패로, 모자란 글자는 덱의 같은 글자 카드(없으면 덱의 만능 카드)로
       const pool = hand.slice(), dpool = deck.slice(), need = [];
@@ -247,7 +273,7 @@ export function dmDraw(pile, n, rng = Math.random, ctx = null) {
   if (ctx && ctx.assist && ctx.fen.split(" ")[1] === ctx.color && hand.length < n && (ctx.assist === "always" || rng() < DM_ASSIST_P)) {
     // 마지막 교체(always)는 버린 더미의 카드도 쓰고, 나쁘지 않은 수가 안 되면 아무 합법 수라도 완성한다
     const last = ctx.assist === "always", pool = (last ? [...deck, ...discard] : deck).filter(allowed);
-    const need = dmAssistPick(ctx.fen, hand, pool, n - hand.length, rng, last);
+    const need = dmAssistPick(ctx.fen, hand, pool, n - hand.length, rng, last, ctx.banned || null);
     for (const id of need || []) {
       let i = deck.findIndex((c) => c.id === id);
       if (i >= 0) { const c = deck.splice(i, 1)[0]; hand.push(c); drawn.push(c.id); rule && rule.took(c); continue; }
@@ -259,13 +285,29 @@ export function dmDraw(pile, n, rng = Math.random, ctx = null) {
     if (!deck.length) { if (!discard.length) break; deck = dmShuffle(discard.map(resetBook), rng); discard = []; }
     let i = 0;
     if (rule) {
-      i = deck.findIndex((c) => rule.accept(c, rng));
+      i = -1;
+      if (rule.phase === "endgame") {
+        if (rng() < DM_END_WILD_P) i = deck.findIndex((c) => c.ch === DM_WILD);   // ③ 만능 카드 2배
+        if (i < 0 && rule.prefer.size && rng() < DM_END_PROMO_P) i = deck.findIndex((c) => rule.prefer.has(c.ch));   // ① 승진
+      }
+      if (i < 0) i = deck.findIndex((c) => rule.accept(c, rng));
       if (i < 0 && discard.length) { deck = dmShuffle([...deck, ...discard.map(resetBook)], rng); discard = []; i = deck.findIndex((c) => rule.accept(c, rng)); }
       if (i < 0) i = deck.findIndex(allowed);
       if (i < 0) i = deck.findIndex((c) => dmCardKind(c.ch) !== "book");
       if (i < 0) i = 0;
     }
     const c = deck.splice(i, 1)[0]; hand.push(c); drawn.push(c.id); rule && rule.took(c);
+  }
+  // 엔드게임 ②: 킹이 움직일 수 있으면 손패에 K 카드 1장 — 이번에 새로 뽑은 카드 하나를 덱으로 돌려보내고 K를 넣는다(장수 그대로)
+  if (rule && rule.phase === "endgame" && rule.kingMoves && !hand.some((c) => c.ch === "K") && drawn.length) {
+    let k = deck.findIndex((c) => c.ch === "K"), from = deck;
+    if (k < 0) { k = discard.findIndex((c) => c.ch === "K"); from = discard; }
+    const backId = [...drawn].reverse().find((id) => { const c = hand.find((h) => h.id === id); return c && c.ch !== DM_WILD; });
+    if (k >= 0 && backId) {
+      const K = from.splice(k, 1)[0], bi = hand.findIndex((h) => h.id === backId), back = hand.splice(bi, 1)[0];
+      deck.splice(Math.floor(rng() * (deck.length + 1)), 0, back);
+      hand.push(K); drawn.splice(drawn.indexOf(backId), 1, K.id);
+    }
   }
   if (ctx) hand = dmRefreshBooks(hand, ctx.fen, ctx.color, ctx.plies, rng);
   return { hand, deck, discard, drawn };
@@ -284,21 +326,25 @@ function readsAs(core, m) {
   return true;
 }
 const WILD_SUBS = [...PIECES, ...FILES, ...RANKS];
-function expandWild(s) {
+function expandWild(s, banned) {
   const i = s.indexOf(DM_WILD);
   if (i < 0) return [s];
   const out = [];
-  WILD_SUBS.forEach((c) => expandWild(s.slice(0, i) + c + s.slice(i + 1)).forEach((x) => out.push(x)));
+  WILD_SUBS.forEach((c) => { if (!banned || !banned.includes(c)) expandWild(s.slice(0, i) + c + s.slice(i + 1), banned).forEach((x) => out.push(x)); });   // 만능 카드도 금지 글자가 될 수 없다
   return out;
 }
+/** 이론 수(SAN)를 기보로 쓸 때의 글자 — 캐슬링은 킹 수(K) */
+const sanTokens = (san) => (/^O-O/.test(san) ? ["K"] : [...stripMark(san).replace(/=[QRBN]/, "").replace(/x/g, "")]);
 
 /**
  * 고른 카드 글자들(고른 순서)을 지금 포지션의 수로 읽는다.
  * 반환: { ok: true, move(verbose), bonus(기호 보너스 장수), sym: { x, plus } } | { ok: false, reason }
  * reason: "empty" | "form"(기보 모양이 아님) | "none"(그런 수 없음) | "ambiguous"(출발 칸 카드 필요) | "x"(잡는 수가 아님) | "plus"(체크가 아님) | "dup"(같은 기호 두 장)
  */
-export function dmReadCombo(chess, chars) {
+export function dmReadCombo(chess, chars, banned = null) {
   if (!chars.length) return { ok: false, reason: "empty" };
+  if (chars.some((c) => dmCardKind(c) === "ban")) return { ok: false, reason: "ban_play" };
+  if (banned && banned.length && chars.some((c) => banned.includes(c))) return { ok: false, reason: "banned" };
   const books = chars.filter((c) => dmCardKind(c) === "book");
   if (books.length) {
     // 이론 카드: 한 장이 수 하나. 함께 낼 수 있는 건 x·+ 기호 카드뿐
@@ -308,6 +354,7 @@ export function dmReadCombo(chess, chars) {
     const san = stripMark(dmBookSan(books[0]));
     const move = san && chess.moves({ verbose: true }).find((m) => stripMark(m.san) === san);
     if (!move) return { ok: false, reason: "book_gone" };
+    if (banned && banned.length && sanTokens(move.san).some((c) => banned.includes(c))) return { ok: false, reason: "banned" };
     if (bx && !move.captured) return { ok: false, reason: "x" };
     if (bp && !/[+#]$/.test(move.san)) return { ok: false, reason: "plus" };
     return { ok: true, move, bonus: bx + bp, sym: { x: !!bx, plus: !!bp } };
@@ -317,7 +364,7 @@ export function dmReadCombo(chess, chars) {
   const core = chars.filter((c) => c !== "x" && c !== "+").join("");
   const legal = chess.moves({ verbose: true });
   const found = new Map();
-  for (const s of expandWild(core)) {
+  for (const s of expandWild(core, banned)) {
     if (!/^([KQRBN])?([a-h])?([1-8])?([a-h])([1-8])$/.test(s)) continue;
     for (const m of legal) if (readsAs(s, m)) found.set(m.from + m.to + (m.promotion || ""), m);
   }
@@ -355,7 +402,7 @@ export function dmPickCards(hand, chars) {
 }
 
 /** 손패로 둘 수 있는 수 목록 — [{ move, cards(쓸 카드, 보너스 기호 포함) }] */
-export function dmPlayable(chess, hand) {
+export function dmPlayable(chess, hand, banned = null) {
   const out = [];
   for (const m of chess.moves({ verbose: true })) {
     if (m.promotion && m.promotion !== "q") continue;
@@ -363,9 +410,10 @@ export function dmPlayable(chess, hand) {
     const pc = m.piece === "p" ? "" : m.piece.toUpperCase();
     let cards = null;
     for (const s of [pc + m.to, pc + m.from[0] + m.to, pc + m.from[1] + m.to, pc + m.from + m.to]) {
+      if (banned && [...s].some((c) => banned.includes(c))) continue;
       const pick = dmPickCards(hand, [...s]);
       if (!pick) continue;
-      const r = dmReadCombo(chess, pick.map((c) => c.ch));
+      const r = dmReadCombo(chess, pick.map((c) => c.ch), banned);
       if (r.ok && r.move.from === m.from && r.move.to === m.to) { cards = pick; break; }
     }
     if (!cards) continue;
@@ -379,7 +427,7 @@ export function dmPlayable(chess, hand) {
   // 이론 카드 — 한 장으로 두는 수(기호 보너스를 붙일 수 있으면 붙인다)
   for (const b of hand) {
     if (dmCardKind(b.ch) !== "book") continue;
-    const r = dmReadCombo(chess, [b.ch]);
+    const r = dmReadCombo(chess, [b.ch], banned);
     if (!r.ok) continue;
     let cards = [b];
     if (r.move.captured) { const x = hand.find((c) => c.ch === "x"); if (x) cards.push(x); }
@@ -430,43 +478,82 @@ export function dmInitState(rng = Math.random) {
   };
   return { fen, swaps: 0, piles: { w: open("w"), b: open("b") } };
 }
+/** (금지 카드) 지금 color가 지켜야 하는 금지 글자 — 없으면 null. 금지 글자를 빼고는 둘 수 있는 합법 수가 하나도 없으면 금지가 풀린다
+ *  (금지 카드로 상대를 "둘 수 없음" 패배·무승부로 몰 수 없게). state.piles.bans[color] = 상대가 건 금지 글자 */
+export function dmBanFor(state, color) {
+  const b = state && state.piles && state.piles.bans && state.piles.bans[color];
+  if (!b || !b.length) return null;
+  const chess = new Chess(state.fen);
+  if (chess.turn() !== color) return b;
+  for (const m of chess.moves({ verbose: true })) {
+    if (m.promotion && m.promotion !== "q") continue;
+    const pc = m.piece === "p" ? "" : m.piece.toUpperCase();
+    for (const t of [pc + m.to, pc + m.from[0] + m.to, pc + m.from[1] + m.to, pc + m.from + m.to]) {
+      if ([...t].some((c) => b.includes(c))) continue;
+      const r = dmReadCombo(chess, [...t], b);
+      if (r.ok && r.move.from === m.from && r.move.to === m.to) return b;
+    }
+  }
+  return null;
+}
+/** 금지 카드 조합 읽기 — chars(고른 카드 글자). 반환 { ok, banned } | { ok: false, reason }
+ *  reason: ban_phase(오프닝) | ban_count(미들게임 1장·엔드게임 2장과 함께) | ban_kind(기물·파일·랭크 카드만) | ban_used(차례마다 한 번) | dup */
+export function dmReadBan(chars, phase, used = false) {
+  const n = dmBanSize(phase);
+  if (!n) return { ok: false, reason: "ban_phase" };
+  if (used) return { ok: false, reason: "ban_used" };
+  if (chars.filter((c) => c === DM_BAN).length !== 1) return { ok: false, reason: "ban_count" };
+  const rest = chars.filter((c) => c !== DM_BAN);
+  if (rest.length !== n) return { ok: false, reason: "ban_count" };
+  if (rest.some((c) => !["piece", "file", "rank"].includes(dmCardKind(c)))) return { ok: false, reason: "ban_kind" };
+  if (new Set(rest).size !== rest.length) return { ok: false, reason: "dup" };
+  return { ok: true, banned: rest };
+}
 /**
- * color 쪽이 cardIds(고른 순서)로 kind("play" | "swap")를 한다.
- * 반환: { ok: false, error } | { ok: true, state, turn(차례가 끝났으면 공개 기록 한 칸, 무료 교체면 null), outcome(dmOutcome), drawn(새로 뽑은 카드 id), bonus, move }
- * error: "turn"(내 차례 아님) | "cards"(손패에 없는 카드·중복·장수) | "swaps"(이번 차례 교체를 다 씀) | dmReadCombo의 reason
+ * color 쪽이 cardIds(고른 순서)로 kind("play" | "swap" | "ban")를 한다.
+ * 반환: { ok: false, error } | { ok: true, state, turn(수를 두었으면 공개 기록 한 칸, 교체·금지면 null), outcome(dmOutcome), drawn(새로 뽑은 카드 id), bonus, move, banned }
+ * error: "turn"(내 차례 아님) | "cards"(손패에 없는 카드·중복) | "swaps"(이번 차례 교체를 다 씀) | dmReadCombo·dmReadBan의 reason
  * outcome.reason에 (v0.8.7) "nomove"(교체를 다 써도 둘 수 없음, 무승부)·"nomove_check"(체크 중 그렇게 됨, 패배)가 더해졌다.
+ * (금지 카드) piles.bans = { w, b }: 그 색이 다음 수에 쓸 수 없는 글자. 금지는 차례를 넘기지 않고, 차례마다 한 번. 금지당한 쪽이 수를 두면 풀린다.
  */
 export function dmStep(state, plies, color, kind, cardIds, rng = Math.random) {
   const chess = new Chess(state.fen);
   if (chess.turn() !== color) return { ok: false, error: "turn" };
-  const P = state.piles[color];
+  const P = state.piles[color], opp = color === "w" ? "b" : "w";
   if (!Array.isArray(cardIds) || !cardIds.length || new Set(cardIds).size !== cardIds.length) return { ok: false, error: "cards" };
   const cards = cardIds.map((id) => P.hand.find((c) => c.id === id));
   if (cards.some((c) => !c)) return { ok: false, error: "cards" };
   const ids = new Set(cardIds), rest = P.hand.filter((c) => !ids.has(c.id));
-  let fen = state.fen, swaps = 0, turn = null, bonus = 0, move = null, nPlies = plies;
+  const bans = { w: null, b: null, ...((state.piles && state.piles.bans) || {}) };
+  const myBan = dmBanFor(state, color);
+  let fen = state.fen, swaps = state.swaps || 0, turn = null, bonus = 0, move = null, nPlies = plies, banned = null;
   if (kind === "play") {
-    const r = dmReadCombo(chess, cards.map((c) => c.ch));
+    const r = dmReadCombo(chess, cards.map((c) => c.ch), myBan);
     if (!r.ok) return { ok: false, error: r.reason };
-    chess.move(r.move); fen = chess.fen(); bonus = r.bonus; move = r.move; nPlies++;
+    chess.move(r.move); fen = chess.fen(); bonus = r.bonus; move = r.move; nPlies++; swaps = 0;
+    bans[color] = null;   // 내게 걸린 금지는 이 수로 끝
     turn = { c: color, k: "play", san: r.move.san, cards: cards.map((c) => c.ch), bonus, from: r.move.from, to: r.move.to, flags: r.move.flags, captured: r.move.captured || null, promotion: r.move.promotion || null };
   } else if (kind === "swap") {
-    if (cards.length > DM_SWAP_MAX) return { ok: false, error: "cards" };
     if (!dmSwapsLeft(state.swaps)) return { ok: false, error: "swaps" };   // 이번 차례 교체를 다 씀
-    swaps = state.swaps + 1;   // 교체는 차례를 넘기지 않는다
+    swaps = swaps + 1;   // 교체는 차례를 넘기지 않는다
+  } else if (kind === "ban") {
+    const r = dmReadBan(cards.map((c) => c.ch), dmPhase(fen, plies), !!(bans[opp] && bans[opp].length));
+    if (!r.ok) return { ok: false, error: r.reason };
+    banned = r.banned; bans[opp] = banned;   // 차례는 그대로 — 이어서 수를 둔다
   } else return { ok: false, error: "cards" };
   const keep = kind === "play" ? Math.min(DM_HAND_MAX, Math.max(DM_HAND, rest.length) + bonus) : P.hand.length;
-  // 교체로 차례가 그대로면(무료·체크 중) 교체 보정을 건다
+  // 교체에는 교체 보정(이번 차례 마지막 교체는 꼭), 금지 카드를 낸 뒤 채우는 카드는 평소대로
   const lastSwap = kind === "swap" && !dmSwapsLeft(swaps);
-  const np = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...cards] }, keep, rng, { fen, color, plies: nPlies, assist: kind === "swap" ? (lastSwap ? "always" : true) : false });
+  const np = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...cards] }, keep, rng,
+    { fen, color, plies: nPlies, banned: myBan, assist: kind === "swap" ? (lastSwap ? "always" : true) : false });
   let outcome = turn ? dmOutcome(new Chess(fen), nPlies) : null;
-  // 교체를 다 썼는데 손패로 둘 수 있는 수가 없으면 — (BUG-273) 교체 장수·버린 카드 선택으로 대국을 끝낼 수 없게, 내 카드 전부(손패+덱+버린 더미)에서
-  //  수를 만들 수 있으면 그 카드를 손패로 바꿔 넣는다(대신 손패의 다른 카드가 버린 더미로). 전부 모아도 만들 수 없을 때만 대국 끝:
-  //  체크가 아니면 무승부, 체크를 받고 있으면 패배.
-  if (lastSwap && !dmPlayable(chess, np.hand).length) {
-    const ph = dmPhase(fen, nPlies), okKind = (c) => { const k = dmCardKind(c.ch); return k === "sym" ? ph !== "opening" : k === "book" ? ph === "opening" : true; };
+  // 교체를 다 썼는데(마지막 교체, 또는 교체를 다 쓴 뒤 금지 카드를 냄) 손패로 둘 수 있는 수가 없으면 — (BUG-273) 교체 장수·버린 카드 선택으로
+  //  대국을 끝낼 수 없게, 내 카드 전부(손패+덱+버린 더미)에서 수를 만들 수 있으면 그 카드를 손패로 바꿔 넣는다(대신 손패의 다른 카드가 버린 더미로).
+  //  전부 모아도 만들 수 없을 때만 대국 끝: 체크가 아니면 무승부, 체크를 받고 있으면 패배.
+  if (kind !== "play" && !dmSwapsLeft(swaps) && !dmPlayable(chess, np.hand, myBan).length) {
+    const ph = dmPhase(fen, nPlies), okKind = (c) => { const k = dmCardKind(c.ch); return k === "sym" || k === "ban" ? ph !== "opening" : k === "book" ? ph === "opening" : true; };
     const all = [...np.hand, ...np.deck.filter(okKind), ...np.discard.filter(okKind)];
-    const need = dmAssistPick(fen, [], all, np.hand.length, rng, true);
+    const need = dmAssistPick(fen, [], all, np.hand.length, rng, true, myBan);
     if (need && need.length) {
       const needSet = new Set(need), give = np.hand.filter((c) => !needSet.has(c.id)).slice(0, need.length - np.hand.filter((c) => needSet.has(c.id)).length);
       const giveSet = new Set(give.map((c) => c.id));
@@ -476,11 +563,9 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random) {
       np.discard = [...np.discard.filter((c) => !needSet.has(c.id)), ...give];
       np.drawn = [...np.drawn, ...pulled.map((c) => c.id)];
     }
-    if (!dmPlayable(chess, np.hand).length) outcome = chess.inCheck() ? { winner: color === "w" ? "b" : "w", reason: "nomove_check" } : { winner: null, reason: "nomove" };
+    if (!dmPlayable(chess, np.hand, myBan).length) outcome = chess.inCheck() ? { winner: opp, reason: "nomove_check" } : { winner: null, reason: "nomove" };
   }
-  const piles = { ...state.piles, [color]: { hand: np.hand, deck: np.deck, discard: np.discard } };
-  // 차례가 넘어갔으면 상대 손패의 이론 카드를 새 포지션에 맞춘다
-  const opp = color === "w" ? "b" : "w";
+  const piles = { ...state.piles, [color]: { hand: np.hand, deck: np.deck, discard: np.discard }, bans };
   if (turn && !outcome) {
     const O = piles[opp];
     // 오프닝이 끝났으면 상대 손패의 이론 카드도 새 카드로(dmDraw가 버리고 다시 채움), 아니면 이론 수만 새 포지션에 맞춘다
@@ -489,7 +574,7 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random) {
       piles[opp] = { hand: d.hand, deck: d.deck, discard: d.discard };
     } else piles[opp] = { ...O, hand: dmRefreshBooks(O.hand, fen, opp, nPlies, rng) };
   }
-  return { ok: true, state: { fen, swaps, piles }, turn, outcome, drawn: np.drawn, bonus, move };
+  return { ok: true, state: { fen, swaps, piles }, turn, outcome, drawn: np.drawn, bonus, move, banned };
 }
 
 // ── 봇 ──
@@ -532,9 +617,10 @@ export const DM_BOT_LEVELS = [
   { key: "hard", depth: 1, look: true, noise: 0.1 },
 ];
 /** 봇의 한 차례 — { kind: "play", move, cards } | { kind: "swap", cards(버릴 카드) } */
-export function dmBotTurn(fen, hand, level = DM_BOT_LEVELS[1], rng = Math.random) {
+/** opts: { plies, banned(내게 걸린 금지 글자 — dmBanFor), banUsed(이번 차례 이미 금지 카드를 냄) } */
+export function dmBotTurn(fen, hand, level = DM_BOT_LEVELS[1], rng = Math.random, opts = {}) {
   const chess = new Chess(fen), me = chess.turn();
-  const playable = dmPlayable(chess, hand);
+  const playable = dmPlayable(chess, hand, opts.banned || null);
   if (playable.length) {
     let best = null, bestV = -Infinity;
     for (const p of playable) {
@@ -544,11 +630,21 @@ export function dmBotTurn(fen, hand, level = DM_BOT_LEVELS[1], rng = Math.random
       v += (rng() - 0.5) * level.noise + (p.cards.length - 2) * 0.05;   // 기호 보너스를 챙기는 수를 조금 더 좋아한다
       if (v > bestV) { bestV = v; best = p; }
     }
+    // 금지 카드: 둘 수의 카드를 빼고 남는 기물 카드(센 기물부터)·파일·랭크 카드로 상대 다음 수를 막는다 — 메이트면 그냥 둔다
+    const ban = hand.find((c) => c.ch === DM_BAN), n = dmBanSize(dmPhase(fen, opts.plies || 0));
+    if (ban && n && !opts.banUsed && bestV < 2000 && rng() < 0.7) {
+      const used = new Set(best.cards.map((c) => c.id));
+      const w = (c) => ({ Q: 9, R: 7, B: 6, N: 6, K: 5 })[c.ch] || ("cdef".includes(c.ch) ? 3 : "3456".includes(c.ch) ? 2 : 1);
+      const pick = [];
+      for (const c of hand.filter((c) => !used.has(c.id) && ["piece", "file", "rank"].includes(dmCardKind(c.ch))).sort((a, b) => w(b) - w(a)))
+        if (pick.length < n && !pick.some((x) => x.ch === c.ch)) pick.push(c);
+      if (pick.length === n) return { kind: "ban", cards: [ban, ...pick] };
+    }
     return { kind: "play", move: best.move, cards: best.cards };
   }
   // 못 두면 쓸모가 적은 카드부터 교체: 기호 → 내 기물이 없는 글자 → 나머지(만능 카드는 남긴다)
   const mine = new Set(); chess.board().forEach((row) => row.forEach((p) => { if (p && p.color === me) mine.add(p.type.toUpperCase()); }));
-  const score = (c) => (c.ch === DM_WILD ? 9 : dmCardKind(c.ch) === "book" ? (dmReadCombo(chess, [c.ch]).ok ? 8 : 0) : c.ch === "x" || c.ch === "+" ? 0 : PIECES.includes(c.ch) && !mine.has(c.ch) ? 1 : 3 + rng());
+  const score = (c) => (c.ch === DM_WILD ? 9 : c.ch === DM_BAN ? 5 : dmCardKind(c.ch) === "book" ? (dmReadCombo(chess, [c.ch]).ok ? 8 : 0) : c.ch === "x" || c.ch === "+" ? 0 : PIECES.includes(c.ch) && !mine.has(c.ch) ? 1 : 3 + rng());
   // 교체 장수 제한은 없지만 봇은 3장씩 — 쓸모없는 카드를 한꺼번에 다 바꾸면 메이트가 줄었다(봇끼리 60판 메이트 17 → 6)
   const cards = hand.slice().sort((a, b) => score(a) - score(b)).slice(0, Math.min(3, DM_SWAP_MAX, hand.length));
   return { kind: "swap", cards };
@@ -575,7 +671,7 @@ export function dmRushHand(fen, n = DM_HAND, rng = Math.random) {
   const m = mates[Math.floor(rng() * mates.length)];
   const need = dmMinimalChars(chess, m);
   if (!need) return null;
-  const deck = dmNewDeck("rush", rng).filter((c) => c.ch !== DM_WILD && c.ch !== DM_BOOK);
+  const deck = dmNewDeck("rush", rng).filter((c) => c.ch !== DM_WILD && c.ch !== DM_BOOK && c.ch !== DM_BAN);
   const hand = need.map((ch) => { const i = deck.findIndex((c) => c.ch === ch); return deck.splice(i, 1)[0]; });
   while (hand.length < n && deck.length) hand.push(deck.shift());
   return dmShuffle(hand, rng);

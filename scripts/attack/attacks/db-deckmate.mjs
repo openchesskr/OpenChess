@@ -3,7 +3,7 @@
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { Chess } from "chess.js";
-import { dmBotTurn, DM_BOT_LEVELS } from "../../../src/lib/deckmate.js";
+import { dmBotTurn, DM_BOT_LEVELS, dmBanFor } from "../../../src/lib/deckmate.js";
 
 const mkRes = () => { const r = { code: 200, body: null, status(c) { r.code = c; return r; }, setHeader() { }, json(b) { r.body = b; return r; } }; return r; };
 const lit = (v) => (v === null || v === undefined ? "null" : typeof v === "number" ? String(v) : typeof v === "string" ? "$q$" + v + "$q$" : "$q$" + JSON.stringify(v) + "$q$::jsonb");
@@ -87,12 +87,14 @@ export default [
           if (g.status !== "active") break;
           const st = JSON.parse(sb.admin(`select row_to_json(d) from public.deckmate_games d where game_id=${id}`).out);
           const total = ["w", "b"].map((c) => st.piles[c].hand.length + st.piles[c].deck.length + st.piles[c].discard.length);
-          if (total.some((x) => x !== 63))   // (v0.8.7) 이론 카드 4장 포함 63장
+          if (total.some((x) => x !== 66))   // (v0.8.7) 이론 카드 4장·금지 카드 3장 포함 66장
           { errs.push("카드 수 " + total.join("/")); break; }
           const turn = new Chess(st.fen).turn(), uid = turn === "w" ? U.mallory : U.victim;
           const v = view(sb, uid, id);
-          const bt = dmBotTurn(v.fen, v.hand, DM_BOT_LEVELS[1]);
-          const r = await call(uid, { action: bt.kind === "play" ? "dm_play" : "dm_swap", game_id: id, cards: bt.cards.map((c) => c.id) });
+          const opp = turn === "w" ? "b" : "w", bans = st.piles.bans || {};
+          const bt = dmBotTurn(v.fen, v.hand, DM_BOT_LEVELS[1], Math.random, { plies: (g.sans || []).length, banned: dmBanFor({ fen: st.fen, piles: st.piles }, turn), banUsed: !!bans[opp] });
+          if (v.bans === undefined) { errs.push("deckmate_view에 bans가 없음"); break; }
+          const r = await call(uid, { action: "dm_" + bt.kind, game_id: id, cards: bt.cards.map((c) => c.id) });
           if (r.code !== 200) { errs.push(r.code + " " + JSON.stringify(r.body)); break; }
         }
         return { n, errs };
