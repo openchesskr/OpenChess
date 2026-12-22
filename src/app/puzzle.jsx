@@ -2646,11 +2646,14 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
 // (DailyPuzzleCarouselItem의 scale을 항상 1로) "활성" 표시는 밝기·테두리·그림자만으로 하도록
 // 바꿨다 — 이제 모든 카드가 같은 폭이라 슬롯 간격이 곧 카드 사이 여백이 되고, 어느 쌍이든
 // 정확히 같다.
-const DAILY_CARD_W = 176; // DAILY_BOARD_SIZE(아래) + 좌우 padding 16
+const DAILY_CARD_W = 178; // DAILY_BOARD_SIZE(아래, 테두리 포함) + 좌우 padding 16 + 테두리 2
 const DAILY_SLOT_W = DAILY_CARD_W + 24; // 카드 폭 + 여백 24px = 카드 사이 여백이 항상 24px로 동일
 // 모든 카드가 항상 같은 폭·모양의 카드(보드+"일일 퍼즐"+오프닝명+풀이수)를 쓰고, 활성이 아닌
 // 카드는 밝기(opacity)만 낮아진다 — 크기가 안 바뀌니 스크롤 중 카드 모양이 바뀌거나 카드끼리
 // 겹치는 일 없이, 슬롯(DAILY_SLOT_W) 간격이 곧 카드 사이 여백이 된다.
+// (v0.8.8, 사용자 요청) 고른 날짜의 카드만 살짝 키운다(DAILY_ACTIVE_SCALE). 예전 문제(카드 사이 여백이 달라짐)가 돌아오지 않게,
+//  레이아웃 폭은 그대로 두고 transform으로만 키우며, 양옆 카드는 커진 만큼(DAILY_SHIFT) 바깥으로 비켜 모든 여백이 24px로 같다.
+const DAILY_ACTIVE_SCALE = 1.1, DAILY_SHIFT = DAILY_CARD_W * (DAILY_ACTIVE_SCALE - 1) / 2;
 // (기능) 사용자 요청 — 오프닝명·"일일 퍼즐" 라벨 등 텍스트를 다 빼고, 정사각형 블록 안에 체스보드만
 // 기존(68px)보다 약 3배 크게 보여준 뒤, 그 아래에 작게 "N명이 풀었습니다"만 표시한다.
 const DAILY_BOARD_SIZE = 160;   // (v0.8.6, 사용자 요청) 190 → 160 조금 작게(캐러셀은 소셜 탭 맨 위)
@@ -2667,19 +2670,17 @@ function DailyCardNotice({ failed }) {
     </div>
   );
 }
-function DailyPuzzleCarouselItem({ dateStr, isToday, puzzle, isActive, distance, isSolved, solveCount, status = puzzle ? "ready" : "loading", onOpen }) {
+function DailyPuzzleCarouselItem({ dateStr, isToday, puzzle, isActive, distance, side = 0, isSolved, solveCount, status = puzzle ? "ready" : "loading", onOpen }) {
   const label = dateStr.slice(5).replace("-", ".") + (isToday ? t(", 오늘") : "");
-  // (버그 보충) 모든 카드가 이제 항상 같은 폭(DAILY_CARD_W)이라 여백이 균등해진다 — "활성" 표시는
-  // 더 이상 크기가 아니라 밝기·테두리·그림자 차이만으로 한다.
   const opacity = isActive ? 1 : distance === 1 ? 0.72 : 0.5;
   return (
-    <div style={{ position: "relative", flex: "0 0 auto", width: DAILY_SLOT_W, scrollSnapAlign: "center", height: 220 }}>
-      <button onClick={onOpen} aria-label={label} className="press" style={{ position: "absolute", left: "50%", top: 0, transform: "translateX(-50%)", opacity, transition: "opacity .22s ease", zIndex: isActive ? 3 : 1, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+    <div style={{ position: "relative", flex: "0 0 auto", width: DAILY_SLOT_W, scrollSnapAlign: "center", height: 252 }}>
+      <button onClick={onOpen} aria-label={label} className="press" style={{ position: "absolute", left: "50%", top: 14, transform: "translateX(calc(-50% + " + side * DAILY_SHIFT + "px)) scale(" + (isActive ? DAILY_ACTIVE_SCALE : 1) + ")", opacity, transition: "opacity .22s ease, transform .22s ease", zIndex: isActive ? 3 : 1, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: isActive ? T.brassHi : "#C9B58C", whiteSpace: "nowrap" }}>{label}</div>
         {/* (사용자 요청) 다른 퍼즐 블록(PuzzleCard)과 같은 크림색 카드 디자인으로 통일 — 어두운 ebony
             그라데이션 대신 T.ivoryHi 크림 그라데이션, 해결 시엔 같은 연두색 그라데이션을 그대로 쓴다. */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: DAILY_CARD_W, padding: 8, borderRadius: 14, background: isSolved ? "linear-gradient(180deg,#E7F0DC,#D2E2BC)" : "linear-gradient(180deg," + T.ivoryHi + ",#E2D2B2)", border: "1px solid " + (isSolved ? "#A9C589" : (isActive ? T.brass : "#CDB98E")), boxShadow: isActive ? "0 10px 24px -8px rgba(0,0,0,.4)" : "0 3px 0 " + (isSolved ? "#9DB97E" : "#B59A6E") }}>
-          <div style={{ width: DAILY_BOARD_SIZE, height: DAILY_BOARD_SIZE, flex: "0 0 auto", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: isSolved ? "linear-gradient(180deg,#E7F0DC,#D2E2BC)" : "#FBF5E8", border: "1px solid " + (isSolved ? "#A9C589" : "#CDB98E"), position: "relative" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: DAILY_CARD_W, boxSizing: "border-box", padding: 8, borderRadius: 14, background: isSolved ? "linear-gradient(180deg,#E7F0DC,#D2E2BC)" : "linear-gradient(180deg," + T.ivoryHi + ",#E2D2B2)", border: "1px solid " + (isSolved ? "#A9C589" : (isActive ? T.brass : "#CDB98E")), boxShadow: isActive ? "0 10px 24px -8px rgba(0,0,0,.4)" : "0 3px 0 " + (isSolved ? "#9DB97E" : "#B59A6E") }}>
+          <div style={{ width: DAILY_BOARD_SIZE, height: DAILY_BOARD_SIZE, boxSizing: "border-box", flex: "0 0 auto", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: isSolved ? "linear-gradient(180deg,#E7F0DC,#D2E2BC)" : "#FBF5E8", border: "1px solid " + (isSolved ? "#A9C589" : "#CDB98E"), position: "relative" }}>
             {/* (v0.8.5) PGN 퍼즐은 시작 국면 직전 수를 움직여, FEN 퍼즐은 시작 국면 그대로(components/dailyPreviewBoard.jsx) */}
             {puzzle ? <DailyPreviewBoard puzzle={puzzle} size={DAILY_BOARD_SIZE - 14} />
               : status === "none" || status === "failed" ? <DailyCardNotice failed={status === "failed"} />
@@ -2820,7 +2821,7 @@ function DailyPuzzleCarousel({ engine, solved, solveCounts, onOpen }) {
           const rawCount = pz ? ((solveCounts && solveCounts[puzzleNo(pz.id)]) || 0) : 0;
           const count = Math.max(rawCount, isSolved ? 1 : 0);
           return (
-            <DailyPuzzleCarouselItem key={d} dateStr={d} isToday={i === 0} puzzle={pz} isActive={i === activeIdx} distance={Math.abs(i - activeIdx)} isSolved={isSolved} solveCount={count} status={failed ? "failed" : pz === null ? "none" : pz ? "ready" : "loading"} onOpen={() => { if (i === activeIdx) { if (pz) onOpen(pz); else if (failed) retryDate(d); } else scrollToIndex(i); }} />
+            <DailyPuzzleCarouselItem key={d} dateStr={d} isToday={i === 0} puzzle={pz} isActive={i === activeIdx} distance={Math.abs(i - activeIdx)} side={Math.sign(i - activeIdx)} isSolved={isSolved} solveCount={count} status={failed ? "failed" : pz === null ? "none" : pz ? "ready" : "loading"} onOpen={() => { if (i === activeIdx) { if (pz) onOpen(pz); else if (failed) retryDate(d); } else scrollToIndex(i); }} />
           );
         })}
         <div style={{ flex: "0 0 auto", width: spacer }} />
@@ -4015,19 +4016,18 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   ) : null;
   const feedNode = (
     <SocialFeed puzzles={feed} cardProps={puzzleCardProps} creatorOf={(p) => (creatorUsernames || {})[puzzleNo(p.id)] || null} solved={solved}
-      onOpenPuzzle={(p) => setActive(p)} viewerUid={myUid} viewerName={myUsername} onDeletePuzzle={onDeletePuzzle} onOpenProfile={onOpenProfile} kind={feedKind} setKind={setFeedKind} tabsRight={filterNode} belowTabs={searchNode} />
+      onOpenPuzzle={(p) => setActive(p)} viewerUid={myUid} viewerName={myUsername} onDeletePuzzle={onDeletePuzzle} onOpenProfile={onOpenProfile} cols={socialWide ? 2 : 1} kind={feedKind} setKind={setFeedKind} tabsRight={filterNode} belowTabs={searchNode} />
   );
   if (socialWide) {
     return (
-      // (v0.7.8, 사용자 요청) 데스크톱은 화면을 절반으로 — 왼쪽 영역(머리줄·일일 퍼즐·피드)은 뷰포트 가운데까지만, 오른쪽 절반에 티어·필터 칩.
-      //  바깥 main 폭 제한과 상관없이 뷰포트 기준 절반이 되도록 폭을 100vw 기준으로 잡고 가운데에 둔다.
-      <div className="social-tab" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 0, alignItems: "start", width: "calc(100vw - 32px)", maxWidth: "calc(100vw - 32px)", marginLeft: "calc(50% - 50vw + 16px)" }}>
-        <div className="social-left" style={{ minWidth: 0, paddingRight: 18 }}>
+      // (v0.8.8, 사용자 요청) 다른 탭과 좌우 여백을 맞춘다 — 뷰포트 절반 분할(100vw)을 없애고 바깥 main 폭(1080px) 안에서 왼쪽 피드 · 오른쪽 티어/랭킹.
+      <div className="social-tab" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 41%", gap: 28, alignItems: "start" }}>
+        <div className="social-left" style={{ minWidth: 0 }}>
           {storiesNode}
           {searchRowNode}
           {feedNode}
         </div>
-        <aside style={{ position: "sticky", top: 12, minWidth: 0, maxHeight: "calc(100dvh - 120px)", overflowY: "auto", paddingLeft: 18, paddingRight: 2, maxWidth: 420 }}>
+        <aside style={{ position: "sticky", top: 12, minWidth: 0, maxHeight: "calc(100dvh - 120px)", overflowY: "auto", overflowX: "hidden" }}>
           {sideNode}
         </aside>
         {composerNode}

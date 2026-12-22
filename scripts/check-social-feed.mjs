@@ -61,13 +61,15 @@ ok(/deletion_scheduled_at is null/.test((sql.match(/function public\.social_lega
   ok(pz.indexOf("const filterNode = ") > 0 && pz.indexOf("const filterNode = ") < pz.indexOf("const feedNode = ("), "filterNode가 feedNode보다 늦게 만들어짐(정의 전 참조)");
   ok(/aria-label=\{t\("오프닝\/생성자 검색 또는 퍼즐 번호\/일일 퍼즐 날짜 입력"\)\}/.test(pz)   /* (v0.8.0, BUG-204) 화면 안내(placeholder)는 짧게, 전체 설명은 aria-label */ && !/onChange=\{\(e\) => setNumInput\(e\.target\.value/.test(pz), "번호로 풀기 입력창이 검색창에 통합되지 않음");
   ok(/const numInput = useMemo\(\(\) => \{ const q = searchQuery\.trim\(\)/.test(pz) && /if \(e\.key === "Enter" && numInput\) solveByInput\(\)/.test(pz), "검색어가 번호·날짜면 번호로 풀기로 동작해야 함");
-  ok(/gridTemplateColumns: "minmax\(0, 1fr\) minmax\(0, 1fr\)"[^}]*width: "calc\(100vw - 32px\)"/.test(pz), "데스크톱 소셜 탭이 뷰포트 절반으로 나뉘지 않음");
+  // (v0.8.8, 사용자 요청) 좌우 여백은 다른 탭과 같게(바깥 main 폭 안), 게시물은 데스크톱에서 한 줄에 2개
+  ok(/className="social-tab" style=\{\{ display: "grid", gridTemplateColumns: "minmax\(0, 1fr\) 41%"/.test(pz) && !/className="social-tab"[^\n]*100vw/.test(pz) && /cols=\{socialWide \? 2 : 1\}/.test(pz) && /"repeat\(" \+ cols \+ ", minmax\(0, 1fr\)\)"/.test(feed), "데스크톱 소셜 탭: 본문 폭 안 배치 또는 게시물 2열이 아님");
+  ok(/const DAILY_ACTIVE_SCALE = 1\.\d+/.test(pz) && /side \* DAILY_SHIFT/.test(pz), "일일 퍼즐 캐러셀: 고른 날짜 카드 확대(여백 유지)가 없음");
   ok(/date=\{createdAt === undefined \? "" : dateOrToday\(createdAt\)\} keywords=\{keywords\}/.test(feed) && /date=\{dateOrToday\(post\.savedAt\)\}/.test(feed) && /flex: 1, minWidth: 0 \}\}>\{\(keywords \|\| \[\]\)[^\n]*<KwBox key=[^\n]*\n\s*<span data-post-date/.test(feed), "게시물 키워드 박스 좌하단·날짜(없으면 오늘, v0.7.9) 우하단(v0.8.6)이 아님");
   ok(!/>#\{labels\[k\] \|\| k\}</.test(feed), "퍼즐 테마를 # 대신 박스로 표기해야 함");
-  ok(/const POST_BOARD_FRAC = 0\.95;/.test(feed) && /aspectRatio: PUZZLE_MEDIA_RATIO/.test(feed), "게시물 보드 크기(v0.7.9: 0.6 → 0.8, v0.8.0: 0.9, v0.8.1: 0.95)·세로로 긴 미디어 칸이 없음");
-  // (v0.8.6, 사용자 요청) 퍼즐·유산·대국 배경을 없애고 금색 배경 하나(GoldPostBackdrop)로 통일 — 종류별 배경·유산 액자가 되살아나지 않게
-  ok(!/PuzzleThemeBackdrop|puzzleBackdropTheme|PuzzlePostBackdrop|LegacyPostBackdrop|GamePostBackdrop|LegacyFrame|POST_BG\./.test(feed) && (feed.match(/<GoldPostBackdrop \/>/g) || []).length === 1 && (feed.match(/media=\{<PostMedia>/g) || []).length === 2
-    && /export function GoldPostBackdrop\(/.test(bd) && /GOLD/.test(bd) && !/stroke=/.test(bd), "게시물 배경이 금색 통일 배경(GoldPostBackdrop)이 아님");
+  ok(/const POST_BOARD_FRAC = 0\.95;/.test(feed), "게시물 보드 크기(v0.7.9: 0.6 → 0.8, v0.8.0: 0.9, v0.8.1: 0.95)가 아님");
+  // (v0.8.8, 사용자 요청) 모든 게시물의 배경 장식 삭제 — 미디어 칸은 단색 바탕 하나, 종류별 배경·액자·금색 장식이 되살아나지 않게
+  { const pm = feed.slice(feed.indexOf("function PostMedia("), feed.indexOf("function PostMedia(") + 700);
+    ok(!/Backdrop|LegacyFrame|POST_BG\./.test(feed) && !/gradient|<svg|animation/.test(pm) && /const POST_MEDIA_BG = "#[0-9A-F]{6}"/.test(feed) && (feed.match(/media=\{<PostMedia>/g) || []).length === 2, "게시물 배경에 장식이 남아 있음(단색 바탕이어야 함)"); }
   ok(/creator = creator \|\| DEFAULT_CREATOR;/.test(feed) && /ownerInfo\.username \|\| DEFAULT_CREATOR/.test(feed) && /export const DEFAULT_CREATOR = "openchesskr";/.test(feed), "생성자 정보가 없는 게시물은 openchesskr로 보여야 함(v0.7.9)");
   ok(/<TierOctFrame tierKey=\{tier\.key\}/.test(pz) && /const octClip = /.test(pz) && /<TierBackdrop tierKey=\{tierKey\} on narrow=\{false\} compact \/>/.test(pz), "퍼즐 티어 박스가 팔각형 + 티어 여정 디자인(TierOctFrame·TierBackdrop)이 아님"); }
 // (v0.7.8, 사용자 요청 2차) 게시물 ⋮ 메뉴(남: 신고·관심 없음 / 나: 삭제), 재생·풀기 버튼 제거, 오른쪽 영역(모바일 2페이지)·리더보드·친구 퍼즐 현황
@@ -86,11 +88,19 @@ ok(/deletion_scheduled_at is null/.test((sql.match(/function public\.social_lega
   // (v0.8.0, 사용자 요청) 리더보드는 블록 하나에 종목별 좌우 넘김(일반 대국·미니게임 4종·퍼즐 XP·퍼즐 레이팅·칭호) + 전체/친구 토글, 이름은 "퍼즐 XP"처럼
   ok(/function Leaderboards\(/.test(side) && ["chess", "coord", "knight", "attack", "rush", "xp", "rating", "titles"].every((k) => side.includes('{ key: "' + k + '"'))
     && /sbRpc\("minigame_leaderboard", \{[^}]*p_scope: scope/.test(side) && /\["friends", t\("친구"\)\]/.test(side) && !/리더보드"\)/.test(side.replace('t("리더보드")', "")), "리더보드가 한 블록 좌우 넘김 + 전체/친구 토글(종목명만 표기)이 아님");
+  // (v0.8.8, 사용자 요청) 미니게임 4종은 "미니게임" 하나, 퍼즐 XP·레이팅은 "퍼즐" 하나 — 종류는 아랫줄. 모든 종목이 묶음에 꼭 한 번 들어 있어야 한다(빠지면 고를 수 없다)
+  { const pages = [...side.slice(side.indexOf("const LB_PAGES"), side.indexOf("const LB_GROUPS")).matchAll(/\{ key: "(\w+)"/g)].map((m) => m[1]);
+    const inG = [...side.slice(side.indexOf("const LB_GROUPS"), side.indexOf("const pageOf")).matchAll(/pages: \[([^\]]*)\]/g)].flatMap((m) => m[1].match(/\w+/g));
+    ok(pages.length >= 9 && [...pages].sort().join() === [...inG].sort().join(), "랭킹 종목과 묶음(LB_GROUPS)이 맞지 않음");
+    ok(/pages: \["coord", "knight", "attack", "rush"\]/.test(side) && /pages: \["xp", "rating"\]/.test(side) && (side.match(/<SubPills /g) || []).length === 2, "랭킹의 미니게임·퍼즐 묶음 또는 아랫줄 알약이 없음"); }
   ok(/create or replace function public\.puzzle_rating_leaderboard\(/.test(sql) && /'puzzle_rating_leaderboard'/.test(sql), "퍼즐 레이팅 리더보드 RPC(또는 권한 목록)가 없음"); }
 // (v0.8.6, 사용자 요청) 채팅 공유 카드(퍼즐·유산·리뷰·코드 미리보기·투표·퀴즈·룰렛·같이 보기·대국 신청)는 한 디자인(components/chatShareCard.jsx)
 { const so = rd("src/app/social.jsx"), cp = rd("src/components/chatPlus.jsx"), cc = rd("src/components/chatCards.jsx"), sc = rd("src/components/chatShareCard.jsx");
-  ok(/export const CHAT_CARD = /.test(sc) && /<GoldPostBackdrop ornament=\{false\} \/>/.test(sc), "채팅 공유 카드 공통 틀(CHAT_CARD·금색 매트)이 없음");
+  ok(/export const CHAT_CARD = /.test(sc) && /<GoldPostBackdrop \/>/.test(sc), "채팅 공유 카드 공통 틀(CHAT_CARD·금색 매트)이 없음");
   ok(/<ChatPuzzleShare pz=\{pz\}/.test(so) && /<ChatLegacyShare lp=\{lp\}/.test(so) && !/<PuzzleCard p=\{pz\}/.test(so) && /\.\.\.CHAT_CARD, width: 248/.test(so) && /<ChatGoldPanel style=/.test(so), "채팅 퍼즐·유산·리뷰·대국 신청 카드가 통일 디자인이 아님");
   ok((cp.match(/\.\.\.CHAT_CARD/g) || []).length >= 4 && /const CARD = \{ \.\.\.CHAT_CARD/.test(cc) && /<ChatGoldPanel /.test(cc) && !/background: "#fff", border: "1px solid #E4D5B6", boxShadow: "0 3px 10px/.test(cp + cc), "채팅 코드 미리보기·투표·같이 보기·퀴즈·룰렛 카드가 통일 디자인이 아님"); }
+// (v0.8.8, BUG-284) 옆 영역이 스크롤을 따라오려면(sticky) body가 스크롤 상자가 되면 안 된다. BUG-285: 일일 퍼즐 카드 폭은 테두리·여백을 포함한 값
+ok(/@supports \(overflow-x: clip\) \{ body \{ overflow-x: clip; \} \}/.test(rd("src/index.css")) && /<aside style=\{\{ position: "sticky"/.test(rd("src/app/puzzle.jsx")), "body가 overflow-x: hidden 스크롤 상자라 소셜·도감 옆 영역(sticky)이 스크롤을 따라오지 않음");
+ok(/width: DAILY_CARD_W, boxSizing: "border-box"/.test(rd("src/app/puzzle.jsx")), "일일 퍼즐 카드 폭이 DAILY_CARD_W와 달라 카드 사이 여백이 어긋남");
 if (fails.length) { console.error("✗ check-social-feed 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✓ check-social-feed: 소셜 탭(/social) 피드 섞기·종류 토글·유산 피드 RPC 유지");

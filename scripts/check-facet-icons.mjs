@@ -31,7 +31,6 @@ const ZONES = [
   ["src/components/deckmateAnim.jsx", "export function DeckBookFace(", "\n}\n"],
   ["src/components/deckmateAnim.jsx", "export function DeckCardSlot(", "\n}\n"],
   ["src/components/deckmateAnim.jsx", "export function DeckBanFace(", "\n}\n"],   // (v0.8.7) 데크메이트 금지 카드   // (v0.8.7) 데크메이트 카드를 놓는 빈칸   // (v0.8.7) 데크메이트 이론 카드(펼친 책)   // (v0.8.6) 데크메이트 카드 뒷면   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)
-  ["src/components/postBackdrops.jsx", "function FacetStar(", "export function GoldPostBackdrop("],   // (v0.8.6) 소셜 게시물 공통 금색 배경 — 파셋 별·끝이 가는 금색 띠(모두 채운 면)
   ["src/app/dexMasters.jsx", "function Laurel(", "\n}\n"],
   ["src/app/common.jsx", "export function LaurelBranch(", "\n}\n"],
   ["src/app/common.jsx", "export function SeriesGlyph(", "</svg>"],   // 뒤따르는 lucide 아이콘은 예외

@@ -72,6 +72,28 @@ const LB_PAGES = [
   { key: "rating", label: () => t("퍼즐 레이팅"), kind: "pz" },
   { key: "titles", label: () => t("칭호"), kind: "pz" },
 ];
+/* (v0.8.8, 사용자 요청) 윗줄 알약은 종목 묶음 — 미니게임 4종은 "미니게임" 하나, 퍼즐 XP·퍼즐 레이팅은 "퍼즐" 하나로 모으고,
+   묶음 안의 종목은 일반 대국의 시간 분류처럼 아랫줄에서 고른다(SubPills). 묶음마다 마지막에 고른 종목을 기억한다. */
+const LB_GROUPS = [
+  { key: "chess", label: () => t("일반 대국"), pages: ["chess"] },
+  { key: "mini", label: () => t("미니게임"), pages: ["coord", "knight", "attack", "rush"] },
+  { key: "deckmate", label: () => t("데크메이트"), pages: ["deckmate"] },
+  { key: "puzzle", label: () => t("퍼즐"), pages: ["xp", "rating"] },
+  { key: "titles", label: () => t("칭호"), pages: ["titles"] },
+];
+const pageOf = (key) => LB_PAGES.find((p) => p.key === key) || LB_PAGES[0];
+const groupOf = (key) => LB_GROUPS.find((g) => g.pages.includes(key)) || LB_GROUPS[0];
+/* 아랫줄 알약 — 시간 분류·미니게임 종류·퍼즐 종목이 같이 쓴다. items: [[값, 이름]] */
+function SubPills({ items, value, onPick, label }) {
+  return (
+    <div role="group" aria-label={label} data-rank-sub="" className="flex" style={{ gap: 4, margin: "0 0 8px", flexWrap: "wrap" }}>
+      {items.map(([k, l]) => (
+        <button key={k} type="button" onClick={() => onPick(k)} className="press" aria-pressed={value === k}
+          style={{ height: 24, padding: "0 7px", borderRadius: 999, border: "1px solid " + (value === k ? "#A8842F" : "#DCCBA8"), background: value === k ? "rgba(196,154,80,.2)" : "transparent", color: value === k ? "#5A3A22" : T.inkSoft, fontSize: 11, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
+      ))}
+    </div>
+  );
+}
 const TC_CATS = CHESS_RATING_CATS;   // bullet·blitz·rapid·standard
 export const RANK_STEP = 20, RANK_MAX = 1000;
 const earnedOf = (pub) => num(pub && pub.achv && pub.achv.earned, 0);
@@ -137,14 +159,7 @@ function BoardPage({ page, scope, friendIds, me, onOpenProfile, tcReq }) {
   };
   return (
     <div role="tabpanel" aria-label={page.label()}>
-      {page.key === "chess" && (
-        <div className="flex" style={{ gap: 5, margin: "0 0 6px", flexWrap: "wrap" }}>
-          {TC_CATS.map((c) => (
-            <button key={c} type="button" onClick={() => setTc(c)} className="press" aria-pressed={tc === c}
-              style={{ height: 24, padding: "0 9px", borderRadius: 999, border: "1px solid " + (tc === c ? "#A8842F" : "#DCCBA8"), background: tc === c ? "rgba(196,154,80,.2)" : "transparent", color: tc === c ? "#5A3A22" : T.inkSoft, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>{tcCatLabel(TC_KEY_CAT[c])}</button>
-          ))}
-        </div>
-      )}
+      {page.key === "chess" && <SubPills label={t("일반 대국")} items={TC_CATS.map((c) => [c, tcCatLabel(TC_KEY_CAT[c])])} value={tc} onPick={setTc} />}
       {loginNeeded ? <p style={{ fontSize: 12, color: T.inkSoft, margin: "6px 2px 10px" }}>{t("로그인하면 친구 순위를 볼 수 있음")}</p>
         : rows == null ? <LoadingRows lines={5} height={18} gap={10} label={t("불러오는 중…")} />
         : !rows.length ? <p style={{ fontSize: 12, color: T.inkSoft, margin: "6px 2px 10px" }}>{page.kind === "mg" ? t("표시할 기록 없음. 레이팅 대전을 3판 이상 두면 순위에 오름") : t("표시할 기록 없음")}</p>
@@ -159,7 +174,9 @@ function BoardPage({ page, scope, friendIds, me, onOpenProfile, tcReq }) {
 
 function Leaderboards({ me, friendUids, onOpenProfile }) {
   const [scope, setScope] = useState("all");
-  const [idx, setIdx] = useState(0);
+  const [cur, setCur] = useState("chess");   // 지금 종목(LB_PAGES 키)
+  const lastIn = useRef({});   // 묶음 → 그 안에서 마지막에 고른 종목
+  const pick = (key) => { lastIn.current[groupOf(key).key] = key; setCur(key); };
   const secRef = useRef(null);
   const friendIds = useMemo(() => [...new Set((friendUids || []).filter(Boolean))].slice(0, 100).sort(), [friendUids]);
   // (v0.8.1, 사용자 요청) 플레이 탭 모드의 "랭킹" → 이 리더보드의 그 종목으로(lib/leaderboardNav.js). 소셜 탭이 처음 그려질 때 남아 있던 요청도 받는다.
@@ -169,9 +186,8 @@ function Leaderboards({ me, friendUids, onOpenProfile }) {
   useEffect(() => {
     const apply = (r) => {
       if (!r) return;
-      const i = LB_PAGES.findIndex((p) => p.key === r.key);
-      if (i < 0) return;
-      setReq(r); setIdx(i);
+      if (!LB_PAGES.some((p) => p.key === r.key)) return;
+      setReq(r); pick(r.key);
       setTimeout(() => {
         try { if (secRef.current) secRef.current.scrollIntoView({ behavior: "smooth", block: "start", inline: "start" }); } catch { /* ignore */ }
         setFlash(r.nonce);
@@ -184,8 +200,8 @@ function Leaderboards({ me, friendUids, onOpenProfile }) {
   }, []);
   useEffect(() => { if (!flash) return undefined; const id = setTimeout(() => setFlash(0), 1800); return () => clearTimeout(id); }, [flash]);
   const tabsRef = useRef(null);
-  useEffect(() => { const el = tabsRef.current && tabsRef.current.children[idx]; if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [idx]);
-  const page = LB_PAGES[idx] || LB_PAGES[0];
+  const page = pageOf(cur), group = groupOf(cur), gi = LB_GROUPS.indexOf(group);
+  useEffect(() => { const el = tabsRef.current && tabsRef.current.children[gi]; if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [gi]);
   return (
     <section ref={secRef} style={{ ...card, scrollMarginTop: 72, transition: "box-shadow .4s", ...(flash ? { boxShadow: "0 0 0 3px rgba(232,196,106,.85), 0 0 22px rgba(232,196,106,.45)" } : null) }} aria-label={t("랭킹")}>
       {/* (v0.8.1, 사용자 요청) 블록 맨 위 금색 "랭킹" */}
@@ -201,13 +217,14 @@ function Leaderboards({ me, friendUids, onOpenProfile }) {
           ))}
         </div>
       </div>
-      {/* 종목 이름표 — 누르면 그 종목으로 */}
+      {/* 종목 묶음 — 누르면 그 묶음에서 마지막에 본 종목으로 */}
       <div ref={tabsRef} role="tablist" className="no-scrollbar" style={{ display: "flex", gap: 5, overflowX: "auto", margin: "0 -2px 8px", padding: "0 2px 2px", scrollbarWidth: "none" }}>
-        {LB_PAGES.map((p, i) => (
-          <button key={p.key} type="button" role="tab" aria-selected={i === idx} onClick={() => setIdx(i)} className="press"
-            style={{ flexShrink: 0, height: 24, padding: "0 9px", borderRadius: 7, border: "1px solid " + (i === idx ? "#A8842F" : "transparent"), background: i === idx ? "rgba(196,154,80,.18)" : "rgba(90,58,34,.06)", color: i === idx ? "#5A3A22" : T.inkSoft, fontSize: 11, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>{p.label()}</button>
+        {LB_GROUPS.map((g, i) => (
+          <button key={g.key} type="button" role="tab" aria-selected={i === gi} onClick={() => pick(lastIn.current[g.key] || g.pages[0])} className="press"
+            style={{ flexShrink: 0, height: 24, padding: "0 9px", borderRadius: 7, border: "1px solid " + (i === gi ? "#A8842F" : "transparent"), background: i === gi ? "rgba(196,154,80,.18)" : "rgba(90,58,34,.06)", color: i === gi ? "#5A3A22" : T.inkSoft, fontSize: 11, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>{g.label()}</button>
         ))}
       </div>
+      {group.pages.length > 1 && <SubPills label={group.label()} items={group.pages.map((k) => [k, pageOf(k).label()])} value={cur} onPick={pick} />}
       <BoardPage key={page.key} page={page} scope={scope} friendIds={friendIds} me={me} onOpenProfile={onOpenProfile} tcReq={req && req.key === page.key ? req : null} />
     </section>
   );

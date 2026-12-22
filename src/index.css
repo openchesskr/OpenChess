@@ -6,7 +6,9 @@
 html, body { font-family: var(--oc-lang-font, "IBM Plex Sans KR"), "IBM Plex Sans KR", "Noto Sans KR", "Noto Sans", "Noto Sans Devanagari", "Noto Sans JP", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif; }
 /* (버그·모바일) 배경 장식 SVG·화살표 등이 뷰포트 밖으로 살짝 삐져나와 생기는 가로 스크롤/왜곡을 차단.
    실제 콘텐츠는 단일 컬럼으로 뷰포트 안에 들어오므로 가로 오버플로는 항상 잘라낸다. */
+/* (v0.8.8, BUG-284) body까지 hidden이면 body가 따로 스크롤 상자가 되어 position:sticky(소셜·도감 옆 영역)가 전혀 붙지 않는다 — body는 clip(옛 브라우저만 hidden). */
 html, body { overflow-x: hidden; max-width: 100%; }
+@supports (overflow-x: clip) { body { overflow-x: clip; } }
 #root { overflow-x: clip; }
 
 /* (v0.4.0) button/input/select/textarea는 브라우저가 기본적으로 html/body의 font-family를
