@@ -16,6 +16,8 @@
 //    정해진 수를 더 둘 수 없게 되면 다음 내 차례에 다시 정해진다. x·+ 기호 카드는 함께 낼 수 있다(규칙은 같다). 처음 손패에 1장은 꼭 들어온다.
 //  · 숫자(랭크) 카드는 포지션에 맞춰 나온다: 오프닝에는 백 3~5·흑 4~6 위주, 그 밖의 숫자는 내 기물이 그 줄로 갈 수 있을 때만(오프닝에는 절반 확률로).
 //    오프닝이 지나면 내 기물이 갈 수 있는 줄의 숫자만 나온다. 나올 숫자가 덱에 없으면 아무 카드나.
+//  · (사용자 요청) 교체 보정: 내 차례 그대로인 교체(무료·체크 중)에서는 85% 확률로, 남긴 카드와 새로 뽑은 카드를 합쳐 "나쁘지 않은 수"
+//    (얕은 평가로 가장 좋은 수와 1점 안쪽, 메이트당하지 않음)를 둘 수 있게 필요한 카드를 덱에서 먼저 뽑는다(dmAssistPick). 나머지 장은 평소대로.
 import { Chess } from "chess.js";
 import { DM_BOOK_DATA } from "../data/deckmateBook.js";
 import { bookPositionKey, ecoHash } from "./ecoHash.js";
@@ -126,12 +128,88 @@ export function dmRefreshBooks(hand, fen, color, plies, rng = Math.random) {
   });
 }
 
+// ── 교체 보정(v0.8.7) ──
+export const DM_ASSIST_P = 0.85, DM_DECENT_MARGIN = 1.0;
+/** 지금 차례 쪽의 "나쁘지 않은 수" — [{ move, score }] 좋은 순. 상대 최선 응수 뒤 평가가 최선과 margin 안쪽이고 메이트당하지 않는 수 */
+export function dmDecentMoves(fen, margin = DM_DECENT_MARGIN) {
+  const chess = new Chess(fen), me = chess.turn();
+  const scored = [];
+  // 빠른 판정(교체마다 서버·브라우저에서 돈다 — 응수를 하나하나 두어 보면 한 번에 0.2초가 걸려 교체가 굼떴다):
+  //  내 수 뒤 평가(기물 + 중앙)에서, 상대가 공격하는 내 기물 중 가장 크게 잃는 값을 뺀다.
+  //  잃는 값 = 지켜지지 않으면 기물 값, 지켜지면 (기물 값 − 가장 싼 공격자 값)과 0 중 큰 값. 메이트시키는 수는 최고점.
+  const opp = me === "w" ? "b" : "w";
+  // 오프닝에서는 평가가 거의 같아(Na3도 e4와 비슷) 이론 수에 +0.4, 가장자리 나이트에 −0.2 — 보정이 실전다운 수를 더 자주 완성하게
+  const theory = new Set(dmBookMoves(fen).map(stripMark));
+  const style = (m) => (theory.has(stripMark(m.san)) ? 0.4 : 0) - (m.piece === "n" && "ah".includes(m.to[0]) ? 0.2 : 0);
+  for (const m of chess.moves({ verbose: true })) {
+    if (m.promotion && m.promotion !== "q") continue;
+    if (/#$/.test(m.san)) { scored.push({ move: m, score: 2000 }); continue; }
+    chess.move(m);
+    let loss = 0;
+    chess.board().forEach((row) => row.forEach((p) => {
+      if (!p || p.color !== me || p.type === "k") return;
+      const att = chess.attackers(p.square, opp);
+      if (!att.length) return;
+      const val = DM_PIECE_VALUE[p.type];
+      const cheapest = Math.min(...att.map((sq) => DM_PIECE_VALUE[chess.get(sq).type] || 0.5));
+      const l = chess.isAttacked(p.square, me) ? Math.max(0, val - cheapest) : val;
+      if (l > loss) loss = l;
+    }));
+    const v = evalFor(chess, me) - loss + style(m);
+    chess.undo();
+    scored.push({ move: m, score: v });
+  }
+  if (!scored.length) return [];
+  const best = Math.max(...scored.map((x) => x.score));
+  return scored.filter((x) => x.score >= best - margin && x.score > -900).sort((a, b) => b.score - a.score);
+}
+/** 손패 hand(남긴 카드)에 덱에서 최대 k장을 더해 나쁘지 않은 수 하나를 만들 수 있게 하는 덱 카드 id 목록. 못 만들면 null.
+ *  좋은 수일수록·더 적은 장으로 될수록 자주 고르되(상위 몇 개 중 무작위), 이미 손패로 둘 수 있으면 [](보정 불필요). */
+export function dmAssistPick(fen, hand, deck, k, rng = Math.random) {
+  const chess = new Chess(fen);
+  const decent = dmDecentMoves(fen);
+  if (!decent.length) return null;
+  const okSet = new Set(decent.map((d) => d.move.from + d.move.to));
+  if (dmPlayable(chess, hand).some((p) => okSet.has(p.move.from + p.move.to))) return [];
+  const options = [];
+  decent.forEach((d, rank) => {
+    const m = d.move, pc = m.piece === "p" ? "" : m.piece.toUpperCase();
+    for (const s of [pc + m.to, pc + m.from[0] + m.to, pc + m.from[1] + m.to, pc + m.from + m.to]) {
+      const r = dmReadCombo(chess, [...s]);
+      if (!r.ok || r.move.from !== m.from || r.move.to !== m.to) continue;
+      // 손패로 채울 수 있는 글자는 손패로, 모자란 글자는 덱의 같은 글자 카드(없으면 덱의 만능 카드)로
+      const pool = hand.slice(), dpool = deck.slice(), need = [];
+      let ok = true;
+      for (const ch of s) {
+        const i = pool.findIndex((c) => c.ch === ch);
+        if (i >= 0) { pool.splice(i, 1); continue; }
+        let j = dpool.findIndex((c) => c.ch === ch);
+        if (j < 0) j = dpool.findIndex((c) => c.ch === DM_WILD);
+        if (j < 0) { const w = pool.findIndex((c) => c.ch === DM_WILD); if (w >= 0) { pool.splice(w, 1); continue; } ok = false; break; }
+        need.push(dpool[j].id); dpool.splice(j, 1);
+      }
+      if (ok && need.length <= k) { options.push({ need, w: (decent.length - rank) / (1 + need.length) }); break; }
+    }
+  });
+  if (!options.length) return null;
+  options.sort((a, b) => b.w - a.w);
+  const top = options.slice(0, 4), tot = top.reduce((a, b) => a + b.w, 0);
+  let r = rng() * tot;
+  for (const o of top) { r -= o.w; if (r < 0) return o.need; }
+  return top[top.length - 1].need;
+}
+
 /** 손패를 n장까지 채운다. 덱이 비면 버린 더미를 섞어 덱으로. 반환: { hand, deck, discard, drawn } (drawn: 새로 뽑은 카드 id)
  *  ctx { fen, color, plies }를 주면 포지션에 맞춰 뽑는다(drawRule): 조건에 맞는 카드 중 덱 위쪽 것부터, 맞는 카드가 없으면 버린 더미까지 섞고, 그래도 없으면 아무 카드나. */
 export function dmDraw(pile, n, rng = Math.random, ctx = null) {
   let { hand, deck, discard } = pile; hand = hand.slice(); deck = deck.slice(); discard = discard.slice();
   const drawn = [], rule = drawRule(ctx);
   const resetBook = (c) => (dmCardKind(c.ch) === "book" ? { ...c, ch: DM_BOOK } : c);
+  // 교체 보정 — 나쁘지 않은 수를 완성할 카드를 덱에서 먼저(ctx.assist, 내 차례일 때만)
+  if (ctx && ctx.assist && ctx.fen.split(" ")[1] === ctx.color && hand.length < n && rng() < DM_ASSIST_P) {
+    const need = dmAssistPick(ctx.fen, hand, deck, n - hand.length, rng);
+    for (const id of need || []) { const i = deck.findIndex((c) => c.id === id); if (i >= 0) { const c = deck.splice(i, 1)[0]; hand.push(c); drawn.push(c.id); } }
+  }
   while (hand.length < n) {
     if (!deck.length) { if (!discard.length) break; deck = dmShuffle(discard.map(resetBook), rng); discard = []; }
     let i = 0;
@@ -331,7 +409,8 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random) {
     else swaps = state.swaps + 1;   // 첫 교체(또는 체크 중 교체) — 차례 그대로
   } else return { ok: false, error: "cards" };
   const keep = kind === "play" ? Math.min(DM_HAND_MAX, Math.max(DM_HAND, rest.length) + bonus) : P.hand.length;
-  const np = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...cards] }, keep, rng, { fen, color, plies: nPlies });
+  // 교체로 차례가 그대로면(무료·체크 중) 교체 보정을 건다
+  const np = dmDraw({ hand: rest, deck: P.deck, discard: [...P.discard, ...cards] }, keep, rng, { fen, color, plies: nPlies, assist: kind === "swap" && !turn });
   const outcome = turn ? dmOutcome(new Chess(fen), nPlies) : null;
   const piles = { ...state.piles, [color]: { hand: np.hand, deck: np.deck, discard: np.discard } };
   // 차례가 넘어갔으면 상대 손패의 이론 카드를 새 포지션에 맞춘다

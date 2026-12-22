@@ -2,6 +2,7 @@
 //  ① 덱 59장 구성 ② 카드 글자 → 수 읽기(모호함·기호·만능·캐슬링·승진) ③ 둘 수 있는 수 목록이 읽기와 일치
 //  ④ 봇끼리 끝까지 두어도 규칙 위반 없이 끝남(시드 고정) ⑤ 메이트 러시 문제(퍼즐 150개)가 모두 한 수 메이트이고 손패로 만들 수 있음
 //  ⑧ (v0.8.7) 이론 카드(한 장 = 수 하나, 오프닝에만, 내 차례에 지금 포지션의 이론 수)·숫자 카드 조절(오프닝 백 3~5·흑 4~6, 갈 수 있는 줄)·이론 데이터 동기화
+//  ⑨ (v0.8.7) 교체 보정: 무료 교체 뒤 남긴 카드 + 새 카드로 나쁘지 않은 수를 둘 수 있는 비율, 계산 시간
 //  ⑥ 화면 연결(플레이 탭 블록 → 데크메이트 화면, v0.8.7 실시간 대전: 서버 검증·비공개 손패·시계·기권)
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
@@ -10,7 +11,7 @@ import { DM_BOOK_DATA } from "../src/data/deckmateBook.js";
 import { buildDeckmateBook } from "./build-deckmate-book.mjs";
 import {
   DM_DECK_SPEC, DM_DECK_SIZE, DM_HAND, DM_HAND_MAX, DM_WILD, dmSwapPasses, dmShuffle, dmNewDeck, dmDraw, dmReadCombo, dmPlayable, dmPickCards, dmPassFen, dmOutcome,
-  DM_BOOK, DM_OPENING_PLIES, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
+  DM_BOOK, DM_OPENING_PLIES, dmDecentMoves, dmAssistPick, DM_ASSIST_P, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
   dmBotTurn, DM_BOT_LEVELS, dmRng, dmInitState, dmStep, dmMateInOneFrom, dmRushHand, dmRushScore, dmMinimalChars,
 } from "../src/lib/deckmate.js";
 
@@ -168,6 +169,41 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   ok(!late.hand.some((c) => "45678".includes(c.ch) && dmCardKind(c.ch) === "rank") && late.hand.some((c) => dmCardKind(c.ch) === "rank"), "갈 수 없는 줄(4~8)의 숫자 카드가 뽑히거나 숫자 카드가 아예 안 나옴");
 }
 
+// ⑨ 교체 보정 — 무작위 대국 포지션에서 봇이 고른 카드를 무료 교체한 뒤, 손패로 "나쁘지 않은 수"를 둘 수 있는 비율이 50% 이상
+//  (보정 전 덱 그대로 뽑으면 약 19%). 판정은 빨라야 한다(교체마다 서버가 돈다): 평균 30ms 미만.
+{
+  ok(dmDecentMoves("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")[0].move.san === "Rd8#", "메이트시키는 수가 나쁘지 않은 수 1순위가 아님");
+  ok(dmDecentMoves("rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3").map((d) => d.move.san).join() === "Nxh4", "공짜 퀸(Nxh4)을 두고 다른 수도 나쁘지 않다고 봄");
+  const rng = dmRng(77); let n = 0, good = 0, ms = 0, calls = 0;
+  for (let g = 0; g < 12; g++) {
+    const c = new Chess(); for (let i = 0; i < 24 && !c.isGameOver(); i++) { const mv = c.moves(); c.move(mv[Math.floor(rng() * mv.length)]); }
+    if (c.isGameOver()) continue;
+    const fen = c.fen(), color = c.turn();
+    for (let k = 0; k < 4; k++) {
+      const st = { fen, swaps: 0, piles: { w: null, b: null } };
+      const pile = dmDraw({ hand: [], deck: dmNewDeck(color, rng), discard: [] }, DM_HAND, rng, { fen, color, plies: 30 });
+      st.piles[color] = pile; st.piles[color === "w" ? "b" : "w"] = { hand: [], deck: [], discard: [] };
+      const bot = dmBotTurn(fen, pile.hand, DM_BOT_LEVELS[0], rng);
+      const swapIds = (bot.kind === "swap" ? bot.cards : pile.hand.slice(0, 3)).map((x) => x.id);
+      const t0 = performance.now();
+      const r = dmStep(st, 30, color, "swap", swapIds, rng);
+      ms += performance.now() - t0; calls++;
+      if (!r.ok) { fails.push("교체 실패 " + r.error); continue; }
+      n++;
+      const dec = new Set(dmDecentMoves(fen).map((d) => d.move.from + d.move.to));
+      if (dmPlayable(new Chess(fen), r.state.piles[color].hand).some((p) => dec.has(p.move.from + p.move.to))) good++;
+    }
+  }
+  ok(n >= 30 && good / n >= 0.5, `무료 교체 뒤 나쁘지 않은 수를 둘 수 있는 비율 ${(100 * good / n).toFixed(0)}%(50% 이상이어야 함)`);
+  ok(ms / calls < 30, `교체 한 번 계산이 평균 ${(ms / calls).toFixed(1)}ms(30ms 미만이어야 함)`);
+  ok(DM_ASSIST_P > 0.5 && DM_ASSIST_P < 1, "교체 보정 확률은 확률이어야 함(0.5~1 사이, 늘 보장하면 카드 운이 사라짐)");
+  // 보정은 남긴 카드로 이미 둘 수 있으면 덱을 건드리지 않고, 교체한 장수보다 많이 뽑지 않는다
+  const START2 = new Chess().fen();
+  ok(dmAssistPick(START2, [{ id: "e", ch: "e" }, { id: "4", ch: "4" }], dmNewDeck("w", rng), 1, rng).length === 0, "이미 둘 수 있는 손패(e4)인데 보정이 카드를 더 고름");
+  const pick = dmAssistPick(START2, [{ id: "Q", ch: "Q" }], dmNewDeck("w", rng), 2, rng);
+  ok(Array.isArray(pick) && pick.length <= 2 && pick.length > 0, "교체 2장 보정이 1~2장을 고르지 않음");
+}
+
 // ⑥ 화면 연결
 {
   // (v0.8.7 BUG-264) 손패 부채꼴 간격은 실제 손패 칸 폭(fanRef)으로 — 고정 폭 기준이면 좁은 화면에서 카드가 넘친다
@@ -199,4 +235,4 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
 }
 
 if (fails.length) { console.error("✘ check-deckmate:\n  " + fails.slice(0, 30).join("\n  ")); process.exit(1); }
-console.log("✔ check-deckmate: 덱 63장, 이론 카드(한 장 = 수, 오프닝에만, 내 차례에 이론 수)·숫자 카드 조절(백 3~5·흑 4~6, 갈 수 있는 줄), 카드 → 수 읽기(모호함·기호·만능·캐슬링·승진), 둘 수 있는 수 일치, 봇 대국 4판 종료·카드 보존, 메이트 러시 퍼즐 손패, 무료 교체 뒤 막힘 20% 미만, 화면 연결");
+console.log("✔ check-deckmate: 덱 63장, 교체 보정(나쁘지 않은 수 50% 이상·계산 30ms 미만), 이론 카드(한 장 = 수, 오프닝에만, 내 차례에 이론 수)·숫자 카드 조절(백 3~5·흑 4~6, 갈 수 있는 줄), 카드 → 수 읽기(모호함·기호·만능·캐슬링·승진), 둘 수 있는 수 일치, 봇 대국 4판 종료·카드 보존, 메이트 러시 퍼즐 손패, 무료 교체 뒤 막힘 20% 미만, 화면 연결");
