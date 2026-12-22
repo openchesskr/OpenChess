@@ -2,7 +2,7 @@
 // 위→아래가 시간 순서(1886 → 현재)이고, 챔피언 노드 옆에는 그 챔피언에게 도전했다가 타이틀전에서 탈락한 마스터가 붙는다.
 // 1993~2006 분열기에는 정통 계보가 PCA→클래식(왼쪽)·FIDE(오른쪽) 두 줄로 갈라졌다가 통합전에서 다시 합쳐진다.
 // 데이터: src/data/worldChampions.js · 배치: src/lib/masterTreeLayout.js · 팬/줌: 오프닝 모식도와 같은 기하 함수(src/lib/schematicGeometry.js).
-import { readTabMemory, writeTabMemory } from "../lib/tabMemory.js";
+import { readTabMemory, writeTabMemory, useTabMemory } from "../lib/tabMemory.js";
 import { createLayerHint } from "../lib/layerHint.js";
 import React, { useRef, useState, useEffect, useCallback, useLayoutEffect } from "react";
 import { X, Cpu, Crown, Swords, Trophy, CalendarDays, User, RotateCcw } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
@@ -27,6 +27,7 @@ import { FacetLeaf, FacetSpark, taperedStem, GOLD } from "../components/facetIco
 import { MT, championAt, clampMasterPan, flightPoints, layoutMasters, polyLength, polyPointAt, transferPath } from "../lib/masterTreeLayout.js";
 import { takeMasterNav } from "../lib/masterNav.js";
 import { useFitPanelHeight } from "../lib/dexPanel.js";
+import { wheelOnCard, packView, unpackView, trimPolyStart, CHIP_CLEAR } from "../lib/schematicCard.js";
 import { DEX_ELECTRIC_FLOW_SPEED, DEX_SELECT_FLOW_SPEED, MASTER_ZOOM_LABEL_BASE, MASTER_ZOOM_STEP, SCHEMATIC_DRAG_MULT, SCHEMATIC_ELECTRIC, SCHEMATIC_SELECT_GOLD, SCHEMATIC_SELECT_GLOW, anchoredZoomPan, masterZoomLabel, snapMasterZoom } from "../lib/schematicGeometry.js";
 import { playSfx } from "../lib/prefs.js";
 import { INTRO_FROM, INTRO_HOLD_MS, INTRO_ZOOM_MS, introDelay, introEase, introReach, INTRO_CLOSE, INTRO_GO_MS } from "../lib/treeIntro.js";
@@ -35,7 +36,8 @@ import EditionView from "../components/tournamentView.jsx";
 import { GameViewButton, BestMoveJumpButton } from "../components/uiPrimitives.jsx";
 import { MasterNameLink } from "../components/masterLink.jsx";   // (v0.7.6) 마스터 이름 → /master 페이지
 import MasterProfile from "../components/masterProfile.jsx";
-import { CardHero, StatGrid, Section, TimeRow, splitWhen, ChipList } from "../components/dexCardKit.jsx";   // (v0.7.9) 상세 카드 뼈대
+import { CardHero, StatGrid, StatList, Section, TimeRow, splitWhen, ChipList } from "../components/dexCardKit.jsx";
+import { SchemSideCard } from "../components/schematicFrame.jsx";   // (v0.7.9) 상세 카드 뼈대
 import { hasTournamentData, loadTournamentSearch } from "../lib/tournamentData.js";
 import { tournamentsOfPlayerQuery } from "../lib/masterProfile.js";
 import { decodeMoves } from "../lib/moveCodec.js";
@@ -67,7 +69,7 @@ function CountryChip({ cc, size = 15 }) {
   return f ? <span title={cc} aria-label={cc} style={{ fontSize: size, lineHeight: 1 }}>{f}</span> : null;
 }
 
-/* 오프닝 트리와 같은 노드 장식 — 왼쪽 위 모서리에 걸친 17px 원형 배지, 전류 서지(dex-surge-node)·선택(하늘색 테두리+발광). */
+/* 오프닝 트리와 같은 노드 장식 — 왼쪽 위 모서리에 걸친 17px 원형 배지, 전류 서지(dex-surge-node)·선택(금색 테두리+발광). */
 /* 마스터 트리 서체 — 제목(Playfair Display)·이름(Cormorant Garamond)·한글 명조(Noto Serif KR)·숫자(Bodoni Moda). 숫자는 항상 라이닝 숫자. */
 const FONT_DISPLAY = "'Playfair Display','Noto Serif KR',serif", FONT_NUM = "'Bodoni Moda','Playfair Display',serif", FONT_SERIF = "'Cormorant Garamond','Noto Serif KR',serif", FONT_MYEONGJO = "'Noto Serif KR','Cormorant Garamond',serif";
 const NUM = { fontVariantNumeric: "lining-nums tabular-nums" };
@@ -299,7 +301,7 @@ function TourExtra({ r, onOpenGame, onOpenGameAnalyze }) {
       <Section title={info && info.pgn ? t("대회 자료") : t("마스터 대국 DB")}>
         {info && info.pgn && <div style={{ fontSize: 10.5, color: T.inkSoft, marginBottom: 6, fontFamily: SITE_FONT }}>{t("연도 블록을 누르면 순위, 대진표와 모든 대국을 볼 수 있음")}</div>}
         {!idx ? <LoadingRows lines={2} label={t("불러오는 중…")} /> : !info || !info.games ? <div style={rowSty}>{t("수록된 대국 없음")}</div> : <>
-          <StatGrid items={[{ label: t("수록 대국"), value: t("대국 {0}판", info.games) }, { label: t("수록 기간"), value: info.y0 + (info.y1 !== info.y0 ? "–" + info.y1 : "") }]} />
+          <StatList items={[{ label: t("수록 대국"), value: t("대국 {0}판", info.games) }, { label: t("수록 기간"), value: info.y0 + (info.y1 !== info.y0 ? "–" + info.y1 : "") }]} />
           {!info.pgn && note(t("DB에는 일부 대국만 수록되어 실제 대회보다 적음"))}
           {info.players.length > 0 && <div style={{ marginTop: 8 }}><div style={{ fontSize: 10, fontWeight: 800, color: T.inkSoft, marginBottom: 4, fontFamily: SITE_FONT }}>{t("최다 출전")}</div><ChipList items={info.players.map(([n, c]) => ({ main: enName(n), sub: t("{0}회", c) }))} /></div>}
         </>}
@@ -329,7 +331,7 @@ function TourExtra({ r, onOpenGame, onOpenGameAnalyze }) {
 }
 
 // (v0.7.9, 사용자 요청) 상세 카드 재디자인 — 머리띠(엠블럼·이름·요약 칩) → 핵심 수치 타일 → 섹션(연도 알약 목록·통계)의 한 가지 뼈대(components/dexCardKit.jsx).
-function DetailCard({ pick, onClose, onOpenGame, onOpenGameAnalyze, onOpenTour }) {
+function DetailCard({ boxRef, pick, onClose, onOpenGame, onOpenGameAnalyze, onOpenTour }) {
   let title = "", cc = "", profName = "", eyebrow = "", rank = null, chips = [], stats = [], sections = [], kind = pick.type;
   const rows = (lines, toneOf) => lines.map((l, j) => { const [w, rest] = splitWhen(l); return w ? <TimeRow key={j} when={w} tone={toneOf ? toneOf(j) : undefined}>{rest}</TimeRow> : <div key={j} style={{ fontSize: 12, fontWeight: 600, color: T.ink, fontFamily: SITE_FONT, lineHeight: 1.5 }}>{rest}</div>; });
   if (pick.type === "champ") {
@@ -351,10 +353,8 @@ function DetailCard({ pick, onClose, onOpenGame, onOpenGameAnalyze, onOpenTour }
     title = personName(r); cc = r.cc; eyebrow = TOUR_LABEL()[r.type];
     chips = [tourPeriod(r)].concat(r.freq ? [FREQ_LABEL()[r.freq]] : []);
     stats = [
-      { label: t("종류"), value: TOUR_LABEL()[r.type] },
-      { label: t("기간"), value: tourPeriod(r), sub: r.freq ? FREQ_LABEL()[r.freq] : null },
-      { label: t("개최지"), value: tourPlace(r), span: 2 },
-      { label: t("개최 당시 세계 챔피언"), value: at ? personName(at) + (at.no ? ", " + numText(at) : "") : t("공위기"), span: 2 },
+      { label: t("개최지"), value: tourPlace(r) },
+      { label: t("개최 당시 세계 챔피언"), value: at ? personName(at) + (at.no ? ", " + numText(at) : "") : t("공위기") },
     ];
   } else if (pick.type === "fide") {
     const [, list, rk] = pick.id.split(":"), f = FIDE.lists[list][+rk - 1], cat = { standard: t("스탠다드"), rapid: t("래피드"), blitz: t("블리츠") }[list];
@@ -372,21 +372,21 @@ function DetailCard({ pick, onClose, onOpenGame, onOpenGameAnalyze, onOpenTour }
     chips = [t("도전 {0}회", sat.matches.length)];
     sections.push({ head: t("세계선수권 도전 기록"), body: rows(sat.matches.map((d) => d.y + ", " + personName(c) + ", " + d.score + (d.draw ? ", " + t("무승부") : d.tourney ? ", " + t("토너먼트") : ", " + t("패"))), (j) => (sat.matches[j].draw ? "draw" : sat.matches[j].tourney ? undefined : "lose")) });
   }
+  const tour = pick.type === "tour";
   const flagNode = !cc ? (pick.type === "dbm" && masterFlag(profName) ? <span style={{ fontSize: 17, lineHeight: 1 }}>{masterFlag(profName)}</span> : null) : <CountryChip cc={cc} size={17} />;
   return (
-    <div className="no-pan" onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}
-      style={{ position: "absolute", top: 44, right: 8, zIndex: 65, boxSizing: "border-box", width: 372, maxWidth: "calc(100% - 16px)", maxHeight: "calc(100% - 56px)", overflowY: "auto", borderRadius: 14, background: T.paper, border: "1px solid #DCCBA8", boxShadow: "0 16px 36px -10px rgba(0,0,0,.55)", padding: 14 }}>
-      <CardHero kind={kind} rank={rank} eyebrow={eyebrow} title={profName ? <MasterNameLink name={profName} style={{ textDecorationColor: "rgba(236,203,134,.5)" }}>{title}</MasterNameLink> : title} chips={chips} right={flagNode} onClose={onClose} />
-      <StatGrid items={stats} />
+    <SchemSideCard boxRef={boxRef} width={tour ? 236 : 372} label={title}>   {/* (v0.8.8, 사용자 요청) 대회 카드는 모식도를 가리지 않게 좁은 세로 띠로 */}
+      <CardHero kind={kind} rank={rank} slim={tour} eyebrow={eyebrow} title={profName ? <MasterNameLink name={profName} style={{ textDecorationColor: "rgba(236,203,134,.5)" }}>{title}</MasterNameLink> : title} chips={chips} right={flagNode} onClose={onClose} />
+      {tour ? <StatList items={stats} /> : <StatGrid items={stats} />}
       {sections.map((b, i) => <Section key={i} title={b.head} aside={b.aside}>{b.body}</Section>)}
       {pick.type === "tour" && <TourExtra r={TOURNAMENTS.find((x) => x.id === pick.id)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} />}
       {profName && <MasterProfile name={profName} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenTour={onOpenTour} />}
       {pick.type === "champ" || pick.type === "sat" ? <div style={{ fontSize: 9.5, color: T.inkSoft, marginTop: 12 }}>{t("점수는 챔피언–도전자 순. 괄호는 타이브레이크")}</div> : null}
-    </div>
+    </SchemSideCard>
   );
 }
 
-/* 회로선 — 오프닝 트리의 선과 같은 규칙: 기본은 황동색 2px 둥근 끝, 전류 서지(electric)나 선택 경로(lit)면 하늘색 3px 점선이 흐른다. delay는 칩에서의 거리에 비례. */
+/* 회로선 — 오프닝 트리의 선과 같은 규칙: 기본은 황동색 2px 둥근 끝, 전류 서지(electric)나 선택 경로(lit)면 금색 3px 점선이 흐른다. delay는 칩에서의 거리에 비례. */
 // (v0.8.5) 선택 경로는 칩→블록 금색 점선(trailRef 한 줄)만 그린다 — 예전엔 같은 자리의 회로선(lit)도 점선으로 겹쳐 두 점선의 위상이 어긋나 실선처럼 보였다.
 function Wire({ d, lit, surge, delay, stroke = T.brass, opacity = 0.9, dash, intro }) {
   const on = surge; lit = false;
@@ -445,8 +445,8 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   const fsv = useSchematicFullscreen();   // (v0.6.4) 전체 화면 보기
   const [idx, setIdx] = useState(null);
   useEffect(() => { let off = false; import("../data/tournamentIndex.json").then((m) => { if (!off) setIdx(m.default || m); }).catch(() => { }); return () => { off = true; }; }, []);
-  const [openEd, setOpenEd] = useState(null);   // "대회id:연도" — 펼쳐 둔 연도 블록(한 번에 하나). 대국 자료가 없는 대회만 이 방식(출전자 패널)이고, 자료가 있는 대회는 아래 edView 화면으로 연다.
-  const [edView, setEdView] = useState(null);   // { id, year } — 대회 회차 화면(순위·대진표·대국 목록)
+  const [openEd, setOpenEd] = useTabMemory("dex.masters.openEd", null);   // "대회id:연도" — 펼쳐 둔 연도 블록(한 번에 하나). 대국 자료가 없는 대회만 이 방식(출전자 패널)이고, 자료가 있는 대회는 아래 edView 화면으로 연다.
+  const [edView, setEdView] = useTabMemory("dex.masters.edView", null);   // { id, year } — 대회 회차 화면(순위·대진표·대국 목록)
   const [q, setQ] = useState(""), [psearch, setPsearch] = useState(null), [focusId, setFocusId] = useState(null);
   useEffect(() => { if (q.trim().length >= 2 && !psearch) loadTournamentSearch().then((x) => setPsearch(x)); }, [q, psearch]);
   // 대회 찾기(v0.6.5): 모든 대회를 항상 트리에 그린다. 종류·검색어(대회 이름·개최지·선수 이름 — 선수는 출전한 대회)에 맞는 대회만 또렷하게 두고
@@ -481,13 +481,18 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   // (v0.6.6, 사용자 요청) 시작 연출: 50% 배율에서 칩부터 트리가 그려진 뒤(INTRO_HOLD_MS) 100%로 서서히 확대된다(src/lib/treeIntro.js). 사용자가 건드리면 바로 끝낸다.
   // (v0.7.7, 사용자 요청) 도감 탭을 떠났다 돌아오면 보던 위치·배율 그대로(탭 메모리). 저장된 값이 있으면 시작 연출을 건너뛴다.
   const savedViewRef = useRef(undefined);
-  if (savedViewRef.current === undefined) { const v = readTabMemory("dex.masters.view", null); savedViewRef.current = v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z) ? v : null; }
+  if (savedViewRef.current === undefined) savedViewRef.current = unpackView(readTabMemory("dex.masters.view", null), { x: LAYOUT.chip.cx, y: LAYOUT.chip.cy });
   const [introOn, setIntroOn] = useState(!savedViewRef.current);
   const [flying, setFlying] = useState(false);
   const [view, setView] = useState(() => savedViewRef.current || { x: 0, y: 0, z: baseZ * INTRO_FROM });
-  useEffect(() => { if (!introOn) writeTabMemory("dex.masters.view", { x: view.x, y: view.y, z: view.z }); }, [view, introOn]);
+  const introOnRef = useRef(introOn); introOnRef.current = introOn;
+  const boxSizeRef = useRef(savedViewRef.current ? { w: savedViewRef.current.w, h: savedViewRef.current.h } : null);
+  const userMovedRef = useRef(!!savedViewRef.current);   // (BUG-289) 사용자가 옮겨 본 화면인가 — 그렇다면 자료가 늦게 와 배치가 바뀌어도 가운데로 되돌리지 않는다
+  const saveView = () => { if (introOnRef.current) return; const L = layoutRef.current, v = packView(viewRef.current, viewRef.current.z, boxSizeRef.current, { x: L.chip.cx, y: L.chip.cy }); if (v) writeTabMemory("dex.masters.view", v); };
+  useEffect(() => { saveView(); }, [view, introOn]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => saveView(), []);   // eslint-disable-line react-hooks/exhaustive-deps
   const viewRef = useRef(view), canvasRef = useRef(null), commitTimerRef = useRef(null), cullRef = useRef(null);
-  const [pick, setPick] = useState(null);
+  const [pick, setPick] = useTabMemory("dex.masters.pick", null);   // (v0.8.8) 보던 카드도 돌아오면 그대로
   // 오프닝 트리와 같은 "회로에 전류 흘리기" — 중심 칩을 누르면 모든 선·노드에 칩에서의 거리 비례 지연으로 전기 서지가 한 번 퍼진다.
   const [electric, setElectric] = useState(false);
   const electricTimerRef = useRef(null);
@@ -519,7 +524,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (commitTimerRef.current) clearTimeout(commitTimerRef.current); }, []);
   const zoomBy = useCallback((dz, ax, ay) => {
-    endIntro();
+    endIntro(); userMovedRef.current = true;
     const v = viewRef.current, r = rect(), nz = snapMasterZoom(v.z + dz); if (nz === v.z) return;
     const a = anchoredZoomPan(v, v.z, nz, ax != null ? ax : r.width / 2, ay != null ? ay : r.height / 2);
     apply(a, nz);
@@ -527,17 +532,17 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   // (v0.6.6) 박스 크기가 바뀌면(전체 화면 전환 등) 보던 중심 지점을 유지한다.
   useEffect(() => {
     const el = boxRef.current; if (!el || typeof ResizeObserver === "undefined") return undefined;
-    let last = null;
     const ro = new ResizeObserver(() => {
-      const w = el.clientWidth, h = el.clientHeight;
+      const w = el.clientWidth, h = el.clientHeight, last = boxSizeRef.current;
+      if (!w || !h) return;
       if (last && (w !== last.w || h !== last.h) && !introRafRef.current && !flightRafRef.current) { const v = viewRef.current; apply({ x: v.x + (w - last.w) / 2, y: v.y + (h - last.h) / 2 }, v.z); }
-      last = { w, h };
+      boxSizeRef.current = { w, h };
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const introRafRef = useRef(null), introTimerRef = useRef(null);
-  // (v0.6.6, 사용자 요청) 찾아가기 연출 — 중심 회로 칩에서 회로선(꺾은선)을 따라 목표 노드까지 빠르게 이동하며 파란 선이 그려진다. 검색·대회 이름 링크가 함께 쓴다.
+  // (v0.6.6, 사용자 요청) 찾아가기 연출 — 중심 회로 칩에서 회로선(꺾은선)을 따라 목표 노드까지 빠르게 이동하며 금색 선이 그려진다. 검색·대회 이름 링크가 함께 쓴다.
   const flightRef = useRef(null), flightRafRef = useRef(null);
   const cancelFlight = useCallback(() => { if (flightRafRef.current) { cancelAnimationFrame(flightRafRef.current); flightRafRef.current = null; } if (flightRef.current) flightRef.current.style.display = "none"; setFlying(false); }, []);
   // (v0.8.5, 사용자 요청) 시작 연출 끝의 클로즈업 화면에서 칩 둘레에 갈래 방향 화살표를 띄운다(arrowsOn). 화면을 건드리면 endIntro로 사라진다.
@@ -562,13 +567,13 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   // (v0.6.6) "처음으로" 버튼 — 시작 연출을 다시 재생한다(50% 배율로 돌아가 칩부터 다시 그려진 뒤 100%로 확대).
   const replayIntro = useCallback(() => {
     const z = baseZ * INTRO_FROM, r = rect(), L = layoutRef.current;
-    setIntroOn(false);
+    setIntroOn(false); userMovedRef.current = false;
     apply({ x: r.width / 2 - L.chip.cx * z, y: r.height / 2 - L.chip.cy * z }, z); commit();
     requestAnimationFrame(() => { setIntroOn(true); startIntro(); });
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // (v0.8.5, 사용자 요청) 칩 둘레 화살표를 누르면 그 방향 회로선 끝 너머(첫 갈래)로 100% 배율까지 빠르게 날아간다. 도중에 화면을 건드리면 endIntro가 멈춘다.
   const goIntroDir = useCallback((dir) => {
-    endIntro();
+    endIntro(); userMovedRef.current = true;
     const L = layoutRef.current, tr = L.traces.find((x) => x.dir === dir); if (!tr) return;
     const end = tr.pts[tr.pts.length - 1], u = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[dir], far = 180;
     const tx = end[0] + u[0] * far, ty = end[1] + u[1] * far;
@@ -582,13 +587,21 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const resetView = useCallback(() => { endIntro(); const r = rect(), L = layoutRef.current; apply({ x: r.width / 2 - L.chip.cx * baseZ, y: r.height / 2 - L.chip.cy * baseZ }, baseZ); }, [apply]);   // eslint-disable-line react-hooks/exhaustive-deps
   const toTop = useCallback(() => { const r = rect(), z = viewRef.current.z, L = layoutRef.current; apply({ x: r.width / 2 - L.chip.cx * z, y: r.height / 2 - L.chip.cy * z }, z); }, [apply]);
-  const skipFirstTopRef = useRef(!!savedViewRef.current);
-  useLayoutEffect(() => { if (skipFirstTopRef.current) { skipFirstTopRef.current = false; paint(viewRef.current); return; } toTop(); }, [panelH, !!idx]);   // 연도 블록을 펼쳐 배치가 바뀔 때는 화면 위치를 건드리지 않는다 // eslint-disable-line react-hooks/exhaustive-deps
+  // 배치가 바뀌면(대회 색인이 늦게 옴 · 박스 높이 확정): 아직 손대지 않은 화면은 칩을 가운데에 두고, 옮겨 본 화면은 칩 좌표가 바뀐 만큼만 밀어 보던 곳을 그대로 둔다(BUG-289).
+  const lastChipRef = useRef({ x: LAYOUT.chip.cx, y: LAYOUT.chip.cy });
+  useLayoutEffect(() => {
+    const last = lastChipRef.current, c = LAYOUT.chip; lastChipRef.current = { x: c.cx, y: c.cy };
+    if (!userMovedRef.current) { toTop(); return; }
+    const v = viewRef.current;
+    if (c.cx !== last.x || c.cy !== last.y) viewRef.current = { x: v.x - (c.cx - last.x) * v.z, y: v.y - (c.cy - last.y) * v.z, z: v.z };
+    paint(viewRef.current); setView({ ...viewRef.current });
+  }, [panelH, LAYOUT.chip.cx, LAYOUT.chip.cy, !!idx]);   // eslint-disable-line react-hooks/exhaustive-deps
   // 휠은 세로 이동, Ctrl/⌘+휠은 확대·축소(브라우저 페이지 스크롤은 막는다 — 네이티브 리스너로 passive:false).
   useEffect(() => {
     const el = boxRef.current; if (!el) return undefined;
     const onWheel = (e) => {
-      e.preventDefault(); endIntro();
+      if (wheelOnCard(e, el)) return;   // (BUG-288) 카드 위의 휠은 카드가 굴러간다
+      e.preventDefault(); endIntro(); userMovedRef.current = true;
       const v = viewRef.current;
       if (e.ctrlKey || e.metaKey) { const r = el.getBoundingClientRect(); zoomBy(e.deltaY < 0 ? MASTER_ZOOM_STEP : -MASTER_ZOOM_STEP, e.clientX - r.left, e.clientY - r.top); return; }
       apply({ x: v.x - e.deltaX, y: v.y - e.deltaY }, v.z);
@@ -603,7 +616,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
     const pts = [...pointersRef.current.values()], v = viewRef.current;
     const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
     pinchRef.current = { dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1, zoom: v.z, content: { x: (mid.x - v.x) / v.z, y: (mid.y - v.y) / v.z } };
-    dragRef.current = null; movedRef.current = true;   // 핀치가 끝나도 그 손가락 떼기가 노드 클릭으로 새지 않게
+    dragRef.current = null; movedRef.current = true; userMovedRef.current = true;   // 핀치가 끝나도 그 손가락 떼기가 노드 클릭으로 새지 않게
   };
   const onPointerDown = (e) => {
     if (e.target.closest && e.target.closest(".no-pan")) return;
@@ -628,7 +641,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
     const dx = e.clientX - d.px, dy = e.clientY - d.py;
     if (!movedRef.current && Math.hypot(dx, dy) < 4) return;
     if (!movedRef.current) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { } }
-    movedRef.current = true; apply({ x: d.vx + dx * SCHEMATIC_DRAG_MULT, y: d.vy + dy * SCHEMATIC_DRAG_MULT }, viewRef.current.z);
+    movedRef.current = true; userMovedRef.current = true; apply({ x: d.vx + dx * SCHEMATIC_DRAG_MULT, y: d.vy + dy * SCHEMATIC_DRAG_MULT }, viewRef.current.z);
   };
   const onPointerUp = (e) => {
     if (e && e.pointerId != null) pointersRef.current.delete(e.pointerId);
@@ -645,11 +658,12 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
     const L = layoutRef.current, pts = flightPoints(L, nodeId);
     endIntro();
     if (!pts) { if (onDone) onDone(); return; }
+    userMovedRef.current = true;
     setFlying(true);
     const total = polyLength(pts), z = baseZ, dur = Math.min(1700, Math.max(750, total / 3.2)), t0 = performance.now(), line = flightRef.current;
-    const prefix = (s2) => { const out = [pts[0]]; let acc = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + d <= s2) { out.push(pts[i]); acc += d; } else { out.push(polyPointAt(pts, s2)); break; } } return out.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" "); };
+    const prefix = (s2) => { const out = [pts[0]]; let acc = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + d <= s2) { out.push(pts[i]); acc += d; } else { out.push(polyPointAt(pts, s2)); break; } } return trimPolyStart(out, L.chip.size / 2 + CHIP_CLEAR).map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" "); };
     const r0 = rect(); apply({ x: r0.width / 2 - pts[0][0] * z, y: r0.height / 2 - pts[0][1] * z }, z);   // 칩이 화면 가운데에 오게 하고 출발
-    if (line) { line.style.display = "block"; line.setAttribute("points", pts[0][0] + "," + pts[0][1]); }
+    if (line) { line.style.display = "block"; line.setAttribute("points", ""); }
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur), s2 = total * introEase(k), p2 = polyPointAt(pts, s2), r = rect();
       apply({ x: r.width / 2 - p2[0] * z, y: r.height / 2 - p2[1] * z }, z);
@@ -678,11 +692,14 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
     navFiredRef.current = true;
     flyTo(ed ? ed.id : hub.id, () => { if (ed && hasTournamentData(navTarget.tourId)) { setPick(null); setEdView({ id: navTarget.tourId, year: navTarget.year }); } else if (hub) setPick({ type: "tour", id: navTarget.tourId }); });
   }, [introOn, LAYOUT, idx, navTarget]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openEdSeenRef = useRef(openEd);
   // 연도 블록을 펼치면(대회 데이터가 없는 대회의 출전자 상자) 상자가 보이도록 화면을 그 블록 쪽으로 옮긴다 — 예전엔 상자가 화면 밖에 열려 "아무것도 안 뜨는" 것처럼 보였다(BUG-082).
   useEffect(() => {
-    if (!openEd) return;
+    if (!openEd) { openEdSeenRef.current = null; return; }
     const en = LAYOUT.nodes.find((n) => n.kind === "edition" && n.open); if (!en) return;
-    endIntro(); const r = rect(), z = viewRef.current.z;
+    if (openEdSeenRef.current === openEd) return;   // 탭으로 돌아온 것뿐이면 화면을 옮기지 않는다
+    openEdSeenRef.current = openEd;
+    endIntro(); userMovedRef.current = true; const r = rect(), z = viewRef.current.z;
     apply({ x: Math.min(r.width * 0.12, 20) - en.x * z, y: Math.min(r.height * 0.18, 90) - en.y * z }, z);
   }, [openEd]);   // eslint-disable-line react-hooks/exhaustive-deps
   const { nodes, edges, width, height, chip, traces } = LAYOUT;
@@ -701,7 +718,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   const reach = introOn ? introReach(cr.width, cr.height, baseZ * INTRO_FROM) : 0;
   const introAt = (x, y) => (introOn ? introDelay(Math.hypot(x - chip.cx, y - chip.cy), reach) : null);
   const fxOf = (n) => { if (electric) return { delay: surgeAt(n.x + n.w / 2, n.y + n.h / 2) }; const d = introAt(n.x + n.w / 2, n.y + n.h / 2); return d == null ? null : { delay: d, intro: true }; };
-  // (v0.6.6, 사용자 요청) 블록을 누르면 중심 회로 칩에서 그 블록까지 회로선을 따라 푸른 점선이 흘러가며 이어진다(오프닝 트리의 선택 경로와 같은 표현). 선택을 풀면 사라진다.
+  // (v0.6.6, 사용자 요청) 블록을 누르면 중심 회로 칩에서 그 블록까지 회로선을 따라 금색 점선이 흘러가며 이어진다(오프닝 트리의 선택 경로와 같은 표현). 선택을 풀면 사라진다.
   const trailRef = useRef(null), trailRafRef = useRef(null), trailIdRef = useRef(null);
   const trailId = edView ? "ed:" + edView.id + ":" + edView.year : openEd ? "ed:" + openEd : pick ? (pick.type === "tour" ? "tour:" + pick.id : pick.id) : null;
   useEffect(() => {
@@ -709,7 +726,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
     if (trailRafRef.current) { cancelAnimationFrame(trailRafRef.current); trailRafRef.current = null; }
     const pts = trailId ? flightPoints(LAYOUT, trailId) : null;
     if (!pts) { line.style.display = "none"; trailIdRef.current = trailId; return undefined; }
-    const fmt = (arr) => arr.map((q) => q[0] + "," + q[1]).join(" ");
+    const fmt = (arr) => trimPolyStart(arr, chip.size / 2 + CHIP_CLEAR).map((q) => q[0] + "," + q[1]).join(" ");
     line.style.display = "block";
     if (trailIdRef.current === trailId) { line.setAttribute("points", fmt(pts)); return undefined; }   // 같은 블록의 배치만 바뀐 경우(연도 블록을 펼침 등)는 다시 그리지 않는다
     trailIdRef.current = trailId;
@@ -777,7 +794,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
           <style>{".mt-card{transition:transform .12s ease, box-shadow .12s ease}.mt-card:hover{transform:translateY(-2px)}"}</style>
           <svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", overflow: "visible" }}>
             {/* 중심 칩에서 뻗는 동서남북 회로선 — 남: 역대 세계 챔피언, 동: 주요 대회(세로선 꼭대기까지), 북·서: 아직 비어 있는 단자 */}
-            {traces.map((tr) => { const a0 = tr.pts[0], a1 = tr.pts[tr.pts.length - 1]; return wire(tr.dir, "M" + tr.pts.map((q) => q[0] + " " + q[1]).join(" L"), (a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2, { opacity: 0.5 }); })}
+            {traces.map((tr) => { const a0 = tr.pts[0], a1 = tr.pts[tr.pts.length - 1]; return wire(tr.dir, "M" + trimPolyStart(tr.pts, CHIP_CLEAR).map((q) => q[0] + " " + q[1]).join(" L"), (a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2, { opacity: 0.5 }); })}
             {LAYOUT.wrails && LAYOUT.wrails.filter((w) => inC(w.x - 1, w.y1, 2, w.y2 - w.y1)).map((w) => wire("wrail:" + w.col, "M" + w.x + " " + w.y1 + " V" + w.y2, w.x, chip.cy, { opacity: 0.9 }))}
             {edges.filter((e) => e.kind === "wseg" && inC(e.x2, chip.cy - 1, e.x1 - e.x2, 2)).map((e) => wire("wseg:" + e.col, "M" + e.x1 + " " + chip.cy + " H" + e.x2, (e.x1 + e.x2) / 2, chip.cy, { opacity: 0.9 }))}
             {LAYOUT.wrails && lit.wrailTo != null && <Wire key="wrailLit" d={"M" + LAYOUT.wrails[lit.wrailCol].x + " " + chip.cy + " V" + lit.wrailTo} lit delay={litDelay(LAYOUT.wrails[lit.wrailCol].x, lit.wrailTo)} />}
@@ -791,7 +808,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
               return wire("sat:" + b.id, elbowH(ax, ay, bx, by), (ax + bx) / 2, (ay + by) / 2);
             })}
             <polyline ref={trailRef} points="" fill="none" stroke={SCHEMATIC_SELECT_GOLD} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" className="dex-current-line" style={{ display: "none", pointerEvents: "none", filter: "drop-shadow(0 0 4px " + SCHEMATIC_SELECT_GLOW + ")" }} />
-            <polyline ref={flightRef} points="" fill="none" stroke={SCHEMATIC_ELECTRIC} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="9 6" className="dex-current-line" style={{ display: "none", filter: "drop-shadow(0 0 5px rgba(34,211,240,.8))" }} />
+            <polyline ref={flightRef} points="" fill="none" stroke={SCHEMATIC_ELECTRIC} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="9 6" className="dex-current-line" style={{ display: "none", filter: "drop-shadow(0 0 5px " + SCHEMATIC_SELECT_GLOW + ")" }} />
             {LAYOUT.rail && wire("rail", "M" + LAYOUT.rail.x + " " + LAYOUT.rail.y1 + " V" + LAYOUT.rail.y2, LAYOUT.rail.x, (LAYOUT.rail.y1 + LAYOUT.rail.y2) / 2, { opacity: 0.9 })}
             {LAYOUT.rail && lit.railTo != null && <Wire key="railLit" d={"M" + LAYOUT.rail.x + " " + LAYOUT.rail.mid + " V" + lit.railTo} lit delay={litDelay(LAYOUT.rail.x, lit.railTo)} />}
             {LAYOUT.rail && nodes.filter((n) => n.kind === "tour" && inC(LAYOUT.rail.x, n.y, n.x - LAYOUT.rail.x + n.w, n.h)).map((n) => wire("hl:" + n.id, "M" + LAYOUT.rail.x + " " + (n.y + n.h / 2) + " H" + n.x, (LAYOUT.rail.x + n.x) / 2, n.y + n.h / 2))}
@@ -826,7 +843,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
             dirs={traces.map((tr) => ({ dir: tr.dir, label: t("{0} 쪽으로 이동", LABEL_TEXT()[{ N: "champs", E: "tours", S: "rank", W: "db" }[tr.dir]]) }))} />
           {/* 중심 회로 칩 — 오프닝 트리와 같은 칩(네 변 핀 + CPU 아이콘). 누르면 회로 전체에 전류가 흐른다. */}
           <div className={"no-pan" + (electric ? " dex-chip-surge" : introOn ? " dex-intro-node" : "")} onPointerDown={(e) => e.stopPropagation()} onClick={triggerElectric} title={t("회로에 전류 흘리기")} style={{ position: "absolute", left: chip.cx - chip.size / 2, top: chip.cy - chip.size / 2, width: chip.size, height: chip.size, cursor: "pointer", zIndex: 2 }}>
-            <div style={{ position: "absolute", inset: 0, borderRadius: 14, background: "linear-gradient(155deg,#3A2516,#1E130B)", border: "1.5px solid " + (electric ? SCHEMATIC_ELECTRIC : T.brass), boxShadow: "0 0 0 3px rgba(196,154,80,.16), 0 6px 16px -6px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08)" }} />
+            <div style={{ position: "absolute", inset: 0, borderRadius: 14, background: "linear-gradient(155deg,#3A2516,#1E130B)", border: "1.5px solid " + T.brass, boxShadow: "0 0 0 3px rgba(196,154,80,.16), 0 6px 16px -6px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08)" }} />
             {[0, 1, 2].map((i) => (
               <React.Fragment key={i}>
                 <div style={{ position: "absolute", left: 11 + i * 15, top: -4, width: 6, height: 4, background: T.brass, borderRadius: 1, opacity: 0.75 }} />
@@ -848,11 +865,11 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
               onToggle={editionToggle} />
             : n.kind === "sat" ? <SatNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={dimOn && !matchIds.has(n.id)} /> : <UpcomingNode key={n.id} n={n} />)}
         </div>
-        {pick && !edView && <DetailCard pick={pick} onClose={() => setPick(null)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenTour={openTour} />}
+        {pick && !edView && <DetailCard boxRef={boxRef} pick={pick} onClose={() => setPick(null)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenTour={openTour} />}
         {edView && (() => {
           const tr = TOURNAMENTS.find((x) => x.id === edView.id), info = idx && idx.byId[edView.id];
           const years = info ? info.editions.map((e) => e[0]).filter((y) => y > 0) : [edView.year];
-          return tr ? <EditionView key={tr.id} tour={tr} year={edView.year} years={years.includes(edView.year) ? years : [...years, edView.year].sort((a, b) => a - b)} onYear={(y) => setEdView({ id: tr.id, year: y })} onClose={() => setEdView(null)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} /> : null;
+          return tr ? <EditionView boxRef={boxRef} key={tr.id} tour={tr} year={edView.year} years={years.includes(edView.year) ? years : [...years, edView.year].sort((a, b) => a - b)} onYear={(y) => setEdView({ id: tr.id, year: y })} onClose={() => setEdView(null)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} /> : null;
         })()}
         {matches && matches.length === 0 && <div style={{ position: "absolute", left: 0, right: 0, top: "42%", textAlign: "center", fontSize: 13, fontWeight: 700, color: T.inkSoft, pointerEvents: "none", fontFamily: SITE_FONT }}>{t("조건에 맞는 결과 없음")}</div>}
       </div>

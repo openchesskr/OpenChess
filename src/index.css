@@ -98,6 +98,7 @@ html:not([lang="ko"]) button, html:not([lang="ko"]) input, html:not([lang="ko"])
   perspective: none !important;
   backdrop-filter: none !important;
   contain: none !important;
+  isolation: auto !important;
   will-change: auto !important;
   transition: none !important;
   animation: none !important;

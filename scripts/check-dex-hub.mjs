@@ -9,7 +9,7 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 ok(!/export function DexHub\b/.test(hub) && !/<DexHub /.test(dex), "도감 첫 화면(DexHub)이 다시 생김(사용자 요청으로 없앰)");
 ok(/export function DexSectionNav/.test(hub) && /^\s*<DexSectionNav items=\{hubItems\} current=\{dexView\}/m.test(dex), "도감 위쪽 구획 전환 줄(DexSectionNav)이 없음");
 ok(/loadDexView\(\)/.test(dex) && /saveDexView\(k\)/.test(dex) && /pathOverride = dexEntryPath\(\)/.test(rd("src/App.jsx")), "도감 탭이 마지막에 보던 구역으로 열리지 않음");
-ok(/useTabMemory\("dex\.openKey", null\)/.test(dex) && /readTabMemory\("dex\.openings\.view", null\)/.test(dex) && /writeTabMemory\("dex\.openings\.view", \{ pan, zoom \}\)/.test(dex), "도감 탭으로 돌아왔을 때 열린 블록·모식도 위치·배율이 복원되지 않음");
+ok(/useTabMemory\("dex\.openKey", null\)/.test(dex) && /readTabMemory\("dex\.openings\.view", null\)/.test(dex) && /packView\(panRef\.current, zoomRef\.current, boxSizeRef\.current, centerRef\.current\); if \(v\) writeTabMemory\("dex\.openings\.view", v\)/.test(dex), "도감 탭으로 돌아왔을 때 열린 블록·모식도 위치·배율이 복원되지 않음");
 const routes = rd("src/lib/dexRoutes.js");
 ok(/"\/book": "hub"/.test(routes) && /if \(k === "hub"\) k = "openings";/.test(dex) && /fromPath !== "hub"/.test(dex), "옛 첫 화면 주소(/book)가 마지막 구역으로 이어지지 않음");
 ok(/percent: unlockStats && unlockStats\.total \? [^,]+ : null, detail: unlockStats && unlockStats\.total \? [^:]+ : t\("탐색 전"\)/.test(dex), "BUG-168: 해금률을 모르면 0% 대신 '탐색 전'");
@@ -24,7 +24,7 @@ ok(!/<LessonPath /.test(dex), "레슨은 학습 탭에 있음 — 도감 첫 화
   ok(!/rightSlot=\{/.test(dex) && !/tx\("도감 해금률 \{0\}"/.test(dex), "도감 영역 아래 해금률 줄이 남아 있음");
   ok(/detail: unlockStats && unlockStats\.total \? fmtFull\(unlockStats\.unlocked\) \+ "\/" \+ fmtFull\(unlockStats\.total\)/.test(dex), "구획 전환 줄의 오프닝 칸이 해금 수/전체 수가 아님");
   ok((dex.match(/flex: "1 1 0", minWidth: 120 \}\}>   \{\/\* \(v0\.7\.8, 사용자 요청\) 검색 바는/g) || []).length === 1, "오프닝 도감 검색 바가 줄 전체가 아님");
-  ok(/className="oc-brass-scroll" style=\{\{ width: asideW/.test(dex) && /\.\.\.BRASS_SCROLLBAR/.test(dex), "업적 목록이 사이트 황동 스크롤바를 쓰지 않음");
+  ok(/<AchievementsSchematic /.test(dex) && /<SkinsSchematic /.test(dex), "업적·스킨 도감이 모식도로 그려지지 않음");
   ok(P.dexPanelHeight(1000, 200, false, 0) === 1000 - 200 - 66 && P.dexPanelHeight(800, 200, true, 0) === 800 - 200 - 66 - 8, "도감 영역 높이(하단 여백 축소)가 바뀜"); }
 if (fails.length) { console.error("✗ check-dex-hub 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✓ check-dex-hub: 도감은 첫 화면 없이 오프닝(이후 마지막 구역)으로 열리고, 구획 전환 줄·열린 블록·모식도 위치가 유지된다");

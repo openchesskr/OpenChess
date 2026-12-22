@@ -46,8 +46,8 @@ const SHOTS = {
   "dex-masters": { route: "/book", click: ["마스터"] },
   "dex-ach": { route: "/book", click: ["업적"] },
   "dex-skin": { route: "/book", click: ["스킨"] },
-  "dex-pieces": { route: "/book", click: ["스킨", "기물 도감"], scroll: 330 },
-  "dex-sets": { route: "/book", click: ["스킨", "세트 도감"], scroll: 330 },
+  "dex-pieces": { route: "/book", click: ["스킨"], search: "나이트" },
+  "dex-sets": { route: "/book", click: ["스킨"], search: "기본" },
   "settings": { route: "/setting" },
   "settings-2": { route: "/setting", scroll: 700 },
   "settings-3": { route: "/setting", scroll: 1400 },
@@ -106,6 +106,12 @@ for (const lang of LANGS) {
     for (const label of s.click || []) {
       if (!(await clickText(page, tr(label)))) { console.warn("  ⚠ " + lang + "/" + name + ": '" + tr(label) + "' 버튼을 찾지 못함"); warn++; }
       await page.waitForTimeout(1200);
+    }
+    if (s.search) {   // (v0.8.8) 도감 모식도: 검색으로 블록까지 날아가 카드를 연다
+      await page.waitForTimeout(3500);
+      const box = page.locator("input").first();
+      await box.fill(tr(s.search)); await page.waitForTimeout(400); await box.press("Enter"); await page.waitForTimeout(3200);
+      if (!(await page.locator("[data-schem-card]").count())) { console.warn("  ⚠ " + lang + "/" + name + ": 도감 카드가 열리지 않음"); warn++; }
     }
     if (s.pager) {
       await page.evaluate((n) => {

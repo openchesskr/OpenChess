@@ -122,6 +122,7 @@
     "check:master-pages": "node scripts/check-master-pages.mjs",
     "build:master-slugs": "node scripts/build-master-slugs.mjs",
     "check:dex-hub": "node scripts/check-dex-hub.mjs",
+    "check:dex-schematics": "node scripts/check-dex-schematics.mjs",
     "about:shots": "node scripts/capture-about-shots.mjs",
     "check:no-middot": "node scripts/check-no-middot.mjs",
     "check:attendance": "node scripts/check-attendance.mjs",

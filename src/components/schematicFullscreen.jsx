@@ -4,6 +4,7 @@
 //  · 버튼은 모식도 왼쪽 위 하나: 평소엔 전체 화면 아이콘, 전체 화면 중엔 같은 크기·같은 자리의 ✕. Esc·안드로이드 뒤로가기(히스토리 항목 하나를 쌓아 popstate로 닫음)도 된다.
 //  · position: fixed는 변형(transform)·filter 등이 있는 조상 안에서는 화면이 아니라 그 조상 기준이 된다(퍼즐 풀이 화면의 좌우 슬라이드가 그랬다).
 //    전체 화면 동안만 그런 조상에 .schematic-fs-unx(index.css)를 붙여 변형을 풀고, 닫으면 되돌린다.
+//    isolation: isolate인 조상도 같이 푼다 — z-index가 그 안에 갇혀 하단 탭 줄과 헤더 배지가 모식도 위에 겹쳐 보였다(BUG-292).
 //  · 전체 화면 중에는 뒤쪽 페이지가 스크롤되지 않게 body 스크롤을 잠근다.
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { Maximize2, X } from "./ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
@@ -38,7 +39,7 @@ export function useSchematicFullscreen() {
     const box = document.querySelector(".schematic-fs"), marked = [];
     for (let el = box && box.parentElement; el && el !== document.documentElement; el = el.parentElement) {
       const cs = getComputedStyle(el);
-      if (cs.transform !== "none" || cs.filter !== "none" || cs.perspective !== "none" || (cs.backdropFilter && cs.backdropFilter !== "none") || /paint|layout|strict|content/.test(cs.contain || "") || /transform|perspective|filter/.test(cs.willChange || "")) { el.classList.add("schematic-fs-unx"); marked.push(el); }
+      if (cs.isolation === "isolate" || cs.transform !== "none" || cs.filter !== "none" || cs.perspective !== "none" || (cs.backdropFilter && cs.backdropFilter !== "none") || /paint|layout|strict|content/.test(cs.contain || "") || /transform|perspective|filter/.test(cs.willChange || "")) { el.classList.add("schematic-fs-unx"); marked.push(el); }
     }
     return () => { for (const el of marked) el.classList.remove("schematic-fs-unx"); };
   }, [fs]);

@@ -43,6 +43,7 @@
     "check-social-feed",
     "check-master-pages",
     "check-dex-hub",
+    "check-dex-schematics",
     "check-puzzle-gen",
     "check-learn-tab",
     "check-legacy-flow",

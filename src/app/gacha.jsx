@@ -1,4 +1,4 @@
-// (v0.6.9) 스킨 뽑기 화면 — 도감 스킨 페이지 맨 위의 상자(흑백 체크 + 금장, 가운데 금빛 킹과 열쇠 구멍)와 1회·5회 뽑기 버튼, 결과 창.
+// (v0.6.9) 스킨 뽑기 — (v0.8.8) 도감 스킨 모식도 북쪽 갈래의 상자(흑백 체크 + 금장, 가운데 금빛 킹과 열쇠 구멍)와 1회·5회 뽑기 버튼, 결과 창.
 //  뽑기 규칙·가격·확률은 lib/gacha.js(순수 모듈), 코인·보유 목록 반영은 App의 pullGacha가 맡는다. 여기는 보여주기만 한다.
 import { useState, useEffect, useRef, useId } from "react";
 import { createPortal } from "react-dom";
@@ -181,16 +181,15 @@ function GachaStage({ stage, onClose, onFast }) {
   );
 }
 
-/** 도감 스킨 페이지 맨 위의 뽑기 구역. onPull(1|5) → { ok, results, boardUnlocked, … }(App의 pullGacha). */
-export function GachaSection({ coins, onPull }) {
+/** 뽑기 상태와 연출. onPull(1|5) → { ok, results, boardUnlocked, … }(App의 pullGacha). → { coins, busy, pull(count), stage(연출 무대 노드) } — 도감 스킨 모식도(dexSkins.jsx)가 쓴다. */
+export function useGacha({ coins = 0, onPull }) {
   const [stage, setStage] = useState(null);
-  const [rates, setRates] = useState(false);
   const timers = useRef([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const busy = !!stage;
   const [pending, setPending] = useState(false);   // (v0.7.0) 서버가 뽑기를 처리하는 동안 중복 누름 방지
+  const busy = !!stage || pending;
   const pull = async (count) => {
-    if (busy || pending || !onPull || (coins || 0) < GACHA_PRICE[count]) return;
+    if (busy || !onPull || coins < GACHA_PRICE[count]) return;
     setPending(true);
     let r = null;
     try { r = await onPull(count); } catch { r = null; }
@@ -200,50 +199,39 @@ export function GachaSection({ coins, onPull }) {
     const go = (ms, phase) => timers.current.push(setTimeout(() => setStage((s) => (s ? { ...s, phase } : s)), ms));
     go(900, "shake"); go(1700, "open"); go(2700, "cards");
   };
-  const btn = (count, label) => {
-    const cost = GACHA_PRICE[count], can = !busy && (coins || 0) >= cost;
+  const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  const node = createPortal(<AnimatePresence>{stage && <GachaStage key="stage" stage={stage} onFast={() => { clear(); setStage((s) => (s ? { ...s, phase: "cards" } : s)); }} onClose={() => { clear(); setStage(null); }} />}</AnimatePresence>, document.body);
+  return { coins, busy, pull, open: !!stage, stage: node };
+}
+
+const NODE = { width: "100%", height: "100%", boxSizing: "border-box", borderRadius: 14, fontFamily: SITE_FONT, border: "1.5px solid #CDB98E", background: "linear-gradient(180deg,#FFFDF7,#F3E8D0)", color: T.ink, boxShadow: "0 2px 6px rgba(60,40,20,.16)" };
+/** 모식도 북쪽 갈래의 뽑기 블록 — chest(상자) · pull(1회·5회) · coins(보유 코인) · rate(세트별 확률, 누르면 그 세트로 이동) */
+export function GachaNode({ n, g, onOpenSet }) {
+  if (n.kind === "chest") return (
+    <div style={{ width: "100%", height: "100%", boxSizing: "border-box", padding: "2px 10px 0", borderRadius: 18, border: "1.5px solid #6E4E18", background: "radial-gradient(80% 60% at 50% 38%, rgba(236,203,134,.2), transparent 70%), linear-gradient(180deg,#22160C,#120A05)", boxShadow: "0 6px 16px -4px rgba(60,40,10,.5)" }}>
+      {!g.open && <motion.div layoutId="gacha-chest" transition={{ type: "spring", stiffness: 110, damping: 20 }}><GachaChest phase="idle" /></motion.div>}
+    </div>
+  );
+  if (n.kind === "coins") return (
+    <div title={t("보유 중인 OC 나이트 코인")} style={{ ...NODE, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 999 }}>
+      <CoinIcon size={32} /><span style={{ fontSize: 22, fontWeight: 900, color: "#7A5516", fontVariantNumeric: "tabular-nums" }}><CountUp value={g.coins} duration={900} /></span>
+    </div>
+  );
+  if (n.kind === "pull") {
+    const cost = GACHA_PRICE[n.count], can = !g.busy && g.coins >= cost, label = n.count === 1 ? t("1회 뽑기") : t("5회 뽑기");
     return (
-      <button onClick={() => pull(count)} disabled={!can} className="press" aria-label={label + " " + cost}
-        style={{ flex: 1, minWidth: 0, padding: "11px 8px", borderRadius: 13, border: can ? "none" : "1px solid #5A4630", background: can ? "linear-gradient(180deg,#F3D58B,#D9A93F)" : "rgba(0,0,0,.3)", color: can ? "#241509" : "#7A6848", cursor: can ? "pointer" : "not-allowed", fontFamily: SITE_FONT, boxShadow: can ? "0 4px 14px -4px rgba(217,169,63,.55)" : "none" }}>
-        <div style={{ fontSize: 14, fontWeight: 900 }}>{label}</div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, fontSize: 13, fontWeight: 800, marginTop: 2 }}><CoinIcon size={18} />{cost.toLocaleString()}</div>
+      <button onClick={() => g.pull(n.count)} disabled={!can} className="press" aria-label={label + " " + cost}
+        style={{ ...NODE, cursor: can ? "pointer" : "not-allowed", border: "1.5px solid " + (can ? "#B98A34" : "#D3C5A6"), background: can ? "linear-gradient(180deg,#F6DE97,#D9A93F)" : "#E9E0CC", color: can ? "#241509" : "#8F7F62", boxShadow: can ? "0 5px 14px -4px rgba(185,138,52,.75)" : "none" }}>
+        <span style={{ display: "block", fontSize: 21, fontWeight: 900, lineHeight: 1.2 }}>{label}</span>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, marginTop: 4, fontSize: 18, fontWeight: 800 }}><CoinIcon size={24} />{cost.toLocaleString()}</span>
       </button>
     );
-  };
+  }
+  const p = GACHA_POOL.find((x) => x.id === n.set);
   return (
-    <section aria-label={t("스킨 뽑기")} style={{ marginBottom: 18, borderRadius: 18, border: "1px solid rgba(236,203,134,.22)", background: "radial-gradient(80% 60% at 50% 38%, rgba(236,203,134,.17), transparent 70%), linear-gradient(180deg,#22160C,#120A05)", overflow: "hidden" }}>
-      <div className="flex items-center justify-between" style={{ padding: "12px 14px 0", gap: 8 }}>
-        <span style={{ fontSize: 15, fontWeight: 800, color: T.ivoryHi, fontFamily: SITE_FONT, letterSpacing: 0.2 }}>{t("스킨 뽑기")}</span>
-        <span className="flex items-center gap-1" title={t("보유 중인 OC 나이트 코인")} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(236,203,134,.3)", borderRadius: 999, padding: "3px 11px 3px 5px" }}>
-          <CoinIcon size={20} /><span style={{ fontSize: 12.5, fontWeight: 800, color: T.brassHi, fontFamily: SITE_FONT }}><CountUp value={coins || 0} duration={900} /></span>
-        </span>
-      </div>
-      <div style={{ padding: "2px 24px 0", maxWidth: 300, margin: "0 auto", aspectRatio: "240 / 224", boxSizing: "content-box" }}>
-        {!stage && <motion.div layoutId="gacha-chest" transition={{ type: "spring", stiffness: 110, damping: 20 }}><GachaChest phase="idle" /></motion.div>}
-      </div>
-      <div style={{ display: "flex", gap: 10, padding: "6px 14px 12px" }}>
-        {btn(1, t("1회 뽑기"))}
-        {btn(5, t("5회 뽑기"))}
-      </div>
-      <div style={{ padding: "0 14px 12px" }}>
-        <button onClick={() => setRates((v) => !v)} className="press" aria-expanded={rates} style={{ background: "none", border: "none", color: "#A8946F", fontSize: 11.5, fontWeight: 700, cursor: "pointer", padding: 0, textDecoration: "underline", textUnderlineOffset: 3 }}>{t("뽑기 확률")}</button>
-        <AnimatePresence initial={false}>
-          {rates && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: "hidden" }}>
-              <div style={{ marginTop: 8, padding: "6px 12px", borderRadius: 12, background: "rgba(0,0,0,.35)", border: "1px solid rgba(255,255,255,.06)" }}>
-                {GACHA_POOL.map((p) => (
-                  <div key={p.id} className="flex items-center" style={{ gap: 8, padding: "5px 0", fontSize: 12, color: T.ivory }}>
-                    <RarityTag rarity={p.rarity} size={9} />
-                    <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{setLabel(p.id)}</span>
-                    <span style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{((p.weight / GACHA_TOTAL_WEIGHT) * 100).toFixed(0)}%</span>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-      {createPortal(<AnimatePresence>{stage && <GachaStage key="stage" stage={stage} onFast={() => { timers.current.forEach(clearTimeout); timers.current = []; setStage((s) => (s ? { ...s, phase: "cards" } : s)); }} onClose={() => { timers.current.forEach(clearTimeout); timers.current = []; setStage(null); }} />}</AnimatePresence>, document.body)}
-    </section>
+    <button onClick={() => onOpenSet(n.set)} className="press" aria-label={t("뽑기 확률") + " " + setLabel(p.id)} style={{ ...NODE, cursor: "pointer", padding: "0 12px", display: "flex", alignItems: "center", gap: 8, textAlign: "left", borderBottom: "4px solid " + GACHA_RARITY[p.rarity].color }}>
+      <span style={{ flex: 1, minWidth: 0 }}><RarityTag rarity={p.rarity} size={10} light /><span style={{ display: "block", marginTop: 3, fontSize: 14, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{setLabel(p.id)}</span></span>
+      <span style={{ fontSize: 19, fontWeight: 900, fontVariantNumeric: "tabular-nums", color: "#7A5516" }}>{((p.weight / GACHA_TOTAL_WEIGHT) * 100).toFixed(0)}%</span>
+    </button>
   );
 }
