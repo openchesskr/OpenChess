@@ -10,7 +10,7 @@ import { SNAP } from "../src/data/snapTree.js";
 import { DM_BOOK_DATA } from "../src/data/deckmateBook.js";
 import { buildDeckmateBook } from "./build-deckmate-book.mjs";
 import {
-  DM_DECK_SPEC, DM_DECK_SIZE, DM_HAND, DM_HAND_MAX, DM_WILD, dmSwapPasses, dmShuffle, dmNewDeck, dmDraw, dmReadCombo, dmPlayable, dmPickCards, dmPassFen, dmOutcome,
+  DM_DECK_SPEC, DM_DECK_SIZE, DM_HAND, DM_HAND_MAX, DM_WILD, dmSwapsLeft, DM_SWAPS_PER_TURN, dmShuffle, dmNewDeck, dmDraw, dmReadCombo, dmPlayable, dmPickCards, dmPassFen, dmOutcome,
   DM_BOOK, DM_OPENING_PLIES, dmDecentMoves, dmAssistPick, DM_ASSIST_P, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
   dmBotTurn, DM_BOT_LEVELS, dmRng, dmInitState, dmStep, dmMateInOneFrom, dmRushHand, dmRushScore, dmMinimalChars,
 } from "../src/lib/deckmate.js";
@@ -80,11 +80,33 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
     if (!r.ok) { fails.push(`봇 동작(${turn.kind} ${turn.move ? turn.move.san : ""})을 dmStep이 거부: ${r.error}`); break; }
     if (turn.kind === "play" && (r.move.from !== turn.move.from || r.move.to !== turn.move.to)) { fails.push(`봇 수 ${turn.move.san}를 그 카드로 읽지 못함`); break; }
     if (r.turn) plies++;
+    if (r.turn && r.turn.k !== "play") { fails.push("패스 차례가 생김(v0.8.7: 교체는 차례를 넘기지 않음)"); break; }
+    if (turn.kind === "swap" && !r.outcome && r.state.swaps >= DM_SWAPS_PER_TURN && dmStep(r.state, plies, side, "swap", [r.state.piles[side].hand[0].id], rng).ok) { fails.push("한 차례에 교체를 3번 할 수 있음"); break; }
     st = r.state; out = r.outcome;
     const total = (s) => st.piles[s].hand.length + st.piles[s].deck.length + st.piles[s].discard.length;
     if (total("w") !== DM_DECK_SIZE || total("b") !== DM_DECK_SIZE) { fails.push("카드 수가 덱 장수에서 바뀜(손패+덱+버린 더미)"); break; }
   }
   ok(!!out, `봇끼리 대국(난이도 ${li}, 시드 ${seed})이 400차례 안에 끝나지 않음`);
+}
+
+// ④-2 (v0.8.7) 패스 없음: 교체를 다 쓰고도 둘 수 있는 수가 없으면 — 체크가 아니면 무승부, 체크 중이면 패배
+{
+  const mk = (ch, n, tag) => Array.from({ length: n }, (_, i) => ({ id: tag + ch + i, ch }));
+  const stuck = (fen, side) => {
+    const P = { hand: mk("a", 8, "h"), deck: mk("1", 20, "d"), discard: [] }, other = { hand: [], deck: [], discard: [] };
+    const st = { fen, swaps: 1, piles: side === "w" ? { w: P, b: other } : { w: other, b: P } };
+    return dmStep(st, 30, side, "swap", P.hand.slice(0, 3).map((c) => c.id), dmRng(5));
+  };
+  const chk = stuck("7k/8/8/8/8/8/8/K6R b - - 0 1", "b");   // 흑 킹이 h파일 룩에 체크, 손패·덱으로 Kg8·Kg7을 못 만듦
+  ok(chk.ok && chk.outcome && chk.outcome.reason === "nomove_check" && chk.outcome.winner === "w", "체크 중 교체를 다 써도 못 두는데 패배가 아님");
+  const quiet = stuck("7k/8/8/8/8/8/8/K6R w - - 0 1", "w");
+  ok(quiet.ok && quiet.outcome && quiet.outcome.reason === "nomove" && quiet.outcome.winner === null, "교체를 다 써도 못 두는데 무승부가 아님");
+  const first = (() => { const P = { hand: mk("a", 8, "h"), deck: mk("1", 20, "d"), discard: [] }; return dmStep({ fen: "7k/8/8/8/8/8/8/K6R w - - 0 1", swaps: 0, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", [P.hand[0].id], dmRng(5)); })();
+  ok(first.ok && !first.outcome && first.state.swaps === 1 && first.state.fen.split(" ")[1] === "w", "첫 교체가 차례를 넘기거나 대국을 끝냄");
+  // 마지막 교체는 버린 더미까지 써서 둘 수 있는 수를 꼭 만든다(카드가 있으면)
+  const P = { hand: mk("a", 8, "h"), deck: mk("1", 10, "d"), discard: [{ id: "K1", ch: "K" }, { id: "b2", ch: "b" }, { id: "x2", ch: "2" }] };
+  const last = dmStep({ fen: "7k/8/8/8/8/8/8/K6R w - - 0 1", swaps: 1, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", P.hand.slice(0, 3).map((c) => c.id), dmRng(5));
+  ok(last.ok && !last.outcome && dmPlayable(new Chess(last.state.fen), last.state.piles.w.hand).length > 0, "마지막 교체가 버린 더미의 카드로 둘 수 있는 수를 만들지 않음");
 }
 
 // ⑤ 메이트 러시
@@ -124,7 +146,7 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
     if (!dmPlayable(c, hand).length) stuck++;
   }
   ok(stuck / n < 0.2, `무료 교체 뒤에도 둘 수 없는 차례가 ${(100 * stuck / n).toFixed(1)}%(20% 미만이어야 함)`);
-  ok(dmSwapPasses(false, 0) === false && dmSwapPasses(false, 1) === true && dmSwapPasses(true, 3) === false, "교체 규칙(첫 교체 무료, 체크 중 무료) 오류");
+  ok(DM_SWAPS_PER_TURN === 2 && dmSwapsLeft(0) === 2 && dmSwapsLeft(1) === 1 && dmSwapsLeft(2) === 0, "교체 횟수 규칙(차례마다 2번) 오류");
 }
 
 // ⑧ 이론 카드·숫자 카드 조절

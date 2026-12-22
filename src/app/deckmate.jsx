@@ -18,7 +18,7 @@ import PUZZLE_PATH from "../data/puzzlePath.json";
 import { useRealtimeTable } from "./common.jsx";
 import { sbRpc, sbSelect, deckmateAction } from "../lib/supabaseClient.js";
 import {
-  DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, dmBookSan, dmSwapPasses, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial,
+  DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, dmBookSan, dmSwapsLeft, dmPlayable, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial,
   dmMateInOneFrom, dmRushHand, dmRushScore, dmShuffle, DM_RUSH_MS, DM_RUSH_WRONG_MS,
 } from "../lib/deckmate.js";
 
@@ -327,7 +327,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
     later(REVEAL_MS, () => { setReveal(null); setBusy(false); });
   };
   const swapMine = () => {
-    if (!myTurn || !sel.length || sel.length > DM_SWAP_MAX) return;
+    if (!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !dmSwapsLeft(g.swapsThisTurn)) return;
     const cards = sel.map((id) => hand.find((c) => c.id === id));
     setSel([]);
     applyTurn(ME, "swap", cards);
@@ -342,7 +342,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
         setReveal({ key: "b" + g.plies, by: "bot", cards: bt.cards, text: bt.move.san });
         timers.current.push(setTimeout(() => applyTurn(BOT, "play", bt.cards), REVEAL_MS * 0.6));
       } else {
-        setReveal({ key: "b" + g.plies + "s" + g.swapsThisTurn, by: "bot", cards: bt.cards, swap: true, text: t("교체 {0}장", bt.cards.length), sub: dmSwapPasses(new Chess(g.fen).inCheck(), g.swapsThisTurn) ? t("차례 넘김") : null });
+        setReveal({ key: "b" + g.plies + "s" + g.swapsThisTurn, by: "bot", cards: bt.cards, swap: true, text: t("교체 {0}장", bt.cards.length), sub: null });
         timers.current.push(setTimeout(() => applyTurn(BOT, "swap", bt.cards), REVEAL_MS * 0.6));
       }
       timers.current.push(setTimeout(() => { setReveal(null); setBusy(false); }, REVEAL_MS));
@@ -360,7 +360,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
   const fit = useTableFit();
   if (g.outcome && !reveal) {
     const o = g.outcome, res = o.winner === ME ? "win" : o.winner === BOT ? "lose" : "draw";
-    const why = o.reason === "mate" ? t("체크메이트") : o.reason === "limit" ? t("{0}수 제한: 기물 점수 {1} 대 {2}", DM_PLY_LIMIT / 2, o.score.w, o.score.b) : o.reason === "stalemate" ? t("스테일메이트") : t("무승부 규칙");
+    const why = o.reason === "mate" ? t("체크메이트") : o.reason === "limit" ? t("{0}수 제한: 기물 점수 {1} 대 {2}", DM_PLY_LIMIT / 2, o.score.w, o.score.b) : o.reason === "stalemate" ? t("스테일메이트") : o.reason === "nomove" ? t("교체를 다 써도 둘 수 있는 수가 없음") : o.reason === "nomove_check" ? t("교체를 다 써도 체크를 막지 못함") : t("무승부 규칙");
     return <Result outcome={res} scoreText={why} stats={[{ label: t("둔 수"), value: Math.ceil(g.plies / 2) }, { label: t("기호 보너스"), value: g.stats.bonus }, { label: t("교체"), value: g.stats.swaps }]}
       note={levelLabel ? t("봇 난이도: {0}", levelLabel) : null} onExit={onExit} onRematch={onRematch} />;
   }
@@ -390,16 +390,25 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
       </div>
       {/* 차례 안내 */}
       <div style={{ fontSize: 12, fontWeight: 800, color: inCheck && turn === ME ? "#F2B8A8" : "rgba(250,242,226,.75)", minHeight: 16 }}>
-        {turn === ME && !g.outcome ? (inCheck ? t("체크! 막는 수를 만들거나 교체하세요(체크 중 교체는 차례가 넘어가지 않음)") : sel.length > DM_SWAP_MAX ? t("교체는 한 번에 {0}장까지", DM_SWAP_MAX) : t("내 차례: 카드로 기보를 만들어 두세요")) : ""}
+        {turn === ME && !g.outcome ? dmTurnHint({ inCheck, sel, swapsLeft: dmSwapsLeft(g.swapsThisTurn), canPlay: dmPlayable(chess, hand).length > 0 }) : ""}
       </div>
       <DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} deckCount={g.piles.w.deck.length} discardCount={g.piles.w.discard.length}
         comboHint={t("카드를 눌러 기보 만들기 (예: N f 3)")}
         actions={<>
-          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX}>{dmSwapPasses(inCheck, g.swapsThisTurn) ? t("교체하고 넘기기") : t("교체 (무료)")}</DmButton>
+          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !dmSwapsLeft(g.swapsThisTurn)}>{t("교체 ({0}번 남음)", dmSwapsLeft(g.swapsThisTurn))}</DmButton>
           <DmButton Icon={PlayIcon} primary onClick={playMine} disabled={!myTurn || !read || !read.ok}>{t("내기")}</DmButton>
         </>} />
     </DmTable>
   );
+}
+
+// (v0.8.7) 차례 안내 — 패스가 없어 교체 횟수·마지막 교체 경고를 알려 준다
+function dmTurnHint({ inCheck, sel, swapsLeft, canPlay }) {
+  if (sel.length > DM_SWAP_MAX) return t("교체는 한 번에 {0}장까지", DM_SWAP_MAX);
+  if (!canPlay && swapsLeft === 1) return inCheck ? t("마지막 교체: 그래도 체크를 막지 못하면 패배") : t("마지막 교체: 그래도 둘 수 있는 수가 없으면 무승부");
+  if (!swapsLeft) return t("교체를 모두 씀: 손패로 수를 두세요");
+  if (inCheck) return t("체크! 막는 수를 만들거나 교체하세요");
+  return t("내 차례: 카드로 기보를 만들어 두세요");
 }
 
 // ═════════ 실시간 대전 ═════════
@@ -410,6 +419,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
 const sigOf = (pieces) => pieces.map((p) => p.color + p.t + p.r + p.c).sort().join(",");
 function fmtClock(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 const PVP_REASON = {
+  dm_nomove: () => t("교체를 다 써도 둘 수 있는 수가 없음"), dm_nomove_check: () => t("교체를 다 써도 체크를 막지 못함"),
   dm_mate: () => t("체크메이트"), dm_stalemate: () => t("스테일메이트"), dm_material: () => t("무승부 규칙"), dm_draw: () => t("무승부 규칙"),
   timeout: () => t("시간 초과"), deckmate_forfeit: () => t("대전 포기"),
 };
@@ -521,7 +531,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
     act("dm_play", cards, { key: "m" + sans.length, by: "me", cards, text: read.move.san, sub: read.bonus ? t("+{0}장 보너스", read.bonus) : null });
   };
   const swapMine = () => {
-    if (!myTurn || !sel.length || sel.length > DM_SWAP_MAX) return;
+    if (!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !view || !dmSwapsLeft(view.swaps)) return;
     act("dm_swap", sel.map((cid) => hand.find((c) => c.id === cid)), null);
   };
 
@@ -572,7 +582,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
       </div>
       <div style={{ width: "100%", maxWidth: 560, display: "flex", alignItems: "center", gap: 8, minHeight: 22 }}>
         <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, color: msg || (inCheck && turn === myColor) ? "#F2B8A8" : "rgba(250,242,226,.75)" }}>
-          {msg || (turn === myColor && !finished ? (inCheck ? t("체크! 막는 수를 만들거나 교체하세요(체크 중 교체는 차례가 넘어가지 않음)") : sel.length > DM_SWAP_MAX ? t("교체는 한 번에 {0}장까지", DM_SWAP_MAX) : t("내 차례: 카드로 기보를 만들어 두세요")) : "")}
+          {msg || (turn === myColor && !finished && view ? dmTurnHint({ inCheck, sel, swapsLeft: dmSwapsLeft(view.swaps), canPlay: dmPlayable(chess, hand).length > 0 }) : "")}
         </span>
         <span style={{ fontSize: 11, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: "rgba(232,196,106,.14)", border: "1px solid rgba(232,196,106,.4)", color: T.brassHi, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{t("{0}수", Math.floor(sans.length / 2) + 1)} / {DM_PLY_LIMIT / 2}</span>
         {clockChip(myColor)}
@@ -580,7 +590,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
       <DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} deckCount={view ? view.deck : null} discardCount={view ? view.discard : null}
         comboHint={t("카드를 눌러 기보 만들기 (예: N f 3)")}
         actions={<>
-          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX}>{view && dmSwapPasses(inCheck, view.swaps) ? t("교체하고 넘기기") : t("교체 (무료)")}</DmButton>
+          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !view || !dmSwapsLeft(view.swaps)}>{t("교체 ({0}번 남음)", view ? dmSwapsLeft(view.swaps) : 0)}</DmButton>
           <DmButton Icon={PlayIcon} primary onClick={playMine} disabled={!myTurn || !read || !read.ok}>{t("내기")}</DmButton>
         </>} />
     </DmTable>
