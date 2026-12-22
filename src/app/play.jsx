@@ -34,7 +34,7 @@ import { LICHESS_API } from "../lib/lichessApi.js";
 import { NavBtn } from "../components/uiPrimitives.jsx";
 import { Mascot, Board, COORD_GRID_CSS, COORD_NG_BG, COORD_OK_BG, DEFAULT_TIME_CONTROL, END_FX_GAP_MS, EngineContext, GAME_END_COLOR, GAME_END_MS, GameEndFx, MINIGAME_PLACEMENT, MgRatingChip, MOVE_FX_MS, moveFxKindOn, MgOppBadge, MinigamePrefsContext, MoveClassFx, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, TIME_CONTROLS, VisualPrefsContext, fetchMinigameStats, fmtClock, fmtFull, friendEdges, gradeMoveKindConfirmed, inviteFailText, minigameBestFromServer, minigameBestLabel, minigameRecordText, presenceLabel, singleRecaptureCheck, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, PIECE_KOR } from "./common.jsx";
 
-import { t, tx, lang } from "../lib/i18n.js";
+import { t, tx, lang, WORD_BREAK } from "../lib/i18n.js";
 import { PLAY_SPECIAL_GAMES, PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { STAGE_COLS, STAGE_ROWS, stageBlocked } from "../lib/hubStage.js";   // (v0.8.8) 미니게임 버튼에서 기물이 설 수 있는 칸
 import { ModeHero, ModeIcon, MODE_TAGS, modeHeading } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
@@ -1481,8 +1481,8 @@ function PlayBlockText({ kicker, title, sub, bottom }) {
       <span data-play-text="" style={{ position: "absolute", top: PLAY_TEXT_TOP, transform: "translateY(-50%)", left: "3cqw", right: "4.5cqw", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "1.6cqw" }}>
         <span style={{ fontSize: "clamp(9px, 2.1cqw, 13px)", fontWeight: 800, letterSpacing: lang === "en" ? ".14em" : ".22em", textTransform: "uppercase", color: "#8A6C2F", lineHeight: 1.2 }}>{kicker}</span>
         {/* (v0.8.6, BUG-261) 휴대폰에서 "데크메이트"가 "데크메이/트"로 끊기던 문제: 글자 크기를 오른쪽 칸 폭에 맞게 낮추고, 낱말 중간에서 줄을 바꾸지 않는다 */}
-        <span data-play-title="" style={{ fontSize: "clamp(18px, 6cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05, wordBreak: "keep-all", overflowWrap: "normal" }}>{title}</span>
-        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: "keep-all" }}>{sub}</span>
+        <span data-play-title="" style={{ fontSize: "clamp(18px, 6cqw, 52px)", fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.05, wordBreak: "keep-all", overflowWrap: "normal", ...((lang === "ja" || lang === "zh") && title.length > 5 ? { fontSize: "clamp(15px, 4.8cqw, 42px)" } : {}) }}>{title}</span>
+        <span style={{ fontSize: "clamp(10px, 2.4cqw, 15px)", fontWeight: 700, color: "rgba(90,58,34,.7)", lineHeight: 1.35, wordBreak: WORD_BREAK }}>{sub}</span>
       </span>
       {bottom && <span style={{ position: "absolute", bottom: "10%", left: "3cqw", right: "4.5cqw", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: "2cqw" }}>{bottom}</span>}
     </span>
@@ -6018,10 +6018,10 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
             {setupPhase === "choose" ? (
               <>
                 <div style={{ fontSize: 12.5, fontWeight: 800, color: T.ink, marginBottom: 8 }}>{t("타임 컨트롤")}</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 14 }}>
+                <div data-tc-grid="" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginBottom: 14 }}>
                   {TIME_CONTROL_CATS.map((cat) => (
-                    <div key={cat} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft, textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 3, flexWrap: "nowrap", whiteSpace: "nowrap", minHeight: 20 }}>
+                    <div key={cat} style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft, textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 3, flexDirection: narrow ? "column" : "row", whiteSpace: "nowrap", minHeight: 20 }}>
                         {tcCatLabel(cat)}
                         {/* (v0.6.3) 분류별 레이팅 — 미니게임 허브 버튼의 레이팅 칩과 같은 디자인, 배치 전이어도 항상 표시(기본 1200) */}
                         <MgRatingChip style={{ fontSize: 11.5 }}>{(chessAll["chess_" + TC_CAT_KEY[cat]] || { rating: 1200 }).rating}</MgRatingChip>

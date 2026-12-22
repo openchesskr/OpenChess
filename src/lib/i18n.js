@@ -52,6 +52,8 @@ function resolveLang() {
 }
 
 export const lang = resolveLang();
+// (v0.8.8, BUG-296) 줄바꿈: 낱말 중간에서 끊지 않되(keep-all), 띄어쓰기가 없는 일본어·중국어는 keep-all이면 줄이 아예 나뉘지 않아 칸 밖으로 넘치므로 글자 단위로 둔다. 번역 문구에는 "keep-all"을 직접 쓰지 말고 이 값을 쓴다.
+export const WORD_BREAK = lang === "ja" || lang === "zh" ? "normal" : "keep-all";
 export const langInfo = LANGS.find((l) => l.code === lang) || LANGS[0];
 
 // (v0.7.9 성능, 번역 파일 분할) 번역은 두 조각으로 받는다 — core: 첫 화면에 필요한 문장(최상위 await로 화면 전에), rest: 지연 로딩 탭·창에서만

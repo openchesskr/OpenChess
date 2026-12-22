@@ -19,7 +19,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ReportsDevPanel } from "../components/chatPlus.jsx";
 import { BlockListBody, BlockListPage, BLOCK_INLINE_MAX } from "../components/blockList.jsx";
 import { CopyIconButton, InfoBox, ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
-import { t, tx, lang, LANGS, setLang, fmtDateOnly } from "../lib/i18n.js";
+import { t, tx, lang, LANGS, setLang, fmtDateOnly, WORD_BREAK } from "../lib/i18n.js";
 import Dropdown from "../components/Dropdown.jsx";
 import { ToggleSwitch } from "../components/uiPrimitives.jsx";   // (v0.8.0, BUG-202) 공용 켜기/끄기 스위치
 
@@ -893,7 +893,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
                 {/* (v0.8.5, 사용자 요청·BUG-256) 좁은 폭(모바일 세 칸)에서 "더 정확하게" 등이 칸 밖으로 넘쳐 글자·점·여백을 줄였다 */}
                 <div className="flex items-center" style={{ gap: 4, marginBottom: 2, minWidth: 0 }}>
                   <span style={{ width: 10, height: 10, borderRadius: "50%", border: "2px solid " + (on ? T.brass : "#C9B58C"), background: on ? T.brass : "transparent", flexShrink: 0 }} />
-                  <span style={{ fontSize: "clamp(9.5px, 3vw, 11.5px)", fontWeight: 800, color: T.ink, lineHeight: 1.15, letterSpacing: "-0.01em", minWidth: 0, wordBreak: "keep-all", overflowWrap: "anywhere" }}>{o.label}</span>
+                  <span style={{ fontSize: "clamp(9.5px, 3vw, 11.5px)", fontWeight: 800, color: T.ink, lineHeight: 1.15, letterSpacing: "-0.01em", minWidth: 0, wordBreak: WORD_BREAK, overflowWrap: "anywhere" }}>{o.label}</span>
                 </div>
                 <div style={{ fontSize: 9.5, color: T.inkSoft, marginLeft: 14, whiteSpace: "nowrap" }}>{"depth=" + REVIEW_SPEED_DEPTH[o.id]}</div>
               </button>

@@ -377,7 +377,7 @@ const DEF = {
 // 머티리얼(탭바 등에서 쓰던) 아이콘 대응: analytics·extension·assignment(·_late·_turned_in)·school
 const CLIP = () => [...plate(rr(4, 4, 16, 18, 2), 1.5), ...tint(plate(rr(8.5, 2, 7, 4, 1), 0.8), "a")];
 const MATERIAL = {
-  analytics: () => [...plate(rr(3, 3, 18, 18, 2.4), 1.5), ...tint(gem(rr(6.6, 12, 2.6, 5.8, 0.4)), "a"), ...tint(gem(rr(10.7, 7, 2.6, 10.8, 0.4)), "a"), ...tint(gem(rr(14.8, 9.6, 2.6, 8.2, 0.4)), "a")],
+  analytics: () => [...plate(rr(3, 3, 18, 18, 2.4), 1.5), ...tint(gem(rr(6.4, 12, 3, 5.8, 0.4)), "e"), ...tint(gem(rr(10.5, 7, 3, 10.8, 0.4)), "e"), ...tint(gem(rr(14.6, 9.6, 3, 8.2, 0.4)), "e")],   // (v0.8.8, BUG-295) 막대는 어둡게 — 흰 면이면 선택된 탭의 밝은 금색 위에서 사라진다
   extension: DEF.Puzzle,
   assignment: () => [...CLIP(), ...bar([[8, 11], [16, 11]], 1.6, { tone: "e" }), ...bar([[8, 14.5], [16, 14.5]], 1.6, { tone: "e" }), ...bar([[8, 18], [13, 18]], 1.6, { tone: "e" })],
   assignment_late: () => [...CLIP(), ...bar([[12, 9.6], [12, 15]], 2.2, { tone: "e" }), ...tint(disc(12, 18.2, 1.3, 6), "e")],

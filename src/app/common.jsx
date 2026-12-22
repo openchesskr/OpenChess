@@ -44,7 +44,7 @@ import { tierFromXp, tierGradientCss, TIERS } from "../lib/tierSystem.js";
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
 import { poolFallbackWorker, isConstrainedDevice, poolSizeFor } from "../lib/enginePool.js";
 
-import { t, tx, lcLatin, lang } from "../lib/i18n.js";
+import { t, tx, lcLatin, lang, WORD_BREAK } from "../lib/i18n.js";
 import { KO_TITLE_TEXT, KO_TITLE_CATEGORY, KO_OPENING_TIERS } from "../lib/titleKoText.js";
 import { LoadingRows } from "../components/motionKit.jsx";
 import { SNAP } from "../data/snapTree.js";   // (v0.7.9) 오프닝 이론 트리 스냅샷 — 별도 청크(data-snap)
@@ -6497,7 +6497,7 @@ export function ShareLinkBlock({ url, title, text }) {
           {shareTargets(url, text).map((g) => (
             <a key={g.id} href={g.href} {...(g.mail ? {} : { target: "_blank", rel: "noopener noreferrer", onClick: (e) => openTarget(e, g.href) })} className="press" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, textDecoration: "none", minWidth: 0 }}>
               <span aria-hidden="true" style={{ width: 38, height: 38, borderRadius: 12, background: g.color, color: g.fg, display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 16, fontFamily: SITE_FONT }}>{g.glyph}</span>
-              <span style={{ fontSize: 10.5, fontWeight: 700, color: T.ink, textAlign: "center", lineHeight: 1.25, wordBreak: "keep-all" }}>{targetLabel[g.id]}</span>
+              <span style={{ fontSize: 10.5, fontWeight: 700, color: T.ink, textAlign: "center", lineHeight: 1.25, wordBreak: WORD_BREAK }}>{targetLabel[g.id]}</span>
             </a>
           ))}
         </div>
@@ -6603,7 +6603,7 @@ function FitPuzzleName({ text }) {
     return () => { if (ro) ro.disconnect(); window.removeEventListener("resize", fit); };
   }, [text]);
   return (
-    <div ref={ref} style={{ fontSize: PUZZLE_NAME_BASE_FS, fontWeight: 800, color: T.ink, marginTop: 3, whiteSpace: "normal", wordBreak: "keep-all", overflowWrap: "break-word", lineHeight: PUZZLE_NAME_LINE_H, height: PUZZLE_NAME_BOX_H, overflow: "hidden" }}>
+    <div ref={ref} style={{ fontSize: PUZZLE_NAME_BASE_FS, fontWeight: 800, color: T.ink, marginTop: 3, whiteSpace: "normal", wordBreak: WORD_BREAK, overflowWrap: "break-word", lineHeight: PUZZLE_NAME_LINE_H, height: PUZZLE_NAME_BOX_H, overflow: "hidden" }}>
       {text}
     </div>
   );
@@ -6742,7 +6742,7 @@ export function PuzzleCard({ p, isSolved, onClick, onDelete, solveCount, solvedT
             렌더링해(visibility만 숨김) 자리를 예약하게 바꾼다. */}
         {/* (v0.8.5, 사용자 요청) compact(퍼즐 허브): 풀이 정보가 없으면 빈 줄을 예약하지 않는다 — 블록 높이를 줄인다 */}
         {(() => { const t = solveCountText(solveCount, friendSolverNames); if (compact && !t) return null; return (
-          <div style={{ fontSize: 9.5, color: "#2E6E2E", fontWeight: 700, lineHeight: 1.35, marginTop: 4, wordBreak: "keep-all", minHeight: 13, visibility: t ? "visible" : "hidden" }}>{t || " "}</div>
+          <div style={{ fontSize: 9.5, color: "#2E6E2E", fontWeight: 700, lineHeight: 1.35, marginTop: 4, wordBreak: WORD_BREAK, minHeight: 13, visibility: t ? "visible" : "hidden" }}>{t || " "}</div>
         ); })()}
         {/* (v0.4.3 버그 수정, 사용자 제보) PGN/국면/FEN/레이팅 배지 개수가 카드마다 달라 이 줄이 1줄
             또는 2줄로 들쭉날쭉하게 감싸졌다(rowGap으로 줄바꿈) — minHeight로 "배지가 2줄까지 감싸도

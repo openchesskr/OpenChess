@@ -27,7 +27,7 @@ import { MasterNameLink } from "../components/masterLink.jsx";   // (v0.7.6) 마
 import { masterInfoLine } from "../lib/masterSearchInfo.js";
 import { rankMasterMatches } from "../lib/masterNameSearch.js";
 import { SearchResultRow, searchDropStyle } from "../components/searchResultRow.jsx";
-import { t } from "../lib/i18n.js";
+import { t, WORD_BREAK } from "../lib/i18n.js";
 
 // 학습 탭의 다른 카드와 같은 종이 카드 톤.
 // (v0.7.4, 사용자 요청) 성장 분석의 모든 구획은 프로필의 크림색 블록 안에 들어간다 — 구획마다 따로 카드를 두지 않고 얇은 선으로 나눈다.
@@ -210,7 +210,7 @@ function MasterStyle({ games, bare }) {
     return (
       <div key={k} style={narrow ? { display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", columnGap: 10, rowGap: 4, alignItems: "center", padding: "7px 0", borderTop: "1px solid rgba(0,0,0,.06)" } : { display: "flex", alignItems: "center", gap: 10, padding: "5px 0", borderTop: "1px solid rgba(0,0,0,.06)" }}>
         {/* 좁은 화면: 기준 이름 한 줄(끝에 일치 점) → 아래 줄에 막대 두 개를 전체 폭으로. 예전엔 이름이 40% 칸에서 두 줄로 꺾이고 막대가 짧아졌다. */}
-        <span style={narrow ? { minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: "keep-all" } : { flex: "0 0 40%", minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: "keep-all" }} title={criterionLabel(k)}>{criterionLabel(k)}</span>
+        <span style={narrow ? { minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: WORD_BREAK } : { flex: "0 0 40%", minWidth: 0, fontSize: 11.5, fontWeight: 700, color: T.ink, lineHeight: 1.3, wordBreak: WORD_BREAK }} title={criterionLabel(k)}>{criterionLabel(k)}</span>
         {narrow && <span title={levelLabel(byKey[k].level) + (byKey[k].diff != null ? ", " + formatDiff(k, byKey[k].diff) : "")} style={{ justifySelf: "end" }}>{dot(byKey[k].level, 10)}</span>}
         <div style={narrow ? { gridColumn: "1 / -1", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 } : { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>{bar(a, T.brass, t("나"))}{bar(b, "#9A8B72", lastName)}</div>
         {!narrow && <span title={levelLabel(byKey[k].level) + (byKey[k].diff != null ? ", " + formatDiff(k, byKey[k].diff) : "")} style={{ flexShrink: 0 }}>{dot(byKey[k].level, 10)}</span>}
@@ -429,11 +429,11 @@ function Overview({ g, onReview, perf }) {
   const wk = g.weakPhase ? g.phases.find((p) => p.key === g.weakPhase.key) : null;
   // (v0.7.4, 사용자 요청: UI·폰트 정리) 세 타일 모두 같은 구조 — 한 줄 라벨 · 숫자(굵은 기본 글꼴, 같은 높이·밑줄 정렬) · 보조 문구. 숫자 글꼴은 세리프를 버리고 사이트 기본 글꼴의 고정폭 숫자.
   const tile = { borderRadius: 14, background: "rgba(255,255,255,.05)", border: "1px solid rgba(236,203,134,.16)", padding: "11px 11px 10px", minWidth: 0, minHeight: 116, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 6 };
-  const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, minHeight: 27, letterSpacing: "-.01em", wordBreak: "keep-all" };
+  const lab = { fontSize: 11, fontWeight: 800, color: "#CDBA98", lineHeight: 1.25, minHeight: 27, letterSpacing: "-.01em", wordBreak: WORD_BREAK };
   const row = { display: "flex", alignItems: "baseline", gap: 2, minHeight: 30, whiteSpace: "nowrap", fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums" };
   const big = { fontSize: 25, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1 };
   const unit = { fontSize: 12, fontWeight: 800, opacity: 0.85 };
-  const note = { fontSize: 10.5, color: "#A8987C", lineHeight: 1.3, minHeight: 27, wordBreak: "keep-all" };
+  const note = { fontSize: 10.5, color: "#A8987C", lineHeight: 1.3, minHeight: 27, wordBreak: WORD_BREAK };
   const dc = up ? "#7DB68A" : down ? "#FF8A7A" : "#E3CC93";
   return (
     <div style={{ padding: "0 16px 14px" }}>
@@ -463,7 +463,7 @@ function Overview({ g, onReview, perf }) {
           ) : (
           <StatPop i={3} style={tile}>
             <div style={lab}>{t("가장 약한 구간")}</div>
-            <div style={{ ...row, whiteSpace: "normal", color: g.weakPhase ? "#FFB066" : T.ivoryHi }}><span style={{ ...big, fontSize: g.weakPhase && phaseLabel(g.weakPhase.key).length > 7 ? 14 : 18, letterSpacing: "-.02em", lineHeight: 1.1, wordBreak: "keep-all" }}>{g.weakPhase ? phaseLabel(g.weakPhase.key) : "–"}</span></div>
+            <div style={{ ...row, whiteSpace: "normal", color: g.weakPhase ? "#FFB066" : T.ivoryHi }}><span style={{ ...big, fontSize: g.weakPhase && phaseLabel(g.weakPhase.key).length > 7 ? 14 : 18, letterSpacing: "-.02em", lineHeight: 1.1, wordBreak: WORD_BREAK }}>{g.weakPhase ? phaseLabel(g.weakPhase.key) : "–"}</span></div>
             <div style={note}>{wk && wk.acc != null ? t("정확도 {0}%", wk.acc.toFixed(1)) : "\u00A0"}</div>
           </StatPop>
           )}

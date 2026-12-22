@@ -31,7 +31,7 @@ import { MastersSchematic, masterPlayerCount } from "./dexMasters.jsx";
 import { sansToPgnText } from "../lib/pgn.js";
 import { AnimatedMove, CONTENT, CircleBadge, SNAP, TITLE_SERIES, WinBar, addsFor, assignTiers, computeDexLayout, fmtFull, forceKindFor, isBookMoveAt, mergeDevAdds, nameOverride, openingNameOf, snapNode, useNarrow, useSacConfirmTick } from "./common.jsx";
 
-import { t, tx } from "../lib/i18n.js";
+import { t, tx, WORD_BREAK } from "../lib/i18n.js";
 import { useSchematicFullscreen, SchematicFsButton } from "../components/schematicFullscreen.jsx";
 // (개편) 도감 오프닝 해금 기준 — 예전에는 분석 탭에서 "집중 분석"에 진입하면 해금됐지만, 이제는
 // chess.com 대국 기록에 그 수순이 실제로 한 번이라도 나온 적이 있어야 해금된다(개발자 devUnlockAll은
@@ -103,10 +103,10 @@ function DexMoveBlock({ path, m, isUnlocked, cc, onClose, style, onOpenOpening, 
       {/* (사용자 요청) 오프닝 이름을 누르면 그 기보가 입력된 분석 탭으로 바로 이동한다(예전엔
           집중 분석 모드로 이동했었다). */}
       {label && (onOpenAnalysis
-        ? <button onClick={() => onOpenAnalysis([...path, m.san])} className="press text-left" style={{ display: "block", width: "100%", fontSize: 12.5, fontWeight: 700, color: isUnlocked ? T.brass : T.brassHi, marginTop: 6, wordBreak: "keep-all", background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "underline" }}>{label}</button>
+        ? <button onClick={() => onOpenAnalysis([...path, m.san])} className="press text-left" style={{ display: "block", width: "100%", fontSize: 12.5, fontWeight: 700, color: isUnlocked ? T.brass : T.brassHi, marginTop: 6, wordBreak: WORD_BREAK, background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "underline" }}>{label}</button>
         : onOpenOpening
-        ? <button onClick={() => onOpenOpening(label)} className="press text-left" style={{ display: "block", width: "100%", fontSize: 12.5, fontWeight: 700, color: isUnlocked ? T.brass : T.brassHi, marginTop: 6, wordBreak: "keep-all", background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "underline" }}>{label}</button>
-        : <div style={{ fontSize: 12.5, fontWeight: 700, color: isUnlocked ? T.ink : T.ivory, marginTop: 6, wordBreak: "keep-all" }}>{label}</div>)}
+        ? <button onClick={() => onOpenOpening(label)} className="press text-left" style={{ display: "block", width: "100%", fontSize: 12.5, fontWeight: 700, color: isUnlocked ? T.brass : T.brassHi, marginTop: 6, wordBreak: WORD_BREAK, background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "underline" }}>{label}</button>
+        : <div style={{ fontSize: 12.5, fontWeight: 700, color: isUnlocked ? T.ink : T.ivory, marginTop: 6, wordBreak: WORD_BREAK }}>{label}</div>)}
       {m.games != null && <div style={{ fontSize: 10.5, color: isUnlocked ? T.inkSoft : T.ivory, fontFamily: SITE_FONT, marginTop: 4 }}>{tx("채택률 {0}, {1}국", m.adopt != null ? m.adopt.toFixed(1) + "%" : "-", fmtFull(m.games))}</div>}
       {isUnlocked && m.wdl && <div style={{ marginTop: 8 }}><WinBar wdl={m.wdl} /></div>}
       {isUnlocked && cc && cc.total > 0 && (

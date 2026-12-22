@@ -6,6 +6,7 @@
 //   4단계(2700 그랜드마스터) 짙은 갈색 바탕, 금빛 "GM" 글자(v0.8.1, 예전 왕관), 네 모서리 보석, 지나가는 빛줄기
 //   5단계(KOKOA·MILKU 코치 봇) 짙은 갈색 + 이중 금테, 코치 사진에 금 고리, 빛 번짐, 빛줄기
 //  아이콘·장식은 CLAUDE.md 파셋 규칙(채운 면) — scripts/check-facet-icons.mjs ZONES에 등록.
+import { WORD_BREAK } from "../lib/i18n.js";
 import { GOLD, FacetDiamond, facetRamp } from "./facetIcons.jsx";
 import { FacetPieceAt, IVORY } from "./pieceIcons.jsx";
 import { T } from "../lib/theme.js";
@@ -97,7 +98,7 @@ export function BotTierButton({ b, selected, onClick, Mascot, Check }) {
           <span style={{ fontWeight: 900, fontSize: lv >= 4 ? 16 : 15, color: nameColor, lineHeight: 1.2, letterSpacing: lv === 5 ? ".04em" : 0 }}>{b.label}</span>
           {b.coach && <span style={{ fontSize: 11, fontWeight: 800, color: GOLD.l1 }}>{b.elo}</span>}
         </span>
-        <span style={{ display: "block", fontSize: 11.5, color: subColor, marginTop: 1, lineHeight: 1.35, wordBreak: "keep-all" }}>{b.desc}</span>
+        <span style={{ display: "block", fontSize: 11.5, color: subColor, marginTop: 1, lineHeight: 1.35, wordBreak: WORD_BREAK }}>{b.desc}</span>
       </span>
       {selected && <Check size={16} color={dark ? GOLD.l1 : T.brass} />}
     </button>

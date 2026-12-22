@@ -2,7 +2,7 @@
 //  블록 하나가 칭호 갈래 하나고, 누르면 그 갈래의 칭호 배너(진척도·장착·새 업적 연출)가 카드로 열린다. 배치: lib/dexSmallLayouts.js.
 import { useState, useEffect, useMemo, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { t } from "../lib/i18n.js";
+import { t, WORD_BREAK } from "../lib/i18n.js";
 import { Check, Trophy } from "../components/ocIcons.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { SCHEMATIC_SELECT_GOLD, SCHEMATIC_SELECT_GLOW } from "../lib/schematicGeometry.js";
@@ -24,7 +24,7 @@ function SeriesNode({ s, n, fresh, picked, onPick }) {
       style={{ position: "relative", width: "100%", height: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: 9, padding: "0 12px 0 8px", borderRadius: 14, cursor: "pointer", textAlign: "left", fontFamily: SITE_FONT, border: (picked ? "2.5px solid " + SCHEMATIC_SELECT_GOLD : "1.5px solid " + (done ? "#B98A34" : n ? "#CDB98E" : "#DCCFB2")), background: done ? "linear-gradient(160deg,#FFF8E0,#F3DFA6)" : n ? "linear-gradient(180deg,#FFFDF7,#F3E8D0)" : "#F2EADA", color: T.ink, boxShadow: picked ? "0 0 0 3px " + SCHEMATIC_SELECT_GLOW : "0 2px 6px rgba(60,40,20,.16)" }}>
       <span style={{ flexShrink: 0, width: 50, height: 50, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(155deg,#3A2516,#1E130B)", filter: n ? "none" : "grayscale(.75)", opacity: n ? 1 : 0.62 }}><SeriesGlyph series={s} size={42} masked={masked} /></span>
       <span style={{ minWidth: 0, flex: 1 }}>
-        <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14.5, fontWeight: 800, lineHeight: 1.2, wordBreak: "keep-all", overflowWrap: "anywhere", color: n ? T.ink : T.inkSoft }}>{seriesDisplayLabel(s, n)}</span>
+        <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14.5, fontWeight: 800, lineHeight: 1.2, wordBreak: WORD_BREAK, overflowWrap: "anywhere", color: n ? T.ink : T.inkSoft }}>{seriesDisplayLabel(s, n)}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
           <span style={{ flex: 1, height: 5, borderRadius: 3, background: "rgba(90,58,20,.16)", overflow: "hidden" }}><span style={{ display: "block", width: (100 * n) / total + "%", height: "100%", background: "linear-gradient(90deg,#F2D77F,#B98A34)" }} /></span>
           <span style={{ fontSize: 12.5, fontWeight: 800, color: "#7A5516", fontVariantNumeric: "tabular-nums" }}>{n}/{total}</span>

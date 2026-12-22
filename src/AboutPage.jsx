@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, Server, ShieldCheck, Scale, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Crosshair, Flame, TrendingUp, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Flame, TrendingUp, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 
-import { t, tx, lang, LANGS } from "./lib/i18n.js";
+import { t, tx, lang, LANGS, WORD_BREAK } from "./lib/i18n.js";
 import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
-import { DeckCardFace, DeckBookFace, DeckBanFace } from "./components/deckmateAnim.jsx";
+import { LegacyFrame, FRAME as LEGACY_FRAME, BoardLayer, CornerWedges, MoveTrail, LandingBurst } from "./components/legacyKit.jsx";
 import { QCOLOR } from "./lib/moveKinds.js";
 import { PieceIcon, PIECE_TYPES, FacetPieceShape } from "./components/pieceIcons.jsx";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
@@ -473,7 +473,7 @@ function Chapter({ no, eyebrow, title, desc, id }) {
           </div>
           <h2 className="ab-glitch ab-burst" style={{ fontSize: "clamp(25px, 4.2vw, 34px)", fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, margin: "0 0 12px", letterSpacing: "-.015em", lineHeight: 1.25, display: "inline-block" }}>{title}</h2>
           <motion.div aria-hidden="true" initial={{ width: 0 }} whileInView={{ width: 64 }} viewport={{ once: false, amount: 0.6 }} transition={{ duration: 0.6, delay: 0.25, ease: [0.22, 0.9, 0.32, 1] }} className="ab-shimmer" style={{ height: 4, margin: "0 auto 14px", clipPath: para(4), background: "linear-gradient(90deg," + T.brass + "," + T.brassHi + ",#FAF2E2," + T.brassHi + "," + T.brass + ")" }} />
-          {desc && <p style={{ fontSize: 13.5, color: T.inkSoft, lineHeight: 1.85, margin: 0 }}>{desc}</p>}
+          {desc && <p style={{ fontSize: 13.5, color: T.inkSoft, lineHeight: 1.85, margin: 0, wordBreak: WORD_BREAK }}>{desc}</p>}
         </div>
       </header>
     </Reveal>
@@ -483,91 +483,127 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.8.7) 이번 버전(최신)의 핵심: "이유 있는 수만 묻는다". 퍼즐은 문제 수와 진행 수로 나뉘고, 데크메이트는 사람과 겨루는 게임이 됐다.
-//  왼쪽 큰 카드: 한 라인이 왼쪽부터 진행된다. 진행 수(흐린 작은 보석)는 저절로 지나가고, 문제 수(금빛 큰 보석)에서 멈춰
-//   "문제 n / 3"과 왜 이 수인가 상자가 뜬다. 오른쪽 위: 데크메이트 단계 배지가 오프닝 → 미들게임 → 엔드게임으로 바뀌며
-//   그 단계에 나오는 카드(이론 카드 / x, + 와 금지 카드 / K와 만능 카드)가 펼쳐진다. 오른쪽 아래: Lichess 전술 퍼즐 수가 올라간다.
-//  아래 줄 전체: 서버가 지키는 레이팅 세 가지 칩.
-const QUIZ_LINE = ["q", "a", "a", "q", "a", "a", "q"];
-function QuizLineDemo() {
-  const [k, cycRef] = useAutoCycle(QUIZ_LINE.length + 2, 900);
-  const at = Math.min(k, QUIZ_LINE.length - 1), qNo = QUIZ_LINE.slice(0, at + 1).filter((x) => x === "q").length;
-  const onQ = k < QUIZ_LINE.length && QUIZ_LINE[at] === "q";
-  const W = 300, H = 40, step = (W - 40) / (QUIZ_LINE.length - 1);
-  return (
-    <div ref={cycRef} style={{ marginTop: 18 }}>
-      <svg viewBox={"0 0 " + W + " " + H} width="100%" style={{ display: "block", maxWidth: 640, marginTop: 24 }} aria-hidden="true">
-        <rect x={20} y={H / 2 - 1.5} width={W - 40} height={3} fill={GOLD.base} opacity={0.5} />
-        <rect x={20} y={H / 2 - 1.5} width={step * at} height={3} fill={GOLD.l2} />
-        {QUIZ_LINE.map((x, i) => (
-          <g key={i} opacity={i <= at ? 1 : 0.35}>
-            <FacetDiamond cx={20 + i * step} cy={H / 2} r={x === "q" ? 11 : 6} R={x === "q" ? GOLD : facetRamp("#9C8A6E")} />
-          </g>
-        ))}
-      </svg>
-      <div className="flex items-center" style={{ gap: 10, marginTop: 22, minHeight: 84 }}>
-        <AnimatePresence mode="wait">
-          {onQ ? (
-            <motion.div key={"q" + at} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3 }}
-              style={{ padding: "14px 18px", clipPath: octagon(8), background: "rgba(232,196,106,.12)", border: "1px solid rgba(232,196,106,.4)", maxWidth: 520 }}>
-              <div style={{ fontSize: 11, fontWeight: 900, color: GOLD.l2, marginBottom: 4 }}>{t("문제 {0} / {1}", qNo, 3)} : {t("왜 이 수인가")}</div>
-              <div style={{ fontSize: 14, color: T.ivoryHi, lineHeight: 1.6 }}>{[t("수비하는 나이트를 없애 메이트 그물을 엽니다."), t("킹이 피할 칸을 막아 다음 수 메이트를 준비합니다."), t("마지막 한 수로 메이트를 완성합니다.")][qNo - 1]}</div>
-            </motion.div>
-          ) : (
-            <motion.span key={"a" + at} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-              style={{ fontSize: 12, fontWeight: 800, color: T.inkSoft }}>{t("자동")} {"\u2192"}</motion.span>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
-  );
-}
-// 데크메이트 단계 — 배지가 바뀌면 그 단계에 나오는 카드가 펼쳐진다
-const PHASE_DEMO = [
-  { id: "opening", c: "#E9C49B", label: () => t("오프닝"), cards: [{ book: "e4" }, { book: "Nf3" }, { ch: "e" }, { ch: "4" }] },
-  { id: "middlegame", c: "#9FD0E6", label: () => t("미들게임"), cards: [{ ch: "x", gold: true }, { ch: "+", gold: true }, { ban: true }, { ch: "B" }] },
-  { id: "endgame", c: "#E6A3A3", label: () => t("엔드게임"), cards: [{ ch: "K" }, { ch: "?", wild: true }, { ch: "e" }, { ch: "8" }] },
+// (v0.8.8) 이번 버전(최신)의 핵심: "여섯 탭을 다시 다듬었다". 위 큰 카드: 도감 회로처럼 여섯 탭이 한 줄의 전선으로 이어지고,
+//  전류가 지나가며 불이 켜진 탭에서 바뀐 점을 보여 준다. 아래 세 카드: 도감 네 곳이 가운데 칩에서 뻗는 회로 / 금색 액자 안에서
+//  퀸이 도착하며 보석 조각이 퍼지는 유산 / 한 창에서 로그인하면 옆 창에도 불이 켜지는 탭 동기화.
+const TAB_NEWS = [
+  { Icon: () => TabAnalytics, label: () => t("분석"), text: () => t("기보에서 누른 수로 바로 이동하고, 보드 편집 도구를 아이콘 버튼으로 통일했습니다.") },
+  { Icon: () => Play, label: () => t("플레이"), text: () => t("미니게임 버튼의 장면과 일일 퀘스트, 보상 길을 새로 그렸습니다.") },
+  { Icon: () => TabSocial, label: () => t("소셜"), text: () => t("넓은 화면에서 게시물을 한 줄에 두 개씩 보여 줍니다.") },
+  { Icon: () => TabSchool, label: () => t("학습"), text: () => t("실수 복습과 추가 학습 카드를 다시 짜고, 퍼즐마다 고유번호를 붙였습니다.") },
+  { Icon: () => Library, label: () => t("도감"), text: () => t("업적과 스킨도 회로 모식도에서 찾아봅니다.") },
+  { Icon: () => Settings, label: () => t("설정"), text: () => t("계정 센터를 같은 상자로 정리하고, 개발자 기록 페이지를 열었습니다.") },
 ];
-function DeckPhaseDemo() {
-  const [k, cycRef] = useAutoCycle(PHASE_DEMO.length, 1800);
-  const ph = PHASE_DEMO[k], CW = 40;
+function TabWireDemo() {
+  const n = TAB_NEWS.length, [k, cycRef] = useAutoCycle(n, 2600), cur = TAB_NEWS[k];
   return (
-    <div ref={cycRef} style={{ marginTop: 14 }}>
-      <AnimatePresence mode="wait">
-        <motion.span key={ph.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.25 }}
-          style={{ display: "inline-block", fontSize: 11, fontWeight: 900, padding: "3px 10px", borderRadius: 999, color: ph.c, background: ph.c + "24", border: "1px solid " + ph.c + "88" }}>{ph.label()}</motion.span>
-      </AnimatePresence>
-      <div className="flex justify-center" style={{ marginTop: 12, height: CW * 1.5 }}>
+    <div ref={cycRef} style={{ marginTop: 20 }}>
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(" + n + ", minmax(0, 1fr))" }}>
+        <div aria-hidden="true" style={{ position: "absolute", top: 20, height: 4, left: 100 / n / 2 + "%", right: 100 / n / 2 + "%", background: "rgba(196,154,80,.28)" }}>
+          <motion.div animate={{ width: (k / (n - 1)) * 100 + "%" }} transition={{ duration: 0.6, ease: [0.22, 0.9, 0.32, 1] }} style={{ height: "100%", background: "linear-gradient(90deg," + GOLD.base + "," + GOLD.l1 + ")", boxShadow: "0 0 10px rgba(232,196,106,.6)" }} />
+        </div>
+        {TAB_NEWS.map((x, i) => {
+          const Icon = x.Icon(), on = i === k, lit = i <= k;
+          return (
+            <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 7, minWidth: 0, position: "relative" }}>
+              <motion.span animate={{ scale: on ? 1.12 : 1 }} transition={{ duration: 0.35, delay: on ? 0.3 : 0 }}
+                style={{ width: 44, height: 44, maxWidth: "100%", clipPath: octagon(10), background: on ? "linear-gradient(145deg," + GOLD.l1 + "," + GOLD.l3 + " 55%," + GOLD.base + ")" : lit ? "#5A3E22" : "#33210F", display: "inline-flex", alignItems: "center", justifyContent: "center", transition: "background .3s" }}>
+                <Icon size={21} color={on ? "#7A4A1A" : lit ? GOLD.l2 : T.inkSoft} />
+              </motion.span>
+              <span style={{ fontSize: "clamp(9px, 2.6vw, 11px)", fontWeight: 900, color: on ? GOLD.l2 : T.inkSoft, maxWidth: "100%", padding: "0 2px", boxSizing: "border-box", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.label()}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ marginTop: 16, minHeight: "max(62px, 150px - 10vw)", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <AnimatePresence mode="wait">
-          <motion.div key={ph.id} className="flex" exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.2 }}>
-          {ph.cards.map((c, i) => (
-            <motion.div key={ph.id + i} initial={{ y: 30, opacity: 0, rotate: -10 }} animate={{ y: Math.abs(i - 1.5) * 3, opacity: 1, rotate: (i - 1.5) * 6 }} 
-              transition={{ duration: 0.35, delay: i * 0.06 }} style={{ width: CW, height: CW * 1.4, marginLeft: i ? -6 : 0, transformOrigin: "50% 120%" }}>
-              {c.book ? <DeckBookFace san={c.book} /> : c.ban ? <DeckBanFace /> : <DeckCardFace label={c.ch} tone={c.gold ? "gold" : c.wild ? "lilac" : "ivory"} front={!!c.wild} />}
-            </motion.div>
-          ))}
-          </motion.div>
+          <motion.div key={k} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}
+            style={{ padding: "12px 20px", clipPath: octagon(8), background: "rgba(232,196,106,.14)", fontSize: 14, fontWeight: 700, lineHeight: 1.6, color: T.ivoryHi, textAlign: "center" }}>{cur.text()}</motion.div>
         </AnimatePresence>
       </div>
     </div>
   );
 }
-// Lichess 전술 퍼즐 수 — 화면에 들어오면 0에서 30,009까지 올라간다
-function LichessCountDemo() {
-  const [n, setN] = useState(0), ref = useRef(null), started = useRef(false);
-  useEffect(() => {
-    const el = ref.current; if (!el) return undefined;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting || started.current) return;
-      started.current = true;
-      const t0 = performance.now(), run = (now) => { const p = Math.min(1, (now - t0) / 1400); setN(Math.round(30009 * (1 - (1 - p) ** 3))); if (p < 1) requestAnimationFrame(run); };
-      requestAnimationFrame(run);
-    }, { threshold: 0.4 });
-    io.observe(el); return () => io.disconnect();
-  }, []);
+// 도감 회로 — 가운데 칩에서 네 갈래로 전류가 흐르고, 닿은 블록에 불이 켜진다
+const DEX_BRANCH = [
+  { x: 0, y: -1, Icon: BookOpen, label: () => t("오프닝") }, { x: 1, y: 0, Icon: Crown, label: () => t("마스터") },
+  { x: 0, y: 1, Icon: Trophy, label: () => t("업적") }, { x: -1, y: 0, Icon: Palette, label: () => t("스킨") },
+];
+function DexCircuitDemo() {
+  const [k, cycRef] = useAutoCycle(DEX_BRANCH.length, 1500), W = 260, H = 190, cx = W / 2, cy = H / 2, RX = 88, RY = 70;
   return (
-    <div ref={ref} style={{ marginTop: 14, fontSize: 38, fontWeight: 900, fontStyle: "italic", color: GOLD.l2, fontFamily: "ui-monospace,monospace", textShadow: "0 0 18px rgba(232,196,106,.4)" }}>
-      {n.toLocaleString("en-US")}
+    <div ref={cycRef} style={{ position: "relative", margin: "16px auto 0", width: "100%", maxWidth: W, aspectRatio: W + " / " + H }}>
+      <svg aria-hidden="true" viewBox={"0 0 " + W + " " + H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+        {DEX_BRANCH.map((b, i) => {
+          const len = b.x ? RX : RY, on = i === k, bar = b.x ? { x: b.x > 0 ? cx : cx - len, y: cy - 1.5, width: len, height: 3 } : { x: cx - 1.5, y: b.y > 0 ? cy : cy - len, width: 3, height: len };
+          return (
+            <g key={i}>
+              <rect {...bar} fill={GOLD.base} opacity={on ? 1 : 0.4} />
+              {on && <motion.g key={k} initial={{ x: 0, y: 0, opacity: 0 }} animate={{ x: b.x * (len - 26), y: b.y * (len - 22), opacity: [0, 1, 1, 0] }} transition={{ duration: 0.9, ease: "easeIn" }}><FacetDiamond cx={cx} cy={cy} r={6} R={GOLD} /></motion.g>}
+            </g>
+          );
+        })}
+        {[-12, 0, 12].map((d) => <g key={d} fill={GOLD.l4}><rect x={cx + d - 2} y={cy - 27} width={4} height={54} /><rect x={cx - 27} y={cy + d - 2} width={54} height={4} /></g>)}
+        <polygon points={[[-22, -22], [22, -22], [22, 22], [-22, 22]].map(([x, y]) => (cx + x) + "," + (cy + y)).join(" ")} fill="#2E1B10" />
+        <polygon points={[[-22, -22], [22, -22], [17, -17], [-17, -17], [-17, 17], [-22, 22]].map(([x, y]) => (cx + x) + "," + (cy + y)).join(" ")} fill={GOLD.l2} />
+        <polygon points={[[22, 22], [-22, 22], [-17, 17], [17, 17], [17, -17], [22, -22]].map(([x, y]) => (cx + x) + "," + (cy + y)).join(" ")} fill={GOLD.base} />
+        <FacetDiamond cx={cx} cy={cy} r={10} R={GOLD} />
+      </svg>
+      {DEX_BRANCH.map((b, i) => {
+        const on = i === k;
+        return (
+          <span key={i} style={{ position: "absolute", left: (cx + b.x * RX) / W * 100 + "%", top: (cy + b.y * RY) / H * 100 + "%", transform: "translate(-50%,-50%)" }}>
+            <motion.span className="inline-flex items-center" animate={{ scale: on ? 1.08 : 1 }} transition={{ duration: 0.3 }}
+              style={{ gap: 5, padding: "8px 10px", clipPath: octagon(6), background: on ? "linear-gradient(145deg," + GOLD.l1 + "," + GOLD.l3 + ")" : "#3A2616", color: on ? "#241509" : T.ivory, fontSize: 11, fontWeight: 900, whiteSpace: "nowrap" }}>
+              <b.Icon size={13} />{b.label()}
+            </motion.span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+// 유산 — 실제 재생 화면의 액자·주목 쐐기·자취·조각 부품을 그대로 쓴다. 0: 주목, 1: 이동, 2~3: 도착
+const LG_FROM = [6, 3], LG_TO = [6, 6], LG_PIECES = [["P", "w", 5, 6], ["P", "w", 7, 6], ["K", "w", 4, 7], ["R", "w", 7, 7], ["N", "b", 3, 4], ["P", "w", 4, 4]];
+function LegacyFrameDemo() {
+  const [k, cycRef] = useAutoCycle(4, 950), R = facetRamp(QCOLOR.brilliant), moved = k >= 1, at = moved ? LG_TO : LG_FROM;
+  return (
+    <div ref={cycRef} aria-hidden="true" style={{ position: "relative", margin: "18px auto 0", width: "100%", maxWidth: 210, aspectRatio: "1 / 1" }}>
+      <div style={{ position: "absolute", inset: LEGACY_FRAME + "%", overflow: "hidden", backgroundImage: "conic-gradient(#EAD6AE 25%, #7A4B2A 0 50%, #EAD6AE 0 75%, #7A4B2A 0)", backgroundSize: "25% 25%" }}>
+        <motion.div animate={{ opacity: k === 0 ? 0.55 : 0 }} transition={{ duration: 0.3 }} style={{ position: "absolute", inset: 0, background: "#1B1009" }} />
+        <BoardLayer z={1}>
+          {k === 0 && <CornerWedges x={LG_TO[0]} y={LG_TO[1]} R={R} />}
+          {k >= 2 && <rect x={LG_TO[0]} y={LG_TO[1]} width={1} height={1} fill={R.l2} opacity={0.8} />}
+          {k === 2 && <MoveTrail from={[LG_FROM[0] + 0.5, LG_FROM[1] + 0.5]} to={[LG_TO[0] + 0.5, LG_TO[1] + 0.5]} R={R} />}
+          {k === 2 && <LandingBurst x={LG_TO[0] + 0.5} y={LG_TO[1] + 0.5} R={R} />}
+        </BoardLayer>
+        {LG_PIECES.map(([p, c, x, y], i) => <span key={i} style={{ position: "absolute", left: x * 12.5 + "%", top: y * 12.5 + "%", width: "12.5%", height: "12.5%", zIndex: 2 }}><PieceIcon type={p} color={c} size="100%" /></span>)}
+        <motion.span initial={false} animate={{ left: at[0] * 12.5 + "%", top: at[1] * 12.5 + "%", scale: k === 0 ? 1.15 : 1 }} transition={{ duration: moved && k === 1 ? 0.85 : 0, ease: [0.5, 0, 0.3, 1] }} style={{ position: "absolute", width: "12.5%", height: "12.5%", zIndex: 3 }}><PieceIcon type="Q" color="b" size="100%" /></motion.span>
+      </div>
+      <LegacyFrame kind="brilliant" />
+    </div>
+  );
+}
+// 탭 동기화 — 왼쪽 창에서 로그인하면 보석이 건너가 오른쪽 창에도 불이 켜진다. 0: 둘 다 꺼짐, 1: 왼쪽만, 2~3: 둘 다
+function TabSyncDemo() {
+  const [k, cycRef] = useAutoCycle(4, 1100);
+  const win = (on, key) => (
+    <div key={key} style={{ flex: 1, minWidth: 0, clipPath: octagon(8), background: "#2A1A0E" }}>
+      <div className="flex" style={{ gap: 4, padding: "7px 10px", background: on ? GOLD.base : "#4A3420", transition: "background .3s" }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 6, height: 6, clipPath: octagon(2), background: i ? "rgba(0,0,0,.3)" : GOLD.l2 }} />)}</div>
+      <div style={{ padding: "14px 12px 16px", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        <motion.span animate={{ scale: on ? [1, 1.18, 1] : 1 }} transition={{ duration: 0.4 }} style={{ width: 44, height: 44, clipPath: octagon(11), background: on ? "linear-gradient(145deg," + GOLD.l1 + "," + GOLD.l3 + ")" : "#4A3420", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{on ? <PieceIcon type="N" color="b" size={30} /> : <Lock size={18} color={T.inkSoft} />}</motion.span>
+        <span style={{ width: "100%", height: 6, background: "rgba(255,255,255,.1)" }}><motion.span animate={{ width: on ? "72%" : "0%" }} transition={{ duration: 0.6 }} style={{ display: "block", height: "100%", background: "linear-gradient(90deg," + GOLD.l4 + "," + GOLD.l1 + ")" }} /></span>
+      </div>
+    </div>
+  );
+  return (
+    <div ref={cycRef} aria-hidden="true" className="flex items-center" style={{ gap: 8, marginTop: 34 }}>
+      {win(k >= 1, "a")}
+      <svg viewBox="0 0 40 20" width={40} height={20} style={{ flexShrink: 0, overflow: "visible" }}>
+        <rect x={0} y={8.5} width={40} height={3} fill={GOLD.base} opacity={0.45} />
+        {k === 1 && <motion.g initial={{ x: 0 }} animate={{ x: 32 }} transition={{ duration: 0.9, ease: "easeInOut" }}><FacetDiamond cx={4} cy={10} r={7} R={GOLD} /></motion.g>}
+      </svg>
+      {win(k >= 2, "b")}
     </div>
   );
 }
@@ -583,31 +619,28 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
           <Tag color={color}>{tag}</Tag>
         </div>
         <h3 style={{ fontSize: 18, fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, margin: "0 0 8px", position: "relative", lineHeight: 1.35 }}>{title}</h3>
-        <p style={{ fontSize: 12.8, color: T.inkSoft, lineHeight: 1.8, margin: 0, position: "relative" }}>{desc}</p>
+        <p style={{ fontSize: 12.8, color: T.inkSoft, lineHeight: 1.8, margin: 0, position: "relative", wordBreak: WORD_BREAK }}>{desc}</p>
         {children && <div style={{ position: "relative" }}>{children}</div>}
       </CutPanel>
     </motion.div>
   );
 }
 function WhatsNew({ version }) {
-  const chip = (Icon, label, c) => <span key={label} className="inline-flex items-center" style={{ gap: 6, padding: "6px 12px", clipPath: octagon(6), background: c + "26", color: T.ivoryHi, fontSize: 12, fontWeight: 800 }}><Icon size={13} color={c} />{label}</span>;
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("이유 있는 수만 묻습니다")} desc={t("퍼즐은 꼭 그 수여야 하는 이유가 있는 수만 문제로 내고, 데크메이트는 사람과 겨루는 실시간 대전과 게임 단계, 금지 카드로 완성됐습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("여섯 탭을 다시 다듬었습니다")} desc={t("탭마다 달랐던 모양과 동작을 하나로 맞췄습니다. 도감은 회로 모식도로, 유산은 금색 액자로 새로 디자인했습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={2} rows={2} color="#E8C46A" Icon={Puzzle} tag={t("퍼즐")} title={t("문제 수와 진행 수")}
-          desc={t("꼭 그 수여야 하는 이유가 있는 수만 문제로 냅니다. 나머지 수는 자동으로 두고, 정답을 맞히면 왜 그 수인지 알려 줍니다.")}>
-          <QuizLineDemo />
-          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 18 }}>{chip(Check, t("메이트로 잇는 수는 모두 정답"), "#8FB55E")}{chip(Sparkles, t("두 번 틀리면 의도 힌트"), "#C9A2FF")}{chip(Pencil, t("만들 때 수마다 문제 설정"), "#6FA8DC")}</div>
+        <NewPanel i={0} span={3} color="#E8C46A" Icon={Sparkles} tag={t("전체 탭")} title={t("탭마다 달라진 점")} desc={t("전류가 지나간 탭에 불이 켜지고, 이번에 바뀐 점이 나옵니다.")}>
+          <TabWireDemo />
         </NewPanel>
-        <NewPanel i={1} color="#9FD0E6" Icon={Gem} tag={t("데크메이트")} title={t("사람과 겨루는 데크메이트")} desc={t("실시간 대전과 레이팅, 랭킹이 열렸습니다. 단계마다 나오는 카드가 달라집니다.")}>
-          <DeckPhaseDemo />
+        <NewPanel i={1} color="#E0995F" Icon={Library} tag={t("도감")} title={t("네 도감이 한 회로로")} desc={t("블록을 누르면 카드가 열리고, 분석 탭에 다녀와도 보던 자리가 그대로입니다.")}>
+          <DexCircuitDemo />
         </NewPanel>
-        <NewPanel i={2} color="#8FB55E" Icon={Crosshair} tag="Lichess" title={t("전술 퍼즐이 들어왔습니다")} desc={t("소셜 탭에서 풀고, 라인 퍼즐에서 같은 오프닝의 전술 퍼즐로 이어집니다.")}>
-          <LichessCountDemo />
+        <NewPanel i={2} color={QCOLOR.brilliant} Icon={Gem} tag={t("유산")} title={t("금색 액자에 담긴 한 수")} desc={t("그 수에 시선이 모이고, 기물이 도착하면 보석 조각이 퍼집니다.")}>
+          <LegacyFrameDemo />
         </NewPanel>
-        <NewPanel i={3} span={3} color="#D9736A" Icon={ShieldCheck} tag={t("보안")} title={t("레이팅은 서버가 지킵니다")} desc={t("퍼즐 레이팅을 서버에서 계산하고, 혼자 무승부로 끝내거나 공개된 정답으로 점수를 올리는 길을 막았습니다.")}>
-          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Server, t("퍼즐 레이팅 서버 계산"), "#D9736A")}{chip(Scale, t("혼자 무승부 차단"), "#E0995F")}{chip(Lock, t("공개 정답 악용 차단"), "#C9A2FF")}</div>
+        <NewPanel i={3} color="#8FB55E" Icon={Users} tag={t("로그인")} title={t("열어 둔 탭이 함께 움직입니다")} desc={t("한 탭에서 로그인하면 다른 탭도 바로 로그인되고, 진행 상황도 맞춰집니다.")}>
+          <TabSyncDemo />
         </NewPanel>
       </div>
     </section>
@@ -1057,8 +1090,8 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
           </div>} />
 
         <TabChapter id="play" no="02" Icon={Play} label={t("플레이")} title={t("대국도 연습도 여기서 합니다")} flip
-          lead={t("플레이 탭은 육각형 메뉴 하나로 되어 있습니다. 다섯 가지를 바로 시작할 수 있습니다.")}
-          shots={[{ n: "play", cap: t("육각형 메뉴에서 모드를 고릅니다") }, { n: "play-game", cap: t("일반 대국은 시간 제한부터 정합니다") }]}
+          lead={t("플레이 탭에서 대국과 퍼즐, 데크메이트, 미니게임을 바로 시작합니다.")}
+          shots={[{ n: "play", cap: t("움직이는 보드 버튼에서 모드를 고릅니다") }, { n: "play-game", cap: t("일반 대국은 시간 제한부터 정합니다") }]}
           blocks={[
             [t("일반 대국"), t("시간 제한을 불릿, 블리츠, 래피드, 스탠더드 중에서 고릅니다. 로그인하면 레이팅이 쌓이고, 봇이나 친구와도 둘 수 있습니다.")],
             [t("좌표 인지 게임"), t("칸 이름을 보고 그 칸을 빨리 누르는 게임입니다. 좌표가 눈에 익어야 기보를 읽는 속도가 오릅니다.")],
@@ -1079,11 +1112,11 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
           extra={<PuzzleDemo />} />
 
         <TabChapter id="learn" no="04" Icon={TabSchool} label={t("학습")} title={t("매일 조금씩 하게 됩니다")} flip
-          lead={t("학습 탭은 레슨과 실수 복습, 테마 퍼즐을 모아 둔 곳입니다.")}
-          shots={[{ n: "learn", cap: t("레슨") }, { n: "learn-2", cap: t("실수 복습과 테마 퍼즐") }]}
+          lead={t("학습 탭은 레슨과 실수 복습, 추가 학습을 모아 둔 곳입니다.")}
+          shots={[{ n: "learn", cap: t("레슨") }, { n: "learn-2", cap: t("실수 복습과 추가 학습") }]}
           blocks={[
             [t("레슨"), t("수 등급의 의미대로 짠 12단계 138개 레슨을 하나씩 엽니다. 두 코치가 지난 레슨을 짚어 주고 개념을 설명한 뒤 문제를 내며, 친구가 배우는 레슨도 경로에 보입니다.")],
-            [t("실수 복습과 테마 퍼즐"), t("최근 대국에서 실수한 포지션을 다시 풀고, 모든 레슨에 있는 테마 퍼즐을 풉니다. 성장 분석은 분석 탭에서 봅니다.")],
+            [t("실수 복습과 추가 학습"), t("최근 대국에서 실수한 포지션을 다시 풀고, 레슨 주제에 맞춘 추가 학습 퍼즐을 풉니다. 성장 분석은 분석 탭에서 봅니다.")],
           ]}
           extra={<div className="about-kit" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 16, maxWidth: 820, margin: "0 auto" }}>
             <KitCell><QuestDemo /></KitCell>
@@ -1091,15 +1124,14 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
           </div>} />
 
         <TabChapter id="dex" no="05" Icon={Library} label={t("도감")} title={t("모으고 키우는 곳입니다")}
-          lead={t("도감 탭에는 오프닝, 마스터, 업적, 스킨과 레슨이 들어 있습니다.")}
+          lead={t("도감 탭에는 오프닝, 마스터, 업적, 스킨이 들어 있습니다. 네 곳 모두 회로 모식도에서 찾아봅니다.")}
           shots={[{ n: "dex-tree", cap: t("오프닝 트리") }, { n: "dex-ach", cap: t("업적과 칭호") }, { n: "dex-skin", cap: t("스킨 뽑기 상자") }]}
           blocks={[
             [t("오프닝 트리"), t("1.e4, 1.d4, 1.c4, 1.Nf3 네 갈래로 뻗는 트리입니다. 각 수의 채택률, 평가, 이름을 볼 수 있고, 실전에서 둔 만큼 해금됩니다.")],
             [t("마스터"), t("마스터들의 대국을 모아 두었습니다. 이름으로 찾을 수 있습니다.")],
-            [t("업적과 칭호"), t("칭호는 258개입니다. 이탈리안 게임, 루이 로페즈처럼 오프닝마다 단계가 있고, 못 얻은 칭호는 조건과 진행도가 보입니다. 히든 칭호는 얻기 전까지 ???로 나옵니다.")],
+            [t("업적과 칭호"), t("업적을 이루면 칭호를 얻습니다. 이탈리안 게임, 루이 로페즈처럼 오프닝마다 단계가 있고, 블록을 누르면 조건과 진행도가 보입니다. 히든 칭호는 얻기 전까지 ???로 나옵니다.")],
             [t("스킨 뽑기"), t("상자에서 1회 500코인, 5회 2,400코인으로 기물을 뽑습니다. 이미 가진 기물이 나오면 150코인이 돌아오고, 한 세트의 6종을 다 모으면 그 세트의 보드가 열립니다. 추첨은 서버가 합니다.")],
             [t("티어"), t("퍼즐을 풀어 쌓은 경험치로 아이언부터 그랜드마스터까지 일곱 단계를 오릅니다.")],
-            [t("레슨"), t("체스 기초를 다섯 단계, 29개 레슨으로 배웁니다. 단계마다 수 등급(좋음부터 탁월까지)의 색과 아이콘을 쓰고, 보드에서 직접 두면서 익힙니다.")],
           ]}
           extra={<div>
             <div className="flex items-center justify-center flex-wrap" style={{ gap: 20, marginBottom: 44 }}>
@@ -1118,7 +1150,7 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
 
         <TabChapter id="settings" no="06" Icon={Settings} label={t("설정")} title={t("내 환경에 맞춥니다")} flip
           lead={t("설정 탭에서 바꿀 수 있는 것들입니다.")}
-          shots={[{ n: "settings", cap: t("언어와 분석 엔진") }, { n: "settings-2", cap: t("리뷰 속도와 시각 효과") }, { n: "settings-3", cap: t("소리와 계정 정보") }]}
+          shots={[{ n: "settings", cap: t("언어와 분석 엔진") }, { n: "settings-2", cap: t("리뷰 속도와 퍼즐 설정") }, { n: "settings-3", cap: t("시각 효과와 개발진") }]}
           blocks={[
             [t("계정과 언어"), t("로그인하면 진도가 계정에 저장되어 다른 기기에서도 이어서 할 수 있습니다. 한국어를 포함해 7개 언어를 지원하고, 다른 언어로 쓴 글은 자동으로 번역됩니다.")],
             [t("분석 엔진"), t("Stockfish 19, 19 Lite, 18, 18 Lite, 17.1 중에서 고릅니다. 기기가 느리면 Lite가 낫습니다. 리뷰 속도는 더 빠르게, 평균, 더 정확하게 중에서 정합니다.")],
@@ -1182,6 +1214,40 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.8.8", date: "2026.12.23",
+    summary: t("여섯 탭을 모두 다시 다듬고, 업적과 스킨 도감을 회로 모식도로, 유산 재생 화면을 금색 액자로 새로 디자인했습니다."),
+    highlight: { kind: "icon", Icon: Library, color: T.brassHi, label: t("도감 네 곳이 하나의 회로로 이어졌습니다.") },
+    sections: [
+      { cat: "feature", items: [
+        t("채팅, 친구, 검색, 프로필을 작은 창에서 새 창으로 뺄 수 있습니다. 새 창은 데스크톱에 맞춘 넓은 화면으로 열립니다."),
+        t("한 탭에서 로그인하거나 로그아웃하면 같은 브라우저의 다른 탭에도 바로 반영되고, 진행 상황도 탭끼리 맞춰집니다."),
+        t("업적과 스킨 도감이 오프닝, 마스터와 같은 회로 모식도로 바뀌었습니다. 분석 탭에 다녀와도 보던 자리가 그대로 남습니다."),
+        t("추가 학습의 모든 퍼즐에 고유번호가 생겼습니다. 실수 복습은 문제를 푼 뒤에 답을 보여 줍니다."),
+        t("지난 업데이트를 모아 보는 개발자 기록 페이지가 생겼습니다. 설정 탭 개발진 블록에서 열 수 있습니다."),
+      ] },
+      { cat: "ui", items: [
+        t("유산 재생 화면을 새로 디자인했습니다. 금색 액자 안에서 그 수에 시선이 모이고, 기물이 도착하면 등급 색의 보석 조각이 퍼집니다."),
+        t("플레이 탭 미니게임 버튼의 장면과 일일 퀘스트, 보상 길을 새로 그렸습니다."),
+        t("데스크톱 소셜 탭은 게시물을 한 줄에 두 개씩 보여 주고, 랭킹을 미니게임과 퍼즐로 묶었습니다."),
+        t("보드 편집 도구를 아이콘 버튼으로 통일하고, 기물 상자를 키워 보드 아래로 옮겼습니다."),
+        t("계정 센터의 네 묶음을 같은 상자에 담고, 복사 버튼을 정사각형 아이콘 버튼으로 통일했습니다."),
+      ] },
+      { cat: "ux", items: [
+        t("휴대폰 대국 요약에서 수 아이콘과 숫자를 프로필 이미지에 맞춰 정렬하고, 리뷰의 이미지 카드와 하이라이트 카드 공유를 없앴습니다."),
+      ] },
+      { cat: "fix", items: [
+        t("접속할 때 서버가 잠깐 불안정하면 로그아웃되던 문제를 고쳤습니다."),
+        t("탭을 여러 개 열어 두거나 다시 로그인하면 예전 정보가 최신 진행을 덮어쓰던 문제를 고쳤습니다."),
+        t("기보에서 수를 눌러도 이동하지 않고, 끌어서 넘기면 뚝뚝 끊기던 문제를 고쳤습니다."),
+        t("로그인하지 않으면 플레이 탭 사용자 퍼즐 목록이 비어 보이던 문제를 고쳤습니다."),
+        t("카카오톡 같은 앱 안의 브라우저에서 MID 복사 버튼이 반응하지 않던 문제를 고쳤습니다."),
+        t("좁은 휴대폰 화면에서 일반 대국의 시간 버튼이 카드 밖으로 넘치던 문제를 고쳤습니다."),
+        t("일본어와 중국어에서 플레이 버튼의 설명이 보드에 겹치던 문제를 고쳤습니다."),
+        t("영어, 스페인어, 힌디어, 우즈베크어에서 도감 탭의 이름이 오프닝으로 나오던 문제를 고쳤습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.8.7", date: "2026.12.22",
     summary: t("데크메이트 실시간 대전과 게임 단계, 금지 카드가 생기고, 퍼즐은 이유 있는 수만 묻도록 새로워졌습니다."),

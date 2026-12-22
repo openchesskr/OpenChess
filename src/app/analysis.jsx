@@ -37,7 +37,7 @@ import { BestMoveJumpButton, ListPager, NavBtn } from "../components/uiPrimitive
 import { playMoveSfx } from "../lib/prefs.js";
 import { kwSettled, AnimatedMove, BoardWithMaterial, CONTENT, ChesscomLogo, CircleBadge, FadeIn, ImageSourceMenu, Mascot, MaterialIcon, ReviewPromoPrompt, SNAP, SequenceBar, WinBar, _lichessCache, addsFor, analyzePoolSize, assignTiers, bootAnalysisWorker, callEvaluateMulti, containsBannedWord, devAddEntry, fetchLichess, lichessCachedFresh, findOpeningPathByFuzzyName, fmtFull, forceKindFor, getAnalysisPool, gradeMoveKindConfirmed, isBookMoveAt, isUnbooked, lichessFetchJson, moverEval, nameOverride, poolWorker, relTime, sacCheckSync, sacConfirmListeners, sacVerdict, scanImageFile, singleRecaptureCheck, snapNode, useBoardSize, useNarrow, useSacConfirmTick, usersProfiles } from "./common.jsx";
 
-import { t, tx } from "../lib/i18n.js";
+import { t, tx, WORD_BREAK } from "../lib/i18n.js";
 import { LoadingRows } from "../components/motionKit.jsx";
 import UgcText from "../components/UgcText.jsx";
 import { useTabMemory } from "../lib/tabMemory.js";
@@ -869,7 +869,7 @@ function CoachThinkingBox({ coach = "milku", compact = false }) {
         </div>
       </div>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: compact ? 12.5 : 14.5, fontWeight: 800, color: T.ink, lineHeight: 1.35, wordBreak: "keep-all", fontFamily: SITE_FONT }}>
+        <div style={{ fontSize: compact ? 12.5 : 14.5, fontWeight: 800, color: T.ink, lineHeight: 1.35, wordBreak: WORD_BREAK, fontFamily: SITE_FONT }}>
           {tx("{0}가 수를 계산하는 중입니다", name)}
           <span aria-hidden="true" style={{ marginLeft: 2, letterSpacing: 1, color: side === "w" ? "#A8842F" : "#5A3E22" }}>{[0, 1, 2].map((i) => <span key={i} className="oc-think-dot" style={{ animationDelay: i * 0.18 + "s" }}>•</span>)}</span>
         </div>
