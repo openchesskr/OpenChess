@@ -1,11 +1,16 @@
 // (v0.8.6, 사용자 요청) 데크메이트 규칙 검사 — src/lib/deckmate.js.
 //  ① 덱 59장 구성 ② 카드 글자 → 수 읽기(모호함·기호·만능·캐슬링·승진) ③ 둘 수 있는 수 목록이 읽기와 일치
 //  ④ 봇끼리 끝까지 두어도 규칙 위반 없이 끝남(시드 고정) ⑤ 메이트 러시 문제(퍼즐 150개)가 모두 한 수 메이트이고 손패로 만들 수 있음
+//  ⑧ (v0.8.7) 이론 카드(한 장 = 수 하나, 오프닝에만, 내 차례에 지금 포지션의 이론 수)·숫자 카드 조절(오프닝 백 3~5·흑 4~6, 갈 수 있는 줄)·이론 데이터 동기화
 //  ⑥ 화면 연결(플레이 탭 블록 → 데크메이트 화면, v0.8.7 실시간 대전: 서버 검증·비공개 손패·시계·기권)
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
+import { SNAP } from "../src/data/snapTree.js";
+import { DM_BOOK_DATA } from "../src/data/deckmateBook.js";
+import { buildDeckmateBook } from "./build-deckmate-book.mjs";
 import {
   DM_DECK_SPEC, DM_DECK_SIZE, DM_HAND, DM_HAND_MAX, DM_WILD, dmSwapPasses, dmShuffle, dmNewDeck, dmDraw, dmReadCombo, dmPlayable, dmPickCards, dmPassFen, dmOutcome,
+  DM_BOOK, DM_OPENING_PLIES, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
   dmBotTurn, DM_BOT_LEVELS, dmRng, dmInitState, dmStep, dmMateInOneFrom, dmRushHand, dmRushScore, dmMinimalChars,
 } from "../src/lib/deckmate.js";
 
@@ -14,7 +19,7 @@ const ok = (c, m) => { if (!c) fails.push(m); };
 const rd = (fen, s) => dmReadCombo(new Chess(fen), [...s]);
 
 // ①
-ok(DM_DECK_SIZE === 59 && dmNewDeck("t").length === 59, "덱이 59장이 아님");
+ok(DM_DECK_SIZE === 63 && dmNewDeck("t").length === 63 && DM_DECK_SPEC[DM_BOOK] === 4, "덱이 63장(이론 카드 4장 포함)이 아님");
 
 // ②
 const START = new Chess().fen();
@@ -107,8 +112,10 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   for (let g = 0; g < 30; g++) { const c = new Chess(); for (let i = 0; i < 30 && !c.isGameOver(); i++) { if (i % 3 === 0) fens.push(c.fen()); const ms = c.moves(); c.move(ms[Math.floor(rng() * ms.length)]); } }
   let stuck = 0, n = 0;
   for (const f of fens) for (let k = 0; k < 3; k++) {
-    const c = new Chess(f), deck = dmNewDeck("s", rng);
-    let hand = deck.slice(0, DM_HAND), rest = deck.slice(DM_HAND);
+    const c = new Chess(f), color = c.turn();
+    // (v0.8.7) 실제 대국처럼 포지션에 맞춰 뽑는다(오프닝 뒤: 이론 카드는 안 나오고 숫자는 갈 수 있는 줄만)
+    const first = dmDraw({ hand: [], deck: dmNewDeck("s", rng), discard: [] }, DM_HAND, rng, { fen: f, color, plies: 30 });
+    let hand = first.hand, rest = dmDraw({ hand: [], deck: first.deck, discard: [] }, 3, rng, { fen: f, color, plies: 30 }).hand;
     n++;
     if (dmPlayable(c, hand).length) continue;
     const t = dmBotTurn(f, hand, DM_BOT_LEVELS[0], rng); const ids = new Set(t.cards.map((x) => x.id));
@@ -117,6 +124,48 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   }
   ok(stuck / n < 0.2, `무료 교체 뒤에도 둘 수 없는 차례가 ${(100 * stuck / n).toFixed(1)}%(20% 미만이어야 함)`);
   ok(dmSwapPasses(false, 0) === false && dmSwapPasses(false, 1) === true && dmSwapPasses(true, 3) === false, "교체 규칙(첫 교체 무료, 체크 중 무료) 오류");
+}
+
+// ⑧ 이론 카드·숫자 카드 조절
+{
+  ok(buildDeckmateBook(SNAP.tree) === DM_BOOK_DATA, "src/data/deckmateBook.js가 오프닝 스냅샷과 어긋남 — node scripts/build-deckmate-book.mjs로 다시 만드세요");
+  ok(["e4", "d4", "Nf3", "c4"].every((m) => dmBookMoves(START).includes(m)) && dmBookMoves(START).indexOf("e4") < 3, "시작 포지션의 이론 수(e4·d4·Nf3·c4)를 못 찾음");
+  ok(rd(START, "").reason === "empty", "빈 카드 판정 오류");
+  const bk = (fen, chs) => dmReadCombo(new Chess(fen), chs);
+  ok(bk(START, ["@e4"]).ok && bk(START, ["@e4"]).move.san === "e4", "이론 카드 한 장(e4)으로 수를 못 둠");
+  ok(bk(START, ["@e4", "e"]).reason === "book" && bk(START, ["@e4", "@d4"]).reason === "book", "이론 카드에 글자 카드나 다른 이론 카드를 섞어도 읽힘");
+  ok(bk(START, ["@Nf6"]).reason === "book_gone" && bk(START, ["@"]).reason === "book_gone", "둘 수 없는 이론 수가 읽힘");
+  const SC = "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2";
+  ok(bk(SC, ["@exd5", "x"]).ok && bk(SC, ["@exd5", "x"]).bonus === 1 && bk(SC, ["@e5", "x"]).reason === "x", "이론 카드 + x 기호 규칙 오류");
+  const W = new Set(), B = new Set(); let bookW = 0, bookB = 0, wSanOk = true, bAssigned = 0, nAfter = 0, bookAfter = 0;
+  for (let i = 0; i < 60; i++) {
+    const rng = dmRng(300 + i), st = dmInitState(rng);
+    for (const c of st.piles.w.hand) { if (dmCardKind(c.ch) === "rank") W.add(c.ch); if (dmCardKind(c.ch) === "book") { bookW++; if (!dmBookMoves(START).includes(dmBookSan(c.ch))) wSanOk = false; } }
+    for (const c of st.piles.b.hand) { if (dmCardKind(c.ch) === "rank") B.add(c.ch); if (dmCardKind(c.ch) === "book") { bookB++; if (dmBookSan(c.ch)) wSanOk = false; } }
+    // 백이 한 수 두면 흑의 이론 카드가 흑 차례 포지션의 수로 정해진다
+    const p = dmPlayable(new Chess(st.fen), st.piles.w.hand)[0];
+    const r = dmStep(st, 0, "w", "play", p.cards.map((x) => x.id), rng);
+    const bb = r.state.piles.b.hand.filter((c) => dmCardKind(c.ch) === "book");
+    if (bb.length && bb.every((c) => bk(r.state.fen, [c.ch]).ok)) bAssigned++;
+    // 오프닝이 지나면 이론 카드는 새로 뽑히지 않는다
+    const late = dmDraw({ hand: [], deck: dmNewDeck("L", rng), discard: [] }, DM_HAND, rng, { fen: START, color: "w", plies: DM_OPENING_PLIES });
+    nAfter++; if (late.hand.some((c) => dmCardKind(c.ch) === "book")) bookAfter++;
+  }
+  ok([...W].every((ch) => "345".includes(ch)) && W.size >= 2, "처음 백 손패의 숫자 카드가 3~5가 아님: " + [...W].sort().join(""));
+  ok([...B].every((ch) => "456".includes(ch)) && B.size >= 2, "처음 흑 손패의 숫자 카드가 4~6이 아님: " + [...B].sort().join(""));
+  ok(bookW >= 60 && bookB >= 60, "처음 손패에 이론 카드가 꼭 1장 들어오지 않음");
+  ok(wSanOk, "처음 백 이론 카드가 시작 포지션의 이론 수가 아니거나, 흑 이론 카드가 백이 두기 전에 정해짐");
+  ok(bAssigned === 60, `백이 둔 뒤 흑 이론 카드가 흑 차례의 둘 수 있는 수로 정해지지 않음(${bAssigned}/60)`);
+  ok(bookAfter === 0, "오프닝이 지났는데 이론 카드가 뽑힘");
+  // 정해진 수를 더 둘 수 없으면 내 차례에 다시 정해지고, 오프닝이 지나면 빈 카드가 된다
+  const re = dmRefreshBooks([{ id: "z", ch: "@Nf6" }], START, "w", 2, dmRng(1));
+  ok(bk(START, [re[0].ch]).ok, "둘 수 없게 된 이론 카드가 내 차례에 새 수로 바뀌지 않음");
+  ok(dmRefreshBooks([{ id: "z", ch: "@Nf6" }], START, "w", DM_OPENING_PLIES, dmRng(1))[0].ch === DM_BOOK, "오프닝이 지났는데 이론 카드에 새 수가 정해짐");
+  ok(dmRefreshBooks([{ id: "z", ch: "@Nf6" }], START, "b", 2, dmRng(1))[0].ch === "@Nf6", "상대 차례인데 이론 카드가 바뀜");
+  // 숫자 카드는 갈 수 있는 줄만(오프닝 뒤) — 킹 a1(a2·b1·b2)·나이트 g1(e2·f3·h3)뿐이면 1~3만 나온다
+  const KR = "7k/8/8/8/8/8/8/K5N1 w - - 0 1";
+  const late = dmDraw({ hand: [], deck: dmNewDeck("K", dmRng(4)), discard: [] }, 30, dmRng(4), { fen: KR, color: "w", plies: 40 });
+  ok(!late.hand.some((c) => "45678".includes(c.ch) && dmCardKind(c.ch) === "rank") && late.hand.some((c) => dmCardKind(c.ch) === "rank"), "갈 수 없는 줄(4~8)의 숫자 카드가 뽑히거나 숫자 카드가 아예 안 나옴");
 }
 
 // ⑥ 화면 연결
@@ -147,4 +196,4 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
 }
 
 if (fails.length) { console.error("✘ check-deckmate:\n  " + fails.slice(0, 30).join("\n  ")); process.exit(1); }
-console.log("✔ check-deckmate: 덱 59장, 카드 → 수 읽기(모호함·기호·만능·캐슬링·승진), 둘 수 있는 수 일치, 봇 대국 4판 종료·카드 보존, 메이트 러시 퍼즐 손패, 무료 교체 뒤 막힘 20% 미만, 화면 연결");
+console.log("✔ check-deckmate: 덱 63장, 이론 카드(한 장 = 수, 오프닝에만, 내 차례에 이론 수)·숫자 카드 조절(백 3~5·흑 4~6, 갈 수 있는 줄), 카드 → 수 읽기(모호함·기호·만능·캐슬링·승진), 둘 수 있는 수 일치, 봇 대국 4판 종료·카드 보존, 메이트 러시 퍼즐 손패, 무료 교체 뒤 막힘 20% 미만, 화면 연결");

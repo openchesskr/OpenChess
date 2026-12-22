@@ -48,6 +48,32 @@ export function DeckCardFace({ label, front, tone = "ivory", ink = "#3A2516", ac
     </svg>
   );
 }
+// (v0.8.7, 사용자 요청) 이론 카드 — 수 분류 "이론" 배지(살구색 원 위 펼친 책)를 카드로 옮긴 모양. 살구색 카드 면 위쪽에 펼친 책 엠블럼,
+//  아래에 정해진 수(SAN). 책은 왼쪽 쪽(밝음)·오른쪽 쪽(조금 어두움)·받침(가장 어두운 톤) 세 면, 왼쪽 쪽 위 작은 반사면 하나가 하이라이트.
+//  san이 비면(내 차례가 오면 정해짐) 가운데에 "…".
+const DECK_BOOK = facetRamp("#D5A47D");
+export function DeckBookFace({ san }) {
+  const w = 22, h = 31, c = 2.6, R = DECK_BOOK, x = 0, y = 0;
+  const face = pts(x, y, w, h, c);
+  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
+  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
+  const PAGE = facetRamp("#F6EEE2");
+  const cx = w / 2, top = 4.2, bot = 13.6;
+  const label = san || "…";
+  const fs = label.length <= 2 ? 10.5 : label.length === 3 ? 8.6 : label.length === 4 ? 7 : 5.8;
+  return (
+    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
+      <path d={pathOf(upper)} fill={R.l1} />
+      <path d={pathOf(lower)} fill={R.l2} />
+      <path d={pathOf([[cx - 7.4, top + 1.4], [cx, top + 2.2], [cx + 7.4, top + 1.4], [cx + 7.4, bot + 1.6], [cx, bot + 2.4], [cx - 7.4, bot + 1.6]])} fill={R.base} />
+      <path d={pathOf([[cx - 6.8, top], [cx - 0.35, top + 1.1], [cx - 0.35, bot + 0.9], [cx - 6.8, bot - 0.2]])} fill={PAGE.hi} />
+      <path d={pathOf([[cx + 0.35, top + 1.1], [cx + 6.8, top], [cx + 6.8, bot - 0.2], [cx + 0.35, bot + 0.9]])} fill={PAGE.l3} />
+      <path d={pathOf([[cx - 5.6, top + 1.2], [cx - 4.4, top + 0.6], [cx - 3.9, top + 1.5], [cx - 5.1, top + 2.1]])} fill={PAGE.gem} />
+      <text x={cx} y={h * 0.79} textAnchor="middle" fontSize={fs} fontWeight="900" fontFamily={SITE_FONT} fill="#4A2A12">{label}</text>
+    </svg>
+  );
+}
 // (v0.8.6) 카드 뒷면 — 흑단 면(왼쪽 위 밝음 / 오른쪽 아래 어두움) 위에 금빛 마름모 하나(하이라이트), 받침은 가장 어두운 톤.
 const DECK_EBONY = facetRamp("#5A3A20");
 export function DeckCardBack() {

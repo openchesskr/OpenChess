@@ -125,6 +125,7 @@
     "check:daily-line": "node scripts/check-daily-line.mjs",
     "puzzles:lichess-build": "node scripts/build-lichess-puzzles.mjs",
     "puzzles:lichess-upload": "node scripts/upload-lichess-puzzles.mjs",
+    "deckmate:book": "node scripts/build-deckmate-book.mjs",
     "check:lichess-puzzles": "node scripts/check-lichess-puzzles.mjs"
   },
   "dependencies": {

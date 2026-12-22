@@ -11,14 +11,14 @@ import { T, BOARD_SKINS, boardSquareBg } from "../lib/theme.js";
 import { t } from "../lib/i18n.js";
 import { PieceGlyph, SkinContext } from "../components/pieces.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { DeckCardFace, DeckCardBack } from "../components/deckmateAnim.jsx";
+import { DeckCardFace, DeckCardBack, DeckBookFace } from "../components/deckmateAnim.jsx";
 import { RefreshCw, Play as PlayIcon, SkipForward, X, ArrowUpDown } from "../components/ocIcons.jsx";
 import { fx, fxSeq, buzz } from "../lib/minigameFx.js";
 import PUZZLE_PATH from "../data/puzzlePath.json";
 import { useRealtimeTable } from "./common.jsx";
 import { sbRpc, sbSelect, deckmateAction } from "../lib/supabaseClient.js";
 import {
-  DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, dmSwapPasses, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial,
+  DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, dmBookSan, dmSwapPasses, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial,
   dmMateInOneFrom, dmRushHand, dmRushScore, dmShuffle, DM_RUSH_MS, DM_RUSH_WRONG_MS,
 } from "../lib/deckmate.js";
 
@@ -40,6 +40,8 @@ const REASON = {
   x: () => t("x 카드는 잡는 수에만"),
   plus: () => t("+ 카드는 체크하는 수에만"),
   dup: () => t("같은 기호 카드는 한 장만"),
+  book: () => t("이론 카드는 혼자 내기: x, + 카드만 함께"),
+  book_gone: () => t("지금 둘 수 없는 이론 수: 다음 차례에 새 수로 바뀜"),
 };
 
 function sqRC(sq) { return [8 - +sq[1], sq.charCodeAt(0) - 97]; }
@@ -97,15 +99,16 @@ function DmBoard({ pieces, size, flip, last, preview, checkSq, mateSq, sfx }) {
 // ── 카드 ──
 // deal: { dx, i } — 덱 더미 쪽(dx px 왼쪽)에서 i번째로 날아오는 새 카드(v0.8.7 연출)
 function DmCard({ card, w, onClick, selected, disabled, back, deal, layoutId, order }) {
-  const st = back ? null : CARD_STYLE[dmCardKind(card.ch)];
-  const label = back ? "" : card.ch === DM_WILD ? "?" : card.ch;
+  const book = !back && dmCardKind(card.ch) === "book";
+  const st = back || book ? null : CARD_STYLE[dmCardKind(card.ch)];
+  const label = back ? "" : book ? (dmBookSan(card.ch) ? t("이론 카드 {0}", dmBookSan(card.ch)) : t("이론 카드")) : card.ch === DM_WILD ? "?" : card.ch;
   return (
     <motion.button type="button" layoutId={layoutId} onClick={onClick} disabled={disabled || !onClick} aria-label={back ? t("카드 뒷면") : label} aria-pressed={onClick ? !!selected : undefined}
       initial={deal ? { x: deal.dx, y: -w * 0.2, rotate: -28, opacity: 0, scale: 0.55 } : false} animate={{ x: 0, y: 0, rotate: 0, opacity: disabled ? 0.55 : 1, scale: 1 }}
       whileHover={onClick && !disabled ? { y: -8 } : undefined} whileTap={onClick && !disabled ? { scale: 0.94 } : undefined}
       transition={{ type: "spring", stiffness: 420, damping: 30, delay: deal ? 0.08 + deal.i * 0.075 : 0 }}
       style={{ position: "relative", width: w, aspectRatio: "22 / 31", padding: 0, border: "none", background: "transparent", cursor: onClick && !disabled ? "pointer" : "default", flexShrink: 0, filter: selected ? "drop-shadow(0 0 7px rgba(232,196,106,.95))" : "drop-shadow(0 3px 4px rgba(20,12,6,.45))" }}>
-      {back ? <DeckCardBack /> : <DeckCardFace label={label} tone={st.tone} ink={st.ink} accent={st.accent} front={card.ch === DM_WILD} />}
+      {back ? <DeckCardBack /> : book ? <DeckBookFace san={dmBookSan(card.ch)} /> : <DeckCardFace label={label} tone={st.tone} ink={st.ink} accent={st.accent} front={card.ch === DM_WILD} />}
       {order != null && <span style={{ position: "absolute", top: -7, left: -5, minWidth: 16, height: 16, borderRadius: 8, background: T.ebony2, border: "1px solid " + T.brassHi, color: T.brassHi, fontSize: 10, fontWeight: 900, lineHeight: "14px", textAlign: "center" }}>{order}</span>}
     </motion.button>
   );
@@ -136,7 +139,7 @@ function DmReveal({ reveal, cardW }) {
             {reveal.cards.map((c, i) => (
               <motion.span key={c.id} initial={{ y: reveal.by === "bot" ? -90 : 90, rotate: (i - reveal.cards.length / 2) * 8, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ delay: i * 0.06, type: "spring", stiffness: 300, damping: 24 }}
                 style={{ width: cardW, display: "inline-flex" }}>
-                {reveal.swap ? <DeckCardBack /> : <DeckCardFace label={c.ch === DM_WILD ? "?" : c.ch} {...CARD_STYLE[dmCardKind(c.ch)]} front={c.ch === DM_WILD} />}
+                {reveal.swap ? <DeckCardBack /> : dmCardKind(c.ch) === "book" ? <DeckBookFace san={dmBookSan(c.ch)} /> : <DeckCardFace label={c.ch === DM_WILD ? "?" : c.ch} {...CARD_STYLE[dmCardKind(c.ch)]} front={c.ch === DM_WILD} />}
               </motion.span>
             ))}
           </div>
@@ -175,7 +178,7 @@ function useTableFit() {
 // 기보 슬롯 + 손패 + 버튼 — 두 모드가 함께 쓴다
 // 손패 정렬 순서 — 기물 → 열 → 행 → 기호 → 와일드(기보를 읽는 순서). 화면 표시만 바꾼다(카드 id는 그대로라 서버·규칙과 무관).
 const DM_SORT_ORDER = "KQRBNabcdefgh12345678x+";
-const DM_KIND_RANK = { piece: 0, file: 1, rank: 2, sym: 3, wild: 4 };
+const DM_KIND_RANK = { book: 0, piece: 1, file: 2, rank: 3, sym: 4, wild: 5 };
 const dmSortKey = (ch) => DM_KIND_RANK[dmCardKind(ch)] * 100 + Math.max(0, DM_SORT_ORDER.indexOf(ch));
 const HAND_SORT_KEY = "oc.deckmate.handSort";
 function loadHandSort() { try { return window.localStorage.getItem(HAND_SORT_KEY) !== "0"; } catch { return true; } }
