@@ -30,6 +30,9 @@ export const DM_HAND = 8, DM_HAND_MAX = 10, DM_SWAP_MAX = DM_HAND_MAX, DM_PLY_LI
 export const DM_WILD = "?", DM_BOOK = "@", DM_OPENING_PLIES = 20;
 /** (사용자 요청) 금지 카드 — 미들게임부터. 다른 카드 1장(엔드게임은 2장)과 함께 내면 그 글자를 상대가 다음 수 기보에 쓰지 못한다. 차례는 그대로(내고 나서 수를 둔다). */
 export const DM_BAN = "!";
+/** (사용자 요청) 금지 카드가 덜 나오게 — 한 번 뽑을 때(dmDraw 한 번) 금지 카드가 나올 수 있는 확률, 손패에는 1장까지.
+ *  카드마다 확률을 걸면 덱 위에 남은 금지 카드가 뽑을 때마다 다시 굴려져 거의 다 나왔다(봇끼리 60판, 한 판 금지 15.9번 → 14.5번). 지금 방식으로 9번. */
+export const DM_BAN_DRAW_P = 0.2, DM_BAN_HOLD = 1;
 /** (사용자 요청) 이론 카드는 손패에 2장까지, 처음 손패에 2장 */
 export const DM_BOOK_HOLD = 2;
 const PIECES = "KQRBN", FILES = "abcdefgh", RANKS = "12345678";
@@ -139,17 +142,20 @@ function drawRule(ctx) {
   const phase = dmPhase(ctx.fen, ctx.plies), opening = phase === "opening";
   const legal = movesFor(ctx.fen, ctx.color);
   let books = ctx.books || 0;   // 손패에 이미 있는 이론 카드 장수 — 2장까지
+  let bans = ctx.bans || 0;     // 손패에 이미 있는 금지 카드 장수 — 1장까지
+  let banOk;                    // 이번 뽑기에서 금지 카드가 나올 수 있나 — 처음 볼 때 한 번만 굴린다
   const reach = new Set((legal || []).map((m) => m.to[1]));
   const movers = new Set((legal || []).map((m) => m.piece.toUpperCase()));   // (사용자 요청) 지금 움직일 수 있는 기물 — 캐슬링은 킹
   const base = opening ? OPENING_RANKS[ctx.color] : "";
-  const kindOk = (k) => (k === "book" ? opening && books < DM_BOOK_HOLD : k === "sym" || k === "ban" ? !opening : true);
+  const kindOk = (k) => (k === "book" ? opening && books < DM_BOOK_HOLD : k === "ban" ? !opening && bans < DM_BAN_HOLD : k === "sym" ? !opening : true);
   // 엔드게임 ①: 통과한 폰의 파일 카드와 승진 줄 숫자 카드(백 8, 흑 1)를 잘 나오게
   const passed = phase === "endgame" ? dmPassedFiles(ctx.fen, ctx.color) : new Set();
   const prefer = new Set(passed.size ? [...passed, ctx.color === "w" ? "8" : "1"] : []);
-  return { opening, phase, kindOk, prefer, kingMoves: !!legal && movers.has("K"), took(card) { if (dmCardKind(card.ch) === "book") books++; }, accept(card, rng) {
+  return { opening, phase, kindOk, prefer, kingMoves: !!legal && movers.has("K"), took(card) { const k = dmCardKind(card.ch); if (k === "book") books++; if (k === "ban") bans++; }, accept(card, rng) {
     const k = dmCardKind(card.ch);
     if (!kindOk(k)) return false;
     if (prefer.has(card.ch)) return true;
+    if (k === "ban") { if (banOk === undefined) banOk = rng() < DM_BAN_DRAW_P; return banOk; }
     if (k === "book") return true;
     if (k === "piece") return !legal || movers.has(card.ch);   // 움직일 수 없는 기물 카드는 뽑지 않는다(첫 수의 Q·B·R·K 등)
     if (k !== "rank") return true;
@@ -267,7 +273,7 @@ export function dmDraw(pile, n, rng = Math.random, ctx = null) {
     const gone = hand.filter((c) => dmCardKind(c.ch) === "book");
     if (gone.length) { hand = hand.filter((c) => dmCardKind(c.ch) !== "book"); discard.push(...gone.map(resetBook)); }
   }
-  const rule = drawRule(ctx && { ...ctx, books: hand.filter((c) => dmCardKind(c.ch) === "book").length });
+  const rule = drawRule(ctx && { ...ctx, books: hand.filter((c) => dmCardKind(c.ch) === "book").length, bans: hand.filter((c) => c.ch === DM_BAN).length });
   const allowed = (c) => !rule || rule.kindOk(dmCardKind(c.ch));
   // 교체 보정 — 나쁘지 않은 수를 완성할 카드를 덱에서 먼저(ctx.assist, 내 차례일 때만)
   if (ctx && ctx.assist && ctx.fen.split(" ")[1] === ctx.color && hand.length < n && (ctx.assist === "always" || rng() < DM_ASSIST_P)) {

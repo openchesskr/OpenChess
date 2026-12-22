@@ -267,6 +267,16 @@ ok(banCount > 0, "봇끼리 4판에서 금지 카드를 한 번도 쓰지 않음
     ok(symOpen === 0, `오프닝에 x·+ 카드가 뽑힘(${symOpen}장)`);
     ok(symMid > 0, "미들게임에 x·+ 카드가 전혀 안 뽑힘");
     ok(bookOver === 0, `손패에 이론 카드가 ${DM_BOOK_HOLD}장을 넘게 뽑힘`);
+    // (사용자 요청) 금지 카드는 덜 나오게: 손패 1장까지, 한 번 뽑을 때 20% 확률
+    let banOver = 0, banDraws = 0;
+    for (let i = 0; i < 200; i++) {
+      const rng = dmRng(1700 + i);
+      const d = dmDraw({ hand: [], deck: dmNewDeck("Q" + i, rng), discard: [] }, 8, rng, { fen: START, color: "w", plies: DM_OPENING_PLIES + 2 });
+      const n = d.hand.filter((c) => c.ch === DM_BAN).length;
+      if (n > 1) banOver++; if (n) banDraws++;
+    }
+    ok(banOver === 0, "손패에 금지 카드가 2장 이상 뽑힘");
+    ok(banDraws > 10 && banDraws < 90, `금지 카드가 뽑히는 비율이 이상함(8장 뽑기 200번 중 ${banDraws}번)`);
     // 오프닝이 끝나면 손패의 이론 카드는 버린 더미로, 그만큼 새 카드가 들어온다(카드 수 보존)
     const hand = [{ id: "b1", ch: "@e4" }, { id: "b2", ch: "@" }, ...Array.from({ length: 6 }, (_, k) => ({ id: "n" + k, ch: "N" }))];
     const after = dmDraw({ hand, deck: dmNewDeck("Z", dmRng(3)).filter((c) => c.ch !== DM_BOOK), discard: [] }, 8, dmRng(3), { fen: START, color: "w", plies: DM_OPENING_PLIES });
