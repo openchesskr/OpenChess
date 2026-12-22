@@ -16,6 +16,18 @@ export function puzzleNoOf(id) {
 }
 
 const MAX_DEPTH = 60, MAX_NODES = 3000;
+// (v0.8.7 퍼즐 개편, BUG-266) 정답 트리 노드의 문자 필드 형식 — 문제 표시(q)·이유 키(why)·정답 인정(accept)·대안 수(alts)·판정 규칙(rule)·제작자 설명(note).
+//  제작자 설명은 다른 사람의 풀이 화면에 그대로 보이므로 길이를 제한한다(화면은 React가 글자로만 그린다).
+export const NOTE_MAX = 140;
+const strArr = (v, n, len) => v == null || (Array.isArray(v) && v.length <= n && v.every((x) => typeof x === "string" && x.length <= len));
+export function nodeFieldsOk(k) {
+  if (k.q != null && k.q !== 1 && k.q !== true) return false;
+  if (k.note != null && (typeof k.note !== "string" || k.note.length > NOTE_MAX)) return false;
+  if (k.rule != null && (typeof k.rule !== "string" || k.rule.length > 16)) return false;
+  if (k.kind != null && (typeof k.kind !== "string" || k.kind.length > 16)) return false;
+  if (k.tag != null && (typeof k.tag !== "string" || k.tag.length > 24)) return false;
+  return strArr(k.why, 12, 40) && strArr(k.accept, 16, 14) && strArr(k.alts, 16, 14);
+}
 function rootPosition(d) {
   // 클라이언트(genPuzzleTree)와 동일: setupSans가 비어 있을 때만 fen을 시작 위치로 쓰고, 그 뒤에 setupSans·mistakeSan을 순서대로 둔다.
   if (d.fen != null && typeof d.fen !== "string") return null;
@@ -38,7 +50,7 @@ function treeLegal(root, tree) {
     const kids = node.children == null ? [] : node.children;
     if (!Array.isArray(kids)) return false;
     for (const k of kids) {
-      if (!k || typeof k.san !== "string" || k.san.length > 14 || ++nodes > MAX_NODES) return false;
+      if (!k || typeof k.san !== "string" || k.san.length > 14 || ++nodes > MAX_NODES || !nodeFieldsOk(k)) return false;
       const c = new Chess(fen);
       try { c.move(k.san); } catch { return false; }
       if (!walk(k, c.fen(), depth + 1)) return false;
@@ -94,6 +106,7 @@ export function validatePuzzle(no, d) {
   if (typeof d.id !== "string" || d.id.length > 400 || puzzleNoOf(d.id) !== no) return "number does not match id";
   if (d.name != null && (typeof d.name !== "string" || d.name.length > 120)) return "invalid name";
   if (JSON.stringify(d).length > 300000) return "too large";
+  delete d.qtree;   // (v0.8.7 5단계) 다시 분류본은 quiz_classify로만(올리는 사람이 임의 정리본으로 라인 수를 정하지 못하게)
   // (v0.8.3, 사용자 요청) 퍼즐 테마는 기물 희생하기(sacrifice)·게임 끝내기(checkmate) 두 가지만 — 그 밖의 테마(없앤 advantage·punish 포함)가
   //  붙었거나 테마가 하나도 없으면 받지 않는다. 옛 단수 필드(theme)도 같은 규칙.
   if (!Array.isArray(d.themes) || !d.themes.length || d.themes.length > PUZZLE_THEMES.length || d.themes.some((x) => !PUZZLE_THEMES.includes(x))) return "unsupported theme";
@@ -115,12 +128,127 @@ export function validatePuzzle(no, d) {
   return null;
 }
 
+// (v0.8.7 보안, BUG-266) 생성자(또는 개발자)의 라인 편집 저장 — 예전엔 브라우저가 puzzle_creator_save RPC로 트리를 검증 없이 바꿨다.
+//  저장된 퍼즐의 시작 위치에서 새 트리·라인이 합법인지, 노드 필드 형식이 맞는지, 게임 끝내기 퍼즐이면 모든 라인이 체크메이트로 끝나는지 확인한 뒤
+//  서버 전용 RPC(puzzle_creator_save_verified)로 저장한다. 생성자 본인·1시간 주기 검사는 그 RPC가 한다.
+async function creatorSave(env, user, body, res) {
+  if (!user) { res.status(401).json({ error: "login_required" }); return; }
+  const { no, tree, lines, tagSeq, target, puzzleType } = body;
+  if (!Number.isInteger(no) || no < 100000 || no > 999999) { res.status(400).json({ error: "invalid" }); return; }
+  if (!tree || typeof tree !== "object" || Array.isArray(tree) || !Array.isArray(lines) || JSON.stringify({ tree, lines }).length > 300000) { res.status(400).json({ error: "invalid tree" }); return; }
+  if (tagSeq != null && !(Number.isInteger(tagSeq) && tagSeq >= 0 && tagSeq < 100000)) { res.status(400).json({ error: "invalid" }); return; }
+  if (target != null && !(Number.isInteger(target) && target >= 0 && target <= 5000)) { res.status(400).json({ error: "invalid" }); return; }
+  if (puzzleType != null && !(typeof puzzleType === "string" && puzzleType.length <= 16)) { res.status(400).json({ error: "invalid" }); return; }
+  let stored;
+  try {
+    const q = await fetch(env.url + "/rest/v1/puzzles?no=eq." + no + "&select=data", { headers: { apikey: env.service, Authorization: "Bearer " + env.service } });
+    const rows = q.ok ? await q.json() : null;
+    stored = Array.isArray(rows) && rows[0] ? rows[0].data : null;
+  } catch { res.status(502).json({ error: "unavailable" }); return; }
+  if (!stored) { res.status(404).json({ error: "not_found" }); return; }
+  const root = rootPosition(stored);
+  if (!root) { res.status(400).json({ error: "illegal start" }); return; }
+  if (!treeLegal(root, tree)) { res.status(400).json({ error: "illegal tree" }); return; }
+  if (!linesLegal(root, lines)) { res.status(400).json({ error: "illegal lines" }); return; }
+  const themes = Array.isArray(stored.themes) ? stored.themes : stored.theme ? [stored.theme] : [];
+  if (themes.includes("checkmate")) {
+    const mi = mateInfo(root, tree);
+    if (!mi || mi.mateLen < MATE_PUZZLE_MIN_PLIES || mi.mateLen > MATE_PUZZLE_MAX_PLIES) { res.status(400).json({ error: "checkmate puzzle must end in checkmate" }); return; }
+  }
+  try {
+    const r = await fetch(env.url + "/rest/v1/rpc/puzzle_creator_save_verified", {
+      method: "POST", headers: { apikey: env.service, Authorization: "Bearer " + env.service, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_actor: user.id, p_no: no, p_tree: tree, p_lines: lines, p_tag_seq: tagSeq ?? null, p_target: target ?? null, p_puzzle_type: puzzleType ?? null }),
+    });
+    const text = await r.text();
+    if (!r.ok) {
+      if (/edit_cooldown/.test(text)) { res.status(429).json({ error: "edit_cooldown" }); return; }
+      if (/not_puzzle_creator/.test(text)) { res.status(403).json({ error: "not_puzzle_creator" }); return; }
+      res.status(502).json({ error: "rejected" }); return;
+    }
+    res.status(200).json({ ok: true });
+  } catch { res.status(502).json({ error: "unavailable" }); }
+}
+
+// (v0.8.7 퍼즐 개편 5단계) 옛 퍼즐 다시 분류본(qtree) 검증 — 원본 트리의 부분 트리여야 한다(새 수·통과 불가 수 없음),
+//  라인 끝(내 수)의 태그는 원본 라인 끝 태그 중 하나이고 겹치지 않으며, 라인마다 문제 수(q)가 하나 이상. 반환: 오류 문자열 또는 null.
+const keyOf = (san) => String(san || "").replace(/[+#!?]+$/g, "");
+export function qtreeVerdict(base, qtree) {
+  if (!base || typeof base !== "object" || !qtree || typeof qtree !== "object" || Array.isArray(qtree)) return "invalid tree";
+  const baseTags = new Set();
+  (function w(n) { const k = (n.children || []).filter((x) => x && x.pass !== false); if (!k.length) { if (n.tag) baseTags.add(n.tag); return; } for (const x of k) w(x); })(base);
+  if ((base.children || []).some((function hasQ(n) { return n && (n.q || (n.children || []).some(hasQ)); }))) return "not legacy";
+  const used = new Set();
+  let nodes = 0, leaves = 0, err = null;
+  const walk = (q, b, depth, qSeen) => {
+    if (err) return;
+    if (!Array.isArray(q.children == null ? [] : q.children)) { err = "invalid tree"; return; }
+    const kids = q.children || [];
+    if (!kids.length) {
+      if (depth === 0) { err = "empty"; return; }
+      if (depth % 2 === 0) { err = "line must end with a user move"; return; }
+      if (typeof q.tag !== "string" || !baseTags.has(q.tag) || used.has(q.tag)) { err = "bad tag"; return; }
+      if (!qSeen) { err = "line without quiz move"; return; }
+      used.add(q.tag); leaves++; return;
+    }
+    if (depth > MAX_DEPTH) { err = "too deep"; return; }
+    for (const k of kids) {
+      if (!k || typeof k.san !== "string" || k.pass === false || ++nodes > MAX_NODES || !nodeFieldsOk(k)) { err = "invalid node"; return; }
+      const bk = (b.children || []).find((x) => x && x.pass !== false && keyOf(x.san) === keyOf(k.san));
+      if (!bk || bk.san !== k.san) { err = "not a subtree"; return; }
+      if (k.q && depth % 2 === 1) { err = "quiz mark on opponent move"; return; }
+      walk(k, bk, depth + 1, qSeen || !!k.q);
+      if (err) return;
+    }
+  };
+  walk(qtree, base, 0, false);
+  if (!err && !leaves) err = "empty";
+  return err;
+}
+async function quizClassify(env, user, body, res) {
+  if (!user) { res.status(401).json({ error: "login_required" }); return; }
+  const { no, qtree } = body;
+  if (!Number.isInteger(no) || no < 100000 || no > 999999) { res.status(400).json({ error: "invalid" }); return; }
+  if (qtree != null && (typeof qtree !== "object" || JSON.stringify(qtree).length > 300000)) { res.status(400).json({ error: "invalid tree" }); return; }
+  let stored;
+  try {
+    const q = await fetch(env.url + "/rest/v1/puzzles?no=eq." + no + "&select=data", { headers: { apikey: env.service, Authorization: "Bearer " + env.service } });
+    const rows = q.ok ? await q.json() : null;
+    stored = Array.isArray(rows) && rows[0] ? rows[0].data : null;
+  } catch { res.status(502).json({ error: "unavailable" }); return; }
+  if (!stored) { res.status(404).json({ error: "not_found" }); return; }
+  if (qtree != null) {
+    if (!stored.tree || typeof stored.tree !== "object") { res.status(400).json({ error: "no tree" }); return; }
+    const why = qtreeVerdict(stored.tree, qtree);
+    if (why) { res.status(400).json({ error: why }); return; }
+    const themes = Array.isArray(stored.themes) ? stored.themes : stored.theme ? [stored.theme] : [];
+    if (themes.includes("checkmate")) { const root = rootPosition(stored); if (!root || !mateInfo(root, qtree)) { res.status(400).json({ error: "checkmate puzzle must end in checkmate" }); return; } }
+  }
+  try {
+    const r = await fetch(env.url + "/rest/v1/rpc/puzzle_quiz_save_verified", {
+      method: "POST", headers: { apikey: env.service, Authorization: "Bearer " + env.service, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_actor: user.id, p_no: no, p_qtree: qtree ?? null }),
+    });
+    const text = await r.text();
+    if (!r.ok) { res.status(/not_puzzle_creator/.test(text) ? 403 : 502).json({ error: /not_puzzle_creator/.test(text) ? "not_puzzle_creator" : "rejected" }); return; }
+    res.status(200).json({ ok: true });
+  } catch { res.status(502).json({ error: "unavailable" }); }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const env = supabaseEnv();
   if (!env) { res.status(500).json({ error: "서버에 아직 설정되지 않았어요." }); return; }
   const user = await authUser(env, req);
+  if (req.body && req.body.mode === "creator_save") {
+    if (await rateLimited(env, user ? [["pcsave:u:" + user.id, 20, 60]] : [["pcsave:ip:" + clientIp(req), 10, 60]])) { res.status(429).json({ error: "rate_limited" }); return; }
+    await creatorSave(env, user, req.body, res); return;
+  }
+  if (req.body && req.body.mode === "quiz_classify") {
+    if (await rateLimited(env, user ? [["pqclass:u:" + user.id, 30, 60]] : [["pqclass:ip:" + clientIp(req), 10, 60]])) { res.status(429).json({ error: "rate_limited" }); return; }
+    await quizClassify(env, user, req.body, res); return;
+  }
   const rules = user ? [["pshare:u:" + user.id, 60, 60]] : [["pshare:ip:" + clientIp(req), 30, 60]];
   if (await rateLimited(env, rules)) { res.status(429).json({ error: "rate_limited" }); return; }
   const { no, data, public: isPublic } = req.body || {};

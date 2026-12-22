@@ -27,7 +27,10 @@ const ZONES = [
   ["src/app/play.jsx", "function MgCrosshair(", "\n}\n"],
   ["src/app/play.jsx", "function MatchmakingScreen(", "\n}\n"],   // (v0.8.1) 매칭 화면 — 나·VS·상대 자리 기물, 파동(채운 원)
   ["src/components/deckmateAnim.jsx", "export function DeckCardFace(", "\n}\n"],
-  ["src/components/deckmateAnim.jsx", "export function DeckCardBack(", "\n}\n"],   // (v0.8.6) 데크메이트 카드 뒷면   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)
+  ["src/components/deckmateAnim.jsx", "export function DeckCardBack(", "\n}\n"],
+  ["src/components/deckmateAnim.jsx", "export function DeckBookFace(", "\n}\n"],
+  ["src/components/deckmateAnim.jsx", "export function DeckCardSlot(", "\n}\n"],
+  ["src/components/deckmateAnim.jsx", "export function DeckBanFace(", "\n}\n"],   // (v0.8.7) 데크메이트 금지 카드   // (v0.8.7) 데크메이트 카드를 놓는 빈칸   // (v0.8.7) 데크메이트 이론 카드(펼친 책)   // (v0.8.6) 데크메이트 카드 뒷면   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)
   ["src/components/postBackdrops.jsx", "function FacetStar(", "export function GoldPostBackdrop("],   // (v0.8.6) 소셜 게시물 공통 금색 배경 — 파셋 별·끝이 가는 금색 띠(모두 채운 면)
   ["src/app/dexMasters.jsx", "function Laurel(", "\n}\n"],
   ["src/app/common.jsx", "export function LaurelBranch(", "\n}\n"],
@@ -41,7 +44,7 @@ const ZONES = [
   ["src/components/introArrows.jsx", null, null],   // (v0.8.5) 도감 시작 연출: 칩 둘레 방향 화살표(FacetArrow 부품)   // (v0.8.5) 일일 퍼즐 전용 화면: 찾을 수 진행 보석·완료 왕관
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패
   ["src/AboutPage.jsx", "function Diamond(", "\n}\n"],
-  ["src/AboutPage.jsx", "function CrownSwap(", "\n}\n"],   // (v0.8.6) /about 새 소식: 승자 파셋 왕관(빛은 왼쪽 위, 보석 하나)   // (v0.8.5 업적 메달 AchievementCoins는 삭제)
+  ["src/AboutPage.jsx", "function QuizLineDemo(", "\n}\n"],   // (v0.8.7) /about 새 소식: 문제 수(금빛 보석)·진행 수(흐린 보석) 라인, 선 대신 채운 막대
 ];
 let n = 0;
 for (const [file, from, to] of ZONES) {

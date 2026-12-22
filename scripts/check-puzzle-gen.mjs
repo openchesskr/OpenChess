@@ -14,8 +14,16 @@ const fails = [];
 if (!gen) fails.push("genPuzzleTree를 찾지 못함");
 if (!fsac) fails.push("findSacrificeFirstMove를 찾지 못함");
 if (gen) {
-  if (!/function leafUnsettled\(/.test(gen)) fails.push("genPuzzleTree: leafUnsettled(미해결 위치 판정) 없음");
-  if (!/hangingLossSq\(brd, userColor, null\)\.loss >= 2/.test(gen)) fails.push("leafUnsettled: 상대가 바로 이득을 보는 잡기(≥2점) 검사가 없음");
+  // (v0.8.7) 미해결 판정은 puzzlePosUnsettled 하나로(생성기의 정리 이어 가기와 puzzleQuizPrune의 끝 정리가 같은 기준)
+  const unset = (src.match(/export function puzzlePosUnsettled[\s\S]*?\n}\n/) || [""])[0];
+  if (!/const leafUnsettled = \(cur\) => puzzlePosUnsettled\(/.test(gen)) fails.push("genPuzzleTree: leafUnsettled가 puzzlePosUnsettled를 쓰지 않음");
+  if (!/hangingLossSq\(brd, userColor, null\)\.loss >= 2/.test(unset)) fails.push("puzzlePosUnsettled: 상대가 바로 이득을 보는 잡기(≥2점) 검사가 없음");
+  // (v0.8.7 퍼즐 개편 2단계) 판정기 연결: 내 수마다 판정(거르기 전 후보 전체로), 지정 첫 수도 판정(희생 themeFirst), 정리 후 문제 수 0이면 불성립, 첫 수 기본 1갈래
+  if (!/markQuiz\(node, allCands, cur\)/.test(gen)) fails.push("genPuzzleTree: 내 수 판정이 없거나 거른 후보로 판정함(allCands)");
+  if (!/markQuiz\(node, await puzzleCandidatesAt\(nextWorker\(\), preSans, rootPvs, fenRoot\), preSans, requireMaterialRecovery\)/.test(gen)) fails.push("genPuzzleTree: 지정 첫 수(희생·메이트) 판정이 없음");
+  if (!/puzzleQuizPrune\(children, \{[^}]*keepTail: requireMate/.test(gen)) fails.push("genPuzzleTree: puzzleQuizPrune 정리(메이트 퍼즐 keepTail)가 없음");
+  if (!/if \(!children\.length\) return null;/.test(gen)) fails.push("genPuzzleTree: 문제 수 없는 퍼즐을 불성립으로 처리하지 않음");
+  if (!/firstBranches = 1,/.test(gen)) fails.push("genPuzzleTree: 첫 수 기본값이 1갈래가 아님");
   if (!/SETTLE_EXTRA_PLIES/.test(gen) || !/SETTLE_EXTRA_NODES/.test(gen) || !/settleCount/.test(gen)) fails.push("genPuzzleTree: 정리용 추가 깊이·노드 예산(SETTLE_EXTRA_*, settleCount)이 없음");
   if (!/isUserTurn \? depth >= maxPlies : depth \+ 1 >= maxPlies/.test(gen)) fails.push("expand: 상대 차례 노드는 사용자 응수가 상한을 넘으면 만들지 않아야 함(isUserTurn ? depth >= maxPlies : depth + 1 >= maxPlies)");
   if (!/leafUnsettled\(cur2\)\) settleHere = true/.test(gen)) fails.push("종료 판정: 이득 기준을 채워도 미해결이면 이어 가야 함(settleHere)");

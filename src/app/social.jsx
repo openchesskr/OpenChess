@@ -26,7 +26,7 @@ import { StatsViewToggle } from "../components/statsViewToggle.jsx";
 import { SeriesGlyph, AnimatedMove, sortedThemesOf, themeAccentColor, puzzleThemeLabel, legacyRootOf, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, LegacyMiniBoard, LEGACY_FONT, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewedGameFetch, reviewedGameShare, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel } from "./common.jsx";
 import { kindOfPost } from "../lib/legacyPosts.js";
 import { AccountChessStats, LegacyRevealScreen, ProfileStatsPanel, PublicProfileStats, TierRatingRow } from "./profile.jsx";
-import { PLAY_SPECIAL_GAMES } from "./playSpecialGames.jsx";
+import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 
 import { t, tx } from "../lib/i18n.js";
 import UgcText from "../components/UgcText.jsx";
@@ -679,7 +679,7 @@ function PvpInviteChatCard({ msg, mine, otherUsername, otherPhoto, onAccepted })
   const status = inv ? inv.status : "pending";
   // (v0.5.7) 미니게임 대결 신청이면 게임 이름을 보여 주고, 수락된 뒤 대전이 아직 진행 중이면 양쪽 모두 "입장하기"로 곧장 들어간다
   // (예전엔 "PLAY 탭에서 확인하세요" 안내뿐이라, 채팅에서 신청한 사람은 스스로 찾아 들어가야 했다).
-  const special = inv ? PLAY_SPECIAL_GAMES.find((g) => g.gameType === inv.game_type) : null;
+  const special = inv ? PLAY_PVP_GAMES.find((g) => g.gameType === inv.game_type) : null;
   // (v0.5.7, 사용자 요청 "미니게임 도전장도 일반 도전장과 똑같은 디자인") 제목 한 줄은 같은 틀로 두고, 무엇을 하는지는 그 아래 한 줄로 —
   // 체스는 시간 제한, 미니게임은 게임 이름. 게임 이름을 제목에 넣으면 줄이 바뀌어 카드 모양이 달라졌다.
   const what = special ? t("실시간 대결") : t("실시간 대국");

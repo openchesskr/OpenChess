@@ -48,6 +48,84 @@ export function DeckCardFace({ label, front, tone = "ivory", ink = "#3A2516", ac
     </svg>
   );
 }
+// (v0.8.7, 사용자 요청) 카드를 놓는 빈칸 — 테이블 펠트에 카드 모양으로 파인 자리. 카드와 같은 모서리 깎인 윤곽, 파인 자리라
+//  빛(왼쪽 위)을 못 받는 위·왼쪽 안벽은 가장 어둡고, 빛을 받는 아래·오른쪽 안벽은 밝다. 바닥은 가운데 톤.
+//  active(다음에 카드가 들어갈 자리)면 바닥이 금빛으로 데워지고 가운데에 금빛 마름모 하나(하이라이트).
+const SLOT_FELT = facetRamp("#4A2E18"), SLOT_WARM = facetRamp("#7A5426");
+export function DeckCardSlot({ active }) {
+  const w = 22, h = 31, c = 2.6, x = 0, y = 0, R = active ? SLOT_WARM : SLOT_FELT, d = 1.5;
+  const o = pts(x, y, w, h, c), i = pts(x + d, y + d, w - 2 * d, h - 2 * d, c * 0.7);
+  // 바깥 윤곽(o)과 바닥(i) 사이 띠를 둘로: 위·왼쪽 안벽(그늘)과 아래·오른쪽 안벽(빛)
+  const shade = [o[6], o[7], o[0], o[1], o[2], i[2], i[1], i[0], i[7], i[6]];
+  const lit = [o[2], o[3], o[4], o[5], o[6], i[6], i[5], i[4], i[3], i[2]];
+  return (
+    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={pathOf(i)} fill={R.l3} />
+      <path d={pathOf([i[7], i[0], i[1], i[2], [x + w - d, y + h * 0.5], [x + d, y + h * 0.7]])} fill={R.l4} />
+      <path d={pathOf(shade)} fill={R.base} />
+      <path d={pathOf(lit)} fill={R.l2} />
+      {active && <FacetDiamond cx={w / 2} cy={h / 2} r={3.2} />}
+    </svg>
+  );
+}
+// (v0.8.7, 사용자 요청) 이론 카드 — 수 분류 "이론" 배지(살구색 원 위 펼친 책)를 카드로 옮긴 모양. 살구색 카드 면 위쪽에 펼친 책 엠블럼,
+//  아래에 정해진 수(SAN). 책은 왼쪽 쪽(밝음)·오른쪽 쪽(조금 어두움)·받침(가장 어두운 톤) 세 면, 왼쪽 쪽 위 작은 반사면 하나가 하이라이트.
+//  san이 비면(내 차례가 오면 정해짐) 가운데에 "…".
+const DECK_BOOK = facetRamp("#D5A47D");
+export function DeckBookFace({ san }) {
+  const w = 22, h = 31, c = 2.6, R = DECK_BOOK, x = 0, y = 0;
+  const face = pts(x, y, w, h, c);
+  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
+  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
+  const PAGE = facetRamp("#F6EEE2");
+  const cx = w / 2, top = 4.2, bot = 13.6;
+  const label = san || "…";
+  const fs = label.length <= 2 ? 10.5 : label.length === 3 ? 8.6 : label.length === 4 ? 7 : 5.8;
+  return (
+    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
+      <path d={pathOf(upper)} fill={R.l1} />
+      <path d={pathOf(lower)} fill={R.l2} />
+      <path d={pathOf([[cx - 7.4, top + 1.4], [cx, top + 2.2], [cx + 7.4, top + 1.4], [cx + 7.4, bot + 1.6], [cx, bot + 2.4], [cx - 7.4, bot + 1.6]])} fill={R.base} />
+      <path d={pathOf([[cx - 6.8, top], [cx - 0.35, top + 1.1], [cx - 0.35, bot + 0.9], [cx - 6.8, bot - 0.2]])} fill={PAGE.hi} />
+      <path d={pathOf([[cx + 0.35, top + 1.1], [cx + 6.8, top], [cx + 6.8, bot - 0.2], [cx + 0.35, bot + 0.9]])} fill={PAGE.l3} />
+      <path d={pathOf([[cx - 5.6, top + 1.2], [cx - 4.4, top + 0.6], [cx - 3.9, top + 1.5], [cx - 5.1, top + 2.1]])} fill={PAGE.gem} />
+      <text x={cx} y={h * 0.79} textAnchor="middle" fontSize={fs} fontWeight="900" fontFamily={SITE_FONT} fill="#4A2A12">{label}</text>
+    </svg>
+  );
+}
+// (v0.8.7, 사용자 요청) 금지 카드 — 진홍 카드 면(왼쪽 위 밝음 / 오른쪽 아래 어두움) 위에 상아색 금지 표시:
+//  고리는 대각선으로 나눈 두 면(왼쪽 위 밝음, 오른쪽 아래 어두움), 빗금도 두 면, 하이라이트는 고리 왼쪽 위의 작은 보석 하나. 선 없이 채운 면만.
+const DECK_BAN = facetRamp("#B8463C");
+export function DeckBanFace() {
+  const w = 22, h = 31, c = 2.6, R = DECK_BAN, x = 0, y = 0;
+  const face = pts(x, y, w, h, c);
+  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
+  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
+  const IV = facetRamp("#F6EEE2");
+  const cx = w / 2, cy = h * 0.46, Ro = 7.2, Ri = 5, k = Math.SQRT1_2;
+  const P = (r, sx, sy) => (cx + sx * r * k).toFixed(2) + " " + (cy + sy * r * k).toFixed(2);
+  // 고리 반쪽: 왼쪽 아래(BL) ↔ 오른쪽 위(TR)로 나눈다
+  const ringUL = "M" + P(Ro, -1, 1) + " A" + Ro + " " + Ro + " 0 0 1 " + P(Ro, 1, -1) + " L" + P(Ri, 1, -1) + " A" + Ri + " " + Ri + " 0 0 0 " + P(Ri, -1, 1) + "Z";
+  const ringLR = "M" + P(Ro, 1, -1) + " A" + Ro + " " + Ro + " 0 0 1 " + P(Ro, -1, 1) + " L" + P(Ri, -1, 1) + " A" + Ri + " " + Ri + " 0 0 0 " + P(Ri, 1, -1) + "Z";
+  // 빗금(왼쪽 위 → 오른쪽 아래): 가운데 선을 따라 위쪽 면(밝음) / 아래쪽 면(어두움)
+  const a0 = [cx - (Ri + 0.4) * k, cy - (Ri + 0.4) * k], a1 = [cx + (Ri + 0.4) * k, cy + (Ri + 0.4) * k], t = 1.35;
+  const slashUp = pathOf([[a0[0] + t * k, a0[1] - t * k], [a1[0] + t * k, a1[1] - t * k], a1, a0]);
+  const slashDn = pathOf([a0, a1, [a1[0] - t * k, a1[1] + t * k], [a0[0] - t * k, a0[1] + t * k]]);
+  const gx = cx - 5.9 * k, gy = cy - 5.9 * k;
+  return (
+    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
+      <path d={pathOf(upper)} fill={R.l1} />
+      <path d={pathOf(lower)} fill={R.l2} />
+      <path d={ringUL} fill={IV.l1} />
+      <path d={ringLR} fill={IV.l3} />
+      <path d={slashUp} fill={IV.l2} />
+      <path d={slashDn} fill={IV.l4} />
+      <path d={pathOf([[gx, gy - 1.1], [gx + 1.1, gy], [gx, gy + 1.1], [gx - 1.1, gy]])} fill={IV.gem} />
+    </svg>
+  );
+}
 // (v0.8.6) 카드 뒷면 — 흑단 면(왼쪽 위 밝음 / 오른쪽 아래 어두움) 위에 금빛 마름모 하나(하이라이트), 받침은 가장 어두운 톤.
 const DECK_EBONY = facetRamp("#5A3A20");
 export function DeckCardBack() {

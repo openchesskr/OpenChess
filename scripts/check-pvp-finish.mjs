@@ -54,5 +54,17 @@ sc.setSbToken("t");
 script = ["net", 502, 200]; eq(await sc.pvpFinishVerified(1, "draw"), true, "오류 두 번 뒤 성공하면 true"); eq(calls.length, 3, "세 번 시도");
 calls.length = 0; script = [400]; eq(await sc.pvpFinishVerified(1, "draw"), false, "4xx는 즉시 포기"); eq(calls.length, 1, "4xx는 재시도하지 않음");
 calls.length = 0; script = ["net", "net", "net", "net"]; eq(await sc.pvpFinishVerified(1, "draw"), false, "계속 실패하면 false"); eq(calls.length, 4, "최대 네 번 시도");
+// ⑤ (v0.8.7 BUG-262) 브라우저가 부르는 pvp_finish는 기권(상대 승리)만 받는다 — draw·aborted를 열면 지는 쪽이 레이팅 대국을 혼자 무승부·중단으로 끝낸다.
+//   pvp_move는 체스 대국 전용 — 미니게임 대국의 sans(게임별 인코딩)에 SAN을 끼워 넣지 못하게. (DB 동작 자체는 npm run attack -- --only BUG-262)
+{
+  const sql = readFileSync(new URL("../supabase-setup.sql", import.meta.url), "utf8");
+  const fnBody = (name) => { const m = new RegExp("create or replace function public\\." + name + "\\(p_game_id bigint, p_(?:status|san) text\\)[\\s\\S]*?\\nend; \\$\\$;").exec(sql); return m ? m[0] : ""; };
+  const fin = fnBody("pvp_finish"), mv = fnBody("pvp_move");
+  if (!fin) fails.push("supabase-setup.sql에서 pvp_finish를 찾지 못함");
+  else if (!/if p_status <> \(case when v_me = v_game\.white_uid then 'black_won' else 'white_won' end\) then raise exception/.test(fin)) fails.push("pvp_finish가 기권(상대 승리) 외의 결과(draw·aborted)를 받음 — BUG-262");
+  if (!mv) fails.push("supabase-setup.sql에서 pvp_move를 찾지 못함");
+  else if (!/game_type <> 'chess' then raise exception/.test(mv)) fails.push("pvp_move가 체스 대국인지 확인하지 않음 — BUG-262");
+  for (const m of src.matchAll(/sbRpc\("pvp_finish",\s*\{[^}]*p_status:\s*"(draw|aborted)"/g)) fails.push("브라우저가 pvp_finish를 " + m[1] + "로 부름(서버가 거부함) — 객관적 무승부는 pvpFinishVerified, 합의 무승부는 pvp_draw_accept");
+}
 if (fails.length) { console.error("✖ check-pvp-finish 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-pvp-finish: 끝난 위치 판정 변환, 새 매칭 전 서버 검증 확정, 실패 재시도가 유지된다");

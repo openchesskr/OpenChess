@@ -1452,22 +1452,28 @@ grant execute on function public.puzzle_claim_creator(bigint) to authenticated;
 -- 만들어 둔 재조정이 있으면 puzzleTreeOf가 그 override를 이 data보다 항상 우선시켜, 생성자가
 -- 여기서 저장한 내용이 다음 로드 때 가려질 수 있다 — 그 충돌을 막기 위해 이 함수가 그 override
 -- 항목이 있으면 함께 지운다(SECURITY DEFINER라 app_content RLS와 무관하게 가능).
-create or replace function public.puzzle_creator_save(
-  p_no bigint, p_tree jsonb, p_lines jsonb,
+-- (v0.8.7 보안, BUG-266) 예전엔 브라우저가 puzzle_creator_save를 직접 불러 정답 트리를 검증 없이 바꿀 수 있었다(불법 수·초대형 트리·임의 필드).
+--  이제 /api/puzzle-share(mode: creator_save)가 chess.js로 트리·라인 합법성, 노드 필드(문제 표시·이유·제작자 설명) 형식을 검증한 뒤
+--  서버 전용 puzzle_creator_save_verified(p_actor = 로그인 사용자)로만 저장한다. 옛 함수는 지운다.
+drop function if exists public.puzzle_creator_save(bigint, jsonb, jsonb, int, int, text);
+create or replace function public.puzzle_creator_save_verified(
+  p_actor uuid, p_no bigint, p_tree jsonb, p_lines jsonb,
   p_tag_seq int default null, p_target int default null, p_puzzle_type text default null
 ) returns void language plpgsql security definer set search_path = public as $$
 declare
   v_creator uuid; v_last timestamptz; v_is_editor boolean;
 begin
+  if p_actor is null then raise exception 'not_puzzle_creator'; end if;
+  if jsonb_typeof(p_tree) is distinct from 'object' or jsonb_typeof(p_lines) is distinct from 'array' or length(p_tree::text) > 300000 then raise exception 'invalid_tree'; end if;
   select creator_uid, creator_edited_at into v_creator, v_last from public.puzzles where no = p_no for update;
   if not found then raise exception 'puzzle_not_found'; end if;
-  v_is_editor := public.is_content_editor(auth.uid());
+  v_is_editor := public.is_content_editor(p_actor);
   if not v_is_editor then
-    if v_creator is null or v_creator <> auth.uid() then raise exception 'not_puzzle_creator'; end if;
+    if v_creator is null or v_creator <> p_actor then raise exception 'not_puzzle_creator'; end if;
     if v_last is not null and now() < v_last + interval '1 hour' then raise exception 'edit_cooldown'; end if;
   end if;
   update public.puzzles set
-    data = data
+    data = (data - 'qtree')   -- (v0.8.7 5단계) 트리를 고치면 옛 다시 분류본은 버린다(새 트리는 문제 표시를 직접 담는다)
       || jsonb_build_object('tree', p_tree, 'lines', p_lines)
       || case when p_tag_seq is null then '{}'::jsonb else jsonb_build_object('tagSeq', p_tag_seq) end
       || case when p_target is null then '{}'::jsonb else jsonb_build_object('target', p_target) end
@@ -1477,7 +1483,25 @@ begin
   update public.app_content set value = value #- array['puzzleOverrides', p_no::text]
   where key = 'global' and (value -> 'puzzleOverrides') ? p_no::text;
 end; $$;
-grant execute on function public.puzzle_creator_save(bigint, jsonb, jsonb, int, int, text) to authenticated;
+revoke all on function public.puzzle_creator_save_verified(uuid, bigint, jsonb, jsonb, int, int, text) from public, anon, authenticated;
+grant execute on function public.puzzle_creator_save_verified(uuid, bigint, jsonb, jsonb, int, int, text) to service_role;
+
+-- (v0.8.7 퍼즐 개편 5단계) 옛 퍼즐 다시 분류본(qtree) 저장 — 원본 tree는 그대로 두고, 판정기로 문제 수를 표시하고 같은 규칙으로 정리한 트리를 따로 둔다.
+--  풀이 화면(puzzleTreeOf)과 라인 수(_puzzle_line_count)는 qtree가 있으면 그걸 쓴다. /api/puzzle-share(mode: quiz_classify)가 qtree가 원본의
+--  부분 트리인지(같은 수만, 원래 태그만, 라인마다 문제 수)를 검증한 뒤 이 함수를 부른다. 생성자 본인·개발자만, p_actor null은 서버 일괄 작업(service_role 키).
+--  p_qtree가 null이면 다시 분류본을 지운다(개발자·생성자가 되돌리기).
+create or replace function public.puzzle_quiz_save_verified(p_actor uuid, p_no bigint, p_qtree jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_creator uuid;
+begin
+  if p_qtree is not null and (jsonb_typeof(p_qtree) is distinct from 'object' or length(p_qtree::text) > 300000) then raise exception 'invalid_tree'; end if;
+  select creator_uid into v_creator from public.puzzles where no = p_no for update;
+  if not found then raise exception 'puzzle_not_found'; end if;
+  if p_actor is not null and not public.is_content_editor(p_actor) and (v_creator is null or v_creator <> p_actor) then raise exception 'not_puzzle_creator'; end if;
+  update public.puzzles set data = case when p_qtree is null then data - 'qtree' else data || jsonb_build_object('qtree', p_qtree) end where no = p_no;
+end; $$;
+revoke all on function public.puzzle_quiz_save_verified(uuid, bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.puzzle_quiz_save_verified(uuid, bigint, jsonb) to service_role;
 
 -- 생성자 재지정 — 개발자/공동개발자 전용. p_target_username이 비어 있으면 개발자 계정(DEV_ACCOUNT,
 -- src/App.jsx와 동일한 값) 명의로 회수하고, 값이 있으면 그 아이디의 유저에게 생성 권한을 양도한다
@@ -2063,6 +2087,8 @@ begin
   select * into v_pre from public.pvp_games where id = p_game_id;
   if not found then raise exception 'game not found'; end if;
   if v_pre.status <> 'active' then raise exception 'game not active'; end if;
+  -- (v0.8.7 BUG-262) 체스 대국 전용 — 미니게임 대국(sans가 게임별 인코딩)에 SAN 문자열을 끼워 넣어 기록을 망가뜨리지 못하게 한다.
+  if v_pre.game_type <> 'chess' then raise exception 'wrong game type'; end if;
   v_game := public._pvp_resolve_timeout(p_game_id);
   if v_game.status <> 'active' then return v_game; end if;
   if v_me is distinct from v_game.white_uid and v_me is distinct from v_game.black_uid then raise exception 'not a participant'; end if;
@@ -2121,6 +2147,10 @@ begin
   if v_me is distinct from v_game.white_uid and v_me is distinct from v_game.black_uid then raise exception 'not a participant'; end if;
   v_my_win_status := case when v_me = v_game.white_uid then 'white_won' else 'black_won' end;
   if p_status = v_my_win_status then raise exception 'cannot self-declare victory'; end if;
+  -- (v0.8.7 BUG-262) 기권(상대 승리)만 받는다. 'draw'·'aborted'를 열어 두면 지고 있는 쪽이 레이팅 대국을 일방적으로 무승부(레이팅 이득)나
+  --  중단(레이팅 변동 없음)으로 끝낼 수 있었다. 객관적인 무승부(스테일메이트·3회 동형)는 api/pvp-finish.js(pvp_finish_verified)가,
+  --  합의 무승부는 pvp_draw_accept가, 좀비 대국 중단은 pvp_queue_join이 서버 안에서 처리한다(check-pvp-guards).
+  if p_status <> (case when v_me = v_game.white_uid then 'black_won' else 'white_won' end) then raise exception 'only resignation allowed'; end if;
   if v_game.status <> 'active' then return v_game; end if;
   update public.pvp_games set status = p_status, updated_at = now() where id = p_game_id returning * into v_game;
   return v_game;
@@ -2329,6 +2359,7 @@ begin
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'invalid data'; end if;
   if length(p_data::text) > 300000 then raise exception 'data too large'; end if;
   if public.puzzle_no_of(p_data ->> 'id') is distinct from p_no then raise exception 'puzzle number does not match id'; end if;
+  p_data := p_data - 'qtree';   -- (v0.8.7 5단계) 다시 분류본은 puzzle_quiz_save_verified로만 쓴다(올리는 사람이 임의 정리본으로 라인 수를 정하지 못하게)
   if p_actor is null then p_public := true; end if;   -- 비로그인은 비공개로 올릴 수 없다(비공개 지정으로 남의 번호를 숨겨 선점하는 것 방지)
   -- (v0.7.0 BUG-112) 올리기 속도 제한: 로그인 사용자당 분당 30회, 비로그인은 전체 합쳐 분당 30회.
   if public.rate_limit_hit(case when p_actor is null then 'share:anon' else 'share:' || p_actor end, 30, 60) then raise exception 'rate limited'; end if;
@@ -3596,7 +3627,7 @@ grant execute on function public.attack_forfeit(bigint) to authenticated;
 -- 테이블 직접 쓰기 권한은 없다 — 전적·레이팅은 트리거만, 최고 기록은 minigame_submit_best만 바꾼다.
 create table if not exists public.minigame_stats (
   uid uuid not null references auth.users(id) on delete cascade,
-  game text not null check (game in ('coord', 'knight', 'rush', 'attack', 'chess', 'chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_standard')),
+  game text not null check (game in ('coord', 'knight', 'rush', 'attack', 'deckmate', 'chess', 'chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_standard')),
   rating int not null default 1200,
   peak_rating int not null default 1200,
   rated_games int not null default 0,
@@ -3615,7 +3646,7 @@ create table if not exists public.minigame_stats (
 -- (v0.6.1) 일반 체스 대국('chess')도 같은 표에 전적·레이팅을 쌓는다. 이미 만들어진 표는 위 create table을 건너뛰므로 제약을 따로 바꾼다.
 -- 이 제약이 먼저 넓혀져야 아래 트리거가 'chess' 행을 넣을 수 있다(순서 중요).
 alter table public.minigame_stats drop constraint if exists minigame_stats_game_check;
-alter table public.minigame_stats add constraint minigame_stats_game_check check (game in ('coord', 'knight', 'rush', 'attack', 'chess', 'chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_standard'));
+alter table public.minigame_stats add constraint minigame_stats_game_check check (game in ('coord', 'knight', 'rush', 'attack', 'deckmate', 'chess', 'chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_standard'));
 create index if not exists idx_minigame_stats_rating on public.minigame_stats (game, rating desc) where rated_games >= 3;
 create index if not exists idx_minigame_stats_best on public.minigame_stats (game, best_score desc) where best_score is not null;
 alter table public.minigame_stats enable row level security;
@@ -3704,7 +3735,7 @@ drop trigger if exists minigame_game_end_trigger on public.pvp_games;
 create trigger minigame_game_end_trigger
   before update of status on public.pvp_games
   for each row
-  when (old.status = 'active' and new.status in ('white_won', 'black_won', 'draw') and new.game_type in ('coord', 'knight', 'rush', 'attack', 'chess'))
+  when (old.status = 'active' and new.status in ('white_won', 'black_won', 'draw') and new.game_type in ('coord', 'knight', 'rush', 'attack', 'deckmate', 'chess'))
   execute function public._minigame_on_game_end();
 
 -- 혼자 플레이하기 기록 제출 — 이전 기록보다 좋을 때만 바꾸고, 바뀌었는지 돌려준다. 클라이언트가 계산한
@@ -3715,12 +3746,13 @@ returns boolean language plpgsql security definer set search_path = public as $$
 declare v_me uuid := auth.uid(); v_prev numeric;
 begin
   if v_me is null then raise exception 'auth required'; end if;
-  if p_game not in ('coord', 'knight', 'rush', 'attack') then raise exception 'bad game'; end if;
+  if p_game not in ('coord', 'knight', 'rush', 'attack', 'deckmate') then raise exception 'bad game'; end if;
   if p_score is null or p_score <= 0 then return false; end if;
   -- (v0.7.0 BUG-123) 본인에게만 보이는 개인 기록이므로 위조해도 남에게 영향이 없다. 그래도 도배는 막는다(시간당 120회).
   if public.rate_limit_hit('mgbest:' || v_me, 120, 3600) then return false; end if;
   if (p_game = 'coord' and p_score > 150) or (p_game = 'attack' and p_score > 120) or (p_game = 'rush' and p_score > 300)
-     or (p_game = 'knight' and p_score > 5000000) then raise exception 'score out of range'; end if;
+     or (p_game = 'knight' and p_score > 5000000)
+     or (p_game = 'deckmate' and p_score > 50000) then raise exception 'score out of range'; end if;   -- (v0.8.7) 메이트 러시: 한 문제 최대 780점(카드 6장·보너스 2장·×3) × 2분에 60문제
   insert into public.minigame_stats(uid, game) values (v_me, p_game) on conflict (uid, game) do nothing;
   select best_score into v_prev from public.minigame_stats where uid = v_me and game = p_game for update;
   if v_prev is not null and v_prev >= p_score then return false; end if;
@@ -4548,7 +4580,7 @@ begin
   return jsonb_build_object('xp', v_xp, 'coins', v_coins, 'owned', to_jsonb(v_owned), 'tierUp', nullif(v_reward, 0), 'tierIndex', v_after);
 end; $$;
 
--- 퍼즐의 실제 라인 수(루트에서 사용자 수로 끝나는 잎, 클라이언트 treeLinesOf와 같은 규칙). 개발자 재조정(puzzleOverrides)이 있으면 그걸 따른다.
+-- 퍼즐의 실제 라인 수(루트에서 사용자 수로 끝나는 잎, 클라이언트 treeLinesOf와 같은 규칙). 개발자 재조정(puzzleOverrides) > 다시 분류본(qtree) > 원본 tree 순(클라이언트 puzzleTreeOf와 같은 순서).
 create or replace function public._puzzle_line_count(p_no bigint)
 returns int language plpgsql stable security definer set search_path = public as $$
 declare v_data jsonb; v_ov jsonb; v_tree jsonb; v_n int;
@@ -4558,6 +4590,7 @@ begin
   select value -> 'puzzleOverrides' -> p_no::text into v_ov from public.app_content where key = 'global';
   if v_ov is not null and jsonb_typeof(v_ov -> 'tree') = 'object' then v_tree := v_ov -> 'tree';
   elsif v_ov is not null and jsonb_typeof(v_ov -> 'lines') = 'array' and jsonb_array_length(v_ov -> 'lines') > 0 then return jsonb_array_length(v_ov -> 'lines');
+  elsif jsonb_array_length(case when jsonb_typeof(v_data -> 'qtree' -> 'children') = 'array' then v_data -> 'qtree' -> 'children' else '[]'::jsonb end) > 0 then v_tree := v_data -> 'qtree';   -- (v0.8.7 5단계) 다시 분류본(클라이언트 puzzleTreeOf와 같은 순서)
   elsif jsonb_typeof(v_data -> 'tree') = 'object' then v_tree := v_data -> 'tree';
   elsif jsonb_typeof(v_data -> 'lines') = 'array' and jsonb_array_length(v_data -> 'lines') > 0 then return jsonb_array_length(v_data -> 'lines');
   elsif v_data ? 'solution' then return 1;
@@ -4575,6 +4608,204 @@ begin
   return least(v_n, 50);   -- 한 퍼즐의 보상 가능한 라인 수 상한(수십 개짜리 가짜 라인으로 XP를 늘리지 못하게)
 end; $$;
 
+-- ============================================================================
+-- (v0.8.7 퍼즐 개편 6단계) 퍼즐 레이팅 서버화 — 예전엔 브라우저가 Elo를 계산해 profiles.pub.puzzleRating에 올리고 서버는 0~4000으로 자르기만 했다(BUG-113 때 남긴 한계).
+--  · 사용자 레이팅(puzzle_rating_state)과 퍼즐 난이도(puzzle_difficulty)는 서버가 정하고, 공개 프로필의 puzzleRating은 이 값으로 덮어쓴다(_profiles_pub_guard).
+--  · 퍼즐마다 첫 결과 한 번만 레이팅에 반영한다(puzzle_rating_events, Lichess와 같은 방식) — 같은 퍼즐을 다시 풀어 레이팅을 올리지 못하게.
+--    오늘의 퍼즐은 브라우저가 원래 퍼즐 번호로 보낸다. 내가 만든 퍼즐은 반영하지 않고, 같은 생성자의 퍼즐은 하루 20개까지만 반영한다(BUG-269).
+--  · 퍼즐 난이도는 첫 시도 때 브라우저의 정적 추정치(p_hint, 800~1800으로 자름)로 시작해 실제 결과로 움직인다(사용자와 반대 방향 Elo).
+--  · 처음 쓰는 계정은 지금 공개 프로필 값(100~3000으로 자름, 없으면 800)을 기준선으로 한 번 인정한다.
+-- ============================================================================
+create table if not exists public.puzzle_rating_state (
+  uid uuid primary key references auth.users(id) on delete cascade,
+  rating int not null default 800,
+  rated int not null default 0,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.puzzle_difficulty (
+  no bigint primary key,
+  rating int not null,
+  attempts int not null default 0,
+  wins int not null default 0,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.puzzle_rating_events (
+  uid uuid not null references auth.users(id) on delete cascade,
+  no bigint not null,
+  win boolean not null,
+  delta int not null,
+  created_at timestamptz not null default now(),
+  primary key (uid, no)
+);
+alter table public.puzzle_rating_state enable row level security;
+alter table public.puzzle_difficulty enable row level security;
+alter table public.puzzle_rating_events enable row level security;
+revoke all on public.puzzle_rating_state from public, anon, authenticated;
+revoke all on public.puzzle_difficulty from public, anon, authenticated;
+revoke all on public.puzzle_rating_events from public, anon, authenticated;
+-- (BUG-271) 하루 레이팅 상승 상한(라인·Lichess 퍼즐 합계 +300) — 정답이 공개된 문제로 레이팅을 끌어올리는 속도를 묶는다.
+alter table public.puzzle_rating_state add column if not exists gain_day date;
+alter table public.puzzle_rating_state add column if not exists gain_sum int not null default 0;
+
+create or replace function public._puzzle_rating_ensure(p_uid uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare v_r int; v_pub jsonb;
+begin
+  select rating into v_r from public.puzzle_rating_state where uid = p_uid;
+  if v_r is not null then return v_r; end if;
+  select pub into v_pub from public.profiles where id = p_uid;
+  v_r := case when jsonb_typeof(v_pub -> 'puzzleRating') = 'number' then least(3000, greatest(100, round((v_pub ->> 'puzzleRating')::numeric)))::int else 800 end;
+  insert into public.puzzle_rating_state(uid, rating) values (p_uid, v_r) on conflict (uid) do nothing;
+  select rating into v_r from public.puzzle_rating_state where uid = p_uid;
+  return v_r;
+end; $$;
+
+-- (BUG-271) 오른 점수(p_delta > 0)를 오늘 남은 상한(+300)까지만 인정하고 기록한다. 호출하는 쪽이 사용자 레이팅 행을 이미 잠근 상태여야 한다.
+create or replace function public._puzzle_gain_cap(p_uid uuid, p_delta int)
+returns int language plpgsql security definer set search_path = public as $$
+declare v_day date; v_sum int; v_d int := p_delta;
+begin
+  select gain_day, gain_sum into v_day, v_sum from public.puzzle_rating_state where uid = p_uid;
+  if v_day is distinct from current_date then v_sum := 0; end if;
+  if v_d > 0 then v_d := least(v_d, greatest(0, 300 - v_sum)); end if;
+  update public.puzzle_rating_state set gain_day = current_date, gain_sum = v_sum + greatest(v_d, 0) where uid = p_uid;
+  return v_d;
+end; $$;
+revoke all on function public._puzzle_gain_cap(uuid, int) from public, anon, authenticated;
+
+-- Elo 기대 승률·갱신(브라우저 src/lib/puzzleRating.js와 같은 식: K=24, 100~3000). 퍼즐 쪽은 시도가 적을 때 K=16, 20회부터 8.
+create or replace function public._puzzle_elo_expected(p_me int, p_opp int)
+returns numeric language sql immutable as $$ select 1 / (1 + power(10::numeric, (p_opp - p_me) / 400.0)) $$;
+
+create or replace function public.puzzle_rating_result(p_no bigint, p_win boolean, p_hint int default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid(); v_data jsonb; v_creator uuid; v_me int; v_pz int; v_att int; v_exp numeric; v_delta int; v_new int; v_ins int;
+begin
+  if v_uid is null then raise exception 'auth required'; end if;
+  if p_no is null or p_win is null then raise exception 'invalid'; end if;
+  -- (BUG-269) 퍼즐 번호는 받은 그대로만 쓴다 — 예전엔 본문의 srcNo로 다른 번호에 묶었는데, 내가 올린 퍼즐에 없는 srcNo를 넣으면 '내 퍼즐 제외'를 피할 수 있었다.
+  --   오늘의 퍼즐은 브라우저가 원래 번호를 보낸다(daily 복사본은 puzzles 표에 없다).
+  select data, creator_uid into v_data, v_creator from public.puzzles where no = p_no;
+  if v_data is null or coalesce(jsonb_typeof(v_data -> 'tree' -> 'children'), '') <> 'array' or jsonb_array_length(case when jsonb_typeof(v_data -> 'tree' -> 'children') = 'array' then v_data -> 'tree' -> 'children' else '[]'::jsonb end) = 0 then   -- 트리 없는 유령 번호 거부(null이 끼면 if를 그냥 지나치지 않게 coalesce)
+    raise exception 'puzzle not found';
+  end if;
+  v_me := public._puzzle_rating_ensure(v_uid);
+  if v_creator = v_uid then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'own'); end if;
+  select rating into v_me from public.puzzle_rating_state where uid = v_uid for update;   -- (BUG-269) 동시에 온 결과가 서로 덮어쓰지 않게
+  if exists (select 1 from public.puzzle_rating_events where uid = v_uid and no = p_no) then
+    return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already');
+  end if;
+  -- (BUG-269) 한도: 하루 300회·10초 5회, 그리고 같은 생성자(부계정으로 만든 쉬운 퍼즐, 생성자 없는 업로드는 한 묶음)의 퍼즐은 하루 20개까지만 반영.
+  if public.rate_limit_hit('prate:d:' || v_uid, 300, 86400) or public.rate_limit_hit('prate:s:' || v_uid, 5, 10)
+     or public.rate_limit_hit('prate:c:' || v_uid || ':' || coalesce(v_creator::text, 'none'), 20, 86400) then
+    return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'rate');
+  end if;
+  -- 시작 난이도는 첫 시도의 정적 추정치를 800~1800으로 좁혀 쓴다(BUG-269: 위조 힌트로 얻는 이득을 줄임). 이후엔 실제 결과로만 움직인다.
+  insert into public.puzzle_difficulty(no, rating) values (p_no, least(1800, greatest(800, coalesce(p_hint, 1300)))) on conflict (no) do nothing;
+  select rating, attempts into v_pz, v_att from public.puzzle_difficulty where no = p_no for update;
+  v_exp := public._puzzle_elo_expected(v_me, v_pz);
+  v_new := least(3000, greatest(100, round(v_me + 24 * ((case when p_win then 1 else 0 end) - v_exp))))::int;
+  v_delta := public._puzzle_gain_cap(v_uid, v_new - v_me);   -- (BUG-271) 하루 상승 상한
+  v_new := v_me + v_delta;
+  insert into public.puzzle_rating_events(uid, no, win, delta) values (v_uid, p_no, p_win, v_delta) on conflict do nothing;
+  get diagnostics v_ins = row_count;
+  if v_ins = 0 then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already'); end if;
+  update public.puzzle_rating_state set rating = v_new, rated = rated + 1, updated_at = now() where uid = v_uid;
+  update public.puzzle_difficulty set
+    rating = least(3000, greatest(100, round(v_pz + (case when v_att < 20 then 16 else 8 end) * ((case when p_win then 0 else 1 end) - (1 - v_exp)))))::int,
+    attempts = attempts + 1, wins = wins + (case when p_win then 1 else 0 end), updated_at = now()
+  where no = p_no;
+  update public.profiles set pub = pub where id = v_uid;   -- 공개 프로필 puzzleRating을 서버 값으로(가드 트리거가 채운다)
+  return jsonb_build_object('rating', v_new, 'delta', v_delta, 'counted', true);
+end; $$;
+
+-- 퍼즐 난이도(실제 풀이 결과로 움직인 값)와 시도 수 — 풀이 화면이 정적 추정치 대신 보여 줄 수 있다(시도가 충분할 때).
+create or replace function public.puzzle_difficulty_of(p_no bigint)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce((select jsonb_build_object('rating', d.rating, 'attempts', d.attempts) from public.puzzle_difficulty d where d.no = p_no), 'null'::jsonb)
+$$;
+
+-- ============================================================================
+-- (v0.8.7 퍼즐 개편 7단계) Lichess 전술 퍼즐(CC0) — 문제 본문은 정적 조각 파일(public/lichess-puzzles/)로 내보내고,
+--  서버에는 레이팅 계산에 필요한 id·레이팅만 둔다(scripts/upload-lichess-puzzles.mjs가 service_role로 채운다).
+--  · 퍼즐 난이도는 Lichess 레이팅 그대로(움직이지 않음). 사용자 레이팅은 라인 퍼즐과 같은 puzzle_rating_state를 쓴다.
+--  · 퍼즐마다 첫 결과 한 번만 반영(lichess_rating_events), 한도는 라인 퍼즐과 같은 키(하루 300회·10초 5회)를 함께 쓴다.
+--  · 표에 없는 id는 거부(지어낸 id로 반영받지 못하게).
+-- ============================================================================
+create table if not exists public.lichess_puzzles (
+  id text primary key check (id ~ '^[A-Za-z0-9]{5,8}$'),
+  rating int not null check (rating between 100 and 3500),
+  themes text not null default '',
+  opening text not null default ''
+);
+create table if not exists public.lichess_rating_events (
+  uid uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  win boolean not null,
+  delta int not null,
+  created_at timestamptz not null default now(),
+  primary key (uid, id)
+);
+alter table public.lichess_puzzles enable row level security;
+alter table public.lichess_rating_events enable row level security;
+revoke all on public.lichess_puzzles from public, anon, authenticated;
+revoke all on public.lichess_rating_events from public, anon, authenticated;
+
+-- (BUG-271) 문제를 연 기록 — 결과는 서버가 연 기록을 확인한 문제만, 연 지 2초가 지난 뒤에만 센다(정답 파일을 보고 결과만 몰아 보내지 못하게).
+create table if not exists public.lichess_puzzle_starts (
+  uid uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  started_at timestamptz not null default now(),
+  primary key (uid, id)
+);
+alter table public.lichess_puzzle_starts enable row level security;
+revoke all on public.lichess_puzzle_starts from public, anon, authenticated;
+create or replace function public.lichess_puzzle_start(p_id text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'auth required'; end if;
+  if p_id is null or p_id !~ '^[A-Za-z0-9]{5,8}$' then raise exception 'invalid'; end if;
+  if not exists (select 1 from public.lichess_puzzles where id = p_id) then raise exception 'puzzle not found'; end if;
+  if public.rate_limit_hit('pstart:' || v_uid, 400, 86400) then return jsonb_build_object('ok', false, 'reason', 'rate'); end if;
+  insert into public.lichess_puzzle_starts(uid, id) values (v_uid, p_id) on conflict do nothing;   -- 처음 연 시각만 남긴다
+  return jsonb_build_object('ok', true);
+end; $$;
+
+create or replace function public.lichess_puzzle_result(p_id text, p_win boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_pz int; v_me int; v_exp numeric; v_new int; v_delta int; v_ins int; v_start timestamptz;
+begin
+  if v_uid is null then raise exception 'auth required'; end if;
+  if p_id is null or p_win is null or p_id !~ '^[A-Za-z0-9]{5,8}$' then raise exception 'invalid'; end if;
+  select rating into v_pz from public.lichess_puzzles where id = p_id;
+  if v_pz is null then raise exception 'puzzle not found'; end if;
+  perform public._puzzle_rating_ensure(v_uid);
+  select rating into v_me from public.puzzle_rating_state where uid = v_uid for update;   -- 동시에 온 결과가 서로 덮어쓰지 않게(BUG-269와 같은 잠금)
+  if exists (select 1 from public.lichess_rating_events where uid = v_uid and id = p_id) then
+    return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already');
+  end if;
+  -- (BUG-271) 서버가 연 기록이 있고 2초가 지났어야 한다. 내 레이팅보다 500 넘게 높은 문제는 세지 않는다(정답이 공개돼 있어 고난도 문제의 큰 상승을 노릴 수 있음).
+  select started_at into v_start from public.lichess_puzzle_starts where uid = v_uid and id = p_id;
+  if v_start is null then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'no_start'); end if;
+  if now() - v_start < interval '2 seconds' then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'too_fast'); end if;
+  if v_pz > v_me + 500 then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'range'); end if;
+  if public.rate_limit_hit('prate:d:' || v_uid, 300, 86400) or public.rate_limit_hit('prate:s:' || v_uid, 5, 10) or public.rate_limit_hit('prate:l:' || v_uid, 150, 86400) then
+    return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'rate');
+  end if;
+  v_exp := public._puzzle_elo_expected(v_me, v_pz);
+  v_new := least(3000, greatest(100, round(v_me + 24 * ((case when p_win then 1 else 0 end) - v_exp))))::int;
+  v_delta := public._puzzle_gain_cap(v_uid, v_new - v_me);   -- (BUG-271) 하루 상승 상한
+  v_new := v_me + v_delta;
+  insert into public.lichess_rating_events(uid, id, win, delta) values (v_uid, p_id, p_win, v_delta) on conflict do nothing;
+  get diagnostics v_ins = row_count;
+  if v_ins = 0 then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already'); end if;
+  update public.puzzle_rating_state set rating = v_new, rated = rated + 1, updated_at = now() where uid = v_uid;
+  update public.profiles set pub = pub where id = v_uid;   -- 공개 프로필 puzzleRating을 서버 값으로
+  return jsonb_build_object('rating', v_new, 'delta', v_delta, 'counted', true);
+end; $$;
+
 -- ---- RPC (브라우저 호출) ----------------------------------------------------
 create or replace function public.economy_get()
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -4583,7 +4814,8 @@ begin
   if v_uid is null then raise exception 'auth required'; end if;
   perform public._economy_ensure(v_uid);
   select * into v_row from public.economy where uid = v_uid;
-  return jsonb_build_object('xp', v_row.xp, 'coins', v_row.coins, 'owned', to_jsonb(v_row.owned_skins), 'tierIndex', public._tier_index(v_row.xp));
+  return jsonb_build_object('xp', v_row.xp, 'coins', v_row.coins, 'owned', to_jsonb(v_row.owned_skins), 'tierIndex', public._tier_index(v_row.xp),
+    'puzzleRating', public._puzzle_rating_ensure(v_uid));   -- (v0.8.7 6단계) 퍼즐 레이팅도 서버 값
 end; $$;
 
 -- 퍼즐 라인을 처음 풀었다고 신고. XP는 서버가 정한다: {13~17 난수 × (기존 별 수+1.2)}. 같은 라인은 한 번만, 퍼즐의 실제 라인 수까지만, 하루 150라인·4초 간격.
@@ -5044,7 +5276,13 @@ begin
   if jsonb_typeof(v_pub -> 'nickname') = 'string' then v_pub := v_pub || jsonb_build_object('nickname', left(v_pub ->> 'nickname', 60)); end if;
   if jsonb_typeof(v_pub -> 'bio') = 'string' then v_pub := v_pub || jsonb_build_object('bio', left(v_pub ->> 'bio', 600)); end if;
   if length(v_pub::text) > 300000 then raise exception 'profile too large'; end if;
-  if jsonb_typeof(v_pub -> 'puzzleRating') = 'number' then v_pub := v_pub || jsonb_build_object('puzzleRating', least(4000, greatest(0, (v_pub ->> 'puzzleRating')::numeric))); end if;
+  -- (v0.8.7 6단계) 퍼즐 레이팅은 서버 값(puzzle_rating_state)만. 처음 쓰는 계정은 지금까지의 공개 값(바꾸기 전 old.pub)을 기준선으로 한 번 인정한다.
+  if not exists (select 1 from public.puzzle_rating_state where uid = new.id) and exists (select 1 from auth.users where id = new.id) then
+    insert into public.puzzle_rating_state(uid, rating)
+    values (new.id, case when tg_op = 'UPDATE' and jsonb_typeof(old.pub -> 'puzzleRating') = 'number' then least(3000, greatest(100, round((old.pub ->> 'puzzleRating')::numeric)))::int else 800 end)
+    on conflict (uid) do nothing;
+  end if;
+  v_pub := v_pub || coalesce((select jsonb_build_object('puzzleRating', rating) from public.puzzle_rating_state where uid = new.id), jsonb_build_object('puzzleRating', 800));
   if jsonb_typeof(v_pub -> 'solvedCount') = 'number' then v_pub := v_pub || jsonb_build_object('solvedCount', least(1000000, greatest(0, (v_pub ->> 'solvedCount')::numeric))); end if;
   new.pub := v_pub;
   return new;
@@ -5060,6 +5298,11 @@ grant update (read, payload) on public.notifications to authenticated;
 -- 이미 user_progress에 있던 XP·코인·스킨을 기준선으로 한 번 인정하고(범위로 자름, 이상치는 economy_anomalies에 기록), 공개 프로필 xp를 원장 값으로 맞춘다.
 -- 옛 방식으로 받아 둔 읽지 않은 공유 보상 메시지는 더는 쓰이지 않으므로 읽음 처리한다. 옛 알림의 보상 금액은 payload에서 한 번 옮긴다(상한 10000).
 select public._economy_ensure(id) from public.user_progress;
+-- (v0.8.7 6단계) 퍼즐 레이팅 서버화 — 지금까지의 공개 값(100~3000으로 자름, 없으면 800)을 기준선으로 한 번 인정한다. 이후 공개 값은 서버 값으로만 바뀐다.
+insert into public.puzzle_rating_state(uid, rating)
+  select p.id, case when jsonb_typeof(p.pub -> 'puzzleRating') = 'number' then least(3000, greatest(100, round((p.pub ->> 'puzzleRating')::numeric)))::int else 800 end
+  from public.profiles p where exists (select 1 from auth.users u where u.id = p.id)
+on conflict (uid) do nothing;
 update public.profiles p set pub = p.pub || jsonb_build_object('xp', coalesce((select e.xp from public.economy e where e.uid = p.id), 0))
   where coalesce(p.pub ->> 'xp', '') <> coalesce((select e.xp::text from public.economy e where e.uid = p.id), '0');
 update public.chat_messages set read = true where share_reward is not null and not read;
@@ -5239,6 +5482,110 @@ grant execute on function public.theme_puzzle_record(text, jsonb) to service_rol
 grant execute on function public.theme_puzzle_read(text, int) to service_role;
 
 -- ============================================================================
+-- (v0.8.7, 사용자 요청) 데크메이트 실시간 대전 — 덱·손패는 서버만 안다
+-- ============================================================================
+-- 데크메이트는 상대 손패가 숨겨진 카드 게임이라 pvp_games(두 참가자가 행 전체를 읽음)에 손패를 둘 수 없다. 그래서:
+--  · deckmate_games: 대국별 비공개 상태(FEN, 양쪽 덱·손패·버린 더미, 이번 차례 교체 횟수, seq). 브라우저 역할에는 어떤 권한도 주지 않는다.
+--  · deckmate_view(로그인): 참가자에게 자기 손패와 장수만(상대는 장수만) 돌려준다.
+--  · deckmate_init / deckmate_commit(service_role 전용): api/pvp-finish.js의 데크메이트 경로(api/_lib/deckmate.js)가 chess.js와
+--    src/lib/deckmate.js로 카드·수를 검증한 뒤에만 부른다. seq가 맞을 때만 쓰므로 두 요청이 겹쳐도 한쪽만 반영된다.
+--  · 공개 기록은 pvp_games.sans에 "차례가 끝난 것"만 한 칸씩: {c, k:'play', san, cards, bonus, from, to, flags, captured, promotion}
+--    또는 {c, k:'pass', n}(교체하며 차례 넘김). 그래서 sans 길이의 홀짝이 곧 차례라 시계·시간 초과(_pvp_resolve_timeout)를 그대로 쓴다.
+--    차례를 넘기지 않는 무료 교체는 sans에 넣지 않고 deckmate_games.swaps만 올린다(상대 화면은 view의 opp_swaps로 본다).
+create table if not exists public.deckmate_games (
+  game_id bigint primary key references public.pvp_games(id) on delete cascade,
+  fen text not null,
+  piles jsonb not null,
+  swaps int not null default 0,
+  seq int not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.deckmate_games enable row level security;
+revoke all on public.deckmate_games from anon, authenticated;
+
+create or replace function public.deckmate_view(p_game_id bigint)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_me uuid := auth.uid(); v_game public.pvp_games; v_st public.deckmate_games; v_my text; v_op text;
+begin
+  if v_me is null then raise exception 'auth required'; end if;
+  select * into v_game from public.pvp_games where id = p_game_id;
+  if not found then raise exception 'game not found'; end if;
+  if v_game.game_type <> 'deckmate' then raise exception 'wrong game type'; end if;
+  if v_me = v_game.white_uid then v_my := 'w'; v_op := 'b'; elsif v_me = v_game.black_uid then v_my := 'b'; v_op := 'w'; else raise exception 'not a participant'; end if;
+  select * into v_st from public.deckmate_games where game_id = p_game_id;
+  if not found then return null; end if;
+  return jsonb_build_object(
+    'seq', v_st.seq, 'fen', v_st.fen, 'swaps', v_st.swaps, 'color', v_my,
+    'hand', v_st.piles #> array[v_my, 'hand'],
+    'deck', jsonb_array_length(v_st.piles #> array[v_my, 'deck']), 'discard', jsonb_array_length(v_st.piles #> array[v_my, 'discard']),
+    'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']), 'opp_deck', jsonb_array_length(v_st.piles #> array[v_op, 'deck']),
+    'opp_discard', jsonb_array_length(v_st.piles #> array[v_op, 'discard']),
+    -- (v0.8.7 금지 카드) 양쪽에 걸린 금지 글자 — 공개 정보(상대가 무엇을 막았는지 둘 다 본다)
+    'bans', coalesce(v_st.piles -> 'bans', '{}'::jsonb));
+end; $$;
+
+-- 처음 상태 — 이미 있으면 그대로(두 참가자가 동시에 열어도 한 번만).
+create or replace function public.deckmate_init(p_game_id bigint, p_fen text, p_piles jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.pvp_games where id = p_game_id and game_type = 'deckmate') then raise exception 'wrong game type'; end if;
+  insert into public.deckmate_games(game_id, fen, piles) values (p_game_id, p_fen, p_piles) on conflict (game_id) do nothing;
+end; $$;
+
+-- 검증된 한 동작 반영 — p_turn이 있으면 차례가 끝난 것(sans에 한 칸 + 시계), 없으면 무료 교체. p_status가 있으면 대국 종료.
+create or replace function public.deckmate_commit(p_game_id bigint, p_seq int, p_fen text, p_piles jsonb, p_swaps int, p_turn jsonb, p_status text, p_reason text)
+returns public.pvp_games language plpgsql security definer set search_path = public as $$
+declare v_game public.pvp_games; v_st public.deckmate_games; v_white_turn boolean; v_inc_sec int; v_elapsed_ms bigint; v_mover_ms int; v_remaining_ms int;
+begin
+  if p_status is not null and p_status not in ('white_won', 'black_won', 'draw') then raise exception 'invalid status'; end if;
+  v_game := public._pvp_resolve_timeout(p_game_id);   -- 행 잠금 + 시간 초과면 먼저 확정
+  if v_game.id is null then raise exception 'game not found'; end if;
+  if v_game.game_type <> 'deckmate' then raise exception 'wrong game type'; end if;
+  if v_game.status <> 'active' then return v_game; end if;
+  select * into v_st from public.deckmate_games where game_id = p_game_id for update;
+  if not found or v_st.seq <> p_seq then raise exception 'stale state'; end if;
+  update public.deckmate_games set fen = p_fen, piles = p_piles, swaps = p_swaps, seq = seq + 1, updated_at = now() where game_id = p_game_id;
+  if p_turn is not null then
+    v_white_turn := (jsonb_array_length(v_game.sans) % 2) = 0;
+    if v_game.white_ms is not null and v_game.black_ms is not null then
+      v_inc_sec := coalesce(nullif(split_part(v_game.time_control, '-', 2), '')::int, 0);
+      v_mover_ms := case when v_white_turn then v_game.white_ms else v_game.black_ms end;
+      v_elapsed_ms := extract(epoch from (now() - v_game.clock_synced_at)) * 1000;
+      v_remaining_ms := greatest(v_mover_ms - v_elapsed_ms, 0) + (v_inc_sec * 1000);
+      update public.pvp_games set sans = sans || jsonb_build_array(p_turn), updated_at = now(),
+          white_ms = case when v_white_turn then v_remaining_ms else white_ms end,
+          black_ms = case when v_white_turn then black_ms else v_remaining_ms end,
+          clock_synced_at = now()
+        where id = p_game_id returning * into v_game;
+    else
+      update public.pvp_games set sans = sans || jsonb_build_array(p_turn), updated_at = now() where id = p_game_id returning * into v_game;
+    end if;
+  else
+    update public.pvp_games set updated_at = now() where id = p_game_id returning * into v_game;   -- 상대 화면이 무료 교체를 알아채게
+  end if;
+  if p_status is not null then
+    update public.pvp_games set status = p_status, result_reason = p_reason, updated_at = now() where id = p_game_id returning * into v_game;
+  end if;
+  return v_game;
+end; $$;
+
+create or replace function public.deckmate_forfeit(p_game_id bigint)
+returns public.pvp_games language plpgsql security definer set search_path = public as $$
+declare v_me uuid := auth.uid(); v_game public.pvp_games;
+begin
+  if v_me is null then raise exception 'auth required'; end if;
+  select * into v_game from public.pvp_games where id = p_game_id for update;
+  if not found then raise exception 'game not found'; end if;
+  if v_game.game_type <> 'deckmate' then raise exception 'wrong game type'; end if;
+  if v_me is distinct from v_game.white_uid and v_me is distinct from v_game.black_uid then raise exception 'not a participant'; end if;
+  if v_game.status <> 'active' then return v_game; end if;
+  update public.pvp_games set status = case when v_me = v_game.white_uid then 'black_won' else 'white_won' end,
+      result_reason = 'deckmate_forfeit', updated_at = now()
+    where id = p_game_id returning * into v_game;
+  return v_game;
+end; $$;
+
+-- ============================================================================
 -- 함수 실행 권한 최종 확정 (v0.7.0 보안, BUG-108·118) — 기본 차단 + 허용 목록
 -- ============================================================================
 -- PostgreSQL은 새 함수에 PUBLIC 실행 권한을 기본으로 주고 Supabase도 anon/authenticated에 기본 부여한다. 그래서 위에서 'service_role에만 준다'고
@@ -5262,11 +5609,12 @@ declare
     'attack_report', 'attack_start', 'chat_blocked_between',
     'chat_clear_conversation', 'chat_edit_message', 'chat_rooms', 'claim_username',
     'coord_click', 'coord_finish', 'coord_forfeit', 'coord_reveal_next',
+    'puzzle_rating_result', 'puzzle_difficulty_of', 'lichess_puzzle_result', 'lichess_puzzle_start',
     'daily_puzzle_cache_put', 'daily_puzzle_pick_run', 'request_account_deletion', 'cancel_account_deletion', 'my_account_deletion', 'friend_accept', 'friend_remove',
     'friend_request', 'friend_request_by_mid', 'friend_suggestions', 'game_analysis_put',
     'knight_forfeit', 'knight_move_ping', 'knight_report',
     'knight_resolve_round', 'knight_start_round', 'minigame_my_best', 'legacy_like_toggle', 'legacy_repost_toggle', 'minigame_submit_best',
-    'move_note_vote', 'move_notes_cap', 'puzzle_claim_creator', 'puzzle_creator_save',
+    'move_note_vote', 'move_notes_cap', 'puzzle_claim_creator',
     'puzzle_delete', 'puzzle_like_toggle', 'puzzle_reassign_creator', 'puzzle_repost_toggle',
     'puzzle_set_name', 'puzzle_set_visibility', 'puzzle_share_inc',
     'economy_claim_chapter', 'economy_claim_titles', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
@@ -5274,6 +5622,7 @@ declare
     'pvp_move', 'pvp_queue_join', 'pvp_queue_leave', 'pvp_rematch_decline',
     'pvp_rematch_offer', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
+    'deckmate_view', 'deckmate_forfeit',
     'touch_presence', 'user_report'
   ];
 begin

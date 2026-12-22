@@ -67,7 +67,9 @@ if (!/prefetchScreens\(/.test(app)) fails.push("App.jsx: prefetchScreens 호출�
 
 // 3. 미니게임 이름표 ↔ 게임 화면
 const info = rd("src/app/playSpecialGames.jsx"), play = rd("src/app/play.jsx");
-const infoTypes = [...info.matchAll(/gameType: "(\w+)"/g)].map((m) => m[1]).sort();
+// (v0.8.7) PLAY_DECKMATE_GAME(데크메이트)은 미니게임 목록이 아니라 플레이 탭 블록·DeckmateHub로 열려 SPECIAL_GAME_COMPONENTS에 없다 — 목록(PLAY_SPECIAL_GAMES)만 대조.
+const listBlock = /export const PLAY_SPECIAL_GAMES = \[([\s\S]*?)\n\];/.exec(info);
+const infoTypes = listBlock ? [...listBlock[1].matchAll(/gameType: "(\w+)"/g)].map((m) => m[1]).sort() : [];
 const compBlock = /const SPECIAL_GAME_COMPONENTS = \{([^}]*)\}/.exec(play);
 const compTypes = compBlock ? [...compBlock[1].matchAll(/(\w+):/g)].map((m) => m[1]).sort() : [];
 if (!infoTypes.length || infoTypes.join() !== compTypes.join()) fails.push("미니게임 gameType 불일치: 이름표 [" + infoTypes + "] / play.jsx SPECIAL_GAME_COMPONENTS [" + compTypes + "]");

@@ -355,5 +355,53 @@
   "oc_once": [
     "key",
     "done_at"
+  ],
+  "deckmate_games": [
+    "game_id",
+    "fen",
+    "piles",
+    "swaps",
+    "seq",
+    "updated_at"
+  ],
+  "puzzle_rating_state": [
+    "uid",
+    "rating",
+    "rated",
+    "updated_at",
+    "gain_day",
+    "gain_sum"
+  ],
+  "puzzle_difficulty": [
+    "no",
+    "rating",
+    "attempts",
+    "wins",
+    "updated_at"
+  ],
+  "puzzle_rating_events": [
+    "uid",
+    "no",
+    "win",
+    "delta",
+    "created_at"
+  ],
+  "lichess_puzzles": [
+    "id",
+    "rating",
+    "themes",
+    "opening"
+  ],
+  "lichess_rating_events": [
+    "uid",
+    "id",
+    "win",
+    "delta",
+    "created_at"
+  ],
+  "lichess_puzzle_starts": [
+    "uid",
+    "id",
+    "started_at"
   ]
 }

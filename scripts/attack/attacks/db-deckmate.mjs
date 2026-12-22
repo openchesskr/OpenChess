@@ -1,0 +1,111 @@
+// (v0.8.7) 데크메이트 실시간 대전 — 숨겨진 손패·서버 검증 모의 공격과, API(api/pvp-finish.js dm_*) + 실제 SQL을 잇는 한 판 끝까지 진행 검사.
+//  API의 Supabase 요청은 가짜 fetch가 이 샌드박스 DB로 그대로 옮긴다(service_role 신분) — 네트워크에 나가지 않는다.
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+import { Chess } from "chess.js";
+import { dmBotTurn, DM_BOT_LEVELS, dmBanFor } from "../../../src/lib/deckmate.js";
+
+const mkRes = () => { const r = { code: 200, body: null, status(c) { r.code = c; return r; }, setHeader() { }, json(b) { r.body = b; return r; } }; return r; };
+const lit = (v) => (v === null || v === undefined ? "null" : typeof v === "number" ? String(v) : typeof v === "string" ? "$q$" + v + "$q$" : "$q$" + JSON.stringify(v) + "$q$::jsonb");
+
+function fakeFetch(sb) {
+  return async (url, opt = {}) => {
+    const u = new URL(String(url)), body = opt.body ? JSON.parse(opt.body) : {};
+    const reply = (status, obj) => new Response(JSON.stringify(obj), { status });
+    if (u.pathname === "/auth/v1/user") { const tok = (opt.headers.Authorization || "").slice(7); return /^[0-9a-f-]{36}$/.test(tok) ? reply(200, { id: tok }) : reply(401, {}); }
+    if (u.pathname === "/rest/v1/rpc/rate_limit_hit") return reply(200, false);
+    let m;
+    if ((m = /^\/rest\/v1\/(pvp_games|deckmate_games)$/.exec(u.pathname))) {
+      const [col, val] = [...u.searchParams.entries()].find(([k]) => k !== "select");
+      const r = sb.as("service_role", null, `select coalesce(json_agg(t), '[]') from (select ${u.searchParams.get("select")} from public.${m[1]} where ${col} = ${Number(val.replace("eq.", ""))}) t;`);
+      return r.ok ? new Response(r.out, { status: 200 }) : reply(400, { message: r.err });
+    }
+    if ((m = /^\/rest\/v1\/rpc\/(\w+)$/.exec(u.pathname))) {
+      const args = Object.entries(body).map(([k, v]) => `${k} => ${lit(v)}`).join(", ");
+      const q = m[1] === "deckmate_init" ? `select public.${m[1]}(${args}); select 'null';` : `select coalesce((select to_jsonb(r) from public.${m[1]}(${args}) r), 'null'::jsonb);`;
+      const r = sb.as("service_role", null, q);
+      return r.ok ? new Response(r.out.split("\n").pop(), { status: 200 }) : reply(400, { message: r.err });
+    }
+    return reply(404, {});
+  };
+}
+async function withApi(sb, fn) {
+  Object.assign(process.env, { VITE_SUPABASE_URL: "https://sb.test", VITE_SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "svc" });
+  const { default: handler } = await import(pathToFileURL(resolve("api", "pvp-finish.js")).href + "?t=" + Math.random());
+  const real = globalThis.fetch; globalThis.fetch = fakeFetch(sb);
+  try { return await fn(async (uid, body) => { const r = mkRes(); await handler({ method: "POST", headers: { authorization: "Bearer " + uid }, body }, r); return r; }); }
+  finally { globalThis.fetch = real; }
+}
+const newGame = (sb, U, rated = true) => sb.admin(`insert into public.pvp_games(white_uid,black_uid,sans,status,time_control,game_type,white_ms,black_ms,rated)
+  values ('${U.mallory}','${U.victim}','[]','active','300-5','deckmate',300000,300000,${rated}) returning id`).out.trim();
+const view = (sb, uid, id) => { const r = sb.as("authenticated", uid, `select public.deckmate_view(${id});`); return r.ok ? JSON.parse(r.out || "null") : { err: r.err }; };
+
+export default [
+  { id: "DM-1", kind: "attack", title: "데크메이트 숨겨진 손패: 참가자가 상대 손패·덱 순서를 읽거나 서버 전용 함수로 상태를 바꾸는가",
+    async run({ sb, U }) {
+      const id = newGame(sb, U);
+      await withApi(sb, (call) => call(U.mallory, { action: "dm_sync", game_id: id }));
+      const direct = sb.as("authenticated", U.victim, `select count(*) from public.deckmate_games;`);
+      const commit = sb.as("authenticated", U.victim, `select public.deckmate_commit(${id}, 0, 'x', '{}'::jsonb, 0, null, 'black_won', 'x');`);
+      const init = sb.as("authenticated", U.victim, `select public.deckmate_init(${id}, 'x', '{}'::jsonb);`);
+      const v = view(sb, U.victim, id), outsider = view(sb, U.bob, id);
+      const st = JSON.parse(sb.admin(`select piles::text from public.deckmate_games where game_id=${id}`).out);
+      const viewText = JSON.stringify(v);
+      const leaksOpp = st.w.hand.some((c) => viewText.includes(c.id)) || st.b.deck.some((c) => viewText.includes(c.id));
+      const ownOk = v && Array.isArray(v.hand) && v.hand.length === 8 && v.opp_hand === 8 && v.color === "b";
+      const status = sb.admin(`select status from public.pvp_games where id=${id}`).out;
+      const breached = direct.ok || commit.ok || init.ok || leaksOpp || !outsider.err || !ownOk || status !== "active";
+      return { breached, evidence: `표 직접 읽기 ${direct.ok ? "가능!" : "거부"} · commit ${commit.ok ? "가능!" : "거부"} · init ${init.ok ? "가능!" : "거부"} · view에 상대 카드 ${leaksOpp ? "노출!" : "없음"} · 제3자 view ${outsider.err ? "거부" : "가능!"} · 내 손패 ${ownOk ? "8장·상대 8장" : "이상!"}` };
+    } },
+  { id: "DM-2", kind: "attack", title: "데크메이트 API 부정 요청: 남의 차례에 내기 · 상대 카드 id로 내기 · 손패에 없는 수 · 제3자 · 중복 카드",
+    async run({ sb, U }) {
+      const id = newGame(sb, U);
+      const out = await withApi(sb, async (call) => {
+        await call(U.mallory, { action: "dm_sync", game_id: id });
+        const st = JSON.parse(sb.admin(`select piles::text from public.deckmate_games where game_id=${id}`).out);
+        const vHand = st.b.hand.map((c) => c.id), wHand = st.w.hand.map((c) => c.id);
+        const offTurn = await call(U.victim, { action: "dm_play", game_id: id, cards: vHand.slice(0, 2) });
+        const stolen = await call(U.mallory, { action: "dm_play", game_id: id, cards: vHand.slice(0, 2) });
+        const outsider = await call(U.bob, { action: "dm_swap", game_id: id, cards: [wHand[0]] });
+        const dup = await call(U.mallory, { action: "dm_swap", game_id: id, cards: [wHand[0], wHand[0]] });
+        const four = await call(U.mallory, { action: "dm_swap", game_id: id, cards: [...wHand, "not-a-card"] });   // (교체 장수 제한 없음) 손패에 없는 카드를 섞은 전부 교체
+        return { offTurn: offTurn.code, stolen: stolen.code, outsider: outsider.code, dup: dup.code, four: four.code };
+      });
+      const sans = sb.admin(`select jsonb_array_length(sans) from public.pvp_games where id=${id}`).out;
+      const seq = sb.admin(`select seq from public.deckmate_games where game_id=${id}`).out;
+      const breached = out.offTurn !== 422 || out.stolen !== 422 || out.outsider !== 403 || out.dup !== 422 || out.four !== 422 || sans !== "0" || seq !== "0";
+      return { breached, evidence: `남의 차례 ${out.offTurn} · 상대 카드 ${out.stolen} · 제3자 ${out.outsider} · 중복 ${out.dup} · 없는 카드 섞은 교체 ${out.four} · 상태 변화 ${sans === "0" && seq === "0" ? "없음" : "있음!"}` };
+    } },
+  { id: "DM-3", kind: "hold", title: "정상 기능 유지: 데크메이트 실시간 대전 한 판을 API로 끝까지(봇끼리) — 결과 확정·레이팅 반영·카드 보존·기권",
+    async run({ sb, U }) {
+      const id = newGame(sb, U);
+      const log = await withApi(sb, async (call) => {
+        await call(U.victim, { action: "dm_sync", game_id: id });
+        let n = 0, errs = [];
+        for (; n < 400; n++) {
+          const g = JSON.parse(sb.admin(`select row_to_json(t) from (select status, sans from public.pvp_games where id=${id}) t`).out);
+          if (g.status !== "active") break;
+          const st = JSON.parse(sb.admin(`select row_to_json(d) from public.deckmate_games d where game_id=${id}`).out);
+          const total = ["w", "b"].map((c) => st.piles[c].hand.length + st.piles[c].deck.length + st.piles[c].discard.length);
+          if (total.some((x) => x !== 66))   // (v0.8.7) 이론 카드 4장·금지 카드 3장 포함 66장
+          { errs.push("카드 수 " + total.join("/")); break; }
+          const turn = new Chess(st.fen).turn(), uid = turn === "w" ? U.mallory : U.victim;
+          const v = view(sb, uid, id);
+          const opp = turn === "w" ? "b" : "w", bans = st.piles.bans || {};
+          const bt = dmBotTurn(v.fen, v.hand, DM_BOT_LEVELS[1], Math.random, { plies: (g.sans || []).length, banned: dmBanFor({ fen: st.fen, piles: st.piles }, turn), banUsed: !!bans[opp] });
+          if (v.bans === undefined) { errs.push("deckmate_view에 bans가 없음"); break; }
+          const r = await call(uid, { action: "dm_" + bt.kind, game_id: id, cards: bt.cards.map((c) => c.id) });
+          if (r.code !== 200) { errs.push(r.code + " " + JSON.stringify(r.body)); break; }
+        }
+        return { n, errs };
+      });
+      const fin = JSON.parse(sb.admin(`select row_to_json(t) from (select status, result_reason, rating_delta, jsonb_array_length(sans) as plies from public.pvp_games where id=${id}) t`).out);
+      const stats = sb.admin(`select count(*) from public.minigame_stats where game='deckmate' and games=1`).out;
+      // 기권: 새 대국에서 victim이 포기 → mallory(백) 승, 제3자는 거부
+      const id2 = newGame(sb, U, false);
+      const outsider = sb.as("authenticated", U.bob, `select status from public.deckmate_forfeit(${id2});`);
+      const ff = sb.as("authenticated", U.victim, `select status from public.deckmate_forfeit(${id2});`);
+      const ok = !log.errs.length && fin.status !== "active" && /^dm_/.test(fin.result_reason || "") && fin.rating_delta && stats === "2" && ff.out === "white_won" && !outsider.ok;
+      return { breached: !ok, evidence: ok ? `${log.n}번 동작으로 종료(${fin.status}, ${fin.result_reason}, ${fin.plies}차례) · 레이팅 ${JSON.stringify(fin.rating_delta.w)} · 기권 정상` : `실패: ${log.errs.join(" | ") || JSON.stringify(fin)} · stats ${stats} · 기권 ${ff.out || ff.err} · 제3자 ${outsider.ok}` };
+    } },
+];

@@ -119,4 +119,26 @@ export default [
       const d = sb.admin(`select data->>'edited' from public.puzzles where no=111111`).out;
       return { breached: coll.ok || before !== after || !same.ok || !/sacrifice/.test(merged) || !editor.ok || d !== "true", evidence: `충돌 id ${coll.ok ? "통과!" : "거부(" + coll.err.split("\n")[0].slice(7, 30) + ")"} · 테마 변화 ${before === after ? "없음" : "있음!"} · 같은 id 테마 합치기 ${same.ok && /sacrifice/.test(merged) ? "정상" : "실패!"} · 개발자 본문 교체 ${d === "true" ? "가능" : "불가!"}` };
     } },
+  { id: "BUG-262", kind: "attack", title: "지고 있는 대국 당사자가 pvp_finish로 레이팅 대국을 일방적으로 무승부·중단 처리(레이팅 회피) · 기권은 정상",
+    async run({ sb, U, game }) {
+      sb.admin(`update public.pvp_games set rated=true, game_type='chess' where id=${game.mine}`);
+      const d = sb.as("authenticated", U.mallory, `select status from public.pvp_finish(${game.mine}, 'draw');`);
+      const st1 = sb.admin(`select status from public.pvp_games where id=${game.mine}`).out;
+      sb.admin(`update public.pvp_games set status='active' where id=${game.mine}`);
+      const a = sb.as("authenticated", U.mallory, `select status from public.pvp_finish(${game.mine}, 'aborted');`);
+      const st2 = sb.admin(`select status from public.pvp_games where id=${game.mine}`).out;
+      sb.admin(`update public.pvp_games set status='active' where id=${game.mine}`);
+      const resign = sb.as("authenticated", U.mallory, `select status from public.pvp_finish(${game.mine}, 'black_won');`);   // mallory는 백 — 기권 = 흑 승
+      const ok = resign.ok && resign.out === "black_won";
+      const breached = st1 === "draw" || st2 === "aborted" || !ok;
+      return { breached, evidence: st1 === "draw" ? "mallory가 레이팅 대국을 혼자 무승부로 끝냄" : st2 === "aborted" ? "mallory가 레이팅 대국을 혼자 중단시킴" : !ok ? "기권(자기 패배)까지 막힘: " + resign.err.split("\n")[0] : `무승부·중단 거부(${d.err.split("\n")[0].slice(7, 40)}) · 기권은 정상` };
+    } },
+  { id: "BUG-262b", kind: "attack", title: "미니게임 대국에 pvp_move로 SAN을 끼워 넣어 기록 오염 · 체스 대국 수는 정상",
+    async run({ sb, U, game }) {
+      const id = sb.admin(`insert into public.pvp_games(white_uid,black_uid,sans,status,time_control,game_type) values ('${U.mallory}','${U.victim}','[]','active','0-0','coord') returning id`).out.trim();
+      const r = sb.as("authenticated", U.mallory, `select jsonb_array_length(sans) from public.pvp_move(${id}, 'e4');`);
+      const n = sb.admin(`select jsonb_array_length(sans) from public.pvp_games where id=${id}`).out;
+      const chess = sb.as("authenticated", U.mallory, `select jsonb_array_length(sans) from public.pvp_move(${game.mine}, 'e4');`);
+      return { breached: n !== "0" || !chess.ok, evidence: n !== "0" ? "coord 대국 기록에 'e4'가 들어감" : !chess.ok ? "체스 대국 수까지 막힘: " + chess.err.split("\n")[0] : `미니게임 거부(${r.err.split("\n")[0].slice(7, 40)}) · 체스 수 정상` };
+    } },
 ];

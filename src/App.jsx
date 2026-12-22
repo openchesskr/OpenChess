@@ -1,4 +1,5 @@
 import { setUgcSelf } from "./components/UgcText.jsx";
+import { isLichessPuzzle } from "./lib/lichessPuzzle.js";   // (v0.8.7 7단계) Lichess 전술 퍼즐
 import { PATH_KEY, PATH_EVENT, readPathAt } from "./lib/puzzlePathProgress.js";
 import { LEADERBOARD_EVENT } from "./lib/leaderboardNav.js";
 import { StreakCount } from "./components/streakCount.jsx";
@@ -25,9 +26,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
-import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
+import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, lichessPuzzleResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
-import { PLAY_SPECIAL_GAMES } from "./app/playSpecialGames.jsx";
+import { PLAY_PVP_GAMES } from "./app/playSpecialGames.jsx";
 import { DockHost, useDockWindows } from "./components/DockWindows.jsx";
 import { BlockListDocked } from "./components/blockList.jsx";
 import { TierJourneyMap } from "./app/profile.jsx";
@@ -202,6 +203,7 @@ export default function App() {
     if (e.xp != null) setTotalXp(Number(e.xp));
     if (e.coins != null) setOcCoins(Number(e.coins));
     if (Array.isArray(e.owned)) setOwnedSkins(new Set(e.owned));
+    if (e.puzzleRating != null && Number.isFinite(Number(e.puzzleRating))) setPuzzleRating(Number(e.puzzleRating));   // (v0.8.7 6단계) 퍼즐 레이팅도 서버 값
   }, []);
   const applyEconomyRef = useRef(applyEconomy);
   applyEconomyRef.current = applyEconomy;
@@ -1197,16 +1199,27 @@ export default function App() {
       }
     }).catch(() => { });
   }, [uid]);
-  // (v0.4.1 기능, item 3) 공개 퍼즐 레이팅 갱신 — 추천 랭킹용 이벤트(puzzleLineSolveTimeAdd 등)와
-  // 같은 원칙으로, 이미 푼 라인을 다시 풀거나 다시 틀려도 매번(중복 풀이 포함) 그대로 반영한다.
-  // XP처럼 "처음 한 번만" 보상하는 게 아니라 실력을 계속 추적하는 지표이기 때문이다.
-  const onPuzzleRatingEvent = useCallback((result, oppRating) => {
+  // (v0.4.1 기능, item 3) 퍼즐 레이팅 갱신.
+  // (v0.8.7 퍼즐 개편 6단계) 로그인 사용자의 레이팅은 서버가 정한다(puzzle_rating_result) — 퍼즐마다 첫 결과 한 번만 반영하고(Lichess 방식),
+  // 내가 만든 퍼즐은 반영하지 않으며, 화면 값은 서버가 돌려준 값으로만 바뀐다(예전엔 브라우저가 Elo를 계산해 공개 프로필에 올렸다).
+  // 게스트는 지금처럼 브라우저에서만 계산한다(공개되지 않는다). 모멘텀(최근 컨디션)은 화면용이라 모든 시도를 그대로 반영한다.
+  const onPuzzleRatingEvent = useCallback((result, oppRating, no) => {
     if (!oppRating) return;
-    setPuzzleRating((r) => puzzleEloUpdate(r, oppRating, result === "win"));
+    if (uid) {
+      // (7단계) Lichess 전술 퍼즐("lc:id")은 Lichess 레이팅 표로 계산하는 lichess_puzzle_result
+      if (typeof no === "string" && no.startsWith("lc:")) lichessPuzzleResult(no.slice(3), result === "win").then((r) => {
+        if (r && r.rating != null && Number.isFinite(Number(r.rating))) setPuzzleRating(Number(r.rating));
+      }).catch(() => { });
+      else if (no != null) puzzleRatingResult(no, result === "win", Math.round(oppRating)).then((r) => {
+        if (r && r.rating != null && Number.isFinite(Number(r.rating))) setPuzzleRating(Number(r.rating));
+      }).catch(() => { });
+    } else {
+      setPuzzleRating((r) => puzzleEloUpdate(r, oppRating, result === "win"));
+    }
     // (신규 기능) 지수이동평균(α=0.15) — 최근 결과일수록 더 크게 반영되고, 오래된 결과는 서서히
     // 잊혀진다. puzzleRating(K=24 Elo)보다 훨씬 빠르게 반응해 "요즘 컨디션"을 곧바로 드러낸다.
     setPuzzleMomentum((m) => m * 0.85 + (result === "win" ? 1 : 0) * 0.15);
-  }, []);
+  }, [uid]);
   const tierInfo = useMemo(() => tierFromXp(totalXp), [totalXp]);
   const prevTierIndexRef = useRef(null);
   // (v0.1.1) 작은 토스트 대신 전체 화면 승급 연출(TierUpOverlay)을 띄운다 — 직전 티어의 마지막
@@ -1701,7 +1714,7 @@ export default function App() {
   const enterPvpGame = useCallback((g) => {
     if (!g) return;
     setChatsOpen(false);
-    if (PLAY_SPECIAL_GAMES.some((x) => x.gameType === g.game_type)) { setSpecialResume({ gameType: g.game_type, game: g }); openPlay({ sans: [], fenRoot: null }); }
+    if (PLAY_PVP_GAMES.some((x) => x.gameType === g.game_type)) { setSpecialResume({ gameType: g.game_type, game: g }); openPlay({ sans: [], fenRoot: null }); }
     else openPlay({ sans: [], fenRoot: null, resumePvpGame: g });
   }, [openPlay]);
   const closePlay = useCallback(() => {
@@ -1875,7 +1888,7 @@ export default function App() {
     const moves = game.moves || game.sans;
     if (moves && moves.length) onOpenGame(moves);
   }, [onOpenGame]);
-  useEffect(() => { if (!puzzleActive || puzzleActive.isDaily) return; setPuzzles((prev) => prev.some((x) => x.id === puzzleActive.id) ? prev : ((deletedPuzzles.has(puzzleActive.id) && !solved.has(puzzleActive.id)) ? prev : [...prev, puzzleActive])); }, [puzzleActive]);   // (UX3) 열어본 퍼즐은 로컬 탭에 추가
+  useEffect(() => { if (!puzzleActive || puzzleActive.isDaily || isLichessPuzzle(puzzleActive)) return; setPuzzles((prev) => prev.some((x) => x.id === puzzleActive.id) ? prev : ((deletedPuzzles.has(puzzleActive.id) && !solved.has(puzzleActive.id)) ? prev : [...prev, puzzleActive])); }, [puzzleActive]);   // (UX3) 열어본 퍼즐은 로컬 탭에 추가
   // (v0.1.0) 다른 퍼즐을 열거나(일반 탐색) 퍼즐 창을 닫으면 공유 출처를 지운다 — 공유로 들어온 그
   // 퍼즐을 실제로 풀고 있는 세션에서만 보상이 나가도록 좁힌다.
   useEffect(() => { setShareReferral((r) => (r && puzzleActive && r.no === puzzleNo(puzzleActive.id)) ? r : null); }, [puzzleActive]);
@@ -1884,7 +1897,7 @@ export default function App() {
   // 이미 같은 퍼즐을 보고 있는 동안 라인만 바뀌면(PuzzleSolver의 onLineChange) replaceState로
   // 항목을 늘리지 않고 그 자리만 갱신한다.
   const onPuzzleLineChange = useCallback((lineNo) => {
-    if (!puzzleActive) return;
+    if (!puzzleActive || isLichessPuzzle(puzzleActive)) return;   // (7단계) Lichess 전술 퍼즐은 우리 퍼즐 번호가 없다(해시 번호로 주소를 만들면 다른 퍼즐이 열린다)
     const path = "/puzzle/" + puzzleNo(puzzleActive.id) + "-" + lineNo;
     try {
       if (/^\/puzzle\/\d{6}-\d+$/.test(window.location.pathname)) window.history.replaceState({ puzzle: true }, "", path);

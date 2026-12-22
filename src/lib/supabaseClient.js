@@ -79,3 +79,17 @@ export async function pvpFinishVerified(gameId, status) {
   }
   return false;
 }
+// (v0.8.7) 데크메이트 실시간 대전 — 카드 내기·교체는 서버(api/pvp-finish.js의 dm_* 경로)가 덱·손패를 들고 검증한다.
+//  반환: { ok, status, body }. 409(stale: 다른 요청이 먼저 반영됨)·422(규칙 위반)는 호출부가 상태를 다시 읽어 맞춘다. 네트워크 오류·5xx는 두 번 더 시도.
+export async function deckmateAction(action, gameId, cards) {
+  if (!SB_ON || !SB_TOKEN) return { ok: false, status: 0, body: null };
+  for (const w of [0, 600, 1800]) {
+    if (w) await new Promise((res) => setTimeout(res, w));
+    try {
+      const r = await fetch(apiUrl("/api/pvp-finish"), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SB_TOKEN }, body: JSON.stringify({ action, game_id: gameId, cards: cards || [] }) });
+      let body = null; try { body = await r.json(); } catch { }
+      if (r.ok || r.status < 500) return { ok: r.ok, status: r.status, body };
+    } catch { /* 네트워크 오류 — 다시 시도 */ }
+  }
+  return { ok: false, status: 0, body: null };
+}

@@ -23,7 +23,7 @@ import { DailyPreviewBoard } from "../components/dailyPreviewBoard.jsx";
 import { ALNUM, ANALYSIS_ENGINE_IDS, AnimatedMove, AppleLogo, CONTENT, CoinIcon, DEFAULT_QUEST_OPENINGS, ENGINE_PROFILES, FacebookLogo, isConstrainedDevice, FadeIn, GoogleG, MASCOT_ART, Mascot, MascotBubble, MgOppBadge, SNAP, SequenceBar, TIME_CLASS_LABEL, OPENING_FAMILIES, ALL_TITLE_IDS as _ALL_TITLE_IDS, titleDef, titleNameText, seriesLabelText, TitleBadge, fetchChesscomProfile, fetchLichess, fxEase, hasBatchim, isBookMoveAt, livePuzzleName, mergeDevAdds, notifySetResult, openingNameOf, questLabel, questLabelNode, questOpeningMovesText, questOpeningSide, relTime, resolveDailyPuzzleCached, roleIcon, seedRand, snapNode, solveCountText, timeControlFromKey, todayStr, useNarrow, useRealtimeTable, usersProfiles, tcCatLabel } from "./common.jsx";
 import { CHANGELOG_LATEST } from "./changelog.js";
 import { PublicProfileStats } from "./profile.jsx";
-import { PLAY_SPECIAL_GAMES } from "./playSpecialGames.jsx";
+import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { useOAuthProviders } from "../lib/authProviders.js";
 
 import { t, tx, afterFullCatalog } from "../lib/i18n.js";
@@ -522,6 +522,8 @@ export async function puzzlePopularityScores() {
 // 반환: { xp, coins, owned:[…], … }(실패하면 던진다). 로그인하지 않았거나 서버가 없으면 null.
 const ecoCall = async (fn, args) => { if (!SB_ON || !SB_TOKEN) return null; return await sbRpc(fn, args || {}); };
 export const economyGet = () => ecoCall("economy_get");
+export const puzzleRatingResult = (no, win, hint) => ecoCall("puzzle_rating_result", { p_no: no, p_win: !!win, p_hint: Number.isFinite(hint) ? hint : null });   // (v0.8.7 6단계) 퍼즐 레이팅은 서버가 정한다(퍼즐마다 첫 결과만)
+export const lichessPuzzleResult = (id, win) => ecoCall("lichess_puzzle_result", { p_id: String(id), p_win: !!win });   // (v0.8.7 7단계) Lichess 전술 퍼즐 레이팅(퍼즐 난이도 = Lichess 레이팅, 퍼즐마다 첫 결과만)
 export const economyLineSolved = (no, tag, shareMsgId) => ecoCall("economy_line_solved", { p_no: no, p_tag: String(tag), p_share_msg: shareMsgId == null ? null : shareMsgId });
 export const economyClaimQuest = (slot) => ecoCall("economy_claim_quest", { p_slot: slot });
 export const attendCheckIn = () => ecoCall("attend_check_in");   // (v0.8.4) 하루 첫 접속 출석(서버가 날짜·연속 일수·7일째 코인 보상을 정함)
@@ -2133,7 +2135,7 @@ export function GlobalPvpInviteBanner({ myUid, onAccepted }) {
   if (!myUid || !invite) return null;
   // (v0.5.0 기능, 사용자 요청) 미니게임 친구 도전장도 이 전역 알람 박스로 똑같이 받는다 — game_type은 문구에만 쓰고,
   // 수락한 대전을 어느 화면으로 열지는 App의 enterPvpGame이 정한다(v0.5.7, BUG-024).
-  const specialGame = PLAY_SPECIAL_GAMES.find((g) => g.gameType === invite.game_type);
+  const specialGame = PLAY_PVP_GAMES.find((g) => g.gameType === invite.game_type);
   const respond = async (accept) => {
     const id = invite.id;
     setInvite(null);
@@ -2191,7 +2193,7 @@ export function GlobalMinigameRematchBanner({ myUid, onAccepted }) {
   useRealtimeTable("pvp_games", myUid ? "black_uid=eq." + myUid : null, () => load(), !!myUid, 15000);
   if (!offer) return null;
   const g = offer.game;
-  const special = PLAY_SPECIAL_GAMES.find((x) => x.gameType === g.game_type);
+  const special = PLAY_PVP_GAMES.find((x) => x.gameType === g.game_type);
   const hide = () => { hiddenRef.current.add(g.id + ":" + g.rematch_offered_by + ":" + g.updated_at); setOffer(null); };
   const respond = async (accept) => {
     if (busy) return;
