@@ -11,7 +11,7 @@ import { T, BOARD_SKINS, boardSquareBg } from "../lib/theme.js";
 import { t } from "../lib/i18n.js";
 import { PieceGlyph, SkinContext } from "../components/pieces.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { DeckCardFace, DeckCardBack, DeckBookFace } from "../components/deckmateAnim.jsx";
+import { DeckCardFace, DeckCardBack, DeckBookFace, DeckCardSlot } from "../components/deckmateAnim.jsx";
 import { RefreshCw, Play as PlayIcon, SkipForward, X, ArrowUpDown } from "../components/ocIcons.jsx";
 import { fx, fxSeq, buzz } from "../lib/minigameFx.js";
 import PUZZLE_PATH from "../data/puzzlePath.json";
@@ -202,25 +202,42 @@ function DmHandArea({ hand: rawHand, sel, setSel, myTurn, cardW, fresh, read, ac
   }, [dealKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-      {/* 기보 슬롯 */}
-      <div style={{ width: "100%", maxWidth: 560, minHeight: cardW * 1.41 * 0.72 + 30, borderRadius: 12, padding: "6px 10px", boxSizing: "border-box", background: "rgba(20,12,6,.45)", border: "1px dashed " + (read && read.ok ? "rgba(140,210,110,.75)" : "rgba(232,196,106,.4)"), display: "flex", alignItems: "center", gap: 10 }}>
-        <div style={{ display: "flex", gap: 4, minHeight: cardW * 1.41 * 0.72, alignItems: "center", flexShrink: 0 }}>
-          {selCards.length === 0 && <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(250,242,226,.55)" }}>{comboHint}</span>}
-          {selCards.map((c, i) => <DmCard key={c.id} layoutId={"dm-" + c.id} card={c} w={cardW * 0.72} order={i + 1} selected onClick={myTurn ? () => toggle(c.id) : null} />)}
-        </div>
-        {selCards.length > 0 && (
-          <div style={{ minWidth: 0, flex: 1, fontSize: 12, fontWeight: 800, lineHeight: 1.35, color: read && read.ok ? "#BFE6A8" : "#F2B8A8", wordBreak: "keep-all" }}>
-            {read && read.ok ? <>{read.move.san}{read.bonus ? <span style={{ color: "#F8E2A0" }}> {t("+{0}장 보너스", read.bonus)}</span> : null}</> : read ? REASON[read.reason]() : null}
+      {/* 기보 슬롯 — (v0.8.7, 사용자 요청) 카드 모양으로 파인 빈칸들. 고른 카드가 순서대로 들어가고, 다음 칸은 금빛으로 빛난다.
+           칸 수: 고른 카드 + 1(다음 자리), 최소 4칸·최대 7칸(Qh4xe1+처럼 가장 긴 기보) */}
+      {(() => {
+        const slotW = cardW * 0.72, nSlots = Math.min(7, Math.max(4, selCards.length + 1));
+        const good = !!(read && read.ok);
+        // (v0.8.7 BUG-272) 아직 만드는 중인 기보(B, Bd처럼 도착 칸 앞까지)는 오류가 아니라 안내로 — 예전엔 "기보 순서가 아님"이 빨갛게 떴다
+        const core = selCards.map((c) => c.ch).filter((ch) => ch !== "x" && ch !== "+").join("");
+        const building = !!(read && read.reason === "form" && /^[KQRBN?]?[a-h?]?[1-8?]?[a-h?]?$/.test(core));
+        return (
+          <div style={{ width: "100%", maxWidth: 560, borderRadius: 14, padding: "8px 10px", boxSizing: "border-box", display: "flex", alignItems: "center", gap: 10,
+            background: good ? "linear-gradient(180deg, rgba(60,92,40,.38), rgba(20,12,6,.5))" : "linear-gradient(180deg, rgba(10,6,3,.55), rgba(36,21,11,.35))",
+            boxShadow: "inset 0 2px 6px rgba(0,0,0,.55), inset 0 -1px 0 rgba(255,246,222,.06)" + (good ? ", 0 0 0 1px rgba(140,210,110,.55)" : ""), transition: "background 200ms, box-shadow 200ms" }}>
+            <div role="list" aria-label={t("카드를 놓는 칸")} style={{ display: "flex", gap: Math.max(3, slotW * 0.08), alignItems: "center", flexShrink: 0 }}>
+              {Array.from({ length: nSlots }, (_, i) => {
+                const c = selCards[i];
+                return (
+                  <div key={i} role="listitem" style={{ position: "relative", width: slotW, aspectRatio: "22 / 31", flexShrink: 0 }}>
+                    <div style={{ position: "absolute", inset: 0, opacity: c ? 0.55 : 1 }}><DeckCardSlot active={!c && i === selCards.length && myTurn} /></div>
+                    {c && <div style={{ position: "absolute", inset: 0 }}><DmCard layoutId={"dm-" + c.id} card={c} w={slotW} order={i + 1} selected onClick={myTurn ? () => toggle(c.id) : null} /></div>}
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{ minWidth: 0, flex: 1, fontSize: 12, fontWeight: 800, lineHeight: 1.35, wordBreak: "keep-all", color: !selCards.length || building ? "rgba(250,242,226,.55)" : good ? "#BFE6A8" : "#F2B8A8" }}>
+              {!selCards.length ? comboHint : building ? t("이어서 도착 칸 카드를 고르세요") : good ? <>{read.move.san}{read.bonus ? <span style={{ color: "#F8E2A0" }}> {t("+{0}장 보너스", read.bonus)}</span> : null}</> : read ? REASON[read.reason]() : null}
+            </div>
+            {rawHand.length > 1 && (
+              <button type="button" onClick={toggleSort} aria-pressed={sorted} aria-label={t("카드 정렬")} title={t("카드 정렬")} className="press"
+                style={{ alignSelf: "flex-start", flexShrink: 0, width: 28, height: 28, borderRadius: 8, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+                  border: "1px solid " + (sorted ? T.brassHi : "rgba(232,196,106,.35)"), background: sorted ? "rgba(232,196,106,.18)" : "rgba(20,12,6,.55)", color: sorted ? T.brassHi : "rgba(250,242,226,.6)" }}>
+                <ArrowUpDown size={14} />
+              </button>
+            )}
           </div>
-        )}
-        {rawHand.length > 1 && (
-          <button type="button" onClick={toggleSort} aria-pressed={sorted} aria-label={t("카드 정렬")} title={t("카드 정렬")} className="press"
-            style={{ marginLeft: "auto", alignSelf: "flex-start", flexShrink: 0, width: 28, height: 28, borderRadius: 8, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
-              border: "1px solid " + (sorted ? T.brassHi : "rgba(232,196,106,.35)"), background: sorted ? "rgba(232,196,106,.18)" : "rgba(20,12,6,.55)", color: sorted ? T.brassHi : "rgba(250,242,226,.6)" }}>
-            <ArrowUpDown size={14} />
-          </button>
-        )}
-      </div>
+        );
+      })()}
       {/* 손패 + 덱·버린 더미 */}
       <div style={{ width: "100%", maxWidth: 600, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 8 }}>
         {deckCount != null && <DmPile count={deckCount} label={t("덱")} back w={cardW * 0.62} />}

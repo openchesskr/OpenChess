@@ -7448,6 +7448,8 @@ export default {
   "지금 둘 수 없는 이론 수: 다음 차례에 새 수로 바뀜": "Jugada de teoría no disponible ahora: cambia a otra en el próximo turno",
   "이론 카드 {0}": "Carta de teoría {0}",
   "이론 카드": "Carta de teoría",
+  "카드를 놓는 칸": "Espacios para cartas",
+  "이어서 도착 칸 카드를 고르세요": "Sigue: elige las cartas de la casilla de destino",
   "카드 정렬": "Ordenar cartas",
   "카드를 섞는 중…": "Barajando cartas…",
   "상대 차례": "Turno del rival",

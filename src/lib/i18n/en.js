@@ -7448,6 +7448,8 @@ export default {
   "지금 둘 수 없는 이론 수: 다음 차례에 새 수로 바뀜": "Book move not playable now: it changes to a new move next turn",
   "이론 카드 {0}": "Book card {0}",
   "이론 카드": "Book card",
+  "카드를 놓는 칸": "Card slots",
+  "이어서 도착 칸 카드를 고르세요": "Keep going: pick the destination square cards",
   "카드 정렬": "Sort cards",
   "카드를 섞는 중…": "Shuffling cards…",
   "상대 차례": "Opponent's turn",

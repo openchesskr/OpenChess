@@ -6880,6 +6880,8 @@ export default {
   "지금 둘 수 없는 이론 수: 다음 차례에 새 수로 바뀜": "Bu nazariya yurishi hozir mumkin emas: keyingi navbatda yangi yurishga oʻzgaradi",
   "이론 카드 {0}": "Nazariya kartasi {0}",
   "이론 카드": "Nazariya kartasi",
+  "카드를 놓는 칸": "Karta qoʻyiladigan joylar",
+  "이어서 도착 칸 카드를 고르세요": "Davom eting: borish katagi kartalarini tanlang",
   "카드 정렬": "Kartalarni saralash",
   "카드를 섞는 중…": "Kartalar aralashtirilmoqda…",
   "상대 차례": "Raqib navbati",

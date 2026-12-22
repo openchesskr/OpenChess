@@ -48,6 +48,26 @@ export function DeckCardFace({ label, front, tone = "ivory", ink = "#3A2516", ac
     </svg>
   );
 }
+// (v0.8.7, 사용자 요청) 카드를 놓는 빈칸 — 테이블 펠트에 카드 모양으로 파인 자리. 카드와 같은 모서리 깎인 윤곽, 파인 자리라
+//  빛(왼쪽 위)을 못 받는 위·왼쪽 안벽은 가장 어둡고, 빛을 받는 아래·오른쪽 안벽은 밝다. 바닥은 가운데 톤.
+//  active(다음에 카드가 들어갈 자리)면 바닥이 금빛으로 데워지고 가운데에 금빛 마름모 하나(하이라이트).
+const SLOT_FELT = facetRamp("#4A2E18"), SLOT_WARM = facetRamp("#7A5426");
+export function DeckCardSlot({ active }) {
+  const w = 22, h = 31, c = 2.6, x = 0, y = 0, R = active ? SLOT_WARM : SLOT_FELT, d = 1.5;
+  const o = pts(x, y, w, h, c), i = pts(x + d, y + d, w - 2 * d, h - 2 * d, c * 0.7);
+  // 바깥 윤곽(o)과 바닥(i) 사이 띠를 둘로: 위·왼쪽 안벽(그늘)과 아래·오른쪽 안벽(빛)
+  const shade = [o[6], o[7], o[0], o[1], o[2], i[2], i[1], i[0], i[7], i[6]];
+  const lit = [o[2], o[3], o[4], o[5], o[6], i[6], i[5], i[4], i[3], i[2]];
+  return (
+    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={pathOf(i)} fill={R.l3} />
+      <path d={pathOf([i[7], i[0], i[1], i[2], [x + w - d, y + h * 0.5], [x + d, y + h * 0.7]])} fill={R.l4} />
+      <path d={pathOf(shade)} fill={R.base} />
+      <path d={pathOf(lit)} fill={R.l2} />
+      {active && <FacetDiamond cx={w / 2} cy={h / 2} r={3.2} />}
+    </svg>
+  );
+}
 // (v0.8.7, 사용자 요청) 이론 카드 — 수 분류 "이론" 배지(살구색 원 위 펼친 책)를 카드로 옮긴 모양. 살구색 카드 면 위쪽에 펼친 책 엠블럼,
 //  아래에 정해진 수(SAN). 책은 왼쪽 쪽(밝음)·오른쪽 쪽(조금 어두움)·받침(가장 어두운 톤) 세 면, 왼쪽 쪽 위 작은 반사면 하나가 하이라이트.
 //  san이 비면(내 차례가 오면 정해짐) 가운데에 "…".

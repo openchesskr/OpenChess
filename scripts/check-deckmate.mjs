@@ -175,6 +175,9 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   const area = dm.slice(dm.indexOf("function DmHandArea("), dm.indexOf("function DmButton("));
   ok(/useBoxSize\(/.test(area) && /ref=\{fanRef\}/.test(area) && /fan\.w/.test(area), "손패 카드 간격이 손패 칸의 실제 폭을 재지 않음(BUG-264: 좁은 화면에서 넘침)");
   ok(!/\b520 \/ Math\.max/.test(area), "손패 카드 간격이 고정 폭(520px) 기준으로 돌아감(BUG-264)");
+  // (v0.8.7) 카드를 놓는 빈칸(DeckCardSlot)이 보이고, 만드는 중인 기보는 오류 대신 안내(BUG-272)
+  ok(/<DeckCardSlot active=/.test(area) && /aria-label=\{t\("카드를 놓는 칸"\)\}/.test(area), "기보 슬롯이 카드 모양 빈칸(DeckCardSlot)으로 그려지지 않음");
+  ok(/const building = [^;]*read\.reason === "form"/.test(area) && /building \? t\("이어서 도착 칸 카드를 고르세요"\)/.test(area), "(BUG-272) 만드는 중인 기보(B, Bd)에 빨간 오류가 뜸");
 }
 {
   const play = readFileSync(new URL("../src/app/play.jsx", import.meta.url), "utf8");
