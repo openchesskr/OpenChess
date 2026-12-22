@@ -18,6 +18,7 @@
 //    정해진 수를 더 둘 수 없게 되면 다음 내 차례에 다시 정해진다. x·+ 기호 카드는 함께 낼 수 있다(규칙은 같다). 처음 손패에 1장은 꼭 들어온다.
 //  · 숫자(랭크) 카드는 포지션에 맞춰 나온다: 오프닝에는 백 3~5·흑 4~6 위주, 그 밖의 숫자는 내 기물이 그 줄로 갈 수 있을 때만(오프닝에는 절반 확률로).
 //    오프닝이 지나면 내 기물이 갈 수 있는 줄의 숫자만 나온다. 나올 숫자가 덱에 없으면 아무 카드나.
+//  · (사용자 요청) 기물 카드는 지금 움직일 수 있는 기물만 나온다(첫 수에는 N만 — Q·R·B·K는 길이 막혀 안 나옴).
 //  · (사용자 요청) 교체 보정: 교체에서는 85% 확률로(이번 차례 마지막 교체는 꼭), 남긴 카드와 새로 뽑은 카드를 합쳐 "나쁘지 않은 수"
 //    (얕은 평가로 가장 좋은 수와 1점 안쪽, 메이트당하지 않음)를 둘 수 있게 필요한 카드를 덱에서 먼저 뽑는다(dmAssistPick). 나머지 장은 평소대로.
 import { Chess } from "chess.js";
@@ -103,10 +104,12 @@ function drawRule(ctx) {
   const opening = ctx.plies < DM_OPENING_PLIES;
   const legal = movesFor(ctx.fen, ctx.color);
   const reach = new Set((legal || []).map((m) => m.to[1]));
+  const movers = new Set((legal || []).map((m) => m.piece.toUpperCase()));   // (사용자 요청) 지금 움직일 수 있는 기물 — 캐슬링은 킹
   const base = opening ? OPENING_RANKS[ctx.color] : "";
   return { opening, accept(card, rng) {
     const k = dmCardKind(card.ch);
     if (k === "book") return opening;
+    if (k === "piece") return !legal || movers.has(card.ch);   // 움직일 수 없는 기물 카드는 뽑지 않는다(첫 수의 Q·B·R·K 등)
     if (k !== "rank") return true;
     if (!legal || (!reach.size && !opening)) return true;
     if (base.includes(card.ch)) return true;

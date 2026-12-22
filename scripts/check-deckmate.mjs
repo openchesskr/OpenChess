@@ -182,6 +182,14 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
     const late = dmDraw({ hand: [], deck: dmNewDeck("L", rng), discard: [] }, DM_HAND, rng, { fen: START, color: "w", plies: DM_OPENING_PLIES });
     nAfter++; if (late.hand.some((c) => dmCardKind(c.ch) === "book")) bookAfter++;
   }
+  // (사용자 요청) 움직일 수 없는 기물 카드는 안 나온다 — 처음 손패의 기물 카드는 나이트뿐
+  {
+    const pcs = new Set();
+    for (let i = 0; i < 60; i++) { const st = dmInitState(dmRng(900 + i)); for (const side of ["w", "b"]) for (const c of st.piles[side].hand) if (dmCardKind(c.ch) === "piece") pcs.add(c.ch); }
+    ok([...pcs].every((ch) => ch === "N") && pcs.has("N"), "처음 손패에 움직일 수 없는 기물 카드가 나옴: " + [...pcs].join(""));
+    const KN = dmDraw({ hand: [], deck: dmNewDeck("P", dmRng(6)), discard: [] }, 30, dmRng(6), { fen: "7k/8/8/8/8/8/8/K5N1 w - - 0 1", color: "w", plies: 40 });
+    ok(KN.hand.filter((c) => dmCardKind(c.ch) === "piece").every((c) => "KN".includes(c.ch)), "킹·나이트만 있는데 다른 기물 카드가 나옴");
+  }
   ok([...W].every((ch) => "345".includes(ch)) && W.size >= 2, "처음 백 손패의 숫자 카드가 3~5가 아님: " + [...W].sort().join(""));
   ok([...B].every((ch) => "456".includes(ch)) && B.size >= 2, "처음 흑 손패의 숫자 카드가 4~6이 아님: " + [...B].sort().join(""));
   ok(bookW >= 60 && bookB >= 60, "처음 손패에 이론 카드가 꼭 1장 들어오지 않음");
