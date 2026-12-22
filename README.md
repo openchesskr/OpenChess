@@ -88,6 +88,35 @@
 
 ## 버전 기록
 
+### OpenChess v0.8.7 - 2026/12/22
+
+테마: 데크메이트 완성(실시간 대전·레이팅·랭킹, 게임 단계·이론 카드·금지 카드·엔드게임 카드 규칙, 패스 폐지, 교체 보정), 퍼즐 전면 개편("이유 있는 수만 묻는다": 문제 수/진행 수 판정, 풀이·만들기 화면, 옛 퍼즐 재분류, 퍼즐 레이팅 서버화), Lichess 전술 퍼즐 30,009문제 반입. P1 보안 7건(BUG-262·266·267·268·269·271·273) 수정.
+
+**보안**
+- BUG-262(P1) `pvp_finish`는 기권만 허용(레이팅 대국 혼자 무승부·중단 차단), `pvp_move`는 체스 전용(`check-pvp-finish` ⑤, 모의 공격). BUG-263(P3) 공격 하네스 BUG-111c 형식 갱신.
+- BUG-266(P1) `puzzle_creator_save` 직접 호출 제거: `api/puzzle-share` `creator_save`가 수 합법성·노드 필드 검사 뒤 service_role 전용 `puzzle_creator_save_verified`로 저장(attack BUG-266a·b).
+- BUG-267(P1) 풀이 화면이 서버 본문 트리를 받아 써서 로컬 사본과 서버 라인 수 어긋남 해소, 라인 우선순위 일원화(재조정 > qtree > tree, `puzzleTreeOf`·`_puzzle_line_count`).
+- BUG-268(P1) 퍼즐 레이팅 서버화: `puzzle_rating_state`·`puzzle_difficulty`·`puzzle_rating_events` 표와 `puzzle_rating_result` RPC, 퍼즐마다 첫 결과만 Elo, 본인 퍼즐 제외, `_profiles_pub_guard`가 공개 puzzleRating을 서버 값으로 덮어씀(모의 공격 PR6-a~g). BUG-269(P1) 우회 경로(없는 srcNo·유령 번호·부계정 무제한·동시 덮어쓰기) 차단.
+- BUG-271(P1) 공개된 Lichess 정답으로 레이팅 끌어올리기: `lichess_puzzle_start` 연 기록, 연 지 2초 뒤·레이팅 차 500 이내만 인정, 하루 상승 상한 +300(`_puzzle_gain_cap`), Lichess 결과 하루 150개(PR7-c).
+- BUG-273(P1) 데크메이트 "둘 수 없음" 무승부를 일부러 만들기: 내 카드 전부(손패+덱+버린 더미)로도 못 둘 때만 대국 끝(`check-deckmate` ④-2).
+
+**기능**
+- 데크메이트 실시간 대전: 덱·손패는 비공개 표 `deckmate_games`(service_role만), 브라우저는 `deckmate_view`로 자기 손패만, `deckmate_commit`(seq로 동시 요청 거부)·`deckmate_forfeit`, `api/pvp-finish.js`의 `dm_*`(sync·play·swap·ban, crypto 난수). 규칙은 `dmStep` 하나를 봇 대전과 서버가 공유. 랜덤 매칭·친구 도전·이어하기·초대, 레이팅·랭킹(attack DM-1~3).
+- 데크메이트 규칙: 게임 단계 `dmPhase`(오프닝 20차례 전 → 미들게임 → 엔드게임: 폰·킹 뺀 기물 점수 합 26 이하), 차례 안내 줄에 단계 배지. 이론 카드(`@`, 4장, `src/data/deckmateBook.js` 1,925포지션, `npm run deckmate:book`): 오프닝에만, 손패 2장까지(처음 손패 2장). 숫자 카드는 오프닝에 백 3~5·흑 4~6 위주, 그 뒤엔 갈 수 있는 줄만. 기물 카드는 지금 움직일 수 있는 기물만. x·+는 미들게임부터. 엔드게임: 통과한 폰 파일·승진 줄 카드 30%, K 카드 보장, 만능 카드 2배. 금지 카드(`!`, 3장, 덱 66장): 미들게임 1장·엔드게임 2장과 함께 내면 상대가 다음 수 기보에 그 글자를 못 씀(만능 카드로도), 차례 유지·차례마다 한 번, 금지 글자 없이 둘 수가 없으면 풀림(`dmBanFor`), 뽑을 때 20%·손패 1장까지, 상태 `piles.bans`·`deckmate_view.bans`.
+- 데크메이트 패스 폐지: 교체는 차례를 넘기지 않고 차례마다 3번(장수 제한 없음, 버튼 "교체(남은/3)"), 교체 보정(`dmDecentMoves`·`dmAssistPick`: 85%, 마지막 교체는 꼭, 버린 더미까지), 다 써도 못 두면 무승부(`nomove`)·체크 중이면 패배(`nomove_check`).
+- 퍼즐 개편(`PUZZLE_PLAN_v087.md`): 문제 수 판정기(유일성 승률 차이·MEC 의도·강제 메이트·희생 첫 수 예외, 메이트 잇는 수 모두 정답), 생성기 연결과 `puzzleQuizPrune` 정리, 풀이 화면 문제 n / m·진행 수 자동 진행·왜 이 수인가 카드·두 번 틀리면 의도 힌트(`puzzleQuiz.js`), 만들기 화면 문제 설정 패널·판정·저장 전 경고, 마법사 라인 자유 편집(수·갈래 추가·삭제·잘라내기·되돌리기), 옛 퍼즐 재분류 `data.qtree`(`npm run puzzles:reclassify`).
+- Lichess 전술 퍼즐(CC0) 30,009문제: `public/lichess-puzzles/` 조각 파일, `src/lib/lichessPuzzle.js` 변환, 서버 `lichess_puzzles`·`lichess_puzzle_result`, 소셜 탭 전술 퍼즐 카드·라인 퍼즐의 이 오프닝의 전술 퍼즐(`npm run puzzles:lichess-upload`).
+
+**UI**
+- 데크메이트: 카드를 놓는 칸을 카드 모양 빈칸(`DeckCardSlot`)으로, 이론 카드 면(`DeckBookFace`)·금지 카드 면(`DeckBanFace`) 파셋 디자인, 덱에서 날아오는 카드·카드/말 효과음·손패 정렬 토글.
+
+**버그 수정**
+- BUG-264(P2) 좁은 화면 데크메이트 손패 넘침, BUG-265(P2) FEN 퍼즐 라인 편집이 표준 시작 포지션 기준, BUG-270(P1, 커밋 전) Lichess 퍼즐 열기 TDZ·응수 판정 대기, BUG-272(P2) 기보를 만드는 중 빨간 오류, BUG-274(P1) prebuild 시간 검사(30ms) 때문에 Vercel 배포 간헐 실패 → 30ms 경고·150ms 실패.
+
+**시스템**
+- `check-deckmate`(덱 66장, 단계·카드 규칙·금지·엔드게임·패스 없음·BUG-273), `check-puzzle-intent`·`check-puzzle-solve`·`check-puzzle-edit`·`check-lichess-puzzles`(prebuild), `measure-puzzle-intent`, 모의 공격 DM-1~3·PR6·PR7·BUG-266/267.
+- 운영 DB: 버전 종료 때 `supabase-setup.sql` 실행 뒤 `npm run puzzles:reclassify`(미리보기 → `--apply`), `npm run puzzles:lichess-upload -- --apply`.
+
 ### OpenChess v0.8.6 - 2026/12/20
 
 테마: 카드 체스 "데크메이트" 출시(봇 3단계·메이트 러시), 소셜 게시물 금색 통일 배경과 원형 새 게시물 버튼, 채팅 공유 카드 통일, 플레이 탭 블록 정리, 분석 탭 커뮤니티·성장 분석 정리와 퍼포먼스 레이팅 상한(P1), 수 둘 때 렉 최적화, 집중 분석 밖 검색은 첫 수부터. 서버 SQL 변경 없음.
