@@ -224,3 +224,18 @@
 - **사용자 Elo**: K 24, 100~3000(브라우저 식과 같음). 기존 공개 값은 100~3000으로 잘라 한 번 이월.
 - **한도**: 하루 300회, 10초 5회. 게스트는 브라우저 계산만(공개되지 않음).
 - **검사**: `check-puzzle-edit` ⑥, 모의 공격 PR6-a~i.
+
+## 18. 7단계 — Lichess 전술 퍼즐 반입과 오프닝 연결 (2026-12-21)
+
+- **변환**(`src/lib/lichessPuzzle.js`): Lichess FEN은 상대 실수 직전 포지션, 첫 수가 상대 실수(mistakeSan). 내 수는 모두 문제 수(q, 유일성은 Lichess가 보증).
+  - 이유 문장은 테마에서: 기존 키(fork → tactic:fork 등) 또는 새 lt:<테마>(빗나가게 하기·끌어들이기·길 비우기 등 18개).
+  - 메이트 퍼즐의 마지막 수는 메이트를 거는 다른 수도 정답(rule anyMate, accept).
+  - 상대 응수에는 kind "best"(엔진 판정 대기 없음, BUG-270).
+- **데이터**(`scripts/build-lichess-puzzles.mjs`): 풀이 수 300 이상, 인기 80 이상, 레이팅 편차 85 이하, 12수 이하 중에서 레이팅 100 구간(600~2700)마다 같은 몫, 구간 안에서는 대표 테마를 돌아가며 약 3만 문제.
+  - `public/lichess-puzzles/r{구간}.json`(정적 조각), `openings.json`(오프닝 태그 색인), `meta.json`(출처·CC0).
+- **서버**: `lichess_puzzles`(id·레이팅만, `scripts/upload-lichess-puzzles.mjs`가 service_role로 채움), `lichess_puzzle_result`(퍼즐 난이도 = Lichess 레이팅, 퍼즐마다 첫 결과만, 라인 퍼즐과 같은 사용자 레이팅·한도).
+- **화면**: 소셜 탭 일일 퍼즐 아래 "전술 퍼즐" 카드(내 레이팅 근처, 본 문제는 다시 안 냄). 풀이 화면은 출처 줄(원본 링크), "다음 전술 퍼즐" 버튼. 편집·이름·삭제·좋아요·공유·XP는 끔(우리 퍼즐 번호가 없음).
+- **오프닝 연결**: 라인 퍼즐 풀이 화면에 "이 오프닝의 전술 퍼즐" 버튼(Lichess OpeningTags 규칙으로 이름 → 태그, 갈래 → 계열 순으로 찾음).
+- **XP**: Lichess 퍼즐은 XP·일일 퀘스트에 넣지 않았다(레이팅만).
+- **검사**: `check-lichess-puzzles`(prebuild), 모의 공격 PR7-a·b.
+- **버전 종료 때**: `supabase-setup.sql` 실행 → `npm run puzzles:lichess-upload -- --apply`.

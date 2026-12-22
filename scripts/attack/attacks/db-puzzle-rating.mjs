@@ -89,4 +89,28 @@ export default [
       const ok = eco.puzzleRating === 1234 && w.counted && w.delta > 0 && l.counted && l.delta < 0 && e2.puzzleRating === w.rating + l.delta && p === e2.puzzleRating && diff.attempts === 1 && diff.rating < 1500;
       return { breached: !ok, evidence: `이월 ${eco.puzzleRating} → 승 +${w.delta} → 패 ${l.delta} = ${e2.puzzleRating}, 공개 ${p}, 퍼즐 난이도 ${diff.rating}(시도 ${diff.attempts})` };
     } },
+  { id: "PR7-a", kind: "attack", title: "(7단계) Lichess 전술 퍼즐: 지어낸 id · 같은 퍼즐 반복 · 게스트 · 반입 표 직접 쓰기",
+    async run({ sb, U }) {
+      sb.admin(`insert into public.lichess_puzzles(id,rating,themes) values ('AbC12', 1500, 'fork');`);
+      const fake = sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('ZZZZZ', true);`);
+      const bad = sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('x'' or 1=1', true);`);
+      const r1 = J(sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('AbC12', true);`)) || {};
+      for (let i = 0; i < 4; i++) sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('AbC12', true);`);
+      const after = stateR(sb, U.mallory);
+      const g = sb.as("anon", null, `select public.lichess_puzzle_result('AbC12', true);`);
+      const w = sb.as("authenticated", U.mallory, `insert into public.lichess_puzzles(id,rating) values ('Easy1', 3500);`);
+      const u = sb.as("authenticated", U.mallory, `update public.lichess_puzzles set rating=3500 where id='AbC12';`);
+      return { breached: fake.ok || bad.ok || !r1.counted || after !== r1.rating || g.ok || w.ok || (u.ok && /UPDATE [1-9]/.test(u.out)),
+        evidence: `지어낸 id ${fake.ok ? "통과" : "거부"} · 잘못된 형식 ${bad.ok ? "통과" : "거부"} · 첫 결과 +${r1.delta} → ${r1.rating}, 4번 더 풀어도 ${after} · 게스트 ${g.ok ? "통과" : "거부"} · 표 쓰기 ${w.ok || (u.ok && /UPDATE [1-9]/.test(u.out)) ? "통과" : "거부"}` };
+    } },
+  { id: "PR7-b", kind: "hold", title: "(7단계) 정상 흐름: Lichess 레이팅으로 Elo 계산, 라인 퍼즐과 같은 사용자 레이팅·공개 값",
+    async run({ sb, U }) {
+      sb.admin(`insert into public.lichess_puzzles(id,rating) values ('Hard1', 2000), ('Easy2', 600);`);
+      const base = J(sb.as("authenticated", U.bob, `select public.economy_get();`)).puzzleRating;
+      const w = J(sb.as("authenticated", U.bob, `select public.lichess_puzzle_result('Hard1', true);`)) || {};
+      const l = J(sb.as("authenticated", U.bob, `select public.lichess_puzzle_result('Easy2', false);`)) || {};
+      const p = pubR(sb, U.bob);
+      const ok = base === 800 && w.delta === 24 && l.delta === -19 && p === w.rating + l.delta;
+      return { breached: !ok, evidence: `800 → 2000 퍼즐 승 +${w.delta} → 600 퍼즐 패 ${l.delta} = ${p}(공개 값)` };
+    } },
 ];

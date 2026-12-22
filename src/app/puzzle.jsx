@@ -7,6 +7,7 @@ import { useRef, useMemo, useState, useEffect, useContext, useLayoutEffect } fro
 import { DRAG_SCROLL_MULT, T, BOARD_SKINS, BOARD_GLOSS, boardSquareBg } from "../lib/theme.js";
 import { SEQ_FONT, SITE_FONT, EvalBar } from "../components/engineLines.jsx";
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
+import { isLichessPuzzle, lcSolvedLoad, lcSolvedAdd, lcNextRow, lcOpeningRow, lichessRowToPuzzle, openingIndexKey, lcOpenings, tagLabel } from "../lib/lichessPuzzle.js";
 import { SB_ON, SB_TOKEN, sbSelect, sbRpc, sbInsert } from "../lib/supabaseClient.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { SkinContext, PieceGlyph, TierLogoDisc } from "../components/pieces.jsx";
@@ -17,7 +18,7 @@ import { SwipePager } from "../components/swipePager.jsx";
 import { PUZZLE_ZOOM_LABEL_BASE, snapPuzzleZoom, clampSchematicPan, anchoredZoomPan, PUZZLE_ZOOM_STEP, puzzleZoomLabel } from "../lib/schematicGeometry.js";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { badgeIcon, QLABEL } from "../components/badges.jsx";
-import { Cpu, Scissors, GitBranch, Check, Trash2, Star, Bookmark, Pencil, Heart, Repeat2, Send, Lightbulb, ChevronLeft, ChevronRight, X, Filter, Puzzle, RefreshCw, Undo2, RotateCcw } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Cpu, Scissors, GitBranch, Check, Trash2, Star, Bookmark, Pencil, Heart, Repeat2, Send, Lightbulb, ChevronLeft, ChevronRight, X, Filter, Puzzle, RefreshCw, Undo2, RotateCcw, ExternalLink, Crosshair } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { playMoveSfx } from "../lib/prefs.js";
 import { parsePgnMoves, sansToPgnText } from "../lib/pgn.js";
 import { createPortal } from "react-dom";
@@ -25,7 +26,7 @@ import { AnimatePresence } from "framer-motion";
 import { DailyPuzzleScreen } from "./dailyPuzzle.jsx";
 import { DailyPreviewBoard } from "../components/dailyPreviewBoard.jsx";
 import { isDailyLine } from "../lib/dailyLine.js";
-import { PUZZLE_THEME_KEYS, puzzleThemeLabel, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleJudgeTree, puzzleTidyTree, puzzleClassifyLegacy, PUZZLE_MAX_REPLIES, PUZZLE_MAX_BRANCH_POINTS, PUZZLE_MAX_LINES, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
+import { openingNameOf, PUZZLE_THEME_KEYS, puzzleThemeLabel, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleJudgeTree, puzzleTidyTree, puzzleClassifyLegacy, PUZZLE_MAX_REPLIES, PUZZLE_MAX_BRANCH_POINTS, PUZZLE_MAX_LINES, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
 import { PostComposer, NewPostButton, PostGamePicker } from "./postComposer.jsx";
 
 import { t, tx } from "../lib/i18n.js";
@@ -1328,7 +1329,48 @@ function PuzzleQuizStrip({ width, prog, why, hint, notice }) {
     </div>
   );
 }
-function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myUid, myPuzzleRating, engine, liveOn, canEdit, bumpContent, initialLineNo, onLineChange, onOpenAnalysis, lineClearOn, puzzleClearOn, coachBubbleOn, onDeletePuzzle, onPuzzleRenamed, onOpenProfile, onOpenAnalysisFen }) {
+// (v0.8.7 퍼즐 개편 7단계) Lichess 전술 퍼즐의 출처 줄(CC0 — 출처를 밝힌다)과 "다음 전술 퍼즐" 버튼, 라인 퍼즐의 "이 오프닝의 전술 퍼즐" 버튼.
+function LichessSourceLine({ puzzle }) {
+  const id = puzzle.lichess && puzzle.lichess.id;
+  return (
+    <div style={{ fontSize: 11, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: 4, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+      <span>{t("Lichess 퍼즐 #{0}", id)}</span>
+      <a href={"https://lichess.org/training/" + id} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 3, color: T.brass, fontWeight: 800, textDecoration: "none" }}>
+        {t("원본 보기")}<ExternalLink size={11} />
+      </a>
+    </div>
+  );
+}
+function LichessActions({ puzzle, onNext }) {
+  return (
+    <div className="flex items-center" style={{ gap: 8, width: "100%" }}>
+      <span style={{ fontSize: 11, color: T.inkSoft, fontWeight: 700, flex: 1, minWidth: 0 }}>{t("레이팅은 퍼즐마다 첫 결과만 반영")}</span>
+      {onNext && <button onClick={onNext} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 14px", borderRadius: 8, border: "1px solid " + T.brass, background: T.ebony2, color: T.brassHi, fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+        {t("다음 전술 퍼즐")}<ChevronRight size={14} color={T.brass} /></button>}
+    </div>
+  );
+}
+function OpeningLichessLink({ name, onOpen }) {
+  const [tag, setTag] = useState(null);
+  useEffect(() => {
+    let dead = false; setTag(null);
+    if (!name) return;
+    lcOpenings().then((idx) => { if (!dead) setTag(openingIndexKey(idx, name)); });
+    return () => { dead = true; };
+  }, [name]);
+  if (!tag) return null;
+  return (
+    <button onClick={() => onOpen(tag)} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 8, padding: "6px 12px", borderRadius: 8, border: "1px solid " + T.brass, background: "rgba(196,154,80,.12)", color: T.ink, fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
+      <Crosshair size={14} color={T.brass} />{t("이 오프닝의 전술 퍼즐: {0}", tagLabel(tag))}
+    </button>
+  );
+}
+
+function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myUid, myPuzzleRating, engine, liveOn, canEdit, bumpContent, initialLineNo, onLineChange, onOpenAnalysis, lineClearOn, puzzleClearOn, coachBubbleOn, onDeletePuzzle, onPuzzleRenamed, onOpenProfile, onOpenAnalysisFen, onNextLichess, onOpeningLichess }) {
+  // (v0.8.7 7단계) Lichess 전술 퍼즐(id "lc:…") — 우리 퍼즐 표에 없는 문제라 편집·이름 바꾸기·삭제·좋아요·공유·XP를 모두 끈다.
+  //  번호(puzzleNo)가 해시라 우연히 다른 퍼즐 번호와 겹칠 수 있어, 그 번호로 서버를 조회하거나 저장하면 안 된다(생성자·본문 조회도 끔).
+  const lc = isLichessPuzzle(puzzle);
+  if (lc) { canEdit = false; onToggleLike = undefined; onToggleRepost = undefined; onShare = undefined; onDeletePuzzle = undefined; onPuzzleRenamed = undefined; }
   // (사용자 요청) 퍼즐 생성자에 한해, 2페이지(모식도)에서 자신이 만든 퍼즐을 삭제할 수 있게 — 실수로
   // 지우지 않도록 확인 다이얼로그를 한 번 더 띄운다(대화·친구 삭제 확인과 같은 패턴).
   const [confirmDeletePuzzle, setConfirmDeletePuzzle] = useState(false);
@@ -1374,6 +1416,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   useEffect(() => {
     let cancelled = false;
     let tries = 0;
+    if (lc) { setCreatorInfo(null); return; }
     setCreatorInfo(null);
     const attempt = () => {
       puzzleCreatorInfo(puzzleNoForTag).then((info) => {
@@ -1397,7 +1440,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   const [nameErr, setNameErr] = useState("");
   const [nameBusy, setNameBusy] = useState(false);
   useEffect(() => { setNameOverride(null); setEditingName(false); setNameErr(""); }, [puzzle.id]);
-  const displayPuzzleName = nameOverride != null ? nameOverride : livePuzzleName(puzzle);
+  const displayPuzzleName = lc ? (puzzle.opening ? t("전술 퍼즐, {0}", puzzle.opening) : t("전술 퍼즐")) : nameOverride != null ? nameOverride : livePuzzleName(puzzle);
   const startEditName = () => { setNameInput(displayPuzzleName || ""); setNameErr(""); setEditingName(true); };
   const saveEditName = async () => {
     const v = nameInput.trim();
@@ -1430,6 +1473,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   const [remoteTree, setRemoteTree] = useState(null);
   const pathLenRef = useRef(0);
   useEffect(() => {
+    if (lc) { setRemoteTree(null); return; }
     setRemoteTree(null);
     let dead = false;
     puzzleFetch(puzzleNo(puzzle.id)).then((remote) => {
@@ -1445,8 +1489,8 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   // (기능) 퍼즐 레이팅 — 모든 라인의 기본 레이팅 평균(라인 레이팅 합 ÷ 라인 수). 카드 목록의
   // 배지와 동일하게 정적 요소만 쓰는 값이라 네트워크 없이 즉시 계산된다.
   // (v0.8.7 6단계) 서버 레이팅의 퍼즐 번호 — 오늘의 퍼즐은 원래 퍼즐 번호(srcNo)로 보낸다(같은 퍼즐을 일일 퍼즐로 다시 풀어 두 번 반영되지 않게).
-  const ratingNo = puzzle.srcNo != null && Number.isFinite(Number(puzzle.srcNo)) ? Number(puzzle.srcNo) : puzzleNo(puzzle.id);
-  const avgRating = useMemo(() => puzzleAverageRating(allLines.map((l) => puzzleLineBaseRating(setup, tree, l, fenRoot))), [allLines, tree, setup, fenRoot]);
+  const ratingNo = lc ? puzzle.id : puzzle.srcNo != null && Number.isFinite(Number(puzzle.srcNo)) ? Number(puzzle.srcNo) : puzzleNo(puzzle.id);   // Lichess 퍼즐은 "lc:id" 그대로(서버 lichess_puzzle_result)
+  const avgRating = useMemo(() => (lc ? Math.round(Number(puzzle.lichess && puzzle.lichess.rating) || 1500) : puzzleAverageRating(allLines.map((l) => puzzleLineBaseRating(setup, tree, l, fenRoot)))), [allLines, tree, setup, fenRoot]);   // Lichess 퍼즐은 Lichess 레이팅
   const solvedTagSet = useMemo(() => { const valid = new Set(allLines.map((l) => l.tag)); return new Set((solvedTags || []).filter((t) => valid.has(t))); }, [solvedTags, allLines]);
   const [sessionSolved, setSessionSolved] = useState(() => new Set());
   const solvedNow = useMemo(() => new Set([...solvedTagSet, ...sessionSolved]), [solvedTagSet, sessionSolved]);
@@ -2255,7 +2299,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
           없어져, 제목을 한 줄에 더 길게 보여줄 수 있다. */}
       <div className="flex items-start justify-between" style={{ marginBottom: 4, paddingRight: 40, gap: 8 }}>
         <div style={{ minWidth: 0, width: "100%" }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: T.brass, marginBottom: 2 }}>{themeLabelsOf(puzzle)}<span style={{ color: T.inkSoft, fontWeight: 600 }}>, {lineLabel}</span></div>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: T.brass, marginBottom: 2 }}>{lc ? "Lichess" : <>{themeLabelsOf(puzzle)}<span style={{ color: T.inkSoft, fontWeight: 600 }}>, {lineLabel}</span></>}</div>
           {/* (사용자 요청) FEN 기반 퍼즐은 오프닝 트리에서 이름을 따올 수 없어 생성자가 직접 지은
               이름을 그대로 쓰는데, 생성자 본인 또는 개발자/공동개발자는 이름 오른쪽 펜 버튼으로
               나중에 고칠 수 있다(검열 기준은 학습 탭 "수 설명"과 동일). */}
@@ -2276,7 +2320,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
               {canRenamePuzzle && <button onClick={startEditName} aria-label={t("퍼즐 이름 수정")} title={t("퍼즐 이름 수정")} className="press" style={{ flexShrink: 0, padding: 0, background: "none", border: "none", color: T.inkSoft, cursor: "pointer", display: "inline-flex", alignItems: "center" }}><Pencil size={13} /></button>}
             </div>
           )}
-          <div style={{ fontSize: 11, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: 4 }}>#{puzzleNo(puzzle.id)}{solveCountText(solveCount, friendSolverNames) ? ", " + solveCountText(solveCount, friendSolverNames) : ""}</div>
+          {lc ? <LichessSourceLine puzzle={puzzle} /> : <div style={{ fontSize: 11, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: 4 }}>#{puzzleNo(puzzle.id)}{solveCountText(solveCount, friendSolverNames) ? ", " + solveCountText(solveCount, friendSolverNames) : ""}</div>}
           {/* (사용자 요청) 제작자 아이디는 눌러서 그 사람의 프로필로 이동할 수 있도록 버튼으로 바꾸고
               글자도 더 크게 키웠다(닫으면 history.back()으로 이 퍼즐 화면에 그대로 돌아온다 —
               UserProfilePage가 이 화면을 언마운트하지 않고 위에 겹쳐 뜨는 오버레이라 별도의 "돌아갈
@@ -2322,7 +2366,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
             {/* (사용자 요청) 소셜 정보 표시 순서는 좋아요 → 리포스트 → 공유 그대로 두고, 카드 폭 전체를
                 차지하는 줄로 따로 떼어(width:100%, 위 flexWrap 컨테이너에서 항상 새 줄로 시작) 왼쪽
                 정렬한다. */}
-            <div className="flex items-center" style={{ gap: 12, width: "100%" }}>
+            {lc ? <LichessActions puzzle={puzzle} onNext={onNextLichess} /> : <div className="flex items-center" style={{ gap: 12, width: "100%" }}>
               <button onClick={() => onToggleLike && onToggleLike(puzzle.id)} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", padding: 0 }} aria-label={t("좋아요")}>
                 <Heart size={17} color={isLiked ? "#D9534F" : T.inkSoft} fill={isLiked ? "#D9534F" : "none"} />
                 <span style={{ fontSize: 12, fontWeight: 800, color: isLiked ? "#D9534F" : T.inkSoft }}>{likeCount || 0}</span>
@@ -2341,7 +2385,8 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
                   간격을 두고 오른쪽 끝으로 민다. */}
               {onShare && <button onClick={() => onShare(puzzle)} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 15px", borderRadius: 8, border: "1px solid " + T.brass, background: T.ebony2, color: T.brassHi, fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, marginLeft: "auto" }} aria-label={t("공유하기")} title={t("공유하기")}>
                 {tx("{0}공유", <Send size={14} color={T.brass} />)}</button>}
-            </div>
+            </div>}
+            {!lc && onOpeningLichess && <OpeningLichessLink name={(puzzle.setupSans && puzzle.setupSans.length && openingNameOf(puzzle.setupSans)) || puzzle.opening || null} onOpen={onOpeningLichess} />}
           </div>
       </div>
       {/* (20차 기능2) 보드 페이지 ↔ 모식도 페이지 좌우 넘기기. 모식도가 보드 위쪽을 다 차지해 한눈에
@@ -3527,6 +3572,25 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   // 쌓아 뒀으므로, 닫을 때는(뒤로가기 버튼이 아니라 이 X 버튼이어도) 그 항목을 되돌아가는 게
   // 맞다 — pushState를 하나 더 쌓는 대신 history.back()으로 정확히 하나만 되돌린다(게임 리뷰의
   // closeReview와 같은 패턴).
+  // (v0.8.7 퍼즐 개편 7단계) Lichess 전술 퍼즐 — 내 레이팅 근처에서 아직 안 본 문제를 하나 연다(본 문제는 브라우저에 기록해 다시 내주지 않는다).
+  //  아래 if (active) return <PuzzleSolver …>보다 위에 둔다(그 아래에 두면 풀이 화면을 그릴 때 아직 정의 전이라 오류).
+  const [lcBusy, setLcBusy] = useState(false);
+  const [lcMsg, setLcMsg] = useState("");
+  const openLichessRow = (row) => {
+    const p = row && lichessRowToPuzzle(row);
+    if (!p) { setLcMsg(t("전술 퍼즐 불러오기 실패. 잠시 후 다시 시도")); return false; }
+    lcSolvedAdd(p.lichess.id); setLcMsg(""); setActive(p); return true;
+  };
+  const openNextLichess = async () => {
+    if (lcBusy) return;
+    setLcBusy(true);
+    try { openLichessRow(await lcNextRow(puzzleRating || 800, lcSolvedLoad())); } finally { setLcBusy(false); }
+  };
+  const openOpeningLichess = async (tag) => {
+    if (lcBusy) return;
+    setLcBusy(true);
+    try { openLichessRow(await lcOpeningRow(tag, puzzleRating || 800, lcSolvedLoad())); } finally { setLcBusy(false); }
+  };
   const closeActive = () => { setActive(null); try { if (/^\/puzzle\/\d{6}-\d+$/.test(window.location.pathname)) window.history.back(); } catch { } };
   // (버그 수정, 사용자 제보) 퍼즐 풀이 카드를 닫으면 항상 목록 맨 위로 튕겨 올라갔다 — active가
   // 생기면 이 컴포넌트가 아래 목록 JSX 대신 <PuzzleSolver>만 반환해(조기 반환) 목록이 통째로
@@ -3637,7 +3701,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   if (active && active.isDaily) return isDailyLine(active)
     ? <DailyPuzzleScreen puzzle={active} solved={solved} streak={dailyPuzzleStreak ? dailyPuzzleStreak.count : 0} onClose={closeActive} onSolved={onDailySolved} onLineSolved={onLineSolved} />
     : null;
-  if (active) return <PuzzleSolver puzzle={active} onClose={closeActive} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} solveCount={solveCounts ? solveCounts[puzzleNo(active.id)] : null} solvedTags={lineSolves ? lineSolves[active.id] : null} friendSolverNames={friendNamesFor(active.id)} isLiked={likedPuzzles.has(active.id)} likeCount={(likeCounts && likeCounts[puzzleNo(active.id)]) || 0} onToggleLike={onToggleLike} isReposted={repostedPuzzles ? repostedPuzzles.has(active.id) : false} repostCount={(repostCounts && repostCounts[puzzleNo(active.id)]) || 0} onToggleRepost={onToggleRepost} shareCount={(shareCounts && shareCounts[puzzleNo(active.id)]) || 0} onShare={onShare} myUid={myUid} myPuzzleRating={puzzleRating || 800} engine={engine} liveOn={liveOn} canEdit={canEdit} bumpContent={bumpContent} initialLineNo={targetLineNo} onLineChange={onLineChange} onOpenAnalysis={onOpenAnalysis} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} onDeletePuzzle={async (id) => { const ok = await onDeletePuzzle(id); if (ok) closeActive(); return ok; }} onPuzzleRenamed={onPuzzleRenamed} onOpenProfile={onOpenProfile} onOpenAnalysisFen={onOpenAnalysisFen} />;
+  if (active) return <PuzzleSolver key={active.id} puzzle={active} onClose={closeActive} onLineSolved={isLichessPuzzle(active) ? undefined : onLineSolved} onPuzzleSolveEvent={isLichessPuzzle(active) ? undefined : onPuzzleSolveEvent} onNextLichess={isLichessPuzzle(active) ? openNextLichess : undefined} onOpeningLichess={isLichessPuzzle(active) ? undefined : openOpeningLichess} onPuzzleRatingEvent={onPuzzleRatingEvent} solveCount={solveCounts ? solveCounts[puzzleNo(active.id)] : null} solvedTags={lineSolves ? lineSolves[active.id] : null} friendSolverNames={friendNamesFor(active.id)} isLiked={likedPuzzles.has(active.id)} likeCount={(likeCounts && likeCounts[puzzleNo(active.id)]) || 0} onToggleLike={onToggleLike} isReposted={repostedPuzzles ? repostedPuzzles.has(active.id) : false} repostCount={(repostCounts && repostCounts[puzzleNo(active.id)]) || 0} onToggleRepost={onToggleRepost} shareCount={(shareCounts && shareCounts[puzzleNo(active.id)]) || 0} onShare={onShare} myUid={myUid} myPuzzleRating={puzzleRating || 800} engine={engine} liveOn={liveOn} canEdit={canEdit} bumpContent={bumpContent} initialLineNo={targetLineNo} onLineChange={onLineChange} onOpenAnalysis={onOpenAnalysis} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} onDeletePuzzle={async (id) => { const ok = await onDeletePuzzle(id); if (ok) closeActive(); return ok; }} onPuzzleRenamed={onPuzzleRenamed} onOpenProfile={onOpenProfile} onOpenAnalysisFen={onOpenAnalysisFen} />;
   // (버그 수정) 예전엔 openingKeyOf(최상위 이름 하나)와 정확히 일치해야만 매칭됐다 — 세부 갈래
   // 이름(예: "…Najdorf Variation, English Attack")을 선택하면, 그 이름이 퍼즐의 firstNamedOpening과
   // 다르므로(항상 최상위 이름만 반환) 절대 매칭될 수 없었다. 이제는 그 퍼즐의 수순이 실제로 지나는
@@ -3687,7 +3751,17 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
       <TierProgressStrip totalXp={totalXp} onOpen={onOpenTierMap} puzzleRating={puzzleRating} />
   );
   const storiesNode = (
+    <>
       <DailyPuzzleCarousel engine={engine} solved={solved} solveCounts={solveCounts} onOpen={setActive} />
+      <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "4px 0 12px", padding: "10px 12px", borderRadius: 12, background: T.paper, border: "1px solid #DCCBA8" }}>
+        <Crosshair size={18} color={T.brass} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: T.ink }}>{t("전술 퍼즐")}</div>
+          <div style={{ fontSize: 11, color: T.inkSoft, fontWeight: 600 }}>{lcMsg || t("내 레이팅 {0} 근처의 Lichess 전술 문제", puzzleRating || 800)}</div>
+        </div>
+        <button onClick={openNextLichess} disabled={lcBusy} className="press" style={{ padding: "7px 14px", borderRadius: 9, background: T.ebony2, color: T.brassHi, fontWeight: 800, fontSize: 12, border: "1px solid #000", cursor: lcBusy ? "default" : "pointer", opacity: lcBusy ? .6 : 1, flexShrink: 0 }}>{lcBusy ? t("불러오는 중…") : t("풀기")}</button>
+      </div>
+    </>
   );
   // (v0.7.7, 사용자 요청) "일일 퍼즐" 제목 자리 — 왼쪽은 연속 출석(불꽃 + 일수 숫자만), 오른쪽은 "+ 새 게시물"(전체 화면 작성기: 퍼즐·유산·대국).
   //  예전 연속 기록 줄(배지 목록)과 "퍼즐 풀기/퍼즐 만들기" 전환은 없앴다 — 만들기는 새 게시물 작성기의 퍼즐 탭(기존 마법사 그대로)으로.

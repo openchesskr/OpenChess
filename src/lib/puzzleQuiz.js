@@ -58,6 +58,15 @@ const TACTIC = () => ({
   discoveredAttack: t("길을 열어 숨은 공격을 드러냄"), discoveredCheck: t("길을 열어 디스커버드 체크"), doubleCheck: t("더블 체크로 킹만 움직이게 함"),
   backRank: t("백 랭크 약점을 찌름"), mateThreat: t("체크메이트를 위협"), promotion: t("폰을 승진시킴"),
 });
+// (v0.8.7 7단계) Lichess 전술 테마 → 문장(src/lib/lichessPuzzle.js LC_THEME_KEYS와 같은 키)
+const LC_THEME = () => ({
+  deflection: t("수비 기물을 제자리에서 끌어냄"), attraction: t("상대 기물을 불리한 칸으로 끌어들임"), clearance: t("길이나 칸을 비워 다음 수를 준비"),
+  interference: t("상대 기물 사이를 끊어 수비를 막음"), intermezzo: t("바로 받지 않고 중간에 더 강한 수"), xRayAttack: t("기물 너머까지 꿰뚫는 공격"),
+  hangingPiece: t("지켜지지 않은 기물을 잡음"), trappedPiece: t("도망칠 곳 없는 기물을 노림"), quietMove: t("체크도 잡기도 아닌 조용한 결정타"),
+  defensiveMove: t("위협을 막는 정확한 수비"), zugzwang: t("상대가 둘 수 있는 수가 모두 나빠짐"), exposedKing: t("드러난 킹을 공격"),
+  smotheredMate: t("자기 기물에 갇힌 킹을 나이트로 체크메이트"), advancedPawn: t("깊이 들어간 폰을 살림"), underPromotion: t("퀸이 아닌 기물로 승진"),
+  attackingF2F7: t("약한 f2, f7 칸을 공격"), kingsideAttack: t("킹사이드 공격"), queensideAttack: t("퀸사이드 공격"),
+});
 /** 강한 사실 키 하나 → 짧은 문장(개조식) */
 export function whyText(k) {
   const [kind, arg] = String(k).split(":");
@@ -72,6 +81,7 @@ export function whyText(k) {
     case "evasion": return t("공격받는 기물을 피하면서 반격");
     case "threat": return t("상대 {0} 공격", pc);
     case "defend": return t("위태로운 {0} 보호", pc);
+    case "lt": return LC_THEME()[arg] || null;   // (7단계) Lichess 전술 테마
     default: return null;
   }
 }
@@ -86,7 +96,7 @@ export function whyLines(node) {
 /** 두 번째 실패부터 보여 줄 의도 힌트(정답 수를 직접 말하지 않는 종류만) */
 export function whyHint(node) {
   const ks = (node && node.why) || [];
-  const order = ["mate", "forcedMate", "tactic", "sacrifice", "removeDefender", "captureWin", "threat", "evasion", "defend"];
+  const order = ["mate", "forcedMate", "tactic", "lt", "sacrifice", "removeDefender", "captureWin", "threat", "evasion", "defend"];
   for (const o of order) {
     const k = ks.find((x) => x.split(":")[0] === o);
     if (!k) continue;
