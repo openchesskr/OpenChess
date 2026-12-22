@@ -12,7 +12,7 @@ import { ReportSheet } from "../components/chatPlus.jsx";
 import { userReport, chatBlockSet } from "../lib/chatApi.js";
 import { isHiddenPost, hidePost, unhidePost, onHiddenChange } from "../lib/hiddenPosts.js";
 import { badgeIcon, postBadge } from "../components/badges.jsx";
-import { PUZZLE_THEME_SHOWN, puzzleThemeLabel, isSupportedPuzzle, AnimatedMove, Board, LineStars, GamePhaseBadge, puzzlePhase, GAME_PHASE_LABEL, puzzleNo, livePuzzleName, sortedThemesOf, themeAccentColor, solveCountText, puzzleTreeOf, treeLinesOf, starsOf, solvedLineTagsOf, firstNamedOpening, postTypeInfo, legacyRootOf, gamePostTitle, legacyMoveLabel, LEGACY_FONT, FadeIn } from "./common.jsx";
+import { PUZZLE_THEME_SHOWN, puzzleThemeLabel, isSupportedPuzzle, AnimatedMove, Board, LineStars, GamePhaseBadge, puzzlePhase, GAME_PHASE_LABEL, puzzleNo, livePuzzleName, sortedThemesOf, themeAccentColor, solveCountText, puzzleTreeOf, treeLinesOf, starsOf, solvedLineTagsOf, firstNamedOpening, postTypeInfo, legacyRootOf, gamePostTitle, legacyMoveLabel, FadeIn } from "./common.jsx";
 import { parseFenFull } from "../lib/chessRules.js";
 import { SB_ON, sbRpc, sbSelect } from "../lib/supabaseClient.js";
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
@@ -343,7 +343,7 @@ export function LegacyPost({ post, actions: A, onOpenProfile, isOwn }) {
         <button type="button" onClick={open} aria-label={t("공유하기")} className="press" style={actBtn}><Send size={22} color={INK} /></button>
         <span style={{ flex: 1 }} />
       </>}>
-      <Caption name={name}><span style={{ fontFamily: LEGACY_FONT, fontWeight: 900 }}>{isGame ? gamePostTitle(entry) : legacyMoveLabel(entry)}</span>{entry.opening ? ", " + entry.opening : ""}</Caption>
+      <Caption name={name}><span style={{ fontWeight: 900 }}>{isGame ? gamePostTitle(entry) : legacyMoveLabel(entry)}</span>{entry.opening ? ", " + entry.opening : ""}</Caption>
     </PostShell>
   );
 }

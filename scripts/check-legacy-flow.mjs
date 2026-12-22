@@ -12,6 +12,12 @@ const prof = rd("src/app/profile.jsx"), player = rd("src/components/legacyPlayer
 if (!/export function LegacyRevealScreen/.test(player) || !/LegacyRevealScreen[^\n]*legacyPlayer\.jsx/.test(prof)) fails.push("LegacyRevealScreen이 새 재생기(components/legacyPlayer.jsx)에서 다시 내보내지지 않음");
 if (/"charge"|"typing"|typingStage|LegacyShatterToken|LegacyProjectorBlock|LegacyLightBoard|legacyMotionPlan|LegacyMotionLayer/.test(prof + player)) fails.push("예전 진입 연출·영사기·기물별 잡기 연출 코드가 다시 들어옴(v0.7.4에서 재생기를 새로 짬)");
 if (fs.existsSync(new URL("../src/lib/legacyMotion.js", import.meta.url)) || fs.existsSync(new URL("../src/components/legacyMotion.jsx", import.meta.url))) fails.push("옛 legacyMotion 파일이 다시 생김");
+// (v0.8.8, 사용자 요청) 유산 화면은 사이트 디자인(상아색 카드 + 파셋 금색)으로 — /about풍 HUD 부품이나 옛 선 액자·남색 카드로 돌아가지 않는다. 재생 창·링크 페이지·새 게시물 미리보기가 같은 부품을 쓴다.
+{ const kit = rd("src/components/legacyKit.jsx"), page = rd("src/app/legacyFeed.jsx"), comp = rd("src/app/postComposer.jsx"), nc = (s) => s.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "");
+  const legacyAll = nc(kit + player + page);
+  if (/AboutKit|KIT_CSS|useScramble|MONO\b|#20324D|#14213A|BOOTING|KEY MOVE/.test(legacyAll + nc(comp)) || fs.existsSync(new URL("../src/components/legacyFrame.jsx", import.meta.url))) fails.push("유산 화면에 옛 HUD·선 액자·남색 카드가 다시 들어옴 — components/legacyKit.jsx 부품을 쓸 것");
+  if (!/<LegacyCard /.test(player) || !/<LegacyCard /.test(page) || !/<LegacyStage /.test(player) || !/<LegacyStage /.test(comp)) fails.push("재생 창·공유 링크 페이지·새 게시물 미리보기가 같은 카드(LegacyCard)·액자(LegacyStage)를 쓰지 않음");
+  if (/LegacyStoneTile|LegacyBlockDecor|LegacyGuideModal/.test(all)) fails.push("쓰지 않는 옛 유산 타일·안내 창이 다시 생김"); }
 const rv = rd("src/app/review.jsx");
 if (!/onSaveLegacy/.test(rv) || !/legacyAction/.test(rv)) fails.push("ReviewPage: '유산으로 남기기'(onSaveLegacy/legacyAction)가 없음");
 if (!/\["best", "only", "brilliant"\]\.includes\(m\.kind\)/.test(rv)) fails.push("ReviewPage: 유산은 최선·유일·탁월 수에서만 만들 수 있어야 함");

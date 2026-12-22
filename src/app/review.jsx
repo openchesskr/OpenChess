@@ -8,7 +8,7 @@ import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { QCOLOR, ANALYSIS_KIND_ROWS } from "../lib/moveKinds.js";
 import { motion, AnimatePresence } from "framer-motion";
 import { SITE_FONT, EvalBadge, dedupeEngineLines, EvalBar, EngineLines } from "../components/engineLines.jsx";
-import { ChevronLeft, ChevronRight, BookOpen, Star, Route, ArrowLeft, Cpu, Share2, ChevronsLeft, ChevronsRight, Send, X, Check, Image as ImageIcon } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { ChevronLeft, ChevronRight, BookOpen, Star, Route, ArrowLeft, Cpu, Share2, ChevronsLeft, ChevronsRight, Send, X, Check } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { badgeIcon, QLABEL, PendingDots } from "../components/badges.jsx";
 import { SB_ON, sbSelect, sbRpc, sbUpsert } from "../lib/supabaseClient.js";
 import { SkinContext, PieceGlyph } from "../components/pieces.jsx";
@@ -17,11 +17,7 @@ import { playMoveSfx, reviewDepthFor, QUICK_REVIEW_MOVETIME_MS } from "../lib/pr
 import QuickReviewIntro from "../components/QuickReviewIntro.jsx";
 import { shuffledSquareOrder, IntroSquare, BOARD_INTRO_SQUARE_STAGGER_MS, BOARD_INTRO_PIECE_STAGGER_MS, BOARD_INTRO_ROW_GAP_MS } from "../components/boardIntro.jsx";
 import { SITE_URL } from "../lib/siteConfig.js";
-import { loadReviewShareCardAssets, drawReviewShareCardSync } from "../lib/shareCard.js";
-import { loadHighlightCardAssets, drawHighlightCard } from "../lib/highlightCard.js";
-import { pickHighlights } from "../lib/highlights.js";
-import { canWebShareFiles, downloadBlob, webShare } from "../lib/share.js";
-import { BoardWithMaterial, CONTENT, CircleBadge, ExternalShareRow, FriendSendList, ShareSection, ShareSheetFrame, shareBtnStyles, Mascot, PIECE_KOR, REVIEW_DEPTH, REVIEW_MOVETIME_MS, REVIEW_RESULT_CACHE_VERSION, reviewPut, ReviewAvatar, ReviewPromoPrompt, TIME_CLASS_LABEL, analyzeGame, callEvaluateMulti, fetchChesscomProfile, getAnalysisPool, gradeMoveKindConfirmed, hangingPieceArrows, isBookMoveAt, josaGwaWa, mecBookFacts, mecFacts, mecPick, nameOverride, poolWorker, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewStorageKey, singleRecaptureCheck, snapNode, useBoardSize, useNarrow } from "./common.jsx";
+import { BoardWithMaterial, CONTENT, CircleBadge, ExternalShareRow, FriendSendList, ShareSection, ShareSheetFrame, Mascot, PIECE_KOR, REVIEW_DEPTH, REVIEW_MOVETIME_MS, REVIEW_RESULT_CACHE_VERSION, reviewPut, ReviewAvatar, ReviewPromoPrompt, analyzeGame, callEvaluateMulti, fetchChesscomProfile, getAnalysisPool, gradeMoveKindConfirmed, hangingPieceArrows, isBookMoveAt, josaGwaWa, mecBookFacts, mecFacts, mecPick, poolWorker, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewStorageKey, singleRecaptureCheck, useBoardSize, useNarrow } from "./common.jsx";
 
 import { findPost, LEGACY_MAX_POSTS } from "../lib/legacyPosts.js";
 import { reviewResultStorageKey, loadCachedReviewResult, saveCachedReviewResult, reviewedAnalysisFetch, reviewedAnalysisShare, ocAnalysisShare } from "./reviewCache.js";
@@ -299,8 +295,7 @@ function EvalGraph({ evalWin, moves, curPly, onJump }) {
 }
 // (v0.2.0) 예전엔 여기서 즉석 분석 모드(AnalysisModal, chess.com 게임 리뷰 레이아웃)를 직접
 // 그렸지만, 분석 탭 "분석" 버튼이 이제 같은 정보를 보여주는 전용 /review 페이지로 곧장 넘어가므로
-// 이 모달은 완전히 폐기했다. ANALYSIS_KIND_ROWS(lib/moveKinds.js)는 같은 표를 그리는 ReviewKindTable과
-// 리뷰 공유 이미지 카드(lib/shareCard.js)가 함께 쓴다.
+// 이 모달은 완전히 폐기했다. ANALYSIS_KIND_ROWS(lib/moveKinds.js)는 ReviewKindTable이 쓴다.
 /* ============================================================ /review 전체화면 게임 리뷰 (v0.2.0) ============================================================
    chess.com의 "Game Review" 페이지(모바일 앱·데스크톱 웹 모두)를 참고한 전용 화면 —
    "요약 → 수순별 코치 리뷰" 순서로 훑어본다. 예전엔 분석 탭 안에 즉석 분석 모달(AnalysisModal)이
@@ -461,6 +456,7 @@ function ReviewAccuracyPill({ label, value, hi, layoutId }) {
 // AnalysisModal과 동일한 채점 기준을 그대로 보여준다(같은 analyzeGame 결과를 쓰므로 숫자도 항상 일치).
 // (v0.2.1) onPick(curPlyTarget)이 있으면 각 개수 숫자를 눌러 그 등급이 처음 두어진 수로 리뷰 화면을
 // 이동한다(이론 수는 예외로 가장 마지막에 둔 이론 수로). 그 등급의 수가 0개면 누를 수 없다.
+const PROFILE_GAP = 10, KIND_NUM_W = 36;
 function ReviewKindTable({ moves, showAll = false, onPick }) {
   const countBy = (white, kind) => moves.filter((m) => m.white === white && m.kind === kind).length;
   const pick = (kind, white) => {
@@ -470,18 +466,25 @@ function ReviewKindTable({ moves, showAll = false, onPick }) {
     const m = kind === "book" ? ms[ms.length - 1] : ms[0];
     onPick(m.ply + 1); // curPly = ply+1 (그 수까지 둔 위치)
   };
-  const numStyle = (kind, n) => ({ width: 44, textAlign: "center", fontSize: 15, fontWeight: 800, fontFamily: SITE_FONT, color: QCOLOR[kind], background: "none", border: "none", cursor: onPick && n ? "pointer" : "default", padding: 0 });
+  // (v0.8.8, 사용자 요청) 표 전체가 격자 하나 — 아이콘은 한 x좌표에 서고, 양쪽 숫자는 위 프로필 이미지 바로 아래에 온다.
+  // 프로필 줄은 두 칸(gap PROFILE_GAP)이라 이미지 가운데 = (폭 - gap) / 4. 이름표가 길면 가운데 칸 안에서 줄을 바꾼다.
+  const side = "calc((100% - " + PROFILE_GAP + "px) / 4 - " + KIND_NUM_W / 2 + "px)";
+  const line = { gridColumn: "1 / -1", height: 1, background: RV.border };
+  const numStyle = (kind, n) => ({ width: KIND_NUM_W, textAlign: "center", fontSize: 15, fontWeight: 800, fontFamily: SITE_FONT, color: QCOLOR[kind], background: "none", border: "none", cursor: onPick && n ? "pointer" : "default", padding: "8px 0" });
   return (
-    <div style={{ borderTop: "1px solid " + RV.border }}>
+    <div data-kind-table="" style={{ display: "grid", gridTemplateColumns: side + " " + KIND_NUM_W + "px minmax(2px,1fr) auto minmax(0,max-content) minmax(2px,1fr) " + KIND_NUM_W + "px " + side, alignItems: "center" }}>
+      <div style={line} />
       {ANALYSIS_KIND_ROWS.map(([kind, label]) => {
         const w = countBy(true, kind), b = countBy(false, kind);
         if (!showAll && !w && !b) return null;
         return (
-          <div key={kind} className="flex items-center" style={{ padding: "8px 2px", borderBottom: "1px solid " + RV.border }}>
-            <button onClick={() => pick(kind, true)} className={onPick && w ? "press" : ""} style={numStyle(kind, w)}>{w}</button>
-            <span style={{ flex: 1, textAlign: "center", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: RV.text }}><CircleBadge kind={kind} descOnClick />{label}</span>
-            <button onClick={() => pick(kind, false)} className={onPick && b ? "press" : ""} style={numStyle(kind, b)}>{b}</button>
-          </div>
+          <React.Fragment key={kind}>
+            <button onClick={() => pick(kind, true)} className={onPick && w ? "press" : ""} style={{ ...numStyle(kind, w), gridColumn: 2 }}>{w}</button>
+            <span data-kind-icon="" style={{ gridColumn: 4, display: "inline-flex", marginRight: 6 }}><CircleBadge kind={kind} descOnClick /></span>
+            <span style={{ gridColumn: 5, fontSize: 12.5, fontWeight: 700, lineHeight: 1.25, color: RV.text }}>{label}</span>
+            <button onClick={() => pick(kind, false)} className={onPick && b ? "press" : ""} style={{ ...numStyle(kind, b), gridColumn: 7 }}>{b}</button>
+            <div style={line} />
+          </React.Fragment>
         );
       })}
     </div>
@@ -555,13 +558,13 @@ function ReviewSummary({ game, result, onStart, onPickMove, narrow, sharpOn }) {
       <div className="flex items-center justify-between" style={{ margin: "16px 0 8px" }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: RV.soft }}>{t("플레이어")}</span>
       </div>
-      <div className="flex items-center" style={{ gap: 10, marginBottom: 16 }}>
-        <div style={{ flex: 1, textAlign: "center" }}>
+      <div className="flex items-center" style={{ gap: PROFILE_GAP, marginBottom: 16 }}>
+        <div style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
           <div style={{ width: 52, height: 52, margin: "0 auto 6px", borderRadius: 10, overflow: "hidden", border: game.color === "w" ? "2px solid " + T.best : "2px solid transparent" }}><ReviewAvatar src={whiteAvatar} side="w" size={52} /></div>
           <div style={{ fontSize: 12, fontWeight: 700, color: RV.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{whiteInfo.name}</div>
           {whiteInfo.rating != null && <div style={{ fontSize: 10.5, color: RV.soft, fontFamily: SITE_FONT }}>{whiteInfo.rating}</div>}
         </div>
-        <div style={{ flex: 1, textAlign: "center" }}>
+        <div style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
           <div style={{ width: 52, height: 52, margin: "0 auto 6px", borderRadius: 10, overflow: "hidden", border: game.color === "b" ? "2px solid " + T.best : "2px solid transparent" }}><ReviewAvatar src={blackAvatar} side="b" size={52} /></div>
           <div style={{ fontSize: 12, fontWeight: 700, color: RV.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{blackInfo.name}</div>
           {blackInfo.rating != null && <div style={{ fontSize: 10.5, color: RV.soft, fontFamily: SITE_FONT }}>{blackInfo.rating}</div>}
@@ -764,7 +767,7 @@ function ReviewCoachCard({ openingText, legacyAction, move, evalDisp, brilliantN
               style={{ flex: 1, minWidth: 0, marginLeft: 4, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, padding: narrow ? "7px 8px" : "10px 10px", borderRadius: 9, cursor: disabled ? "default" : "pointer", whiteSpace: "nowrap",
                 border: "1px solid " + (done ? "rgba(125,182,138,.6)" : full ? RV.border : QCOLOR[legacyAction.kind]), background: done ? "rgba(125,182,138,.12)" : "rgba(255,255,255,.06)",
                 color: done ? "#9ED3A8" : full ? RV.dim : RV.text, fontSize: narrow ? 11.5 : 12.5, fontWeight: 800 }}>
-              {done ? <Check size={13} strokeWidth={3} /> : <Star size={13} />}
+              {done ? <Check size={13} strokeWidth={3} /> : badgeIcon(legacyAction.kind, 15)}
               <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{done ? t("유산으로 저장됨") : full ? t("유산이 가득 참 (최대 {0}개)", LEGACY_MAX_POSTS) : t("유산으로 남기기")}</span>
             </button>
           );
@@ -2224,57 +2227,6 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
   useEffect(() => { let cc = false; reviewGameIdentifier(game).then((id) => { if (!cc) setReviewId(id); }); return () => { cc = true; }; }, [game]);
   const [shareOpen, setShareOpen] = useState(false);
   const shareLabel = hasPlayerData ? (reviewPlayerInfo(game, "w").name + " vs " + reviewPlayerInfo(game, "b").name) : (fenRoot ? t("FEN 포지션 분석") : t("PGN 대국 리뷰"));
-  // (신규 기능, 사용자 요청) 리뷰 요약 카드 이미지 공유용 데이터. 정확성은 이미 ReviewSummary가 쓰는
-  // 것과 같은 값(result.whiteAcc/blackAcc, 항상 보정 켜짐)을 그대로 재사용해 화면에 보이는 숫자와
-  // 카드 숫자가 어긋나지 않게 한다.
-  // (v0.5.2, 사용자 요청 — 카드 디자인 고도화) whiteAvatarUrl/blackAvatarUrl과 moves(전체 수 배열,
-  // 수 등급별 목록을 카드에 그대로 그리기 위해)를 추가했다 — 아바타는 이미 이 컴포넌트가 갖고 있는
-  // whitePInfo.avatar/blackPInfo.avatar(useChesscomAvatar)를 그대로 넘긴다.
-  const shareCardData = useMemo(() => {
-    // (버그 수정, 코드 리뷰 지적) result는 useState(null)로 시작해 analyzeGame의 첫 결과가 올 때까지
-    // null이다 — hasPlayerData만 보고 곧장 result.moves에 접근하면, 리뷰 진입 직후(분석이 아직
-    // 안 끝난 순간) 이 컴포넌트 전체가 크래시났다. resultDone도 함께 확인한다 — result는 첫 수가
-    // 채점되자마자(전체 분석이 끝나기 훨씬 전에) 이미 채워지므로, 이것만 보면 아직 다 안 끝난
-    // 정확도·블런더 수로 카드를 만들어 공유해 버릴 수 있다(화면에 최종적으로 보이는 값과 다름).
-    if (!hasPlayerData || !result || !resultDone) return null;
-    const whiteInfo = reviewPlayerInfo(game, "w"), blackInfo = reviewPlayerInfo(game, "b");
-    const resultText = !game.result ? null : game.result === "win" ? t("승리") : game.result === "loss" ? t("패배") : t("무승부");
-    // (버그 수정, 코드 리뷰 지적) result.whiteAcc/blackAcc는 항상 sharpOn=true로 고정 계산된 값이라,
-    // 설정에서 "포지션 변동성 보정"을 꺼 둔 상태로 리뷰를 볼 때 화면에 보이는 정확도(핏·ReviewSummary가
-    // reviewPhaseAccuracy(...,sharpOn)로 다시 계산한 값)와 카드 숫자가 달라졌다 — 같은 함수·같은
-    // sharpOn으로 다시 계산해 항상 화면과 일치시킨다.
-    const whiteAcc = reviewPhaseAccuracy(result.moves, 0, result.moves.length - 1, true, sharpOn);
-    const blackAcc = reviewPhaseAccuracy(result.moves, 0, result.moves.length - 1, false, sharpOn);
-    // (v0.5.2, 카드 밀도 강화) 헤더 오른쪽에 들어갈 대국 메타 — 시간 규정·날짜·수 수(있는 것만).
-    const d = game.endTime ? new Date(game.endTime * 1000) : null;
-    const metaText = [
-      game.timeClass ? (TIME_CLASS_LABEL[game.timeClass] || game.timeClass) : null,
-      d ? d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0") : null,
-      result.moves.length ? t("{0}수", Math.ceil(result.moves.length / 2)) : null,
-    ].filter(Boolean).join(", ");
-    return {
-      whiteName: whiteInfo.name, blackName: blackInfo.name,
-      whiteRating: whiteInfo.rating, blackRating: blackInfo.rating,
-      metaText,
-      whiteAcc, blackAcc,
-      myColor: game.color || null, resultText,
-      // (사용자 요청) 카드의 오프닝 이름은 영문으로 — 화면의 오프닝 배너(game.opening)와 별개로 계산한다.
-      opening: (!fenRoot && sans && sans.length ? openingNameEnOf(sans) : null) || (game.opening && !HANGUL_RX.test(game.opening) ? game.opening : null),
-      moves: result.moves,
-      whiteAvatarUrl: (whitePInfo && whitePInfo.avatar) || null,
-      blackAvatarUrl: (blackPInfo && blackPInfo.avatar) || null,
-    };
-    // (코드 리뷰 수정) whitePInfo/blackPInfo 자체를 deps에 넣으면 안 된다 — 둘 다 매 렌더마다 스프레드로
-    // 새로 만들어지는 객체 리터럴이라 참조가 계속 바뀌어, 이 useMemo가 사실상 매 렌더 다시 계산되고
-    // (카드와 무관한 다른 상태 변화로 리렌더될 때마다) 아바타 URL이 안 바뀌었는데도 카드를 새로
-    // 그리게 만든다 — 실제로 값이 바뀔 때만 다시 계산되도록 아바타 URL(원시값)만 deps로 쓴다.
-  }, [hasPlayerData, game, result, resultDone, sharpOn, whitePInfo && whitePInfo.avatar, blackPInfo && blackPInfo.avatar]);
-  // (v0.6.4) 하이라이트 카드 데이터 — 가장 극적인 수 최대 3개. 깨끗한 대국이면 비어 있어 시트에서 구획을 숨긴다.
-  const highlightData = useMemo(() => {
-    if (!resultDone || !result || fenRoot || !shareCardData) return null;
-    const moments = pickHighlights(result, 3);
-    return moments.length ? { whiteName: shareCardData.whiteName, blackName: shareCardData.blackName, metaText: shareCardData.metaText, resultText: shareCardData.resultText, myColor: shareCardData.myColor, evalWin: result.evalWin || null, moments } : null;
-  }, [resultDone, result, shareCardData, fenRoot]);
   const header = (
     <div className="flex items-center justify-between" style={{ padding: "12px 16px", position: narrow ? "sticky" : "static", top: 0, background: RV.head, zIndex: 5 }}>
       <button onClick={handleBack} aria-label={t("뒤로")} className="press" style={{ width: 34, height: 34, borderRadius: 9, border: "none", background: "transparent", color: RV.text, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><ArrowLeft size={20} /></button>
@@ -2369,7 +2321,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
               <EngineLines lines={engineLines} pending={linesPending} sans={effSans} startColor={fenRoot ? fenRoot.turn : undefined} width="100%" onPlayFirst={playFree} large font={SITE_FONT} />
             </div>
           )}
-        {shareOpen && <ReviewShareSheet reviewId={reviewId} label={shareLabel} myUid={myUid} onClose={() => setShareOpen(false)} cardData={shareCardData} highlightData={highlightData} />}
+        {shareOpen && <ReviewShareSheet reviewId={reviewId} label={shareLabel} myUid={myUid} onClose={() => setShareOpen(false)} />}
       </div>
     );
   }
@@ -2445,26 +2397,9 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
           )}
         </div>
       </div>
-      {shareOpen && <ReviewShareSheet reviewId={reviewId} label={shareLabel} myUid={myUid} onClose={() => setShareOpen(false)} cardData={shareCardData} highlightData={highlightData} />}
+      {shareOpen && <ReviewShareSheet reviewId={reviewId} label={shareLabel} myUid={myUid} onClose={() => setShareOpen(false)} />}
     </div>
   );
-}
-// (v0.5.2, 사용자 요청) 리뷰 공유 이미지 카드는 오프닝 이름을 항상 영문으로 보여준다 — 스냅샷 원본
-// ECO 이름(nd.opening.name)은 영문이지만, 개발자가 도감에서 고친 이름(nameOverride)은 한글일 수 있다.
-// openingNameOf와 같은 규칙(수순을 따라가며 마지막으로 이름이 붙은 포지션)을 쓰되, 한글이 섞인
-// 이름은 건너뛰고 원본 영문 이름을 쓴다(영문으로 고친 오버라이드는 그대로 존중).
-const HANGUL_RX = /[ㄱ-ㆎ가-힣]/;
-function openingNameEnOf(moves) {
-  let name = null; const lim = Math.min(moves.length, 16);
-  for (let i = 1; i <= lim; i++) {
-    const path = moves.slice(0, i);
-    const nd = snapNode(path);
-    if (!nd || !nd.opening || !nd.opening.name) continue;
-    const ov = nameOverride(path.slice(0, -1).join(" "), path[i - 1]);
-    const cand = ov && !HANGUL_RX.test(ov) ? ov : nd.opening.name;
-    if (cand && !HANGUL_RX.test(cand)) name = cand;
-  }
-  return name;
 }
 // (v0.3.4 기능) 리뷰 고유 딥링크(openchess.kr/review/(식별자)) — reviewGameIdentifier가 만든 식별자를
 // 그대로 이어붙인다.
@@ -2474,117 +2409,13 @@ function reviewShareUrl(reviewId) {
 // (v0.3.4 기능) 사용자 요청 — 리뷰 페이지 공유 시트. PuzzleShareSheet와 같은 두 축(외부 앱 공유 +
 // 인앱 친구 대화창 공유)을 그대로 따르되, 퍼즐과 달리 리뷰는 전역 번호·좋아요 같은 부가 데이터가
 // 없어 훨씬 단순하다 — reviewId(딥링크 식별자)만 있으면 두 공유 경로 모두 동작한다.
-function ReviewShareSheet({ reviewId, label, myUid, onClose, cardData, highlightData }) {
-  // (신규 기능, 사용자 요청) 이미지 카드 미리보기 — 시트가 열리는 즉시 한 번만 만들어 <canvas>에
-  // 그대로 그려 둔다(버튼을 눌러야 비로소 만들면 "공유하기"를 눌렀을 때 한 박자 늦게 반응하는
-  // 것처럼 보임). 미리보기 canvas 자체가 1080×1080 전체 해상도라, 공유/다운로드는 그걸 그대로 toBlob한다.
-  const previewRef = useRef(null);
-  // (v0.5.2) 카드는 로고·기물·배지·아바타 이미지를 먼저 불러온 뒤(lib/shareCard.js) 그리므로,
-  // cardData가 빠르게 여러 번 바뀌면 먼저 시작된 로딩이 나중 것보다 늦게 끝나 이전 카드가 덮어써질
-  // 수 있다 — cancelled 플래그로 이 effect의 마지막 실행 결과만 그린다.
-  const [cardReady, setCardReady] = useState(false);
-  useEffect(() => {
-    if (!cardData || !previewRef.current) return;
-    let cancelled = false;
-    setCardReady(false);
-    const canvas = previewRef.current;
-    loadReviewShareCardAssets(cardData).then((assets) => {
-      // (코드 리뷰 수정) 이미지 로딩이 끝난 시점에 cancelled를 확인한 "뒤"에만 실제로 그린다 —
-      // 예전엔 그리기 자체가 비동기 함수 안에 있어 이 확인이 그리기를 막지 못했고, 먼저 시작했지만
-      // 나중에 끝난(느린 이미지를 기다린) 오래된 요청이 최신 카드를 조용히 덮어쓸 수 있었다.
-      if (cancelled || !previewRef.current) return;
-      const ctx = canvas.getContext("2d");
-      canvas.width = 1080; canvas.height = 1080;
-      if (ctx) drawReviewShareCardSync(ctx, 1080, 1080, cardData, assets);
-      setCardReady(true);
-    });
-    return () => { cancelled = true; };
-  }, [cardData]);
-  const [cardBusy, setCardBusy] = useState(false);
-  const [cardMsg, setCardMsg] = useState("");
-  const canNativeShareFiles = canWebShareFiles();
-  // 이미지 카드: 미리보기 캔버스(1080×1080)를 그대로 PNG로 만들어 공유하거나 저장한다.
-  const cardBlob = () => new Promise((resolve) => previewRef.current.toBlob((b) => resolve(b), "image/png"));
-  const shareCardImage = async () => {
-    if (!cardData || cardBusy || !cardReady || !previewRef.current) return;
-    setCardBusy(true); setCardMsg("");
-    try {
-      const blob = await cardBlob();
-      if (!blob) { setCardMsg(t("이미지 생성 실패")); return; }
-      const file = new File([blob], "openchess-review.png", { type: "image/png" });
-      if (canWebShareFiles(file)) {
-        const r = await webShare({ files: [file], title: t("OpenChess 리뷰"), text: label || t("OpenChess 대국 리뷰") });
-        if (r === "error") setCardMsg(t("이미지 생성 실패"));
-        return;   // 공유 완료·취소는 조용히 종료
-      }
-      downloadBlob(blob, "openchess-review.png"); setCardMsg(t("이미지 저장 완료"));   // 파일 공유가 안 되는 환경(대부분의 데스크톱)은 바로 저장
-    } catch { setCardMsg(t("이미지 생성 실패")); }
-    finally { setCardBusy(false); }
-  };
-  const saveCardImage = async () => {
-    if (!cardData || cardBusy || !cardReady || !previewRef.current) return;
-    try { const blob = await cardBlob(); if (!blob) { setCardMsg(t("이미지 생성 실패")); return; } downloadBlob(blob, "openchess-review.png"); setCardMsg(t("이미지 저장 완료")); }
-    catch { setCardMsg(t("이미지 생성 실패")); }
-  };
+// (v0.8.8, 사용자 요청) 이미지 카드·하이라이트 카드 공유는 없앴다.
+function ReviewShareSheet({ reviewId, label, myUid, onClose }) {
   return (
     <ShareSheetFrame title={t("리뷰 공유")} onClose={onClose} zIndex={310}>
       {reviewId ? <ExternalShareRow url={reviewShareUrl(reviewId)} title={t("OpenChess 리뷰")} text={t("OpenChess 리뷰: {0}", label || t("대국 리뷰 보기"))} />
         : <ShareSection label={t("외부 앱으로 공유")}><div style={{ fontSize: 12, color: T.inkSoft }}>{t("공유 링크를 만드는 중…")}</div></ShareSection>}
-      {/* 이미지 카드 — 정확성·결과·오프닝을 한눈에 담은 정사각형 PNG(카카오톡·인스타그램 등은 링크보다 이미지가 잘 퍼진다).
-          cardData가 없으면(FEN 모드 등 플레이어 정보가 없는 분석) 구획 자체를 숨긴다. */}
-      {cardData && (
-        <ShareSection label={t("이미지 카드로 공유")}>
-          <canvas ref={previewRef} style={{ width: "100%", maxWidth: 260, aspectRatio: "1", borderRadius: 10, border: "1px solid #E4D5B6", display: "block", margin: "0 auto 10px", opacity: cardReady ? 1 : 0.5, transition: "opacity .2s" }} />
-          <div className="flex items-center gap-2" style={{ flexWrap: "wrap" }}>
-            <button onClick={shareCardImage} disabled={cardBusy || !cardReady} className="press" style={{ ...shareBtnStyles.primary, flex: 1, opacity: (cardBusy || !cardReady) ? 0.6 : 1, cursor: (cardBusy || !cardReady) ? "default" : "pointer" }}>
-              {canNativeShareFiles ? <Share2 size={14} /> : <ImageIcon size={14} />}
-              {cardBusy ? t("만드는 중…") : !cardReady ? t("카드 준비 중…") : canNativeShareFiles ? t("이미지로 공유") : t("이미지 저장")}
-            </button>
-            {canNativeShareFiles && <button onClick={saveCardImage} disabled={cardBusy || !cardReady} className="press" style={{ ...shareBtnStyles.ghost, opacity: (cardBusy || !cardReady) ? 0.6 : 1 }}><ImageIcon size={14} />{t("이미지 저장")}</button>}
-          </div>
-          <div role="status" aria-live="polite" style={{ minHeight: 16, marginTop: 6, fontSize: 11, fontWeight: 700, color: T.inkSoft, textAlign: "center" }}>{cardMsg}</div>
-        </ShareSection>
-      )}
-      {highlightData && <HighlightCardSection data={highlightData} label={label} />}
       <FriendSendList myUid={myUid} send={(toUid) => reviewShareSend(myUid, toUid, reviewId)} blockedReason={reviewId ? null : t("리뷰 정보를 불러오지 못해 전달 불가")} />
     </ShareSheetFrame>
-  );
-}
-
-// (v0.6.4) 대국 하이라이트 카드 — 가장 극적인 수 3개를 미니 보드 이미지 한 장으로(lib/highlightCard.js). 리뷰 요약 카드와 같은 방식으로 미리보기·공유·저장한다.
-function HighlightCardSection({ data, label }) {
-  const ref = useRef(null);
-  const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
-  useEffect(() => {
-    if (!ref.current) return;
-    let cancelled = false; setReady(false);
-    loadHighlightCardAssets(data).then((assets) => {
-      if (cancelled || !ref.current) return;
-      const canvas = ref.current, ctx = canvas.getContext("2d"); canvas.width = 1080; canvas.height = 1080;
-      if (ctx) drawHighlightCard(ctx, 1080, 1080, data, assets);
-      setReady(true);
-    });
-    return () => { cancelled = true; };
-  }, [data]);
-  const canFiles = canWebShareFiles();
-  const blob = () => new Promise((resolve) => ref.current.toBlob((b) => resolve(b), "image/png"));
-  const share = async () => {
-    if (busy || !ready || !ref.current) return;
-    setBusy(true); setMsg("");
-    try {
-      const b = await blob(); if (!b) { setMsg(t("이미지 생성 실패")); return; }
-      const file = new File([b], "openchess-highlights.png", { type: "image/png" });
-      if (canWebShareFiles(file)) { const r = await webShare({ files: [file], title: t("OpenChess 하이라이트"), text: label || t("OpenChess 대국 하이라이트") }); if (r === "error") setMsg(t("이미지 생성 실패")); return; }
-      downloadBlob(b, "openchess-highlights.png"); setMsg(t("이미지 저장 완료"));
-    } catch { setMsg(t("이미지 생성 실패")); } finally { setBusy(false); }
-  };
-  return (
-    <ShareSection label={t("하이라이트 카드로 공유")}>
-      <canvas ref={ref} style={{ width: "100%", maxWidth: 260, aspectRatio: "1", borderRadius: 10, border: "1px solid #E4D5B6", display: "block", margin: "0 auto 10px", opacity: ready ? 1 : 0.5, transition: "opacity .2s" }} />
-      <button onClick={share} disabled={busy || !ready} className="press" style={{ ...shareBtnStyles.primary, width: "100%", opacity: (busy || !ready) ? 0.6 : 1, cursor: (busy || !ready) ? "default" : "pointer" }}>
-        {canFiles ? <Share2 size={14} /> : <ImageIcon size={14} />}{busy ? t("만드는 중…") : !ready ? t("카드 준비 중…") : canFiles ? t("이미지로 공유") : t("이미지 저장")}
-      </button>
-      <div role="status" aria-live="polite" style={{ minHeight: 16, marginTop: 6, fontSize: 11, fontWeight: 700, color: T.inkSoft, textAlign: "center" }}>{msg}</div>
-    </ShareSection>
   );
 }

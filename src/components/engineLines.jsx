@@ -8,10 +8,10 @@ import { moveNumber, plyIsWhite } from "../lib/chessRules.js";
 import { t, tx } from "../lib/i18n.js";
 import { useSettledKey } from "../lib/useSettledKey.js";
 // (18차 UI6 → 사용자 요청으로 v0.3.3에 유산 기보 폰트로 통일) 기보 표기 전반에 쓰는 폰트 —
-// 원래 Playfair Display였으나, 유산(Legacy) 재생 화면의 기보에 쓰던 폰트(LEGACY_FONT)로 맞췄다.
+// 원래 Playfair Display였으나, 예전 유산 재생 화면의 기보 폰트로 맞췄다.
 export const SEQ_FONT = "'Merriweather', 'Noto Sans KR', serif";
 // (v0.3.9 사용자 요청 → 재요청으로 적용 범위 확대) 처음엔 리뷰 페이지 전용 폰트로 도입했다가,
-// "특수하게 지정해 둔 부분(SEQ_FONT 기보 폰트, LEGACY_FONT, GAME_FONT 등 디자인 의도가 있는 폰트)만
+// "특수하게 지정해 둔 부분(SEQ_FONT 기보 폰트, GAME_FONT 등 디자인 의도가 있는 폰트)만
 // 빼고 사이트 전반에 IBM Plex Sans KR을 적용해 달라"는 재요청으로 범위를 넓혔다 — index.css의
 // html/body 기본 폰트도 이미 IBM Plex Sans KR이라(상속) 대부분의 텍스트는 원래도 이 폰트였지만,
 // 숫자·배지 등 곳곳에서 명시적으로 ui-monospace를 지정해 그 상속을 덮어쓰고 있던 자리들을 전부 이

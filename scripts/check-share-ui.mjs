@@ -48,5 +48,12 @@ for (const [name, src, re] of [["PuzzleShareSheet", common, /export function Puz
   if (/friendEdges\(/.test(m[0])) fails.push(name + "이 친구 목록 조회를 따로 복사해 둠 — FriendSendList를 쓸 것");
 }
 if (!/export function InviteLinkBox[\s\S]*?<ShareLinkBlock/.test(common)) fails.push("InviteLinkBox가 ShareLinkBlock을 쓰지 않음");
+// (v0.8.8, 사용자 요청) 복사 버튼은 아이콘만 있는 정사각형 하나(CopyIconButton), 계정 센터의 네 묶음은 같은 상자(InfoBox). 리뷰 이미지·하이라이트 카드 공유와 군더더기 안내 문구는 없다.
+{ const st = readFileSync("src/app/settings.jsx", "utf8"), copy = (common.match(/export function CopyIconButton\([\s\S]*?\n}\n/) || [""])[0], acc = (st.match(/export function AccountCenterModal\([\s\S]*?\n}\n/) || [""])[0];
+  if (!/width: COPY_BTN_SIZE, height: COPY_BTN_SIZE/.test(copy) || !/copyText\(value\)/.test(copy) || !/\{done \? <Check size=\{16\} \/> : <Copy size=\{16\} \/>\}\n/.test(copy)) fails.push("CopyIconButton이 아이콘만 있는 정사각형이 아니거나 copyText를 쓰지 않음");
+  if (!/<CopyIconButton value=\{url\}/.test(common) || !/<CopyIconButton value=\{mid\}/.test(acc) || /navigator\.clipboard/.test(acc)) fails.push("MID·공유 링크 복사가 CopyIconButton을 쓰지 않음");
+  if ((acc.match(/<InfoBox /g) || []).length !== 3 || !/InviteLinkBox[\s\S]*?<InfoBox /.test(common)) fails.push("계정 센터의 MID·친구 초대 링크·로그인 수단·연동된 서비스가 같은 상자(InfoBox)를 쓰지 않음");
+  if (/설치된 앱으로 전송|어떤 수단으로 로그인해도/.test(common + st + review)) fails.push("삭제하기로 한 안내 문구가 다시 들어옴");
+  if (/<canvas|이미지 카드로 공유|하이라이트 카드|highlightCard|shareCard/.test(review.replace(/\/\/[^\n]*/g, ""))) fails.push("리뷰 공유 시트에 이미지·하이라이트 카드가 다시 들어옴"); }
 if (fails.length) { console.error("✖ check-share-ui 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-share-ui: 복사 폴백·공유 결과 구분·바로가기 인코딩, 공유 시트 3종과 친구 초대가 공통 컴포넌트를 쓴다");

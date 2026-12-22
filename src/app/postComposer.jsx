@@ -14,7 +14,7 @@ import { X, Puzzle as PuzzleIcon, Swords, Gem, Undo2, Check, Plus } from "../com
 import { postBadge } from "../components/badges.jsx";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { LegacyFrame } from "../components/legacyFrame.jsx";
+import { LegacyStage } from "../components/legacyPlayer.jsx";
 import { AnimatedMove, Board, REVIEW_DEPTH, REVIEW_MOVETIME_MS, analyzeGame, containsBannedWord, useNarrow, ImageSourceMenu, scanImageFile } from "./common.jsx";
 import { fetchProfileGameRows, profileGameRowToGame, RecentGamesList } from "./gameHistory.jsx";
 import { SB_ON } from "../lib/supabaseClient.js";
@@ -168,18 +168,17 @@ function CodeInputStep({ title, value, setValue, onParsed, chesscom, chesscomUse
   );
 }
 
-/* 재생 미리보기 — 피드 카드와 같은 남색 바탕 + 금색 액자 */
+/* 재생 미리보기 — 재생 화면과 같은 액자(LegacyStage) */
 function PostPreview({ entry, kind }) {
   const [ref, w] = useWidth();
   const before = useMemo(() => entry.sans.slice(0, entry.moveIndex), [entry]);
   return (
-    <div style={{ background: "linear-gradient(160deg,#20324D 0%,#14213A 55%,#0C1424 100%)", padding: 12, borderRadius: 12, maxWidth: 340, margin: "0 auto" }}>
-      <div style={{ position: "relative", padding: 12 }}>
-        <LegacyFrame />
-        <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 6, overflow: "hidden" }}>
-          {w > 0 && <AnimatedMove sans={before} san={entry.sans[entry.moveIndex]} size={w} loopMs={2400} flip={entry.side === "b"} badge={kind === "game" ? null : kind} fenRoot={entry.root || null} />}
+    <div style={{ borderRadius: 12, overflow: "hidden", maxWidth: 340, margin: "0 auto" }}>
+      <LegacyStage kind={kind}>
+        <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", overflow: "hidden" }}>
+          {w > 0 && <AnimatedMove bare sans={before} san={entry.sans[entry.moveIndex]} size={w} loopMs={2400} flip={entry.side === "b"} badge={kind === "game" ? null : kind} fenRoot={entry.root || null} />}
         </div>
-      </div>
+      </LegacyStage>
     </div>
   );
 }

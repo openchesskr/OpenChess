@@ -4,10 +4,6 @@
 //  · shareTargets: URL만으로 공유할 수 있는 서비스 바로가기 목록(Web Share API가 없는 데스크톱용).
 //  · 순수 함수는 scripts/check-share-ui.mjs가 검사한다.
 export function canWebShare() { return typeof navigator !== "undefined" && typeof navigator.share === "function"; }
-export function canWebShareFiles(file) {
-  try { return typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function" && (!file || navigator.canShare({ files: [file] })); } catch { return false; }
-}
-
 export async function copyText(text) {
   const value = String(text == null ? "" : text);
   try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(value); return true; } } catch { /* 아래 폴백 */ }
@@ -37,12 +33,4 @@ export function shareTargets(url, text) {
     { id: "facebook", href: "https://www.facebook.com/sharer/sharer.php?u=" + u, color: "#1877F2", fg: "#FFFFFF", glyph: "f" },
     { id: "email", href: "mailto:?subject=" + tx + "&body=" + encodeURIComponent((text ? text + "\n" : "") + (url || "")), color: "#6B5A3E", fg: "#FFFFFF", glyph: "@", mail: true },
   ];
-}
-
-/* Blob을 파일로 저장(다운로드). */
-export function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

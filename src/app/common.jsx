@@ -1,6 +1,6 @@
 // (v0.6.0, App.jsx 분할) 여러 탭이 함께 쓰는 공용 컴포넌트·훅·함수
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
-import { FacetLeaf, FacetCrown, FacetDiamond, taperedStem, facetRamp, GOLD as FACET_GOLD } from "../components/facetIcons.jsx";
+import { FacetCrown, FacetDiamond, facetRamp, GOLD as FACET_GOLD } from "../components/facetIcons.jsx";
 import { TitlePieceIcon, hasTitlePieceGlyph } from "../components/pieceIcons.jsx";
 import { autoMoveKeywords, placementKey } from "../lib/moveKeywords.js";
 import { gamePhaseOf } from "../lib/gamePhase.js";
@@ -34,7 +34,7 @@ import { mateWhiteWins, SITE_FONT, EvalBar, SEQ_FONT } from "../components/engin
 import { PieceGlyph, SkinContext, TierLogoDisc } from "../components/pieces.jsx";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { badgeIcon, QLABEL } from "../components/badges.jsx";
-import { Crown, X, Camera, Image as ImageIcon, FolderOpen, Cloud, ScanLine, Cpu, Check, ThumbsUp, Star, Lock, Share2, Copy, Send, Heart, Repeat2, Puzzle, Flame, BookOpen, Users, Coins, Trophy, Target, Swords, TrendingUp, Zap, Rocket, Hourglass, Sun, Moon, Sword, Handshake, MoonStar, Compass, Library, Medal, Gem, Sparkles, Timer, Clock, ChevronsUp } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Crown, X, Camera, Image as ImageIcon, FolderOpen, Cloud, ScanLine, Cpu, Check, Star, Lock, Share2, Copy, Send, Heart, Repeat2, Puzzle, Flame, BookOpen, Users, Coins, Trophy, Target, Swords, TrendingUp, Zap, Rocket, Hourglass, Sun, Moon, Sword, Handshake, MoonStar, Compass, Library, Medal, Gem, Sparkles, Timer, Clock, ChevronsUp } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { TITLE_OPENINGS, titleDef, seriesAccent, openingSide } from "../lib/titles.js";
 import { OpeningEmblem } from "../components/titleEmblems.jsx";
 import { createPortal } from "react-dom";
@@ -2999,8 +2999,6 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
     </div>
   );
 }
-// (사용자 요청, v0.3.3) 유산(Legacy) 암석판에 새겨지는 수 표기는 Google Fonts의 Merriweather로.
-export const LEGACY_FONT = "'Merriweather', 'Noto Sans KR', serif";
 // (18차 UX3) 수를 되돌리거나 기보를 클릭해 이전 수로 돌아가도 이후 수들(future)이 기보에서 사라지지 않고
 // 흐리게 계속 표시되며, 현재 수만 볼드로 강조된다. future 수를 클릭하면 그 수까지 다시 진행한다.
 // (v0.1.3 버그 수정) 기보가 길어지면 flex-wrap으로 줄바꿈돼 이 바의 높이가 계속 늘어나며 아래
@@ -3364,10 +3362,10 @@ export function MascotBubble({ text, ply, mascot = "milku", emotion = "great", s
   );
 }
 /* ============================================================ 집중 분석 모드 ============================================================ */
-export function AnimatedMove({ sans, san, size = 140, extraArrows = [], loopMs = 2000, flip = false, badge = null, fenRoot = null }) {
+export function AnimatedMove({ sans, san, size = 140, extraArrows = [], loopMs = 2000, flip = false, badge = null, fenRoot = null, bare = false }) {   // bare: 나무 테두리 없이 격자만(유산 액자 안)
   const skCtx = useContext(SkinContext);
   const sk = BOARD_SKINS[skCtx.boardSkin] || BOARD_SKINS.classic;
-  const cell = Math.floor(size / 8);
+  const cell = bare ? size / 8 : Math.floor(size / 8);
   const inner = cell * 8;
   // (버그 수정, 사용자 제보) FEN 기반 사용자 생성 퍼즐에서 컴퓨터가 응수할 때 보드에 갑자기 전체
   // 기물이 표시되는 버그 — 이 컴포넌트는 원래 표준 시작 위치만 전제해 sans를 boardFromSans로
@@ -3451,8 +3449,8 @@ export function AnimatedMove({ sans, san, size = 140, extraArrows = [], loopMs =
       {/* (버그 수정) Board와 마찬가지로 flex row 고정 px 대신 aspectRatio 그리드로 바꾸고, 겹쳐 그리는
           이동 기물·배지·화살표도 그리드 전체 대비 퍼센트/논리 좌표(0~8)로 옮겨, 컨테이너가 좁아져도
           (집중분석·퍼즐 화면 등) 칸이 정사각형을 벗어나거나 좌표·화살표가 어긋나지 않게 한다. */}
-      <div style={{ width: inner + 20, maxWidth: "100%", padding: 10, borderRadius: 12, background: "linear-gradient(160deg,#3A2516,#241509)", border: "1px solid #000", margin: "0 auto", boxSizing: "border-box" }}>
-        <div style={{ position: "relative", borderRadius: 4, overflow: "hidden", ...BOARD_GLOSS, boxSizing: "border-box", width: inner, maxWidth: "100%", aspectRatio: "1 / 1", display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gridTemplateRows: "repeat(8, 1fr)" }}>
+      <div style={bare ? { width: "100%" } : { width: inner + 20, maxWidth: "100%", padding: 10, borderRadius: 12, background: "linear-gradient(160deg,#3A2516,#241509)", border: "1px solid #000", margin: "0 auto", boxSizing: "border-box" }}>
+        <div style={{ position: "relative", borderRadius: bare ? 0 : 4, overflow: "hidden", ...(bare ? {} : BOARD_GLOSS), boxSizing: "border-box", width: inner, maxWidth: "100%", aspectRatio: "1 / 1", display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gridTemplateRows: "repeat(8, 1fr)" }}>
           {rows.map((row, vr) => row.map((p, vc) => {
             const [r, c] = tx(vr, vc); const light = (r + c) % 2 === 0;
             const hideFrom = (r === fr[0] && c === fr[1]) || (isCastle && r === rookFr[0] && c === rookFr[1]);
@@ -6446,30 +6444,54 @@ export function ShareSection({ label, children, last }) {
   );
 }
 
+/* (v0.8.8, 사용자 요청) 복사 버튼 — 아이콘만 있는 정사각형. MID·초대 링크·공유 시트가 모두 이 버튼 하나를 쓴다(크기 COPY_BTN_SIZE 고정).
+   복사는 share.js copyText(클립보드 API가 막힌 인앱 브라우저에서는 textarea 폴백). 성공하면 잠깐 체크 표시, 실패하면 onFail. */
+export const COPY_BTN_SIZE = 34;
+export function CopyIconButton({ value, label, onFail }) {
+  const [done, setDone] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    const ok = await copyText(value);
+    if (onFail) onFail(!ok);
+    if (!ok) return;
+    setDone(true); clearTimeout(timer.current); timer.current = setTimeout(() => setDone(false), 1800);
+  };
+  return (
+    <button type="button" onClick={copy} data-copy-btn="" className="press" aria-label={done ? t("복사됨") : label} title={done ? t("복사됨") : label}
+      style={{ width: COPY_BTN_SIZE, height: COPY_BTN_SIZE, flexShrink: 0, boxSizing: "border-box", padding: 0, borderRadius: 9, border: "1px solid " + (done ? T.best : "#C9B58C"), background: "#fff", color: done ? T.best : T.ink, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+      {done ? <Check size={16} /> : <Copy size={16} />}
+    </button>
+  );
+}
+/* 정보 상자 — 계정 센터의 MID·친구 초대 링크·로그인 수단·연동된 서비스가 같은 상자·같은 제목을 쓴다. */
+export function InfoBox({ label, children, style }) {
+  return (
+    <div data-info-box="" style={{ padding: "10px 12px", marginBottom: 12, borderRadius: 10, background: "rgba(196,154,80,.12)", border: "1px solid rgba(196,154,80,.35)", ...style }}>
+      <div style={{ fontSize: 11, fontWeight: 800, color: "#8A6C2F", marginBottom: 6 }}>{label}</div>
+      {children}
+    </div>
+  );
+}
+
 /* 링크 공유 블록 — 링크 표시·복사, 설치된 앱으로 공유(Web Share API) 또는 서비스 바로가기. 퍼즐·리뷰·친구 초대가 함께 쓴다. */
 export function ShareLinkBlock({ url, title, text }) {
   const canNativeShare = canWebShare();
-  const [status, setStatus] = useState(""); // "" | "copied" | "copyFail" | "shared"
+  const [status, setStatus] = useState(""); // "" | "copyFail" | "shared"
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   const flash = (s) => { setStatus(s); clearTimeout(timer.current); timer.current = setTimeout(() => setStatus(""), 2200); };
-  const doCopy = async () => flash((await copyText(url)) ? "copied" : "copyFail");
   const doShare = async () => { const r = await webShare({ title, text, url }); if (r === "shared") flash("shared"); else if (r === "error") flash("copyFail"); };
   const openTarget = (e, href) => { if (e.defaultPrevented) return; e.preventDefault(); openExternal(href); };
   const targetLabel = { kakaostory: t("카카오스토리"), x: t("X(트위터)"), facebook: t("페이스북"), email: t("이메일") };
   return (
     <div>
       <div className="flex items-center gap-2" style={{ marginBottom: 8 }}>
-        <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label={t("링크")} style={{ flex: 1, minWidth: 0, padding: "8px 10px", borderRadius: 9, border: "1px solid #DCCBA8", background: "#FBF5E8", color: T.inkSoft, fontSize: 11.5, fontWeight: 700, fontFamily: SITE_FONT, textOverflow: "ellipsis" }} />
-        <button onClick={doCopy} className="press" aria-label={t("링크 복사")} style={{ ...SHARE_BTN_GHOST, padding: "8px 11px", flexShrink: 0, color: status === "copied" ? T.best : T.ink, borderColor: status === "copied" ? T.best : "#C9B58C" }}>
-          {status === "copied" ? <Check size={14} /> : <Copy size={14} />}{status === "copied" ? t("복사됨") : t("복사")}
-        </button>
+        <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label={t("링크")} style={{ flex: 1, minWidth: 0, height: COPY_BTN_SIZE, boxSizing: "border-box", padding: "0 10px", borderRadius: 9, border: "1px solid #DCCBA8", background: "#FBF5E8", color: T.inkSoft, fontSize: 11.5, fontWeight: 700, fontFamily: SITE_FONT, textOverflow: "ellipsis" }} />
+        <CopyIconButton value={url} label={t("링크 복사")} onFail={(bad) => setStatus(bad ? "copyFail" : "")} />
       </div>
       {canNativeShare ? (
-        <>
-          <button onClick={doShare} className="press" style={{ ...SHARE_BTN_PRIMARY, width: "100%" }}><Share2 size={14} />{status === "shared" ? t("공유됨") : t("공유하기")}</button>
-          <div style={{ fontSize: 10.5, color: T.inkSoft, textAlign: "center", marginTop: 6 }}>{t("카카오톡, 인스타그램 등 설치된 앱으로 전송")}</div>
-        </>
+        <button onClick={doShare} className="press" style={{ ...SHARE_BTN_PRIMARY, width: "100%" }}><Share2 size={14} />{status === "shared" ? t("공유됨") : t("공유하기")}</button>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
           {shareTargets(url, text).map((g) => (
@@ -6480,7 +6502,7 @@ export function ShareLinkBlock({ url, title, text }) {
           ))}
         </div>
       )}
-      <div role="status" aria-live="polite" style={{ minHeight: 16, marginTop: 6, fontSize: 11, fontWeight: 700, color: T.blunder, textAlign: "center" }}>{status === "copyFail" ? t("복사 실패. 링크를 직접 선택해 복사") : ""}</div>
+      <div role="status" aria-live="polite" style={{ marginTop: status === "copyFail" ? 6 : 0, fontSize: 11, fontWeight: 700, color: T.blunder, textAlign: "center" }}>{status === "copyFail" ? t("복사 실패. 링크를 직접 선택해 복사") : ""}</div>
     </div>
   );
 }
@@ -7010,139 +7032,6 @@ export function gamePostTitle(entry) {
   const m = (entry && entry.meta) || {};
   return (m.white || t("백")) + " vs " + (m.black || t("흑")) + (m.result && m.result !== "*" ? ", " + m.result : "");
 }
-// 유산 블록 공통 스타일 — 채워진 칸(LegacyStoneTile)과 빈 칸(LegacyEmptySlot)이 완전히 같은 크기·
-// 재질(어보니+브래스)을 쓰도록 버튼 자체의 스타일을 하나로 공유한다(사용자 요청: 추가 전후로 블록
-// 크기가 달라 보이던 문제).
-export const LEGACY_BLOCK_BTN_STYLE = {
-  // (v0.7.3) 고대 그리스 양식 — 에게해 청색 대리석 바탕 + 금 테두리(이중 액자) + 위쪽 그리스 키(메안더) 띠. 보드가 잘 보이도록 칸 자체도 더 크게(LegacyGrid의 2열).
-  width: "100%", aspectRatio: "5 / 6", boxSizing: "border-box", borderRadius: 6, position: "relative", overflow: "hidden",
-  background: "linear-gradient(160deg, #20324D 0%, #14213A 55%, #0C1424 100%)",
-  border: "2px solid #D4AF5F",
-  boxShadow: "inset 0 0 0 3px #0C1424, inset 0 0 0 4px rgba(212,175,95,.55), inset 0 -16px 24px -16px rgba(0,0,0,.8), 0 6px 14px -6px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.6)",
-  cursor: "pointer", padding: "8px 4px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5,
-};
-// 그리스 키(메안더) 무늬 — 금색 선, 가로로 반복.
-const GREEK_KEY_URL = "url(\"data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><g fill='none' stroke='#D4AF5F' stroke-width='1.1' stroke-linecap='square'><path d='M0 7H3V1H9V7H12'/><path d='M5 7V4H7V7'/></g></svg>") + "\")";
-/** 월계수 가지(좌우 대칭으로 쓴다) — 수 이름 양옆 장식. (v0.7.5, 사용자 요청) 파셋 규칙: 잎은 밝은 반·어두운 반, 줄기는 가늘어지는 채운 면. */
-export function LaurelBranch({ flip, size = 16, color = "#D4AF5F" }) {
-  const R = facetRamp(color);
-  return (
-    <svg aria-hidden="true" width={size} height={size * 1.3} viewBox="0 0 16 21" style={{ transform: flip ? "scaleX(-1)" : "none", flexShrink: 0 }}>
-      <path d={taperedStem(12, 20, 2.6, 12.5, 4, 2, 1.5, 0.5)} fill={R.l4} />
-      {[[4.5, 4.5, -25], [8, 7.5, 10], [4, 9.5, -30], [8.5, 12.5, 15], [5, 14.5, -25], [9.5, 17, 20]].map(([x, y, a], i) => {
-        // 예전 타원 잎과 같은 자리·각도. 잎 끝은 위쪽(가지 끝 방향)을 향하게 a 또는 a+180 중 위를 향하는 쪽을 고른다
-        const d = Math.sin((a * Math.PI) / 180) < 0 ? a : a + 180, r = (d * Math.PI) / 180, L = 5.4;
-        return <FacetLeaf key={i} x={x - Math.cos(r) * L / 2} y={y - Math.sin(r) * L / 2} rot={d} sz={L / 1.35} R={R} mirror={!!flip} />;
-      })}
-    </svg>
-  );
-}
-// 금빛 광택 + 위쪽 그리스 키 띠 + 안쪽 액자선 — 채워진 칸·빈 칸이 함께 쓴다.
-export function LegacyBlockDecor() {
-  return (
-    <>
-      <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: "linear-gradient(125deg, rgba(236,203,134,.14) 0%, rgba(236,203,134,0) 38%)", pointerEvents: "none" }} />
-      <span aria-hidden="true" style={{ position: "absolute", top: 7, left: 9, right: 9, height: 8, backgroundImage: GREEK_KEY_URL, backgroundRepeat: "repeat-x", backgroundSize: "12px 8px", backgroundPosition: "center", opacity: .95, pointerEvents: "none" }} />
-      <span aria-hidden="true" style={{ position: "absolute", top: -22, left: "50%", transform: "translateX(-50%)", width: "150%", height: 44, background: "radial-gradient(closest-side, rgba(212,175,95,.28), transparent)", pointerEvents: "none" }} />
-    </>
-  );
-}
-// (사용자 요청) 채워진 칸이 하나뿐이어도(남의 프로필처럼 빈 칸을 아예 안 그리는 화면에서) flex:1이
-// 남은 공간을 혼자 다 차지해 유난히 커 보이던 문제 — 항상 "3칸 중 1칸" 몫의 고정 너비만 쓰도록,
-// 형제가 몇 개든 커지지 않는 flex-basis를 준다(행의 gap:8 기준, 3칸-2간격).
-export const LEGACY_TILE_FLEX = "0 0 calc((100% - 16px) / 3)";
-// 유산 블록 — 이미지 자산 없이, 사이트 전반에서 쓰는 어보니(진갈색)·브래스(금색) 팔레트만으로
-// 만든 라운딩 사각 블록. 이미 저장된 유산을 보여주며, 누르면 LegacyRevealScreen이 열린다.
-// (사용자 요청) 등급 라벨 텍스트 대신, 그 등급에 해당하는 수 체계 아이콘을 블록 우상단에 — 같은
-// 색 원형 배경 없이, 블록 밖으로 살짝 삐져나올 만큼 크게 — 띄운다. 편집 버튼은 우하단으로.
-// (v0.3.4 기능) size(px) — 프로필의 3칸 행(LEGACY_TILE_FLEX, 부모 폭에 비례)이 아니라 고정 픽셀
-// 크기로도 쓸 수 있게 한다. 채팅에 공유된 유산 카드가 프로필과 정확히 같은 디자인을 재사용하기
-// 위해 추가했다 — 채팅 말풍선처럼 3칸 행 맥락이 없는 곳에서는 flex-basis 대신 고정 폭이 필요하다.
-// (v0.7.1 기능, 사용자 요청) 유산 수를 둔 직후의 포지션 전체 — 사용자 진영이 아래로 오게 뒤집고, 유산 수의 출발·도착 칸을
-// 등급 색으로 칠한다. 칸 크기를 실제 폭에서 재야 기물(PieceGlyph, 숫자 size)이 칸에 맞는다.
-export function legacyEntryPosition(entry) {
-  if (!entry || !Array.isArray(entry.sans) || entry.sans[entry.moveIndex] == null) return null;
-  // 들어오는 곳에서 normalizeLegacyEntry로 거르지만(BUG-130), 미리보기 하나 때문에 화면 전체가 깨지지 않도록 여기서도 막는다.
-  try {
-    const root = legacyRootOf(entry);   // (v0.7.7) FEN에서 시작한 게시물
-    const before = boardOfRoot(root, entry.sans.slice(0, entry.moveIndex));
-    const info = sanSrc(before, stripSuffix(entry.sans[entry.moveIndex]), plyIsWhite(entry.moveIndex, root ? root.turn : "w") ? "w" : "b");
-    return { board: boardOfRoot(root, entry.sans.slice(0, entry.moveIndex + 1)), from: info ? info.from : null, to: info ? info.to : null };
-  } catch { return null; }
-}
-export function LegacyMiniBoard({ entry, color }) {
-  const ref = useRef(null);
-  const [w, setW] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    setW(el.clientWidth);
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const pos = useMemo(() => legacyEntryPosition(entry), [entry]);
-  if (!pos) return <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1" }} />;
-  const flip = (entry.side || "w") === "b";
-  const cell = w / 8;
-  const isMoveSq = (r, c) => (pos.from && pos.from[0] === r && pos.from[1] === c) || (pos.to && pos.to[0] === r && pos.to[1] === c);
-  return (
-    <div ref={ref} aria-hidden="true" style={{ width: "100%", aspectRatio: "1 / 1", display: "grid", gridTemplateColumns: "repeat(8,1fr)", gridTemplateRows: "repeat(8,1fr)", borderRadius: 2, overflow: "hidden",
-      boxShadow: "0 0 0 1px rgba(0,0,0,.8), 0 0 0 2px rgba(212,175,95,.5)" }}>
-      {Array.from({ length: 64 }, (_, k) => {
-        const vr = k >> 3, vc = k & 7;
-        const r = flip ? 7 - vr : vr, c = flip ? 7 - vc : vc;
-        const p = pos.board[r][c];
-        const light = (vr + vc) % 2 === 0;
-        const hit = isMoveSq(r, c);
-        return (
-          <div key={k} style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center",
-            background: light ? "#C9A86E" : "#6E4B2A" }}>
-            {hit && <span style={{ position: "absolute", inset: 0, background: color, opacity: pos.to && pos.to[0] === r && pos.to[1] === c ? 0.62 : 0.4 }} />}
-            {p && cell > 0 && <span style={{ position: "relative", display: "inline-flex" }}><PieceGlyph type={p.t} color={p.c} size={cell * 0.9} pieceSkin="classic" /></span>}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-const LEGACY_TILE_ICON_BTN = { position: "absolute", bottom: 5, zIndex: 2, width: 18, height: 18, borderRadius: 6, background: "rgba(14,9,5,.7)", color: T.brassHi, border: "1px solid rgba(196,154,80,.35)",
-  cursor: "pointer", fontSize: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 };
-export function LegacyStoneTile({ typeInfo, entry, onOpen, onEdit, onShare, size, likeCount, isLiked, onToggleLike }) {
-  const color = QCOLOR[typeInfo.kind] || "#D4AF5F";   // (v0.7.7) 대국 게시물(game)은 금색
-  const moveLabel = typeInfo.kind === "game" ? gamePostTitle(entry) : legacyMoveLabel(entry);
-  return (
-    <div style={{ position: "relative", flex: size ? "0 0 auto" : LEGACY_TILE_FLEX, width: size || undefined, minWidth: 0 }}>
-      {/* (v0.7.1, 사용자 요청) 수 이름 대신 유산 수를 둔 직후의 포지션 전체를 보드로 보여 준다. 수 이름은 아래 띠에 작게. */}
-      <button onClick={onOpen} className="press" title={t("{0} (눌러서 재생)", (typeInfo.label))} aria-label={typeInfo.label + " " + moveLabel}
-        style={{ ...LEGACY_BLOCK_BTN_STYLE, padding: "20px 8px 4px", gap: 0, justifyContent: "flex-start" }}>
-        <LegacyBlockDecor />
-        <div style={{ position: "relative", width: "100%", flexShrink: 0 }}><LegacyMiniBoard entry={entry} color={color} /></div>
-        {/* 아래 띠: 월계수 사이에 수 이름(등급 색). 좌우 끝은 편집·공유 버튼 자리라 비워 둔다. */}
-        <div style={{ position: "relative", flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 3, padding: "0 16px", boxSizing: "border-box", borderTop: "1px solid rgba(212,175,95,.35)", marginTop: 6 }}>
-          <LaurelBranch size={13} />
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: LEGACY_FONT, fontWeight: 900, fontSize: 13, lineHeight: 1, color,
-            textShadow: "0 1px 0 rgba(0,0,0,.9), 0 0 8px " + color + "77" }}>{moveLabel}</span>
-          <LaurelBranch size={13} flip />
-        </div>
-      </button>
-      {/* 버튼(overflow:hidden) 바깥의 형제로 둬야 살짝 삐져나오는 효과가 실제로 잘리지 않는다. */}
-      <span aria-hidden="true" style={{ position: "absolute", top: -9, right: -9, zIndex: 2, pointerEvents: "none", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.65))" }}>{typeInfo.kind === "game" ? <Swords size={26} color="#D4AF5F" /> : badgeIcon(typeInfo.kind, 26)}</span>
-      {/* (사용자 요청) 좌상단에 좋아요 — 아이콘 + 수를 표시하고, 눌러서 좋아요를 토글한다. 보드를 덜 가리도록 작은 알약으로. */}
-      {onToggleLike && (
-        <button onClick={(e) => { e.stopPropagation(); onToggleLike(); }} aria-label={t("유산 좋아요")} title={t("좋아요")} className="press"
-          style={{ position: "absolute", top: 2, left: 2, zIndex: 2, display: "inline-flex", alignItems: "center", gap: 2, padding: "2px 5px", borderRadius: 999, background: "rgba(14,9,5,.78)", color: isLiked ? T.brassHi : T.ivory, border: "1px solid " + (isLiked ? T.brass : "rgba(0,0,0,.8)"), cursor: "pointer" }}>
-          <ThumbsUp size={9} fill={isLiked ? T.brassHi : "none"} />
-          <span style={{ fontSize: 9, fontWeight: 800, lineHeight: 1 }}>{likeCount || 0}</span>
-        </button>
-      )}
-      {/* (사용자 요청) 편집(펜) 아이콘은 좌하단으로, 공유(종이비행기) 아이콘은 우하단 — 보드 아래 띠의 양 끝. */}
-      {onEdit && <button onClick={(e) => { e.stopPropagation(); onEdit(); }} aria-label={t("유산 편집")} title={t("편집")} className="press" style={{ ...LEGACY_TILE_ICON_BTN, left: 4 }}>✎</button>}
-      {onShare && <button onClick={(e) => { e.stopPropagation(); onShare(); }} aria-label={t("유산 공유")} title={t("공유")} className="press" style={{ ...LEGACY_TILE_ICON_BTN, right: 4 }}><Send size={10} /></button>}
-    </div>
-  );
-}
 export function GoogleG() {
   return (
     <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
@@ -7172,18 +7061,12 @@ export function FacebookLogo() {
 // (v0.4.6 기능, 사용자 요청) MID 기반 친구 초대 링크 박스 — 계정 센터·친구 추가 카드 둘 다에서
 // 재사용한다(전에는 계정 센터에만 있었다). mid만 있으면 이 링크를 열었을 때(로그인 상태라면)
 // 자동으로 나에게 친구 요청이 간다(UserProfilePage의 autoInvite).
-// (버그 수정, 사용자 요청) 예전엔 박스 높이가 한 줄로 고정돼 있어 링크 전체가 "..."로 잘려 보였다 —
-// 줄바꿈을 허용해 링크 전체가 항상 다 보이도록 하고, 늘어난 세로 공간에 복사·공유 버튼을 같은
-// 크기로 위아래로 쌓았다. 복사 버튼 아이콘은 MID 복사 버튼과 통일해 종이 2장(Copy)으로, 공유
-// 버튼은 예전에 복사 버튼이 쓰던 Share2 아이콘을 그대로 물려받고 브라우저의 공유 시트(Web Share
-// API)를 띄운다 — 지원하지 않는 브라우저(대부분의 데스크톱)에서는 조용히 복사로 대신한다.
 export function InviteLinkBox({ mid }) {
   if (!mid) return null;
   const inviteLink = SITE_URL + "/user/" + mid + "?invite=friend";
   return (
-    <div style={{ padding: "10px 12px 4px", marginBottom: 14, borderRadius: 10, background: "rgba(196,154,80,.12)", border: "1px solid rgba(196,154,80,.35)" }}>
-      <div style={{ fontSize: 10, fontWeight: 800, color: T.brass, letterSpacing: ".06em", marginBottom: 8 }}>{t("친구 초대 링크")}</div>
+    <InfoBox label={t("친구 초대 링크")}>
       <ShareLinkBlock url={inviteLink} title={t("OpenChess 친구 초대")} text={t("OpenChess에서 함께 체스 두기")} />
-    </div>
+    </InfoBox>
   );
 }

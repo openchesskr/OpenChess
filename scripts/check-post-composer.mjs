@@ -75,7 +75,7 @@ const rd = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
   ok(/onPublishPost=\{saveLegacyFromReview\}/.test(app), "App이 작성기에 게시 함수(addPost)를 넘기지 않음");
   ok(/analyzeGame\(sans, engine, REVIEW_DEPTH, [\s\S]{0,80}?, REVIEW_MOVETIME_MS, undefined, root\)/.test(pc), "유산 채점이 FEN 시작 포지션을 넘기지 않음");
   ok(/kind === "game" && x\.post|isGame/.test(rd("src/lib/socialMix.js")) && /game: t\("대국"\)/.test(sf), "피드에 대국 필터가 없음");
-  ok(/fenRoot=\{root\}/.test(sf) && /fenRoot=\{root\}/.test(rd("src/app/legacyFeed.jsx")), "피드·프로필 카드가 FEN 시작 게시물을 표준 시작 위치로 그림");
+  ok(/fenRoot=\{root\}/.test(sf) && (lp.match(/buildFrames\([^\n]*, root\)/g) || []).length === 2, "피드 카드·재생기가 FEN 시작 게시물을 표준 시작 위치로 그림");
   ok(/k === "game" \? <GamePostPlayer/.test(lp), "대국 게시물 재생기 연결이 없음");
 }
 if (fails.length) { console.error("✖ check-post-composer 실패:\n  " + fails.join("\n  ")); process.exit(1); }

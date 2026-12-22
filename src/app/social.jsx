@@ -7,7 +7,7 @@ import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_D
 import { T, MOTION_EASE } from "../lib/theme.js";
 import { gmPhotoRingStyle, tierFromXp } from "../lib/tierSystem.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { Check, UserPlus, ArrowLeft, X, UserCheck, Clock, Sparkles, Search, Send, Smile, Gem, Crown, Wrench, Pin, BellOff, PinOff, Bell, Trash2, Eye, Users, MessageCircle, MoreVertical, User, FileText, ChevronRight, Minus, Plus, Globe, Flag, Ban, Puzzle as PuzzleIcon } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Check, UserPlus, ArrowLeft, X, UserCheck, Clock, Sparkles, Search, Send, Smile, Gem, Crown, Wrench, Pin, BellOff, PinOff, Bell, Trash2, Eye, Users, MessageCircle, MoreVertical, User, FileText, ChevronRight, Globe, Flag, Ban, Puzzle as PuzzleIcon } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { chesscomChangeDaysLeft } from "../lib/chesscom.js";
 import { chatBlocksFetch, chatBlockSet, userReport, chatFetchPage, CHAT_PAGE, chatFetchByIds, chatReactionsFetch, chatPollVotesFetch, chatReactToggle, chatPollVote, chatQuizAnswersFetch, chatQuizAnswer, chatSendMessage, chatSearch, chatRoomsFetch } from "../lib/chatApi.js";
 import { AnimatePresence, motion } from "framer-motion";
@@ -19,12 +19,12 @@ import { deriveBlindGame, parseChatCommand, blindMoveToken, chatCommandSuggestio
 import { parsePgnSans, sanSequenceValid, sansToPgnText, parsePgnMoves } from "../lib/pgn.js";
 import { BestMoveJumpButton } from "../components/uiPrimitives.jsx";
 import { SEARCH_BLOCK, SearchBlock, MasterResultInner } from "../components/searchResultRow.jsx";
-import { QCOLOR } from "../lib/moveKinds.js";
-import { badgeIcon, postBadge, QLABEL } from "../components/badges.jsx";
+import {} from "../lib/moveKinds.js";
+import { postBadge } from "../components/badges.jsx";
 import { ChatShareCard, ChatGoldMat, ChatGoldPanel, ChatCardHead, CHAT_CARD, chatCardBtn } from "../components/chatShareCard.jsx";   // (v0.8.6) 채팅 공유 카드 통일 디자인
 import { DeskHeader } from "../components/deskHeader.jsx";
 import { StatsViewToggle } from "../components/statsViewToggle.jsx";
-import { SeriesGlyph, AnimatedMove, sortedThemesOf, themeAccentColor, puzzleThemeLabel, legacyRootOf, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, LegacyMiniBoard, LEGACY_FONT, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewedGameFetch, reviewedGameShare, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, userProfile } from "./common.jsx";
+import { SeriesGlyph, AnimatedMove, sortedThemesOf, themeAccentColor, puzzleThemeLabel, legacyRootOf, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewedGameFetch, reviewedGameShare, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, userProfile } from "./common.jsx";
 import { kindOfPost } from "../lib/legacyPosts.js";
 import { AccountChessStats, LegacyRevealScreen, ProfileStatsPanel, PublicProfileStats, TierRatingRow } from "./profile.jsx";
 import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
@@ -2031,12 +2031,11 @@ const LEGACY_SLOT_ORDER = ["best", "only", "brilliant", "best2", "only2", "brill
 // 유산 미리보기(등급 배지+새겨진 수)를 보여주고, 아래 친구 목록에서 보낼 대상을 고른다.
 export function LegacyShareSheet({ slotKey, typeInfo, entry, myUid, ownerUid, zIndex, link, onClose, onShared }) {
   const isGame = typeInfo.kind === "game";   // (v0.7.7) 대국 게시물
-  const color = QCOLOR[typeInfo.kind] || "#8A6A2E";
   const title = isGame ? gamePostTitle(entry) : legacyMoveLabel(entry);
   return (
     <ShareSheetFrame title={t("유산 공유")} zIndex={zIndex} onClose={onClose}>
       <div className="flex items-center gap-2" style={{ padding: "12px 16px", borderBottom: "1px solid #E4D5B6", background: "rgba(0,0,0,.03)" }}>
-        <span style={{ width: 34, height: 34, borderRadius: "50%", flexShrink: 0, background: color, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{postBadge(typeInfo.kind, 20)}</span>
+        <span aria-hidden="true" style={{ display: "inline-flex", flexShrink: 0 }}>{postBadge(typeInfo.kind, 30)}</span>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: T.ink, fontFamily: SITE_FONT }}>{title}</div>
           <div style={{ fontSize: 10.5, color: T.inkSoft }}>{typeInfo.label}</div>
@@ -2045,42 +2044,6 @@ export function LegacyShareSheet({ slotKey, typeInfo, entry, myUid, ownerUid, zI
       {link && <ExternalShareRow url={link} title={isGame ? t("OpenChess 대국") : t("OpenChess 유산")} text={isGame ? t("OpenChess 대국: {0}", title) : t("OpenChess 유산: {0}", title)} />}
       <FriendSendList myUid={myUid} send={(toUid) => legacyShareSend(myUid, toUid, slotKey, ownerUid)} onSent={onShared} blockedReason={myUid ? null : t("로그인하면 친구에게 보낼 수 있음")} />
     </ShareSheetFrame>
-  );
-}
-// (v0.7.3) 유산 만들기 마법사를 없앴다 — 유산은 이제 내 대국(OpenChess·chess.com)을 /review에서 리뷰하다가 등급이 맞는 내 수에서 바로 만든다.
-// 이 창은 칸을 눌렀을 때 그 안내를 보여주고, 이미 있는 유산이면 삭제만 할 수 있게 한다.
-function LegacyGuideModal({ typeInfo, existingEntry, onClose, onDelete }) {
-  const accent = QCOLOR[typeInfo.kind];
-  const narrow = useNarrow(640);
-  return (
-    <div className="oc-modal-bg" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(10,6,3,.66)", zIndex: 220, display: "flex", alignItems: narrow ? "flex-end" : "center", justifyContent: "center", padding: narrow ? 0 : 16 }}>
-      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label={typeInfo.label} style={{ width: "100%", maxWidth: 420, background: T.paper, borderRadius: narrow ? "16px 16px 0 0" : 16, border: "1px solid #DCCBA8", padding: "18px 18px calc(18px + env(safe-area-inset-bottom, 0px))", color: T.ink }}>
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: "50%", flexShrink: 0, background: accent, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{badgeIcon(typeInfo.kind, 24)}</span>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 800 }}>{typeInfo.label}</div>
-            {existingEntry && <div style={{ fontSize: 12, color: T.inkSoft, fontFamily: SITE_FONT }}>{legacyMoveLabel(existingEntry)}</div>}
-          </div>
-          <button onClick={onClose} aria-label={t("닫기")} className="press" style={{ width: 28, height: 28, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><X size={15} /></button>
-        </div>
-        <p style={{ fontSize: 12.5, lineHeight: 1.6, margin: "12px 0 0", color: T.inkSoft }}>{tx("유산은 내 대국(OpenChess, chess.com)을 리뷰하다가 \"{0}\" 등급인 내 수에서 \"유산으로 남기기\"를 눌러 만듭니다.", QLABEL[typeInfo.kind])}</p>
-        {existingEntry && <button onClick={onDelete} className="press" style={{ marginTop: 14, padding: "10px 0", width: "100%", borderRadius: 11, border: "1px solid rgba(190,70,70,.5)", background: "rgba(190,70,70,.07)", color: "#A83B3B", fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}>{t("이 유산 삭제")}</button>}
-      </div>
-    </div>
-  );
-}
-// (v0.7.1) 유산 마법사의 재생 범위 조절 — 선택 박스 대신 −/+ 버튼과 큰 숫자. min~max 밖으로는 못 간다.
-function LegacyCountStepper({ label, value, min, max, onChange, accent }) {
-  const v = Math.max(min, Math.min(max, value));
-  const btn = (dis) => ({ width: 32, height: 32, borderRadius: 9, border: "1px solid " + (dis ? "rgba(196,154,80,.18)" : "rgba(196,154,80,.5)"), background: "rgba(0,0,0,.3)", color: dis ? "rgba(242,232,210,.3)" : T.ivoryHi,
-    cursor: dis ? "default" : "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 });
-  return (
-    <div className="flex items-center" style={{ gap: 10 }}>
-      <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "rgba(242,232,210,.8)", lineHeight: 1.4 }}>{label}</span>
-      <button type="button" onClick={() => onChange(v - 1)} disabled={v <= min} aria-label={t("줄이기")} className="press" style={btn(v <= min)}><Minus size={14} /></button>
-      <span aria-live="polite" style={{ minWidth: 44, textAlign: "center", fontFamily: SITE_FONT, fontWeight: 900, fontSize: 15, color: T.ivoryHi }}>{tx("{0}수", v)}<span style={{ display: "block", height: 2, marginTop: 2, borderRadius: 2, background: accent, opacity: 0.7 }} /></span>
-      <button type="button" onClick={() => onChange(v + 1)} disabled={v >= max} aria-label={t("늘리기")} className="press" style={btn(v >= max)}><Plus size={14} /></button>
-    </div>
   );
 }
 // (사용자 요청) chess.com 통계를 보는 동안엔 티어·퍼즐 레이팅(OpenChess 전용 지표) 대신, 같은 자리에

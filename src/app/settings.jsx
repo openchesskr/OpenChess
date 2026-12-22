@@ -7,7 +7,7 @@ import { isNativeApp, oauthRedirectUrl, openMailto, startOAuthNavigation } from 
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Volume2, VolumeX, Users, Copy, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
 import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
@@ -18,7 +18,7 @@ import { parsePgnMoves } from "../lib/pgn.js";
 import { AnimatePresence, motion } from "framer-motion";
 import { ReportsDevPanel } from "../components/chatPlus.jsx";
 import { BlockListBody, BlockListPage, BLOCK_INLINE_MAX } from "../components/blockList.jsx";
-import { ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
+import { CopyIconButton, InfoBox, ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
 import { t, tx, lang, LANGS, setLang, fmtDateOnly } from "../lib/i18n.js";
 import Dropdown from "../components/Dropdown.jsx";
 import { ToggleSwitch } from "../components/uiPrimitives.jsx";   // (v0.8.0, BUG-202) 공용 켜기/끄기 스위치
@@ -685,6 +685,17 @@ function DevGroup({ icon: Icon, title, desc, defaultOpen, children }) {
     </div>
   );
 }
+/* 개발진 한 줄 — 이름(누르면 프로필)·역할. 개발자와 공동 개발자가 같은 글자 형식을 쓴다. */
+const DEV_ROLE = { fontSize: 12, fontWeight: 600, color: T.inkSoft };
+function DevRow({ name, role, onOpen, right }) {
+  return (
+    <div data-dev-row="" className="flex items-center" style={{ gap: 8, minHeight: 26 }}>
+      <button onClick={onOpen || undefined} className="press" style={{ minWidth: 0, background: "none", border: "none", padding: 0, fontSize: 13.5, fontWeight: 800, color: T.ink, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: onOpen ? "pointer" : "default" }}>{name}</button>
+      <span style={{ ...DEV_ROLE, flexShrink: 0 }}>{role}</span>
+      <span style={{ marginLeft: "auto", flexShrink: 0 }}>{right || null}</span>
+    </div>
+  );
+}
 export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setProfile, engine, engineStatus, liveOn, setLiveOn, enginePref, setEnginePref, reviewSpeed, setReviewSpeed, quickReview, setQuickReview, sharpOn, setSharpOn, user, isDev, isCodev, devOn, setDevOn, codevOn, setCodevOn, canManageCodev, canEdit, bumpContent, contentVer, openAuth, totalXp, setTotalXp, ocCoins, setOcCoins, bgmOn, bgmVolume, onToggleBgm, onBgmVolumeChange, sfxOn, sfxVolume, onToggleSfx, onSfxVolumeChange, lineClearOn, setLineClearOn, puzzleClearOn, setPuzzleClearOn, coachBubbleOn, setCoachBubbleOn, mgDangerOn, setMgDangerOn, moveFxMode, setMoveFxMode,
   myUid, currentTitle, earnedTitles, onEquipTitle, onOpenOpening, onOpenGame, onOpenGameAnalyze, puzzleRating, solvedCount, lessonState, puzzles, solved, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle, reviewUnlocked, chesscomStatus, chesscom, onOpenAccountCenter, loginShakeTick, onOpenUserProfile }) {
   // (v0.6.3, 앱) 엔진 내려받기 진행·완료 상태가 바뀌면 이 탭을 다시 그린다(웹에서는 상태가 안 바뀌어 아무 일도 안 함).
@@ -1002,24 +1013,16 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
           <div style={card}>
             {cardTitle(Users, t("개발진"))}
 
-          <div className="flex items-center gap-2" style={{ marginBottom: 6 }}>
-            {/* (사용자 요청) 개발자 이름 왼쪽의 왕관 아이콘을 없앤다. (사용자 요청) 이름을 누르면 그
-                아이디의 프로필로 이동한다. */}
-            <button onClick={() => onOpenUserProfile && onOpenUserProfile(DEV_ACCOUNT)} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13.5, fontWeight: 800, color: T.cocoa || "#5A3A22", background: "none", border: "none", padding: 0, cursor: onOpenUserProfile ? "pointer" : "default" }}>{DEV_ACCOUNT}</button>
-            <span style={{ fontSize: 11, color: T.inkSoft }}>{t("개발자")}</span>
+          {/* (v0.8.8, 사용자 요청) 개발자·공동 개발자 줄을 같은 글자 형식으로(DevRow). 개발자 기록은 전용 페이지(/developer-log, src/DeveloperLogPage.jsx)로 가는 오른쪽 아래 버튼 하나. */}
+          <DevRow name={DEV_ACCOUNT} role={t("개발자")} onOpen={onOpenUserProfile && (() => onOpenUserProfile(DEV_ACCOUNT))} />
+          {(CONTENT.codev || []).map((id) => (
+            <DevRow key={id} name={codevDisplayIds[id] || id} role={t("공동 개발자")} onOpen={onOpenUserProfile && (() => onOpenUserProfile(id))}
+              right={canManageCodev && <button onClick={() => removeCodev(id)} className="press" style={{ fontSize: 11.5, padding: "2px 8px", borderRadius: 6, border: "1px solid " + T.blunder, background: "transparent", color: T.blunder, cursor: "pointer" }}>{t("해제")}</button>} />
+          ))}
+          {(CONTENT.codev || []).length === 0 && <div style={{ ...DEV_ROLE, lineHeight: "26px" }}>{t("등록된 공동 개발자 없음")}</div>}
+          <div className="flex justify-end" style={{ marginTop: 8 }}>
+            <a href="/developer-log" className="press" style={{ display: "inline-flex", alignItems: "center", gap: 4, height: 32, boxSizing: "border-box", padding: "0 8px 0 12px", borderRadius: 9, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontSize: 12.5, fontWeight: 800, textDecoration: "none" }}>{t("개발자 기록")}<ChevronRight size={14} /></a>
           </div>
-          {(CONTENT.codev || []).length === 0 ? <div style={{ fontSize: 12, color: T.inkSoft }}>{t("등록된 공동 개발자 없음")}</div>
-            : (CONTENT.codev || []).map((id) => (
-              <div key={id} className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>
-                  <button onClick={() => onOpenUserProfile && onOpenUserProfile(id)} className="press" style={{ background: "none", border: "none", padding: 0, fontSize: 13, fontWeight: 700, color: T.ink, cursor: onOpenUserProfile ? "pointer" : "default" }}>{codevDisplayIds[id] || id}</button>{" "}
-                  <span style={{ fontSize: 11, color: T.inkSoft, fontWeight: 500 }}>{t("공동 개발자")}</span>
-                </span>
-                {canManageCodev && <button onClick={() => removeCodev(id)} className="press" style={{ fontSize: 11.5, padding: "2px 8px", borderRadius: 6, border: "1px solid " + T.blunder, background: "transparent", color: T.blunder, cursor: "pointer" }}>{t("해제")}</button>}
-              </div>
-            ))}
-          {/* (v0.8.8, 사용자 요청) 개발자 기록은 이 블록 안에 펼치는 대신 전용 페이지(/developer-log, src/DeveloperLogPage.jsx)로 옮겼다. */}
-          <a href="/developer-log" className="press flex items-center justify-between" style={{ width: "100%", boxSizing: "border-box", marginTop: 10, padding: "8px 10px", borderRadius: 8, border: "1px solid #DCCBA8", background: "transparent", color: T.ink, fontSize: 12.5, fontWeight: 700, textDecoration: "none" }}>{tx("개발자 기록 {0}", <ChevronRight size={14} />)}</a>
           </div>
       </div>
 
@@ -1155,7 +1158,6 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
   // 대문자 5자리 + 뒤 숫자 4자리로 형식 고정 — 예: ABCDE1234) — profiles.mid는 가입 시(또는 이
   // 컬럼이 새로 생긴 기존 계정은 최초 조회 시) 서버가 자동으로 채워 두므로, 여기서는 조회만 한다.
   const [mid, setMid] = useState(null); // null=불러오는 중, ""=조회 실패
-  const [midCopied, setMidCopied] = useState(false);
   useEffect(() => {
     let cancelled = false;
     if (!myUid) return;
@@ -1165,7 +1167,6 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
     })();
     return () => { cancelled = true; };
   }, [myUid]);
-  const copyMid = async () => { if (!mid) return; try { await navigator.clipboard.writeText(mid); setMidCopied(true); setTimeout(() => setMidCopied(false), 1500); } catch { } };
   const hasEmail = (identities || []).some((i) => i.provider === "email");
   const linkCount = (identities || []).length;
   const doLink = async (provider) => {
@@ -1185,7 +1186,11 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
     try { const at = await sbRpc("request_account_deletion", {}); setDeletionAt(typeof at === "string" ? at : new Date(Date.now() + 7 * 864e5).toISOString()); setBusy(false); }
     catch { setDeleteErr(t("탈퇴 요청 실패. 잠시 후 다시 시도")); setBusy(false); }
   };
-  const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 4px" };
+  const [copyFail, setCopyFail] = useState(false);
+  // 상자 안의 한 줄 — 둘째 줄부터 위에 얇은 구분선
+  const rowOf = (i) => ({ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 34, padding: i ? "8px 0 0" : 0, marginTop: i ? 8 : 0, borderTop: i ? "1px solid rgba(196,154,80,.35)" : "none" });
+  const rowName = { fontSize: 13, fontWeight: 700, color: T.ink };
+  const smallBtn = { flexShrink: 0, height: 28, display: "inline-flex", alignItems: "center", boxSizing: "border-box", padding: "0 11px", borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontWeight: 700, fontSize: 11, textDecoration: "none" };
   return (
     <motion.div
       onClick={onClose}
@@ -1204,62 +1209,49 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
 
         {/* (v0.4.3 기능, 사용자 요청) MID — 이 계정 고유의 9자리 영문+숫자 회원 번호. 로그인 수단이
             바뀌어도(연결·해제와 무관) 이 계정(profiles 행) 하나에 항상 같은 값으로 고정돼 있다. */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 12px", marginBottom: 14, borderRadius: 10, background: "rgba(196,154,80,.12)", border: "1px solid rgba(196,154,80,.35)" }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: T.brass, letterSpacing: ".06em", marginBottom: 2 }}>MID</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: T.ink, fontFamily: SITE_FONT, letterSpacing: ".05em" }}>{mid == null ? t("불러오는 중…") : (mid || "-")}</div>
+        <InfoBox label="MID">
+          <div className="flex items-center justify-between" style={{ gap: 10, minHeight: 34 }}>
+            <div style={{ minWidth: 0, fontSize: 14, fontWeight: 800, color: T.ink, fontFamily: SITE_FONT, letterSpacing: ".05em" }}>{mid == null ? t("불러오는 중…") : (mid || "-")}</div>
+            {!!mid && <CopyIconButton value={mid} label={t("MID 복사")} onFail={setCopyFail} />}
           </div>
-          {!!mid && (
-            <button onClick={copyMid} className="press" style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontWeight: 700, fontSize: 11, cursor: "pointer" }}>
-              <Copy size={12} />{midCopied ? t("복사됨") : t("복사")}
-            </button>
-          )}
-        </div>
+          {copyFail && <div role="alert" style={{ fontSize: 11, fontWeight: 700, color: T.blunder, marginTop: 6 }}>{t("복사 실패. MID를 직접 선택해 복사")}</div>}
+        </InfoBox>
         <InviteLinkBox mid={mid} />
 
-
-        <div style={{ fontSize: 12.5, fontWeight: 800, color: T.brass, marginBottom: 2 }}>{t("로그인 수단")}</div>
-        {identities == null ? (
-          <div style={{ fontSize: 12, color: T.inkSoft, padding: "10px 4px" }}>{t("불러오는 중…")}</div>
-        ) : (
-          <div style={{ borderTop: "1px solid rgba(0,0,0,.08)" }}>
-            {hasEmail && (
-              <div style={{ ...row, borderBottom: "1px solid rgba(0,0,0,.08)" }}>
-                <div className="flex items-center gap-2"><span style={{ width: 26, height: 26, borderRadius: "50%", background: T.ebony2, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Lock size={13} color={T.ivory} /></span><span style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>{t("이메일, 비밀번호")}</span></div>
-                <span style={{ fontSize: 11, fontWeight: 700, color: T.best }}>{t("연결됨")}</span>
-              </div>
-            )}
-            {ACCOUNT_CENTER_PROVIDERS.filter((p) => oauthShown.includes(p.key) || identities.some((i) => i.provider === p.key)).map((p) => {   // (v0.7.9, BUG-193) 켜진 수단 + 이미 연결된 수단만
+        {/* (v0.8.8, 사용자 요청) 로그인 수단·연동된 서비스도 MID·친구 초대 링크와 같은 상자(InfoBox)에 담는다. */}
+        <InfoBox label={t("로그인 수단")}>
+          {identities == null ? <div style={{ ...rowOf(0), fontSize: 12, color: T.inkSoft }}>{t("불러오는 중…")}</div> : [
+            hasEmail && { key: "email", label: t("이메일, 비밀번호"), chip: { background: T.ebony2 }, icon: <Lock size={13} color={T.ivory} />, right: <span style={{ fontSize: 11, fontWeight: 700, color: T.best }}>{t("연결됨")}</span> },
+            // (v0.7.9, BUG-193) 켜진 수단 + 이미 연결된 수단만
+            ...ACCOUNT_CENTER_PROVIDERS.filter((p) => oauthShown.includes(p.key) || identities.some((i) => i.provider === p.key)).map((p) => {
               const idn = identities.find((i) => i.provider === p.key);
-              return (
-                <div key={p.key} style={{ ...row, borderBottom: "1px solid rgba(0,0,0,.08)" }}>
-                  <div className="flex items-center gap-2"><span style={{ width: 26, height: 26, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", ...p.chip }}><p.Icon /></span><span style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>{p.label}</span></div>
-                  {idn
-                    ? <button onClick={() => doUnlink(idn)} disabled={busy} className="press" style={{ padding: "5px 11px", borderRadius: 7, border: "1px solid #C9B58C", background: "transparent", color: T.inkSoft, fontWeight: 700, fontSize: 11, cursor: busy ? "default" : "pointer" }}>{t("연결 해제")}</button>
-                    : <button onClick={() => doLink(p.key)} disabled={busy} className="press" style={{ padding: "5px 11px", borderRadius: 7, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 11, cursor: busy ? "default" : "pointer" }}>{t("연결하기")}</button>}
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {err && <div style={{ fontSize: 11.5, color: T.blunder, marginTop: 8, lineHeight: 1.5 }}>{err}</div>}
-        <p style={{ fontSize: 11.5, color: T.inkSoft, marginTop: 8, lineHeight: 1.4 }}>{t("어떤 수단으로 로그인해도 같은 계정으로 연결. 다른 기기, 로그인 방식을 함께 쓰려면 미리 연결")}</p>
+              return { key: p.key, label: p.label, chip: p.chip, icon: <p.Icon />, right: idn
+                ? <button onClick={() => doUnlink(idn)} disabled={busy} className="press" style={{ ...smallBtn, cursor: busy ? "default" : "pointer" }}>{t("연결 해제")}</button>
+                : <button onClick={() => doLink(p.key)} disabled={busy} className="press" style={{ ...smallBtn, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, cursor: busy ? "default" : "pointer" }}>{t("연결하기")}</button> };
+            }),
+          ].filter(Boolean).map((r, i) => (
+            <div key={r.key} style={rowOf(i)}>
+              <div className="flex items-center gap-2"><span style={{ width: 26, height: 26, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", ...r.chip }}>{r.icon}</span><span style={rowName}>{r.label}</span></div>
+              {r.right}
+            </div>
+          ))}
+          {err && <div style={{ fontSize: 11.5, color: T.blunder, marginTop: 8, lineHeight: 1.5 }}>{err}</div>}
+        </InfoBox>
 
         {/* (v0.7.1, 사용자 요청) 로그인 수단과 별개로, 이 계정에 연동된 chess.com 아이디를 한눈에 — 변경·해제는 프로필 편집에서 한다. */}
-        <div style={{ fontSize: 12.5, fontWeight: 800, color: T.brass, margin: "18px 0 2px" }}>{t("연동된 서비스")}</div>
-        <div style={{ borderTop: "1px solid rgba(0,0,0,.08)", borderBottom: "1px solid rgba(0,0,0,.08)" }}>
-          <div style={{ ...row, alignItems: "center" }}>
+        <InfoBox label={t("연동된 서비스")} style={{ marginBottom: 0 }}>
+          <div style={rowOf(0)}>
             <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
               <span style={{ height: 26, padding: "0 9px", borderRadius: 13, background: "#FFFDF6", border: "1px solid #CDB98E", display: "inline-flex", alignItems: "center", flexShrink: 0 }}><ChesscomLogo height={13} /></span>
               {chesscomUsername
-                ? <span style={{ fontSize: 13.5, fontWeight: 800, color: T.ink, fontFamily: SITE_FONT, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{chesscomUsername}</span>
-                : <span style={{ fontSize: 12, fontWeight: 700, color: T.inkSoft }}>{t("연동 안 됨")}</span>}
+                ? <span style={{ ...rowName, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{chesscomUsername}</span>
+                : <span style={{ ...rowName, color: T.inkSoft }}>{t("연동 안 됨")}</span>}
             </div>
             {chesscomUsername
-              ? <a href={"https://www.chess.com/member/" + encodeURIComponent(chesscomUsername)} target="_blank" rel="noopener noreferrer" className="press" style={{ flexShrink: 0, padding: "5px 11px", borderRadius: 7, border: "1px solid #C9B58C", color: T.ink, fontWeight: 700, fontSize: 11, textDecoration: "none" }}>{t("프로필 보기")}</a>
+              ? <a href={"https://www.chess.com/member/" + encodeURIComponent(chesscomUsername)} target="_blank" rel="noopener noreferrer" className="press" style={smallBtn}>{t("프로필 보기")}</a>
               : <span style={{ flexShrink: 0, fontSize: 11, color: T.inkSoft }}>{t("프로필 편집에서 연동")}</span>}
           </div>
-        </div>
+        </InfoBox>
 
         <div style={{ height: 1, background: "#C9B58C", margin: "16px 0" }} />
         <button onClick={onLogoutClick} className="press" style={{ width: "100%", padding: "10px 0", borderRadius: 10, border: "1px solid " + T.blunder, background: "transparent", color: T.blunder, fontWeight: 800, fontSize: 13, cursor: "pointer", marginBottom: 10 }}>{t("로그아웃")}</button>
