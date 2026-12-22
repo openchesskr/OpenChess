@@ -114,6 +114,12 @@ if (existsSync(PUB)) {
   const fn = (sql.match(/function public\.lichess_puzzle_result\([\s\S]*?end; \$\$;/) || [""])[0];
   ok(fn && /from public\.lichess_puzzles where id = p_id/.test(fn) && /from public\.lichess_rating_events where uid = v_uid and id = p_id/.test(fn) && /for update/.test(fn), "lichess_puzzle_result가 반입 표의 레이팅·첫 결과·행 잠금을 쓰지 않음");
   ok(/revoke all on public\.lichess_puzzles from public, anon, authenticated;/.test(sql), "lichess_puzzles 표가 브라우저에 열려 있음");
+  // (BUG-271) 정답이 공개된 문제라 결과는 서버가 연 기록(2초 이상)·레이팅 차 500 이내·하루 상승 상한 안에서만 센다
+  ok(/from public\.lichess_puzzle_starts where uid = v_uid and id = p_id/.test(fn) && /interval '2 seconds'/.test(fn) && /v_pz > v_me \+ 500/.test(fn), "(BUG-271) lichess_puzzle_result가 연 기록·최소 시간·레이팅 차 제한을 확인하지 않음");
+  ok(/_puzzle_gain_cap\(v_uid, v_new - v_me\)/.test(fn) && /'prate:l:' \|\| v_uid, 150, 86400/.test(fn), "(BUG-271) Lichess 결과에 하루 상승 상한·하루 개수 한도가 없음");
+  const lineFn = (sql.match(/function public\.puzzle_rating_result\([\s\S]*?end; \$\$;/) || [""])[0];
+  ok(/_puzzle_gain_cap\(v_uid, v_new - v_me\)/.test(lineFn), "(BUG-271) 라인 퍼즐 결과에 하루 상승 상한이 없음");
+  ok(/if \(myUid\) lichessPuzzleStart\(p\.lichess\.id\)/.test(pz), "(BUG-271) 문제를 열 때 서버에 연 기록을 남기지 않음(로그인 사용자의 결과가 세지지 않음)");
 }
 
 if (fails.length) { console.error("✘ check-lichess-puzzles 실패:\n  " + fails.join("\n  ")); process.exit(1); }

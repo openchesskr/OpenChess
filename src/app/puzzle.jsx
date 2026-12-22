@@ -412,6 +412,11 @@ async function puzzleSetVisibility(no, isPublic) {
 // 반환하는 필드(creator_uid 등)를 puzzle 본문 객체(data)에 섞어 넣지 않기 위해서다 — 섞이면 그
 // 객체가 puzzleShare로 다시 업로드될 때 data jsonb 안에 낡은 사본이 함께 저장되어(예: 개발자가
 // 나중에 재지정해도 그 사본은 갱신되지 않음) 진짜 출처(puzzles.creator_uid 컬럼)와 어긋날 수 있다.
+// (v0.8.7 BUG-271) Lichess 전술 퍼즐을 연 기록 — 서버는 이 기록이 있고 2초가 지난 문제의 결과만 레이팅에 센다. 로그인했을 때만.
+async function lichessPuzzleStart(id) {
+  if (!SB_ON) return;
+  try { await sbRpc("lichess_puzzle_start", { p_id: String(id) }); } catch { }
+}
 async function puzzleCreatorInfo(no) {
   if (!SB_ON) return null;
   try {
@@ -3579,7 +3584,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   const openLichessRow = (row) => {
     const p = row && lichessRowToPuzzle(row);
     if (!p) { setLcMsg(t("전술 퍼즐 불러오기 실패. 잠시 후 다시 시도")); return false; }
-    lcSolvedAdd(p.lichess.id); setLcMsg(""); setActive(p); return true;
+    lcSolvedAdd(p.lichess.id); if (myUid) lichessPuzzleStart(p.lichess.id); setLcMsg(""); setActive(p); return true;
   };
   const openNextLichess = async () => {
     if (lcBusy) return;

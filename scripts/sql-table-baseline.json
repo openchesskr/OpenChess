@@ -368,7 +368,9 @@
     "uid",
     "rating",
     "rated",
-    "updated_at"
+    "updated_at",
+    "gain_day",
+    "gain_sum"
   ],
   "puzzle_difficulty": [
     "no",
@@ -396,5 +398,10 @@
     "win",
     "delta",
     "created_at"
+  ],
+  "lichess_puzzle_starts": [
+    "uid",
+    "id",
+    "started_at"
   ]
 }

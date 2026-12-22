@@ -234,6 +234,7 @@
 - **데이터**(`scripts/build-lichess-puzzles.mjs`): 풀이 수 300 이상, 인기 80 이상, 레이팅 편차 85 이하, 12수 이하 중에서 레이팅 100 구간(600~2700)마다 같은 몫, 구간 안에서는 대표 테마를 돌아가며 약 3만 문제.
   - `public/lichess-puzzles/r{구간}.json`(정적 조각), `openings.json`(오프닝 태그 색인), `meta.json`(출처·CC0).
 - **서버**: `lichess_puzzles`(id·레이팅만, `scripts/upload-lichess-puzzles.mjs`가 service_role로 채움), `lichess_puzzle_result`(퍼즐 난이도 = Lichess 레이팅, 퍼즐마다 첫 결과만, 라인 퍼즐과 같은 사용자 레이팅·한도).
+  - 정답이 공개된 문제라(BUG-271): 화면이 문제를 열 때 `lichess_puzzle_start`로 연 기록을 남기고, 결과는 연 지 2초 뒤·레이팅 차 500 이내만 센다. 하루 상승 +300(라인 퍼즐 합계), Lichess 결과 하루 150개.
 - **화면**: 소셜 탭 일일 퍼즐 아래 "전술 퍼즐" 카드(내 레이팅 근처, 본 문제는 다시 안 냄). 풀이 화면은 출처 줄(원본 링크), "다음 전술 퍼즐" 버튼. 편집·이름·삭제·좋아요·공유·XP는 끔(우리 퍼즐 번호가 없음).
 - **오프닝 연결**: 라인 퍼즐 풀이 화면에 "이 오프닝의 전술 퍼즐" 버튼(Lichess OpeningTags 규칙으로 이름 → 태그, 갈래 → 계열 순으로 찾음).
 - **XP**: Lichess 퍼즐은 XP·일일 퀘스트에 넣지 않았다(레이팅만).
