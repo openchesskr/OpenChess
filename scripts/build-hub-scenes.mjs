@@ -1,155 +1,130 @@
 #!/usr/bin/env node
-/** (v0.5.5) 플레이 탭 미니게임 목록의 "무한 체크메이트 게임"·"백랭크 러시아워" 버튼 보드(4줄×7칸)에서 무작위로
- *  돌려 재생할 장면들 → src/data/hubScenes.json
+/** (v0.5.5 → v0.8.8 전체 보드로 다시 설계) 플레이 탭 미니게임 버튼 "무한 체크메이트 게임"·"백랭크 러시아워"에서 돌려 재생할 장면 → src/data/hubScenes.json
  *
- *  - mate: src/data/attackPositions.json의 1수·2수 메이트 중, 공격 측을 아래로 돌려 놓았을 때(흑이 공격이면 보드를
- *    뒤집는다) 수순 전체(공격 수·수비 응수)와 수비 킹이 4×7 창 안에 들어오는 포지션. 창 밖 기물은 그리지 않는다.
- *    (v0.5.5 수정) 창 밖 기물이 도주 칸을 막아 주던 메이트는 버튼에서 보면 메이트가 아닌 것처럼 보였다 — 이제 창 안 기물만
- *    남긴 포지션(공격 측 킹이 창 밖이면 수비 킹과 멀리 떨어져 있을 때만 제자리에 둔다)에서 같은 수순을 다시 두어,
- *    그 포지션만으로도 체크메이트로 끝나는 것만 남긴다. 2수 메이트는 공격 수·수비 응수·메이트 수를 모두 재생한다.
- *  - rush: 게임과 같은 규칙 엔진(src/lib/rushHour.js)으로, 8랭크~5랭크 7개 파일 창 안에만 기물을 둔 엉킨 포지션을 무작위로
- *    만들고, BFS 풀이기로 2~4수 안에 풀리며 풀이 중 모든 움직임(유인 포획·체크 응수 포함)이 창 안에서 끝나는 것만 남긴다.
- *  보드 칸 색이 실제 체스판과 같도록 창 위치의 홀짝을 목록 화면의 보드 조각(왼쪽 colOffset 1, 오른쪽 8)에 맞춘다.
- *  아래 두 모서리 칸(버튼의 둥근 모서리)에는 움직이는 기물·킹이 서지 않게 한다.
+ *  버튼마다 실제 8×8 보드가 다 보이므로, 장면도 잘라 낸 창이 아니라 보드 전체에서 그대로 성립하는 포지션이다(보이는 기물이 전부).
+ *  기물이 서고 움직이는 칸은 이름·레이팅·가운데 육각형에 가리지 않는 칸뿐이다(src/lib/hubStage.js).
+ *  - mate: src/data/attackPositions.json(마스터 대국의 메이트)에서 공격 측이 아래로 오게 돌리고(흑 공격이면 180도), 필요하면 좌우로 뒤집는다.
+ *    무대 밖 기물은 빼고, 무대 밖에 있던 공격 측 킹은 무대 안 빈칸으로 옮긴다. 그 포지션에서 같은 수순이 합법이고, 상대가 어떻게 받아도
+ *    같은 수 안에 메이트이며, 체크메이트로 끝나는 것만 남긴다.
+ *  - rush: 게임과 같은 규칙 엔진(src/lib/rushHour.js)으로 8~4랭크에 엉킨 포지션을 만들고, 최소 수 풀이의 모든 움직임이 무대 안인 것만 남긴다.
  *  실행: node scripts/build-hub-scenes.mjs
  */
 import fs from "node:fs";
 import { Chess } from "chess.js";
 import { rushSolve, rushApply } from "../src/lib/rushHour.js";
+import { STAGE_COLS, STAGE_ROWS, stageOk } from "../src/lib/hubStage.js";
 
-const COLS = 7, ROWS = 4;
-let seed = 5505;
+let seed = 8808;
 const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const ri = (n) => Math.floor(rand() * n);
-const isCorner = (c, r) => r === ROWS - 1 && (c === 0 || c === COLS - 1);
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sqOf = (c, r) => "abcdefgh"[c] + (8 - r);
+const stageCells = (mode) => { const out = []; for (let r = 0; r < STAGE_ROWS; r++) for (let c = 0; c < STAGE_COLS; c++) if (stageOk(mode, c, r)) out.push([c, r]); return out; };
 
-// ---- mate ----
-function mateScenes() {
-  const A = JSON.parse(fs.readFileSync(new URL("../src/data/attackPositions.json", import.meta.url), "utf8"));
-  const out = [];
-  for (const p of A) {
-    if (p.mateIn > 2) continue;
-    const ch = new Chess(p.fen);
-    const att = ch.turn();
-    const flip = att === "b";
-    const disp = (sq) => { let c = sq.charCodeAt(0) - 97, r = 8 - parseInt(sq[1], 10); return flip ? [7 - c, 7 - r] : [c, r]; };
-    const board = ch.board();
-    const moves = [];
-    let ok = true;
-    for (const u of p.moves) { let mv = null; try { mv = ch.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); } catch { } if (!mv || mv.flags.includes("k") || mv.flags.includes("q") || mv.flags.includes("e") || mv.promotion) { ok = false; break; } moves.push([...disp(mv.from), ...disp(mv.to)]); }
-    if (!ok || !ch.isCheckmate()) continue;
-    const kingSq = ch.board().flat().find((x) => x && x.type === "k" && x.color !== att).square;
-    const k = disp(kingSq);
-    const need = [k, ...moves.flatMap((m) => [[m[0], m[1]], [m[2], m[3]]])];
-    // 왼쪽 버튼 보드 조각은 colOffset 1 → 창 (r0 + c0)이 홀수여야 칸 색이 실제와 같다.
-    let best = null;
-    for (let r0 = 0; r0 <= 8 - ROWS; r0++) for (let c0 = 0; c0 <= 8 - COLS; c0++) {
-      if ((r0 + c0) % 2 !== 1) continue;
-      const loc = need.map(([c, r]) => [c - c0, r - r0]);
-      if (loc.some(([c, r]) => c < 0 || r < 0 || c >= COLS || r >= ROWS || isCorner(c, r))) continue;
-      const kr = k[1] - r0;
-      if (!best || kr < best.kr) best = { r0, c0, kr };
+// 공격 측이 방금 둔 상태(상대 차례)에서 남은 n수 안에 반드시 메이트인가
+export function forcedMate(ch, n) {
+  if (ch.isCheckmate()) return true;
+  if (n <= 0 || ch.isDraw()) return false;
+  for (const d of ch.moves()) {
+    ch.move(d);
+    let ok = false;
+    for (const a of ch.moves()) { ch.move(a); ok = forcedMate(ch, n - 1); ch.undo(); if (ok) break; }
+    ch.undo();
+    if (!ok) return false;
+  }
+  return true;
+}
+
+function mateScenes(want) {
+  const A = shuffle(JSON.parse(fs.readFileSync(new URL("../src/data/attackPositions.json", import.meta.url), "utf8")));
+  const quota = { 1: Math.round(want * 0.25), 2: Math.round(want * 0.5), 3: want - Math.round(want * 0.25) - Math.round(want * 0.5) };
+  const got = { 1: 0, 2: 0, 3: 0 }, out = [];
+  for (const [fen, uci, , src] of A) {
+    const line = uci.split(" "), n = (line.length + 1) / 2;
+    if (!quota[n] || got[n] >= quota[n] || line.some((u) => u.length > 4)) continue;
+    const att = fen.split(" ")[1], flip = att === "b", rows = new Chess(fen).board();
+    for (const mirror of ri(2) ? [false, true] : [true, false]) {
+      const disp = (sq) => { let c = sq.charCodeAt(0) - 97, r = 8 - +sq[1]; if (flip) { c = 7 - c; r = 7 - r; } return [mirror ? 7 - c : c, r]; };
+      const moves = line.map((u) => [...disp(u.slice(0, 2)), ...disp(u.slice(2, 4))]);
+      if (moves.some((m) => !stageOk("attack", m[0], m[1]) || !stageOk("attack", m[2], m[3]))) continue;
+      // 흑 공격 포지션은 180도 돌리면 폰 방향까지 백 공격과 같아진다 — 규칙 확인은 색을 바꿔(공격 = 백) 하고, 그릴 때는 원래 색을 쓴다.
+      const real = (x) => (flip ? (x === "w" ? "b" : "w") : x);
+      const ch = new Chess(); ch.clear();
+      const pieces = []; let attKing = false, defKing = false, kings = true;
+      for (const row of rows) for (const x of row) {
+        if (!x) continue;
+        const [c, r] = disp(x.square);
+        if (!stageOk("attack", c, r)) { if (x.type === "k" && x.color !== att) kings = false; continue; }
+        if (x.type === "p" && r === 0) continue;
+        ch.put({ type: x.type, color: real(x.color) }, sqOf(c, r)); pieces.push([x.color + x.type.toUpperCase(), c, r]);
+        if (x.type === "k") { if (x.color === att) attKing = true; else defKing = true; }
+      }
+      if (!kings || !defKing || pieces.length < 7) continue;
+      const tryLine = (extra) => {
+        let g;
+        try {
+          const b = new Chess(ch.fen(), { skipValidation: true }); if (extra) b.put({ type: "k", color: "w" }, sqOf(...extra));
+          g = new Chess(b.fen().split(" ")[0] + " w - - 0 1");
+          const o = new Chess(b.fen().split(" ")[0] + " b - - 0 1"); if (o.inCheck()) return false;   // 상대가 이미 체크면 불법 포지션
+        } catch { return false; }
+        for (let i = 0; i < moves.length; i++) {
+          const m = moves[i]; let mv = null;
+          try { mv = g.move({ from: sqOf(m[0], m[1]), to: sqOf(m[2], m[3]) }); } catch { return false; }
+          if (!mv || /[keq]/.test(mv.flags)) return false;
+          if (i === 0 && !forcedMate(g, n - 1)) return false;
+        }
+        return g.isCheckmate();
+      };
+      let king = null;
+      if (attKing) { if (!tryLine(null)) continue; }
+      else {
+        const occ = new Set([...pieces.map((p) => p[1] + "," + p[2]), ...moves.flatMap((m) => [m[0] + "," + m[1], m[2] + "," + m[3]])]);
+        king = stageCells("attack").filter(([c, r]) => r >= 3 && !occ.has(c + "," + r)).reverse().slice(0, 6).find((k) => tryLine(k));
+        if (!king) continue;
+        pieces.push([att + "K", ...king]);
+      }
+      // 메이트 순간 킹 칸 — 수순 중에 킹이 움직였을 수 있다
+      let k = pieces.find((p) => p[0] === (att === "w" ? "bK" : "wK")).slice(1);
+      for (const m of moves) if (m[0] === k[0] && m[1] === k[1]) k = [m[2], m[3]];
+      out.push({ p: pieces, m: moves, k, src }); got[n]++;
+      break;
     }
-    if (!best) continue;
-    if (!visibleMateHolds(p, best, disp, att)) continue;
-    const pieces = [];
-    for (let rr = 0; rr < 8; rr++) for (let cc = 0; cc < 8; cc++) {
-      const x = board[rr][cc]; if (!x) continue;
-      const [dc, dr] = disp(x.square);
-      const c = dc - best.c0, r = dr - best.r0;
-      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
-      pieces.push([x.color + x.type.toUpperCase(), c, r]);
-    }
-    out.push({ p: pieces, m: moves.map((m) => [m[0] - best.c0, m[1] - best.r0, m[2] - best.c0, m[3] - best.r0]), k: [k[0] - best.c0, k[1] - best.r0], src: p.src });
+    if (out.length >= want) break;
   }
   return out;
 }
 
-// 창 안 기물만 남긴 포지션에서도 같은 수순이 합법이고 체크메이트로 끝나는지.
-function visibleMateHolds(p, win, disp, att) {
-  const src = new Chess(p.fen);
-  const inWin = (sq) => { const [c, r] = disp(sq); return c >= win.c0 && c < win.c0 + COLS && r >= win.r0 && r < win.r0 + ROWS; };
-  const red = new Chess(); red.clear();
-  let attKing = null, defKing = null;
-  for (const row of src.board()) for (const x of row) {
-    if (!x) continue;
-    if (x.type === "k") { if (x.color === att) attKing = x; else defKing = x; }
-    if (inWin(x.square)) red.put({ type: x.type, color: x.color }, x.square);
-  }
-  if (!inWin(defKing.square)) return false;
-  if (!inWin(attKing.square)) {
-    // 보이지 않는 공격 측 킹이 수비 킹 주변 칸을 막아 주면 안 된다.
-    const d = Math.max(Math.abs(attKing.square.charCodeAt(0) - defKing.square.charCodeAt(0)), Math.abs(+attKing.square[1] - +defKing.square[1]));
-    if (d < 4) return false;
-    red.put({ type: "k", color: att }, attKing.square);
-  }
-  let ch;
-  try {
-    const f = red.fen().split(" ");
-    f[1] = att; f[2] = "-"; f[3] = "-";
-    ch = new Chess(f.join(" "));
-  } catch { return false; }
-  if (ch.inCheck()) return false;
-  for (const u of p.moves) {
-    try { if (!ch.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" })) return false; } catch { return false; }
-  }
-  return ch.isCheckmate();
-}
-
-// ---- rush ----
 function rushScenes(want) {
-  const out = [], seen = new Set();
-  // 오른쪽 버튼 보드 조각은 colOffset 8 → 창 (r0 + c0)이 짝수. 창은 8~5랭크(r0 = 0) + 파일 c0..c0+6(c0 = 0).
-  const c0 = 0, r0 = 0;
-  const idx = (c, r) => (7 - (r + r0)) * 8 + (c + c0);          // 창 좌표 → 엔진 인덱스(rank0*8+file)
-  const loc = (i) => [(i & 7) - c0, 7 - (i >> 3) - r0];
-  const inWin = (i) => { const [c, r] = loc(i); return c >= 0 && r >= 0 && c < COLS && r < ROWS; };
-  let tries = 0;
-  while (out.length < want && tries < 60000) {
-    tries++;
+  const out = [], seen = new Set(), cells = stageCells("rush");
+  const idx = (c, r) => (7 - r) * 8 + c, loc = (i) => [i & 7, 7 - (i >> 3)];   // 보드 칸 ↔ 엔진 인덱스(rank0*8+file)
+  for (let tries = 0; out.length < want && tries < 60000; tries++) {
     const board = new Array(64).fill(null);
-    const kc = 1 + ri(COLS - 2);
+    const kc = 4 + ri(3);
     board[idx(kc, 0)] = "bK";
     for (const dc of [-1, 0, 1]) board[idx(kc + dc, 1)] = "bP";
-    const empty = () => { for (let t = 0; t < 50; t++) { const c = ri(COLS), r = 1 + ri(ROWS - 1); if (!board[idx(c, r)] && !isCorner(c, r)) return [c, r]; } return null; };
-    const hs = (() => { for (let t = 0; t < 50; t++) { const c = ri(COLS), r = 2 + ri(ROWS - 2); if (!board[idx(c, r)] && !isCorner(c, r)) return [c, r]; } return null; })();
-    if (!hs) continue;
-    board[idx(hs[0], hs[1])] = "wR";
-    const hero = idx(hs[0], hs[1]);
-    const nw = 2 + ri(3), nb = ri(2);
-    for (let i = 0; i < nw; i++) { const e = empty(); if (e) board[idx(e[0], e[1])] = "w" + "PPNB"[ri(4)]; }
-    for (let i = 0; i < nb; i++) { const e = empty(); if (e && e[1] >= 1) board[idx(e[0], e[1])] = "b" + "NB"[ri(2)]; }
-    // 백 폰이 1랭크 쪽(창 밖)으로 갈 일은 없지만, 8랭크에 선 백 폰은 규칙상 이상하므로 뺀다.
-    if (board.some((x, i) => x === "wP" && (i >> 3) === 7)) continue;
+    const empty = (r0) => { const free = cells.filter(([c, r]) => r >= r0 && !board[idx(c, r)]); return free[ri(free.length)]; };
+    const hs = empty(2); board[idx(...hs)] = "wR";
+    const hero = idx(...hs);
+    for (let i = 4 + ri(4); i > 0; i--) { const e = empty(2); if (e) board[idx(...e)] = "w" + "PPPNBR"[ri(6)]; }
+    for (let i = 1 + ri(3); i > 0; i--) { const e = empty(1); if (e) board[idx(...e)] = "b" + "NBPR"[ri(4)]; }
     const start = { board, hero };
-    // 처음부터 이미 메이트 상태거나 흑 킹이 체크 중이면 버린다.
-    const sol = rushSolve(start, 4, 40000);
-    if (!sol || sol.par < 2) continue;
-    // 풀이 재생 — 유인 포획·체크 응수까지 모든 움직임이 창 안이어야 한다.
-    let st = start, moves = [], okAll = true;
+    const sol = rushSolve(start, 4, 30000);
+    if (!sol || sol.par < 3) continue;
+    let st = start, ok = true; const moves = [];
     for (const [a, b] of sol.line) {
       const res = rushApply(st, a, b);
-      for (const e of res.events) {
-        if (!inWin(e.from) || !inWin(e.to)) { okAll = false; break; }
-        const [fc, fr] = loc(e.from), [tc, tr] = loc(e.to);
-        if (e.from === st.hero && isCorner(tc, tr)) okAll = false;
-        moves.push([fc, fr, tc, tr]);
-      }
-      if (!okAll) break;
+      for (const e of res.events) { const f = loc(e.from), t = loc(e.to); if (!stageOk("rush", ...f) || !stageOk("rush", ...t)) ok = false; moves.push([...f, ...t]); }
       st = res.state;
     }
-    if (!okAll) continue;
-    const key = board.join(",");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const pieces = [];
-    board.forEach((x, i) => { if (x) { const [c, r] = loc(i); pieces.push([x, c, r]); } });
-    out.push({ p: pieces, m: moves, k: [kc, 0], h: [hs[0], hs[1]] });
+    if (!ok) continue;
+    const key = hero + ":" + board.join(","); if (seen.has(key)) continue; seen.add(key);
+    const pieces = []; board.forEach((x, i) => { if (x) pieces.push([x, ...loc(i)]); });
+    let k = [kc, 0]; for (const m of moves) if (m[0] === k[0] && m[1] === k[1]) k = [m[2], m[3]];
+    out.push({ p: pieces, m: moves, k, h: hs });
   }
   return out;
 }
 
-const mate = mateScenes();
-const rush = rushScenes(24);
+const mate = mateScenes(40), rush = rushScenes(24);
 fs.writeFileSync(new URL("../src/data/hubScenes.json", import.meta.url), JSON.stringify({ mate, rush }));
 console.log("mate", mate.length, "rush", rush.length);

@@ -74,8 +74,9 @@ function GlyphChip({ size, th }) {
     </svg>
   );
 }
-function LessonIcon({ lesson, icon, size, th }) {
-  const g = lesson && LESSON_GLYPH[lesson.id];
+// (v0.8.8, 사용자 요청) 메인 퍼즐 경로(puzzlePath.jsx)도 같은 형식(파셋 기물 + 개념 배지)을 쓴다 — glyph로 [기물, 배지]를 바로 준다.
+export function LessonIcon({ lesson, icon, size, th, glyph }) {
+  const g = glyph || (lesson && LESSON_GLYPH[lesson.id]);
   if (!g) {   // 새 레슨에 그림을 아직 안 정했으면 예전처럼 아이콘 하나
     const I = LESSON_ICONS[icon] || Circle;
     return <I size={size * 0.62} color="#FFFFFF" />;
@@ -137,7 +138,7 @@ export function ProgressRing({ done, total, color, size = 46, label }) {
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="4" />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - f)} style={{ transition: "stroke-dashoffset .6s, stroke .6s" }} />
       </svg>
-      <span style={{ fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 900, color: "#FFF6E2", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{done}<span style={{ opacity: 0.55 }}>/{total}</span></span>
+      <span style={{ fontFamily: SITE_FONT, fontSize: (String(done) + total).length > 5 ? size * 0.185 : 11.5, fontWeight: 900, color: "#FFF6E2", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{done}<span style={{ opacity: 0.55 }}>/{total}</span></span>
     </span>
   );
 }

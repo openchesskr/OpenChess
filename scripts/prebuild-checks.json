@@ -112,7 +112,8 @@
     "check-security-headers",
     "check-about-shots",
     "check-puzzle-path",
-    "check-notation-strip"
+    "check-notation-strip",
+    "check-play-hub"
   ],
   "manual": {
     "check-bundle-size": "빌드 뒤 postbuild에서 실행",

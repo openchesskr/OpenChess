@@ -39,7 +39,8 @@ const ZONES = [
   ["src/app/lessons.jsx", "{/* 노리는 칸:", "</svg>"],
   ["src/app/growthHome.jsx", "function GoldDivider(", "</svg>"],   // (v0.7.7) 분석 탭 보드 분석·성장 분석 사이 금색 구분선의 보석
   ["src/app/growthMotion.jsx", "function StateNode(", "\n}\n"],
-  ["src/app/puzzlePath.jsx", "function ChapterBadge(", "\n}\n"],   // (v0.8.3) 플레이 탭 메인 퍼즐 장 표지(파셋 왕관·보석)
+  ["src/app/puzzlePath.jsx", "function LevelPlayer(", "\n}\n"],   // (v0.8.8) 문제 진행 보석. 장 표지·단계 아이콘은 레슨과 같은 LessonIcon(위 GlyphChip, pieceIcons)
+  ["src/app/dailyQuest.jsx", "function QuestRewardTrack(", "\n}\n"],   // (v0.8.8) 일일 퀘스트 보상 길의 보석 마디
   ["src/app/dailyPuzzle.jsx", "function DailyGems(", "const fmtDate"],
   ["src/components/introArrows.jsx", null, null],   // (v0.8.5) 도감 시작 연출: 칩 둘레 방향 화살표(FacetArrow 부품)   // (v0.8.5) 일일 퍼즐 전용 화면: 찾을 수 진행 보석·완료 왕관
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패

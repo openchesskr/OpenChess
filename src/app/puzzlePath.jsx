@@ -3,7 +3,7 @@
 //    장 5개(1수·2수·희생으로 끝내기·3수·4수 메이트) × 단계 6개 × 문제 5개. 단계의 문제를 모두 풀면 다음 단계가 열린다.
 //  · 진행은 이 기기에 저장한다(PATH_KEY). 풀이 화면은 학습 탭 추가 학습과 같은 PuzzleSolver(themePuzzles.jsx)를 쓴다.
 //  · 사용자 퍼즐: 앱이 들고 있는 퍼즐 목록(App puzzles)을 소셜 탭과 같은 PuzzleCard로 — 누르면 퍼즐 풀이 화면(onOpenPuzzle)으로 간다.
-//  · 아이콘·장식은 파셋 부품(FacetCrown·FacetDiamond)과 OpenChess 아이콘 세트만(scripts/check-facet-icons.mjs ZONES 등록).
+//  · 아이콘·장식은 파셋 부품(레슨과 같은 LessonIcon·FacetDiamond)과 OpenChess 아이콘 세트만(scripts/check-facet-icons.mjs ZONES 등록).
 // (v0.8.5, 사용자 요청) 메인 퍼즐 경로는 레슨 경로(lessons.jsx LessonPath)와 같은 디자인 — 고정 높이 판 안에서 아래(1단계)에서 위로 스크롤,
 //  위에 코치·진행 고리, 아래에 유리 막대(장 목록·장 정보·지금 할 단계로·다음 단계). 메인/사용자 퍼즐 전환 토글은 없애고
 //  데스크톱은 좌우 두 판(가운데 기준 대칭), 휴대폰은 넘김 페이지 1(메인)·2(사용자). 사용자 퍼즐은 소셜 탭과 같은 검색·필터(puzzle.jsx 공용 부품).
@@ -14,9 +14,9 @@ import { T } from "../lib/theme.js";
 import { t } from "../lib/i18n.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { Lock, Check, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Play, List } from "../components/ocIcons.jsx";
-import { FacetCrown, FacetDiamond, GOLD, facetRamp, mixHex } from "../components/facetIcons.jsx";
-import { PuzzleCard, Mascot, useNarrow, PUZZLE_THEME_KEYS, puzzleThemeLabel, puzzleNo, themesOf, isPuzzlePlayable, friendEdges } from "./common.jsx";
-import { CHECKER, ProgressRing, CtaButton } from "./lessons.jsx";
+import { FacetDiamond, GOLD, facetRamp, mixHex } from "../components/facetIcons.jsx";
+import { PuzzleCard, Mascot, useNarrow, PUZZLE_THEME_KEYS, puzzleThemeLabel, puzzleNo, themesOf, isPuzzlePlayable, isSupportedPuzzle, friendEdges } from "./common.jsx";
+import { CHECKER, ProgressRing, CtaButton, LessonIcon } from "./lessons.jsx";
 import { usePuzzleFilters, PuzzleFilterMenu, PuzzleSearchSuggest, PuzzleFilterChips, puzzleMatchers, sortPuzzleFeed, puzzleSearchSuggestions, allOpeningEntries, openingNamesAlong, themeSolveRates, puzzleRatingOf } from "./puzzle.jsx";
 import { SwipePager } from "../components/swipePager.jsx";
 import { PuzzleSolver } from "./themePuzzles.jsx";
@@ -33,11 +33,19 @@ const alpha = (h, a) => { const n = parseInt(h.slice(1), 16); return "rgba(" + (
 
 /* 장 — 색·제목·설명(언어가 바뀌어도 맞게 함수로) */
 const CHAPTERS = {
-  m1: { color: "#8FB55E", glyph: "crown", title: () => t("{0}수 메이트", 1), desc: () => t("한 수로 끝내는 체크메이트") },
-  m2: { color: "#3E9FC4", glyph: "crown", title: () => t("{0}수 메이트", 2), desc: () => t("상대 응수까지 내다보는 체크메이트") },
-  sac: { color: "#16B5A6", glyph: "gem", title: () => t("희생으로 끝내기"), desc: () => t("기물을 내주고 킹을 잡는 체크메이트") },
-  m3: { color: "#C49A50", glyph: "crown", title: () => t("{0}수 메이트", 3), desc: () => t("긴 수순을 끝까지 계산하는 체크메이트") },
-  m4: { color: "#C8453B", glyph: "crown", title: () => t("{0}수 메이트", 4), desc: () => t("마스터 대국의 긴 마무리") },
+  m1: { color: "#8FB55E", glyph: ["K", "Crown"], title: () => t("{0}수 메이트", 1), desc: () => t("한 수로 끝내는 체크메이트") },
+  m2: { color: "#3E9FC4", glyph: ["Q", "Eye"], title: () => t("{0}수 메이트", 2), desc: () => t("상대 응수까지 내다보는 체크메이트") },
+  sac: { color: "#16B5A6", glyph: ["R", "Gem"], title: () => t("희생으로 끝내기"), desc: () => t("기물을 내주고 킹을 잡는 체크메이트") },
+  m3: { color: "#C49A50", glyph: ["N", "Route"], title: () => t("{0}수 메이트", 3), desc: () => t("긴 수순을 끝까지 계산하는 체크메이트") },
+  m4: { color: "#C8453B", glyph: ["K", "Trophy"], title: () => t("{0}수 메이트", 4), desc: () => t("마스터 대국의 긴 마무리") },
+};
+/* (v0.8.8, 사용자 요청) 단계 아이콘 — 레슨과 같은 형식(파셋 기물 + 오른쪽 아래 개념 배지, lessons.jsx LessonIcon). 아이콘은 단계를 구분하는 표시일 뿐, 그 단계 문제의 정답 기물을 뜻하지 않는다. */
+export const LEVEL_GLYPH = {
+  m1: [["R", "Crown"], ["B", "Crosshair"], ["Q", "Target"], ["K", "Crown"], ["N", "Zap"], ["Q", "Star"]],
+  m2: [["R", "Repeat2"], ["Q", "Eye"], ["K", "Crosshair"], ["P", "ChevronsUp"], ["Q", "Route"], ["B", "MoveDiagonal"]],
+  sac: [["B", "Gem"], ["N", "Flame"], ["P", "Rocket"], ["R", "Gem"], ["Q", "HandCoins"], ["K", "Sword"]],
+  m3: [["R", "Route"], ["P", "Sparkles"], ["B", "Brain"], ["Q", "Compass"], ["N", "Shuffle"], ["K", "Hourglass"]],
+  m4: [["P", "Medal"], ["R", "Flag"], ["Q", "Brain"], ["K", "ListChecks"], ["N", "Swords"], ["Q", "Trophy"]],
 };
 const themeOf = (c) => ({ c, hi: mixHex(c, "#FFFFFF", 0.42), lo: mixHex(c, "#000000", 0.32), edge: mixHex(c, "#000000", 0.58), bg: mixHex(c, "#0B0704", 0.88), bg2: mixHex(c, "#0B0704", 0.76) });   // 레슨 stageTheme과 같은 비율
 
@@ -91,15 +99,13 @@ export function levelStatus(levels, i, solved) {
   return i === 0 || levelDone(levels[i - 1], solved) ? "current" : "locked";
 }
 
-/* 장 표지 — 둥근 배지(왼쪽 위 밝은 면) 안에 파셋 왕관(메이트) 또는 보석(희생) */
+/* 장 표지 — 둥근 배지(왼쪽 위 밝은 면) 안에 단계 칸과 같은 형식의 기물 + 개념 배지 */
 function ChapterBadge({ chId, size = 44, glow = false }) {
   const ch = CHAPTERS[chId], th = themeOf(ch.color);
   return (
     <span aria-hidden="true" style={{ width: size, height: size, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
       background: "radial-gradient(circle at 35% 30%, " + th.hi + ", " + th.c + " 62%, " + th.lo + ")", boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), 0 " + Math.max(2, size / 14) + "px 0 " + th.edge + (glow ? ", 0 0 " + size * 0.6 + "px " + alpha(th.c, 0.55) : "") }}>
-      <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 24 24">
-        {ch.glyph === "gem" ? <FacetDiamond cx={12} cy={12} r={10} R={GOLD} /> : <FacetCrown x={12} y={13} s={20} R={GOLD} />}
-      </svg>
+      <LessonIcon glyph={ch.glyph} size={size * 0.66} th={th} />
     </span>
   );
 }
@@ -112,7 +118,7 @@ function LevelTile({ lv, status, size, onOpen, shake }) {
   const face = locked ? "rgba(255,255,255,.05)" : "linear-gradient(155deg, " + th.hi + " 0%, " + th.c + " 48%, " + th.lo + " 100%)";
   const sq = { position: "absolute", left: "50%", top: "50%", width: side, height: side, marginLeft: -side / 2, marginTop: -side / 2, borderRadius: "24%", transform: "rotate(45deg)" };
   return (
-    <motion.button type="button" onClick={() => onOpen(lv)} aria-label={t("{0}단계", lv.idx + 1) + (locked ? ", " + t("잠김") : done ? ", " + t("완료") : "")} className={"pp-tile" + (locked ? " is-locked" : "")}
+    <motion.button type="button" onClick={() => onOpen(lv)} title={t("{0}단계", lv.idx + 1)} aria-label={t("{0}단계", lv.idx + 1) + (locked ? ", " + t("잠김") : done ? ", " + t("완료") : "")} className={"pp-tile" + (locked ? " is-locked" : "")}
       animate={shake ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }} transition={{ duration: 0.36 }}
       style={{ position: "relative", width: size, height: size, padding: 0, border: "none", background: "transparent", cursor: "pointer" }}>
       {cur && <>
@@ -121,10 +127,10 @@ function LevelTile({ lv, status, size, onOpen, shake }) {
       </>}
       {!locked && <span aria-hidden="true" style={{ ...sq, marginTop: -side / 2 + 7, background: th.edge, boxShadow: "0 10px 18px -6px rgba(0,0,0,.6)" }} />}
       <span className="pp-face" aria-hidden="true" style={{ ...sq, background: face, boxShadow: locked ? "inset 0 0 0 1.5px rgba(255,255,255,.12)" : "inset 0 2px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.18)" }} />
-      <span style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", fontFamily: SITE_FONT, fontWeight: 900, fontSize: size * 0.3, color: "#FFF6E2", textShadow: "0 1px 0 " + th.edge, fontVariantNumeric: "tabular-nums" }}>
-        {locked ? <Lock size={size * 0.2} color="rgba(255,255,255,.42)" /> : lv.idx + 1}
+      <span style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}>
+        {locked ? <Lock size={size * 0.2} color="rgba(255,255,255,.42)" /> : <LessonIcon glyph={LEVEL_GLYPH[lv.ch][lv.li]} size={size * 0.52} th={th} />}
       </span>
-      {done && <span aria-hidden="true" style={{ position: "absolute", zIndex: 2, left: "50%", marginLeft: -10, top: size * 0.06, width: 20, height: 20, borderRadius: "50%", background: PAPER, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 4px rgba(0,0,0,.4)" }}><Check size={12} color={th.lo} /></span>}
+      {done && <span aria-hidden="true" style={{ position: "absolute", zIndex: 2, left: size * 0.22 - 10, top: size * 0.22 - 10, width: 20, height: 20, borderRadius: "50%", background: PAPER, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 4px rgba(0,0,0,.4)" }}><Check size={12} color={th.lo} /></span>}
       {cur && (
         <span aria-hidden="true" style={{ position: "absolute", zIndex: 3, left: "50%", bottom: "100%", transform: "translate(-50%, 2px)", display: "flex", flexDirection: "column", alignItems: "center", pointerEvents: "none" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 11px 6px 9px", borderRadius: 10, background: PAPER, color: INK, fontFamily: SITE_FONT, whiteSpace: "nowrap", boxShadow: "0 6px 14px rgba(0,0,0,.45)" }}>
@@ -386,9 +392,20 @@ const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 6, he
 
 /* 사용자 퍼즐 — 소셜 탭과 같은 검색창·정렬/필터 드롭다운·고른 필터 칩(puzzle.jsx 공용 부품)과 같은 카드. 고정 높이 판 안에서 목록만 스크롤 */
 const USER_PAGE = 12, EMPTY_SET = new Set();
-function UserPuzzles({ puzzles, solved: solvedIn0, ctx, onOpenPuzzle, height, narrow }) {
+/* (v0.8.8, 사용자 요청) 로그인하지 않아도 사용자 퍼즐이 보이게 — 서버의 공개 퍼즐(누구나 읽기 허용)을 받아 이 기기 목록 뒤에 잇는다. 한 번만 받는다. */
+let publicPromise = null;
+const loadPublic = () => (publicPromise ||= sbSelect("puzzles?select=data&is_public=eq.true&order=created_at.desc&limit=300")
+  .then((rows) => (Array.isArray(rows) ? rows : []).map((r) => r && r.data).filter((p) => p && p.id && !p.isDaily && isSupportedPuzzle(p)))
+  .catch(() => { publicPromise = null; return []; }));
+function useWithPublic(puzzles, deleted) {
+  const [pub, setPub] = useState([]);
+  useEffect(() => { if (!SB_ON) return undefined; let off = false; loadPublic().then((l) => { if (!off) setPub(l); }); return () => { off = true; }; }, []);
+  return useMemo(() => { const own = puzzles || [], ids = new Set(own.map((p) => p && p.id)); return [...own, ...pub.filter((p) => !ids.has(p.id) && !(deleted && deleted.has(p.id)))]; }, [puzzles, pub, deleted]);
+}
+function UserPuzzles({ puzzles: ownPuzzles, solved: solvedIn0, ctx, onOpenPuzzle, height, narrow }) {
   const solved = solvedIn0 || EMPTY_SET;
   const c = ctx || {};
+  const puzzles = useWithPublic(ownPuzzles, c.deleted);   // 내가 지운 퍼즐은 다시 넣지 않는다
   const pf = usePuzzleFilters("playPuzzle");
   const [n, setN] = useState(USER_PAGE);
   const [query, setQuery] = useState("");
@@ -437,7 +454,7 @@ function UserPuzzles({ puzzles, solved: solvedIn0, ctx, onOpenPuzzle, height, na
           : !feed.length ? <div style={{ padding: "26px 8px", textAlign: "center", color: "rgba(255,246,226,.7)", fontSize: 14, fontWeight: 700 }}>{t("조건에 맞는 퍼즐 없음")}</div>
             : (
               <>
-                <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "repeat(auto-fill, minmax(150px, 1fr))", gap: narrow ? 10 : 12 }}>
+                <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: narrow ? 10 : 12 }}>
                   {feed.slice(0, n).map((p) => <PuzzleCard key={p.id} p={p} compact isSolved={!!(solved && solved.has(p.id))} solvedTags={c.lineSolves ? c.lineSolves[p.id] : null} myPuzzleRating={c.puzzleRating != null ? c.puzzleRating : null} onClick={() => onOpenPuzzle && onOpenPuzzle(p.id)} />)}
                 </div>
                 {n < feed.length && (
