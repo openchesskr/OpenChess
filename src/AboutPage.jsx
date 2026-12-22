@@ -7,8 +7,7 @@ import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
-import { DeckCardFace } from "./components/deckmateAnim.jsx";
-import { POST_BG_GOLD, GoldPostBackdrop } from "./components/postBackdrops.jsx";
+import { DeckCardFace, DeckBookFace, DeckBanFace } from "./components/deckmateAnim.jsx";
 import { QCOLOR } from "./lib/moveKinds.js";
 import { PieceIcon, PIECE_TYPES, FacetPieceShape } from "./components/pieceIcons.jsx";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
@@ -484,109 +483,91 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.8.6) 이번 버전(최신)의 핵심: "카드 한 장이 한 수". 카드 체스 데크메이트가 열리고, 소셜과 채팅이 금색 한 벌로 맞춰졌다.
-//  왼쪽 큰 카드: 손패에서 N, f, 3 카드가 차례로 떠올라 기보 칸에 모이고, 다 모이면 금색 Nf3이 뜬 뒤 다시 손패로 돌아간다.
-//  오른쪽 위: 퍼즐, 유산, 대국 세 게시물이 같은 금색 배경으로 넘어간다. 오른쪽 아래: 채팅에 공유 카드가 하나씩 올라온다.
-//  아래 줄 전체: 일반 대국 버튼 두 줄 — 대국이 끝나면 진영 정사각형이 사라지고 이긴 쪽 자리에 파셋 왕관이 솟는다.
-const DM_DEMO_CARDS = ["N", "f", "3"];
-const DM_DEMO_HAND = ["Q", "x", "e", "5", "+"];
-function DeckmateHandDemo() {
-  const [k, cycRef] = useAutoCycle(5, 950);
-  const placed = Math.min(3, k), done = k >= 3;
-  const CW = 60;
+// (v0.8.7) 이번 버전(최신)의 핵심: "이유 있는 수만 묻는다". 퍼즐은 문제 수와 진행 수로 나뉘고, 데크메이트는 사람과 겨루는 게임이 됐다.
+//  왼쪽 큰 카드: 한 라인이 왼쪽부터 진행된다. 진행 수(흐린 작은 보석)는 저절로 지나가고, 문제 수(금빛 큰 보석)에서 멈춰
+//   "문제 n / 3"과 왜 이 수인가 상자가 뜬다. 오른쪽 위: 데크메이트 단계 배지가 오프닝 → 미들게임 → 엔드게임으로 바뀌며
+//   그 단계에 나오는 카드(이론 카드 / x, + 와 금지 카드 / K와 만능 카드)가 펼쳐진다. 오른쪽 아래: Lichess 전술 퍼즐 수가 올라간다.
+//  아래 줄 전체: 서버가 지키는 레이팅 세 가지 칩.
+const QUIZ_LINE = ["q", "a", "a", "q", "a", "a", "q"];
+function QuizLineDemo() {
+  const [k, cycRef] = useAutoCycle(QUIZ_LINE.length + 2, 900);
+  const at = Math.min(k, QUIZ_LINE.length - 1), qNo = QUIZ_LINE.slice(0, at + 1).filter((x) => x === "q").length;
+  const onQ = k < QUIZ_LINE.length && QUIZ_LINE[at] === "q";
+  const W = 300, H = 40, step = (W - 40) / (QUIZ_LINE.length - 1);
   return (
     <div ref={cycRef} style={{ marginTop: 18 }}>
-      <div className="flex items-center justify-center" style={{ gap: 10, minHeight: 110, padding: "14px 12px", clipPath: octagon(10), background: "rgba(236,203,134,.08)", border: "1px dashed rgba(236,203,134,.35)" }}>
-        {DM_DEMO_CARDS.map((c, i) => (
-          <div key={c} style={{ width: CW, height: CW * 1.4 }}>
-            <AnimatePresence>{i < placed && (
-              <motion.div initial={{ y: 70, opacity: 0, rotate: -12 }} animate={{ y: 0, opacity: 1, rotate: 0 }} exit={{ y: 70, opacity: 0 }} transition={{ duration: 0.45, ease: [0.22, 0.9, 0.32, 1] }} style={{ width: "100%", height: "100%" }}>
-                <DeckCardFace label={c} />
-              </motion.div>
-            )}</AnimatePresence>
-          </div>
+      <svg viewBox={"0 0 " + W + " " + H} width="100%" style={{ display: "block", maxWidth: 640, marginTop: 24 }} aria-hidden="true">
+        <rect x={20} y={H / 2 - 1.5} width={W - 40} height={3} fill={GOLD.base} opacity={0.5} />
+        <rect x={20} y={H / 2 - 1.5} width={step * at} height={3} fill={GOLD.l2} />
+        {QUIZ_LINE.map((x, i) => (
+          <g key={i} opacity={i <= at ? 1 : 0.35}>
+            <FacetDiamond cx={20 + i * step} cy={H / 2} r={x === "q" ? 11 : 6} R={x === "q" ? GOLD : facetRamp("#9C8A6E")} />
+          </g>
         ))}
-        <motion.span animate={{ opacity: done ? 1 : 0, scale: done ? 1 : 0.6 }} transition={{ duration: 0.35 }}
-          style={{ marginLeft: 10, fontSize: 30, fontWeight: 900, fontStyle: "italic", color: GOLD.l2, textShadow: "0 0 18px rgba(232,196,106,.55)", fontFamily: "ui-monospace,monospace" }}>Nf3</motion.span>
-      </div>
-      <div className="flex justify-center" style={{ marginTop: 26, height: 110 }}>
-        {[...DM_DEMO_CARDS.filter((_, i) => i >= placed), ...DM_DEMO_HAND].slice(0, 8).map((c, i, arr) => {
-          const mid = (arr.length - 1) / 2, a = (i - mid) * 7;
-          return (
-            <motion.div key={c} layout transition={{ duration: 0.4 }} style={{ width: CW, height: CW * 1.4, marginLeft: i ? -10 : 0, rotate: a, y: Math.abs(i - mid) * 4, transformOrigin: "50% 120%" }}>
-              <DeckCardFace label={c} tone={c === "x" || c === "+" ? "gold" : "ivory"} />
+      </svg>
+      <div className="flex items-center" style={{ gap: 10, marginTop: 22, minHeight: 84 }}>
+        <AnimatePresence mode="wait">
+          {onQ ? (
+            <motion.div key={"q" + at} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3 }}
+              style={{ padding: "14px 18px", clipPath: octagon(8), background: "rgba(232,196,106,.12)", border: "1px solid rgba(232,196,106,.4)", maxWidth: 520 }}>
+              <div style={{ fontSize: 11, fontWeight: 900, color: GOLD.l2, marginBottom: 4 }}>{t("문제 {0} / {1}", qNo, 3)} : {t("왜 이 수인가")}</div>
+              <div style={{ fontSize: 14, color: T.ivoryHi, lineHeight: 1.6 }}>{[t("수비하는 나이트를 없애 메이트 그물을 엽니다."), t("킹이 피할 칸을 막아 다음 수 메이트를 준비합니다."), t("마지막 한 수로 메이트를 완성합니다.")][qNo - 1]}</div>
             </motion.div>
-          );
-        })}
+          ) : (
+            <motion.span key={"a" + at} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
+              style={{ fontSize: 12, fontWeight: 800, color: T.inkSoft }}>{t("자동")} {"\u2192"}</motion.span>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
 }
-// 게시물 금색 배경 — 종류 표가 넘어가도 배경은 그대로 같은 금색
-const POST_KINDS_DEMO = [{ label: t("퍼즐"), c: "#E8B86A" }, { label: t("유산"), c: "#7FD6D2" }, { label: t("대국"), c: "#6FA8DC" }];
-function GoldPostDemo() {
-  const [k, cycRef] = useAutoCycle(POST_KINDS_DEMO.length, 1500);
-  const cur = POST_KINDS_DEMO[k];
+// 데크메이트 단계 — 배지가 바뀌면 그 단계에 나오는 카드가 펼쳐진다
+const PHASE_DEMO = [
+  { id: "opening", c: "#E9C49B", label: () => t("오프닝"), cards: [{ book: "e4" }, { book: "Nf3" }, { ch: "e" }, { ch: "4" }] },
+  { id: "middlegame", c: "#9FD0E6", label: () => t("미들게임"), cards: [{ ch: "x", gold: true }, { ch: "+", gold: true }, { ban: true }, { ch: "B" }] },
+  { id: "endgame", c: "#E6A3A3", label: () => t("엔드게임"), cards: [{ ch: "K" }, { ch: "?", wild: true }, { ch: "e" }, { ch: "8" }] },
+];
+function DeckPhaseDemo() {
+  const [k, cycRef] = useAutoCycle(PHASE_DEMO.length, 1800);
+  const ph = PHASE_DEMO[k], CW = 40;
   return (
-    <div ref={cycRef} style={{ position: "relative", marginTop: 16, height: 150, clipPath: octagon(10), background: POST_BG_GOLD, overflow: "hidden" }}>
-      <GoldPostBackdrop />
-      <div style={{ position: "absolute", left: "50%", top: "50%", width: 92, height: 92, transform: "translate(-50%,-50%)", display: "grid", gridTemplateColumns: "repeat(4,1fr)", boxShadow: "0 0 0 1px rgba(235,198,99,.55), 0 10px 22px -8px rgba(0,0,0,.85)" }}>
-        {Array.from({ length: 16 }).map((_, i) => <span key={i} style={{ background: (Math.floor(i / 4) + i) % 2 ? "#B58863" : "#F0D9B5" }} />)}
-      </div>
+    <div ref={cycRef} style={{ marginTop: 14 }}>
       <AnimatePresence mode="wait">
-        <motion.span key={cur.label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3 }}
-          style={{ position: "absolute", left: 10, bottom: 8, padding: "2px 8px", borderRadius: 5, border: "1px solid " + cur.c + "88", background: cur.c + "26", color: cur.c, fontSize: 11, fontWeight: 800 }}>{cur.label}</motion.span>
+        <motion.span key={ph.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.25 }}
+          style={{ display: "inline-block", fontSize: 11, fontWeight: 900, padding: "3px 10px", borderRadius: 999, color: ph.c, background: ph.c + "24", border: "1px solid " + ph.c + "88" }}>{ph.label()}</motion.span>
       </AnimatePresence>
-    </div>
-  );
-}
-// 채팅 공유 카드 — 말풍선 사이로 같은 틀의 카드가 차례로 올라온다
-const CHAT_DEMO = [{ who: 0, kind: t("퍼즐") }, { who: 1, kind: t("유산") }, { who: 0, kind: t("대국 신청") }];
-function ChatCardsDemo() {
-  const [k, cycRef] = useAutoCycle(CHAT_DEMO.length + 1, 1100);
-  return (
-    <div ref={cycRef} className="flex flex-col" style={{ gap: 7, marginTop: 14, minHeight: 132 }}>
-      <AnimatePresence initial={false}>
-        {CHAT_DEMO.slice(0, k).map((m) => (
-          <motion.div key={m.kind} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}
-            style={{ alignSelf: m.who ? "flex-start" : "flex-end", display: "flex", alignItems: "center", gap: 7, padding: "5px 8px 5px 5px", borderRadius: 10, background: "#FBF3E2", border: "1px solid #D6C29A", boxShadow: "0 2px 0 #B59A6E" }}>
-            <span style={{ width: 30, height: 30, borderRadius: 6, background: POST_BG_GOLD, boxShadow: "inset 0 0 0 1px rgba(235,198,99,.55)" }} />
-            <span style={{ fontSize: 11, fontWeight: 900, color: "#8A6C2F" }}>{m.kind}</span>
+      <div className="flex justify-center" style={{ marginTop: 12, height: CW * 1.5 }}>
+        <AnimatePresence mode="wait">
+          <motion.div key={ph.id} className="flex" exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.2 }}>
+          {ph.cards.map((c, i) => (
+            <motion.div key={ph.id + i} initial={{ y: 30, opacity: 0, rotate: -10 }} animate={{ y: Math.abs(i - 1.5) * 3, opacity: 1, rotate: (i - 1.5) * 6 }} 
+              transition={{ duration: 0.35, delay: i * 0.06 }} style={{ width: CW, height: CW * 1.4, marginLeft: i ? -6 : 0, transformOrigin: "50% 120%" }}>
+              {c.book ? <DeckBookFace san={c.book} /> : c.ban ? <DeckBanFace /> : <DeckCardFace label={c.ch} tone={c.gold ? "gold" : c.wild ? "lilac" : "ivory"} front={!!c.wild} />}
+            </motion.div>
+          ))}
           </motion.div>
-        ))}
-      </AnimatePresence>
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
-// 승자 왕관 — 두 진영 줄에서 정사각형이 사라지고 이긴 쪽 자리에 파셋 왕관(빛은 왼쪽 위, 보석 하나)
-function CrownSwap({ on }) {
+// Lichess 전술 퍼즐 수 — 화면에 들어오면 0에서 30,009까지 올라간다
+function LichessCountDemo() {
+  const [n, setN] = useState(0), ref = useRef(null), started = useRef(false);
+  useEffect(() => {
+    const el = ref.current; if (!el) return undefined;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting || started.current) return;
+      started.current = true;
+      const t0 = performance.now(), run = (now) => { const p = Math.min(1, (now - t0) / 1400); setN(Math.round(30009 * (1 - (1 - p) ** 3))); if (p < 1) requestAnimationFrame(run); };
+      requestAnimationFrame(run);
+    }, { threshold: 0.4 });
+    io.observe(el); return () => io.disconnect();
+  }, []);
   return (
-    <svg viewBox="0 0 24 20" width="22" height="18" aria-hidden="true" style={{ display: "block" }}>
-      <motion.g initial={false} animate={{ scale: on ? 1 : 0, opacity: on ? 1 : 0 }} transition={{ type: "spring", stiffness: 320, damping: 18 }} style={{ transformOrigin: "12px 12px" }}>
-        <path d="M2 6 L7 10 L12 2 L12 15 L3 15Z" fill={GOLD.l1} />
-        <path d="M12 2 L17 10 L22 6 L21 15 L12 15Z" fill={GOLD.l3} />
-        <path d="M3 15 H21 L20.5 18.5 H3.5Z" fill={GOLD.base} />
-        <path d="M12 7.5 L13.8 10 L12 12.5 L10.2 10Z" fill={GOLD.gem} />
-      </motion.g>
-    </svg>
-  );
-}
-function WinnerCrownDemo() {
-  const [k, cycRef] = useAutoCycle(4, 1200);
-  const ended = k >= 2;
-  const row = (side, name, rating, win) => (
-    <div className="flex items-center" style={{ gap: 8, height: 22 }}>
-      <span style={{ width: 22, display: "inline-flex", justifyContent: "center" }}>
-        {ended ? (win ? <CrownSwap on /> : null) : <span style={{ width: 13, height: 13, borderRadius: 2, background: side === "w" ? "#F4EAD5" : "#2A1B0E", boxShadow: "0 0 0 1px rgba(236,203,134,.5)" }} />}
-      </span>
-      <span style={{ fontSize: 13, fontWeight: 800, color: T.ivoryHi }}>{name}</span>
-      <span style={{ fontSize: 12, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace" }}>{rating}</span>
-    </div>
-  );
-  return (
-    <div ref={cycRef} className="flex flex-col" style={{ gap: 6, marginTop: 16, padding: "12px 14px", clipPath: octagon(8), background: "rgba(255,255,255,.04)", maxWidth: 260 }}>
-      {row("b", "Hikaru", 2810, false)}
-      {row("w", "Magnus", 2830, true)}
+    <div ref={ref} style={{ marginTop: 14, fontSize: 38, fontWeight: 900, fontStyle: "italic", color: GOLD.l2, fontFamily: "ui-monospace,monospace", textShadow: "0 0 18px rgba(232,196,106,.4)" }}>
+      {n.toLocaleString("en-US")}
     </div>
   );
 }
@@ -609,24 +590,24 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
   );
 }
 function WhatsNew({ version }) {
-  const chip = (Icon, label, c) => <span key={label} className="inline-flex items-center" style={{ gap: 6, padding: "6px 12px", clipPath: octagon(6), background: c + "26", color: T.ivoryHi, fontSize: 12, fontWeight: 800 }}><Icon size={14} color={c} />{label}</span>;
+  const chip = (Icon, label, c) => <span key={label} className="inline-flex items-center" style={{ gap: 6, padding: "6px 12px", clipPath: octagon(6), background: c + "26", color: T.ivoryHi, fontSize: 12, fontWeight: 800 }}><Icon size={13} color={c} />{label}</span>;
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("카드 한 장이 한 수")} desc={t("카드 체스 데크메이트가 열리고, 소셜 게시물과 채팅 카드가 금색 한 벌로 맞춰졌습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("이유 있는 수만 묻습니다")} desc={t("퍼즐은 꼭 그 수여야 하는 이유가 있는 수만 문제로 내고, 데크메이트는 사람과 겨루는 실시간 대전과 게임 단계, 금지 카드로 완성됐습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={2} rows={2} color="#E8C46A" Icon={Gem} tag={t("데크메이트")} title={t("카드로 기보를 만들어 둡니다")}
-          desc={t("손패에서 기물, 출발 칸, 도착 칸 카드를 골라 수를 만듭니다. 봇 대전 3단계와 2분 동안 한 수 메이트를 만드는 메이트 러시를 즐길 수 있습니다.")}>
-          <DeckmateHandDemo />
+        <NewPanel i={0} span={2} rows={2} color="#E8C46A" Icon={Puzzle} tag={t("퍼즐")} title={t("문제 수와 진행 수")}
+          desc={t("꼭 그 수여야 하는 이유가 있는 수만 문제로 냅니다. 나머지 수는 자동으로 두고, 정답을 맞히면 왜 그 수인지 알려 줍니다.")}>
+          <QuizLineDemo />
+          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 18 }}>{chip(Check, t("메이트로 잇는 수는 모두 정답"), "#8FB55E")}{chip(Sparkles, t("두 번 틀리면 의도 힌트"), "#C9A2FF")}{chip(Pencil, t("만들 때 수마다 문제 설정"), "#6FA8DC")}</div>
         </NewPanel>
-        <NewPanel i={1} color="#D4A23A" Icon={Sparkles} tag={t("소셜")} title={t("게시물은 같은 금색 배경")} desc={t("퍼즐, 유산, 대국 게시물이 같은 배경을 쓰고, 키워드는 왼쪽 아래, 날짜는 오른쪽 아래에 둡니다.")}>
-          <GoldPostDemo />
+        <NewPanel i={1} color="#9FD0E6" Icon={Gem} tag={t("데크메이트")} title={t("사람과 겨루는 데크메이트")} desc={t("실시간 대전과 레이팅, 랭킹이 열렸습니다. 단계마다 나오는 카드가 달라집니다.")}>
+          <DeckPhaseDemo />
         </NewPanel>
-        <NewPanel i={2} color="#C9A2FF" Icon={MessageCircle} tag={t("채팅")} title={t("공유 카드도 한 디자인")} desc={t("채팅에 보낸 퍼즐, 유산, 퀴즈, 투표, 대국 신청이 소셜 게시물과 같은 틀로 보입니다.")}>
-          <ChatCardsDemo />
+        <NewPanel i={2} color="#8FB55E" Icon={Crosshair} tag="Lichess" title={t("전술 퍼즐이 들어왔습니다")} desc={t("소셜 탭에서 풀고, 라인 퍼즐에서 같은 오프닝의 전술 퍼즐로 이어집니다.")}>
+          <LichessCountDemo />
         </NewPanel>
-        <NewPanel i={3} span={3} color="#8FB55E" Icon={Crown} tag={t("플레이")} title={t("이긴 쪽 자리에 왕관")} desc={t("일반 대국 버튼은 대국이 끝나면 진영 표시를 지우고 이긴 쪽 자리에 왕관을 올립니다.")}>
-          <WinnerCrownDemo />
-          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Search, t("대국 보기는 첫 수부터"), "#6FA8DC")}{chip(TrendingUp, t("퍼포먼스 레이팅 상한"), "#E0995F")}{chip(Zap, t("수 둘 때 렉 감소"), "#8FD3C8")}{chip(Users, t("원형 새 게시물 버튼"), "#E8B86A")}</div>
+        <NewPanel i={3} span={3} color="#D9736A" Icon={ShieldCheck} tag={t("보안")} title={t("레이팅은 서버가 지킵니다")} desc={t("퍼즐 레이팅을 서버에서 계산하고, 혼자 무승부로 끝내거나 공개된 정답으로 점수를 올리는 길을 막았습니다.")}>
+          <div className="flex flex-wrap" style={{ gap: 8, marginTop: 16 }}>{chip(Server, t("퍼즐 레이팅 서버 계산"), "#D9736A")}{chip(Scale, t("혼자 무승부 차단"), "#E0995F")}{chip(Lock, t("공개 정답 악용 차단"), "#C9A2FF")}</div>
         </NewPanel>
       </div>
     </section>
