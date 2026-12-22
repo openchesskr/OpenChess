@@ -11,7 +11,7 @@ import { DM_BOOK_DATA } from "../src/data/deckmateBook.js";
 import { buildDeckmateBook } from "./build-deckmate-book.mjs";
 import {
   DM_DECK_SPEC, DM_DECK_SIZE, DM_HAND, DM_HAND_MAX, DM_WILD, dmSwapsLeft, DM_SWAPS_PER_TURN, dmShuffle, dmNewDeck, dmDraw, dmReadCombo, dmPlayable, dmPickCards, dmPassFen, dmOutcome,
-  DM_BOOK, DM_OPENING_PLIES, dmDecentMoves, dmAssistPick, DM_ASSIST_P, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
+  DM_BOOK, DM_OPENING_PLIES, DM_BOOK_HOLD, dmPhase, dmDecentMoves, dmAssistPick, DM_ASSIST_P, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
   dmBotTurn, DM_BOT_LEVELS, dmRng, dmInitState, dmStep, dmMateInOneFrom, dmRushHand, dmRushScore, dmMinimalChars,
 } from "../src/lib/deckmate.js";
 
@@ -63,7 +63,7 @@ ok(rd(CAP, "xxd5").reason === "dup", "x 카드 두 장이 허용됨");
 }
 
 // ④ 봇끼리 한 판 — dmStep(봇 대전 화면·실시간 대전 서버가 함께 쓰는 한 차례 진행)으로. 카드·덱 수가 보존되고 수가 모두 합법, 반드시 끝난다.
-//   (v0.8.7) dmStep이 남의 차례·손패에 없는 카드·중복·4장 교체를 거부하는지도 본다(서버 검증이 이 함수 하나라서).
+//   (v0.8.7) dmStep이 남의 차례·손패에 없는 카드·중복을 거부하는지(교체 장수는 제한 없음)도 본다(서버 검증이 이 함수 하나라서).
 for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   const rng = dmRng(seed);
   let st = dmInitState(rng), plies = 0, guard = 0, out = null;
@@ -73,7 +73,7 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
       ok(!dmStep(st, plies, other, "swap", [st.piles[other].hand[0].id], rng).ok, "dmStep이 남의 차례 동작을 받음");
       ok(!dmStep(st, plies, side, "play", [st.piles[other].hand[0].id], rng).ok, "dmStep이 상대 카드를 받음");
       ok(!dmStep(st, plies, side, "swap", [P.hand[0].id, P.hand[0].id], rng).ok, "dmStep이 같은 카드 두 번을 받음");
-      ok(!dmStep(st, plies, side, "swap", P.hand.slice(0, 4).map((c) => c.id), rng).ok, "dmStep이 4장 교체를 받음");
+      ok(dmStep(st, plies, side, "swap", P.hand.map((c) => c.id), rng).ok, "(교체 장수 제한 없음) dmStep이 손패 전부 교체를 거부");
     }
     const turn = dmBotTurn(st.fen, P.hand, DM_BOT_LEVELS[li], rng);
     const r = dmStep(st, plies, side, turn.kind, turn.cards.map((x) => x.id), rng);
@@ -94,7 +94,7 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   const mk = (ch, n, tag) => Array.from({ length: n }, (_, i) => ({ id: tag + ch + i, ch }));
   const stuck = (fen, side) => {
     const P = { hand: mk("a", 8, "h"), deck: mk("1", 20, "d"), discard: [] }, other = { hand: [], deck: [], discard: [] };
-    const st = { fen, swaps: 1, piles: side === "w" ? { w: P, b: other } : { w: other, b: P } };
+    const st = { fen, swaps: DM_SWAPS_PER_TURN - 1, piles: side === "w" ? { w: P, b: other } : { w: other, b: P } };
     return dmStep(st, 30, side, "swap", P.hand.slice(0, 3).map((c) => c.id), dmRng(5));
   };
   const chk = stuck("7k/8/8/8/8/8/8/K6R b - - 0 1", "b");   // 흑 킹이 h파일 룩에 체크, 손패·덱으로 Kg8·Kg7을 못 만듦
@@ -106,14 +106,14 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   // (BUG-273) 지는 쪽이 마지막 교체를 1장만 해서(둘 수 있는 카드는 덱 깊숙이) 무승부로 끝내지 못한다 — 내 카드 전부에서 수를 만들어 손패에 넣는다
   {
     const P = { hand: mk("K", 8, "h"), deck: [...mk("1", 30, "d"), { id: "E", ch: "e" }, { id: "F", ch: "4" }], discard: [] };
-    const r = dmStep({ fen: START, swaps: 1, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", [P.hand[0].id], dmRng(8));
+    const r = dmStep({ fen: START, swaps: DM_SWAPS_PER_TURN - 1, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", [P.hand[0].id], dmRng(8));
     const tot = r.ok ? r.state.piles.w.hand.length + r.state.piles.w.deck.length + r.state.piles.w.discard.length : 0;
     ok(r.ok && !r.outcome && dmPlayable(new Chess(START), r.state.piles.w.hand).length > 0 && tot === 40 && r.state.piles.w.hand.length === 8,
       "(BUG-273) 마지막 교체 1장으로 둘 수 있는 수가 없는 손패를 만들어 대국을 무승부로 끝낼 수 있음(또는 카드 수가 바뀜)");
   }
   // 마지막 교체는 버린 더미까지 써서 둘 수 있는 수를 꼭 만든다(카드가 있으면)
   const P = { hand: mk("a", 8, "h"), deck: mk("1", 10, "d"), discard: [{ id: "K1", ch: "K" }, { id: "b2", ch: "b" }, { id: "x2", ch: "2" }] };
-  const last = dmStep({ fen: "7k/8/8/8/8/8/8/K6R w - - 0 1", swaps: 1, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", P.hand.slice(0, 3).map((c) => c.id), dmRng(5));
+  const last = dmStep({ fen: "7k/8/8/8/8/8/8/K6R w - - 0 1", swaps: DM_SWAPS_PER_TURN - 1, piles: { w: P, b: { hand: [], deck: [], discard: [] } } }, 30, "w", "swap", P.hand.slice(0, 3).map((c) => c.id), dmRng(5));
   ok(last.ok && !last.outcome && dmPlayable(new Chess(last.state.fen), last.state.piles.w.hand).length > 0, "마지막 교체가 버린 더미의 카드로 둘 수 있는 수를 만들지 않음");
 }
 
@@ -154,7 +154,7 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
     if (!dmPlayable(c, hand).length) stuck++;
   }
   ok(stuck / n < 0.2, `무료 교체 뒤에도 둘 수 없는 차례가 ${(100 * stuck / n).toFixed(1)}%(20% 미만이어야 함)`);
-  ok(DM_SWAPS_PER_TURN === 2 && dmSwapsLeft(0) === 2 && dmSwapsLeft(1) === 1 && dmSwapsLeft(2) === 0, "교체 횟수 규칙(차례마다 2번) 오류");
+  ok(DM_SWAPS_PER_TURN === 3 && dmSwapsLeft(0) === 3 && dmSwapsLeft(2) === 1 && dmSwapsLeft(3) === 0, "교체 횟수 규칙(차례마다 3번) 오류");
 }
 
 // ⑧ 이론 카드·숫자 카드 조절
@@ -192,10 +192,31 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
   }
   ok([...W].every((ch) => "345".includes(ch)) && W.size >= 2, "처음 백 손패의 숫자 카드가 3~5가 아님: " + [...W].sort().join(""));
   ok([...B].every((ch) => "456".includes(ch)) && B.size >= 2, "처음 흑 손패의 숫자 카드가 4~6이 아님: " + [...B].sort().join(""));
-  ok(bookW >= 60 && bookB >= 60, "처음 손패에 이론 카드가 꼭 1장 들어오지 않음");
+  ok(bookW === 60 * DM_BOOK_HOLD && bookB === 60 * DM_BOOK_HOLD, "처음 손패에 이론 카드가 꼭 2장 들어오지 않음");
   ok(wSanOk, "처음 백 이론 카드가 시작 포지션의 이론 수가 아니거나, 흑 이론 카드가 백이 두기 전에 정해짐");
   ok(bAssigned === 60, `백이 둔 뒤 흑 이론 카드가 흑 차례의 둘 수 있는 수로 정해지지 않음(${bAssigned}/60)`);
   ok(bookAfter === 0, "오프닝이 지났는데 이론 카드가 뽑힘");
+  // (사용자 요청) 게임 단계 — 오프닝/미들게임/엔드게임, x·+는 미들게임부터, 이론 카드는 2장까지·오프닝에만
+  {
+    ok(dmPhase(START, 0) === "opening" && dmPhase(START, DM_OPENING_PLIES - 1) === "opening" && dmPhase(START, DM_OPENING_PLIES) === "middlegame"
+      && dmPhase("4k3/pppp4/8/8/8/8/PPPP4/R3K2R w - - 0 1", 5) === "endgame" && dmPhase("r2qk2r/8/8/8/8/8/8/R2QK2R w - - 0 1", 40) === "middlegame", "게임 단계(dmPhase) 판정 오류");
+    let symOpen = 0, symMid = 0, bookOver = 0;
+    for (let i = 0; i < 40; i++) {
+      const rng = dmRng(1200 + i);
+      const op = dmDraw({ hand: [], deck: dmNewDeck("O" + i, rng), discard: [] }, 20, rng, { fen: START, color: "w", plies: 4 });
+      symOpen += op.hand.filter((c) => dmCardKind(c.ch) === "sym").length;
+      if (op.hand.filter((c) => dmCardKind(c.ch) === "book").length > DM_BOOK_HOLD) bookOver++;
+      const mid = dmDraw({ hand: [], deck: dmNewDeck("M" + i, rng), discard: [] }, 20, rng, { fen: START, color: "w", plies: DM_OPENING_PLIES + 2 });
+      symMid += mid.hand.filter((c) => dmCardKind(c.ch) === "sym").length;
+    }
+    ok(symOpen === 0, `오프닝에 x·+ 카드가 뽑힘(${symOpen}장)`);
+    ok(symMid > 0, "미들게임에 x·+ 카드가 전혀 안 뽑힘");
+    ok(bookOver === 0, `손패에 이론 카드가 ${DM_BOOK_HOLD}장을 넘게 뽑힘`);
+    // 오프닝이 끝나면 손패의 이론 카드는 버린 더미로, 그만큼 새 카드가 들어온다(카드 수 보존)
+    const hand = [{ id: "b1", ch: "@e4" }, { id: "b2", ch: "@" }, ...Array.from({ length: 6 }, (_, k) => ({ id: "n" + k, ch: "N" }))];
+    const after = dmDraw({ hand, deck: dmNewDeck("Z", dmRng(3)).filter((c) => c.ch !== DM_BOOK), discard: [] }, 8, dmRng(3), { fen: START, color: "w", plies: DM_OPENING_PLIES });
+    ok(after.hand.length === 8 && !after.hand.some((c) => dmCardKind(c.ch) === "book") && after.discard.filter((c) => c.ch === DM_BOOK).length === 2, "오프닝이 끝났는데 손패에 이론 카드가 남음");
+  }
   // 정해진 수를 더 둘 수 없으면 내 차례에 다시 정해지고, 오프닝이 지나면 빈 카드가 된다
   const re = dmRefreshBooks([{ id: "z", ch: "@Nf6" }], START, "w", 2, dmRng(1));
   ok(bk(START, [re[0].ch]).ok, "둘 수 없게 된 이론 카드가 내 차례에 새 수로 바뀌지 않음");

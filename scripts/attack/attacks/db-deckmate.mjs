@@ -68,13 +68,13 @@ export default [
         const stolen = await call(U.mallory, { action: "dm_play", game_id: id, cards: vHand.slice(0, 2) });
         const outsider = await call(U.bob, { action: "dm_swap", game_id: id, cards: [wHand[0]] });
         const dup = await call(U.mallory, { action: "dm_swap", game_id: id, cards: [wHand[0], wHand[0]] });
-        const four = await call(U.mallory, { action: "dm_swap", game_id: id, cards: wHand.slice(0, 4) });
+        const four = await call(U.mallory, { action: "dm_swap", game_id: id, cards: [...wHand, "not-a-card"] });   // (교체 장수 제한 없음) 손패에 없는 카드를 섞은 전부 교체
         return { offTurn: offTurn.code, stolen: stolen.code, outsider: outsider.code, dup: dup.code, four: four.code };
       });
       const sans = sb.admin(`select jsonb_array_length(sans) from public.pvp_games where id=${id}`).out;
       const seq = sb.admin(`select seq from public.deckmate_games where game_id=${id}`).out;
       const breached = out.offTurn !== 422 || out.stolen !== 422 || out.outsider !== 403 || out.dup !== 422 || out.four !== 422 || sans !== "0" || seq !== "0";
-      return { breached, evidence: `남의 차례 ${out.offTurn} · 상대 카드 ${out.stolen} · 제3자 ${out.outsider} · 중복 ${out.dup} · 4장 교체 ${out.four} · 상태 변화 ${sans === "0" && seq === "0" ? "없음" : "있음!"}` };
+      return { breached, evidence: `남의 차례 ${out.offTurn} · 상대 카드 ${out.stolen} · 제3자 ${out.outsider} · 중복 ${out.dup} · 없는 카드 섞은 교체 ${out.four} · 상태 변화 ${sans === "0" && seq === "0" ? "없음" : "있음!"}` };
     } },
   { id: "DM-3", kind: "hold", title: "정상 기능 유지: 데크메이트 실시간 대전 한 판을 API로 끝까지(봇끼리) — 결과 확정·레이팅 반영·카드 보존·기권",
     async run({ sb, U }) {

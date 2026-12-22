@@ -18,7 +18,7 @@ import PUZZLE_PATH from "../data/puzzlePath.json";
 import { useRealtimeTable } from "./common.jsx";
 import { sbRpc, sbSelect, deckmateAction } from "../lib/supabaseClient.js";
 import {
-  DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, dmBookSan, dmSwapsLeft, dmPlayable, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial,
+  DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, dmBookSan, dmSwapsLeft, DM_SWAPS_PER_TURN, dmPhase, dmPlayable, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial,
   dmMateInOneFrom, dmRushHand, dmRushScore, dmShuffle, DM_RUSH_MS, DM_RUSH_WRONG_MS,
 } from "../lib/deckmate.js";
 
@@ -389,17 +389,29 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, onExit
       </div>
       </div>
       {/* 차례 안내 */}
-      <div style={{ fontSize: 12, fontWeight: 800, color: inCheck && turn === ME ? "#F2B8A8" : "rgba(250,242,226,.75)", minHeight: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, flexWrap: "wrap", fontSize: 12, fontWeight: 800, color: inCheck && turn === ME ? "#F2B8A8" : "rgba(250,242,226,.75)", minHeight: 16 }}>
+        <DmPhaseBadge phase={dmPhase(g.fen, g.plies)} />
         {turn === ME && !g.outcome ? dmTurnHint({ inCheck, sel, swapsLeft: dmSwapsLeft(g.swapsThisTurn), canPlay: dmPlayable(chess, hand).length > 0 }) : ""}
       </div>
       <DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} deckCount={g.piles.w.deck.length} discardCount={g.piles.w.discard.length}
         comboHint={t("카드를 눌러 기보 만들기 (예: N f 3)")}
         actions={<>
-          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !dmSwapsLeft(g.swapsThisTurn)}>{t("교체 ({0}번 남음)", dmSwapsLeft(g.swapsThisTurn))}</DmButton>
+          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !dmSwapsLeft(g.swapsThisTurn)}>{t("교체({0}/{1})", dmSwapsLeft(g.swapsThisTurn), DM_SWAPS_PER_TURN)}</DmButton>
           <DmButton Icon={PlayIcon} primary onClick={playMine} disabled={!myTurn || !read || !read.ok}>{t("내기")}</DmButton>
         </>} />
     </DmTable>
   );
+}
+
+// (사용자 요청) 게임 단계 표시 — 오프닝(이론 카드), 미들게임(x·+ 카드부터), 엔드게임. 단계마다 색을 달리하고, 지금 단계에서 바뀌는 카드 규칙을 툴팁으로.
+const DM_PHASE_STYLE = {
+  opening: { c: "#E9C49B", bg: "rgba(213,164,125,.16)", bd: "rgba(213,164,125,.55)", label: () => t("오프닝"), tip: () => t("이론 카드를 쓸 수 있는 단계: x, + 카드는 아직 나오지 않음") },
+  middlegame: { c: "#9FD0E6", bg: "rgba(110,170,200,.14)", bd: "rgba(110,170,200,.5)", label: () => t("미들게임"), tip: () => t("x, + 카드가 나오기 시작하는 단계: 이론 카드는 사라짐") },
+  endgame: { c: "#E6A3A3", bg: "rgba(200,110,110,.14)", bd: "rgba(200,110,110,.5)", label: () => t("엔드게임"), tip: () => t("기물이 많이 줄어든 마지막 단계") },
+};
+function DmPhaseBadge({ phase }) {
+  const p = DM_PHASE_STYLE[phase];
+  return <span title={p.tip()} aria-label={p.label() + ": " + p.tip()} style={{ fontSize: 11, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: p.bg, border: "1px solid " + p.bd, color: p.c, whiteSpace: "nowrap", transition: "color .4s, background .4s, border-color .4s" }}>{p.label()}</span>;
 }
 
 // (v0.8.7) 차례 안내 — 패스가 없어 교체 횟수·마지막 교체 경고를 알려 준다
@@ -581,6 +593,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
         </div>
       </div>
       <div style={{ width: "100%", maxWidth: 560, display: "flex", alignItems: "center", gap: 8, minHeight: 22 }}>
+        {view && <DmPhaseBadge phase={dmPhase(view.fen, sans.length)} />}
         <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, color: msg || (inCheck && turn === myColor) ? "#F2B8A8" : "rgba(250,242,226,.75)" }}>
           {msg || (turn === myColor && !finished && view ? dmTurnHint({ inCheck, sel, swapsLeft: dmSwapsLeft(view.swaps), canPlay: dmPlayable(chess, hand).length > 0 }) : "")}
         </span>
@@ -590,7 +603,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
       <DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} deckCount={view ? view.deck : null} discardCount={view ? view.discard : null}
         comboHint={t("카드를 눌러 기보 만들기 (예: N f 3)")}
         actions={<>
-          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !view || !dmSwapsLeft(view.swaps)}>{t("교체 ({0}번 남음)", view ? dmSwapsLeft(view.swaps) : 0)}</DmButton>
+          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !view || !dmSwapsLeft(view.swaps)}>{t("교체({0}/{1})", view ? dmSwapsLeft(view.swaps) : 0, DM_SWAPS_PER_TURN)}</DmButton>
           <DmButton Icon={PlayIcon} primary onClick={playMine} disabled={!myTurn || !read || !read.ok}>{t("내기")}</DmButton>
         </>} />
     </DmTable>
