@@ -322,7 +322,7 @@ function ProfileHead({ uid, me }) {
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
           <span style={{ fontSize: 17, fontWeight: 800, color: T.ink, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{name}</span>
-          {!!mid && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace" }}>#{mid}</span>}
+          {!!mid && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: T.inkSoft, fontFamily: SITE_FONT }}>#{mid}</span>}
         </div>
         {me.bio ? <div style={{ fontSize: 12, color: T.inkSoft, marginTop: 2, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><UgcText text={me.bio} kind="bio" mine inline render={(shown, tg) => <>{tg}{shown}</>} /></div> : null}
       </div>

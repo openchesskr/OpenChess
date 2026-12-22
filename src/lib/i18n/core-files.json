@@ -74,5 +74,8 @@
   "app/themePuzzles.jsx",
   "lib/lessonPuzzles.js",
   "components/communityBlock.jsx",
-  "lib/lessons/openingSubs.js"
+  "lib/lessons/openingSubs.js",
+  "DeveloperLogPage.jsx",
+  "app/windowPages.jsx",
+  "components/deskHeader.jsx"
 ]

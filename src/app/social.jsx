@@ -22,8 +22,9 @@ import { SEARCH_BLOCK, SearchBlock, MasterResultInner } from "../components/sear
 import { QCOLOR } from "../lib/moveKinds.js";
 import { badgeIcon, postBadge, QLABEL } from "../components/badges.jsx";
 import { ChatShareCard, ChatGoldMat, ChatGoldPanel, ChatCardHead, CHAT_CARD, chatCardBtn } from "../components/chatShareCard.jsx";   // (v0.8.6) 채팅 공유 카드 통일 디자인
+import { DeskHeader } from "../components/deskHeader.jsx";
 import { StatsViewToggle } from "../components/statsViewToggle.jsx";
-import { SeriesGlyph, AnimatedMove, sortedThemesOf, themeAccentColor, puzzleThemeLabel, legacyRootOf, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, LegacyMiniBoard, LEGACY_FONT, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewedGameFetch, reviewedGameShare, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel } from "./common.jsx";
+import { SeriesGlyph, AnimatedMove, sortedThemesOf, themeAccentColor, puzzleThemeLabel, legacyRootOf, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, LegacyMiniBoard, LEGACY_FONT, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewedGameFetch, reviewedGameShare, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, userProfile } from "./common.jsx";
 import { kindOfPost } from "../lib/legacyPosts.js";
 import { AccountChessStats, LegacyRevealScreen, ProfileStatsPanel, PublicProfileStats, TierRatingRow } from "./profile.jsx";
 import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
@@ -355,7 +356,7 @@ function ProfileMoreMenu({ items, label }) {
     </div>
   );
 }
-export function UserProfilePage({ onEditProfile, docked, embedded, compact, hideRecentGames, onViewChange, mid, autoInvite, onClose, me, myUid, onOpenOpening, onOpenTitle, onOpenGame, onOpenGameAnalyze, onOpenPuzzle, mySolved, myLineSolves, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare }) {
+export function UserProfilePage({ onNav, unread, requests, myPhoto, onEditProfile, docked, embedded, compact, hideRecentGames, onViewChange, mid, autoInvite, onClose, me, myUid, onOpenOpening, onOpenTitle, onOpenGame, onOpenGameAnalyze, onOpenPuzzle, mySolved, myLineSolves, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare }) {
   const [pub, setPub] = useState(null);
   const [pubUid, setPubUid] = useState(null);
   const [pubUsername, setPubUsername] = useState(null);
@@ -378,6 +379,9 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
   }, [reqPopup]);
   const narrowPage = useNarrow(880);
   const wide = !docked && !compact && !narrowPage;   // 도킹 창(340px)은 항상 모바일 배치(세로 한 열)
+  // (v0.8.8, 사용자 요청) 데스크톱 전용 페이지(/user, /user/<MID>) 배치 — 위에 가로로 긴 신원 카드, 아래 두 열(활동 | 소셜·퍼즐). 성장 분석에 끼워 넣은 프로필(embedded)은 예전 배치.
+  const desk = wide && !embedded;
+  const PH = desk ? 104 : 64;   // 프로필 사진 크기
   const selPresence = usePresenceMap(pubUid ? [pubUid] : []);
   // (v0.6.0, 스토어 심사 대비) 프로필 신고·차단 — 채팅 밖에서도 사용자 콘텐츠(닉네임·사진·소개)를 신고하고 차단할 수 있어야 한다.
   const [blockedByMe, setBlockedByMe] = useState(false);
@@ -472,8 +476,87 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
     }
   };
   const isSelf = !!(myUid && pubUid && myUid === pubUid);
+  const identity = pub && (
+    <div style={{ flex: 1, minWidth: 0 }}>
+      {statsView === "cc" && pub.chesscom ? (
+        <ChesscomHeaderIdentity ccHeaderProf={ccHeaderProf} fallbackUsername={pub.chesscom} noMargin />
+      ) : (
+        <div className="flex items-start" style={{ gap: desk ? 20 : 12 }}>
+          {/* (버그 수정, 사용자 요청) MID를 사진과 무관하게 카드 하단에 "MID ABCDE1234"로 한
+              줄 따로 차지하던 것을, 프로필 사진 바로 아래에 "#ABCDE1234" 형태로 가운데 정렬해
+              붙였다 — 사진의 일부처럼 보이도록. */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
+          <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+            {/* (사용자 요청) 지금 접속 중이면 아바타 테두리를 따라 은은하게 퍼지는 링을 계속
+                내보낸다 — 친구 로스터의 접속 표시와 같은 시각 언어(teal)를 프로필 히어로에도 이어,
+                "정적인 사진"이 아니라 "지금 여기 있는 사람"으로 느껴지게 한다. */}
+            {/* (버그 수정, 사용자 제보) 그랜드마스터 프로필(무지개 테두리)에서 이 링이 겹쳐
+                보일 때 한 바퀴가 끝나고 다음 바퀴가 시작되는 순간 부자연스럽게 깜빡였다 —
+                opacity가 [0.55, 0]으로 시작값이 0이 아니라, 매 반복 경계에서 0(이전 바퀴의
+                끝)에서 0.55(다음 바퀴의 시작)로 순간이동해 눈에 띄는 "팝"이 생겼다(v0.4.5
+                매칭 대기 화면 궤도 애니메이션과 같은 종류의 원인). opacity가 매 바퀴 시작과
+                끝 모두에서 0이 되도록(가운데서만 0.55까지 올라갔다 다시 0으로) 바꿔, 반복
+                경계가 항상 "안 보이는" 상태끼리 이어지게 했다 — 순간이동 자체는 여전히
+                있지만 그 순간 아무것도 안 보이므로 체감상 끊김이 사라진다. */}
+            {!!selPresence[pubUid] && (Date.now() - selPresence[pubUid]) < ONLINE_WINDOW_MS && (
+              <motion.span
+                animate={{ scale: [1, 1.14, 1.28], opacity: [0, 0.55, 0] }}
+                transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut", times: [0, 0.35, 1] }}
+                style={{ position: "absolute", inset: -3, borderRadius: desk ? 25 : 18, border: "2px solid " + T.brilliant, pointerEvents: "none" }}
+              />
+            )}
+            {pub.photo ? <img src={pub.photo} alt="" style={{ width: PH, height: PH, borderRadius: desk ? 22 : 16, objectFit: "cover", border: "1px solid #C9B58C", ...(gmPhotoRingStyle(tierFromXp(pub.xp || 0).tier.key === "grandmaster") || {}) }} />
+              : <span style={{ width: PH, height: PH, borderRadius: desk ? 22 : 16, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: desk ? 42 : 26 }}>{(pub.nickname || pubUsername || "?")[0].toUpperCase()}</span>}
+            <OnlineDot lastSeenMs={selPresence[pubUid]} overlay size={13} />
+          </span>
+          {!!mid && <div style={{ fontSize: desk ? 12 : 9.5, fontWeight: 700, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: desk ? 7 : 4 }}>#{mid}</div>}
+          </div>
+          {/* (사용자 요청) 이름이 항상 고정된 y좌표에 오도록 — 소개(bio)가 없어도 그 자리를
+              그대로 비워 둔다(항상 렌더링하되 내용만 비게 두면 아래 presence 줄이 끌려
+              올라오지 않는다). */}
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: desk ? 27 : 17, fontWeight: desk ? 900 : 800, color: T.ink, lineHeight: 1.25, overflowWrap: "anywhere" }}>{pub.nickname || pub.displayId || pubUsername}</div>
+            {desk && <div style={{ fontSize: 13.5, fontWeight: 700, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: 2 }}>@{pub.displayId || pubUsername}</div>}
+            <div style={{ fontSize: desk ? 14 : 12, color: T.ink, marginTop: desk ? 9 : 5, minHeight: 15, lineHeight: 1.5 }}>{pub.bio ? <UgcText text={pub.bio} kind="bio" authorUid={pubUid} mine={!!myUid && pubUid === myUid} inline render={(shown, tg) => <>{tg}{shown}</>} /> : ""}</div>
+            {presenceLabel(selPresence[pubUid]) && <div style={{ fontSize: desk ? 12 : 11, color: T.inkSoft, marginTop: desk ? 5 : 3 }}>OpenChess {presenceLabel(selPresence[pubUid])}</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  /* (버그 수정, 사용자 제보) 이 칸이 flexShrink:0 + 내부 문구들이 전부 whiteSpace:nowrap
+      이라, "이미 친구이거나 요청 중입니다"처럼 긴 문구가 뜨면 그 문구의 전체 폭만큼
+      이 칸이 넓어지면서 flex:1인 왼쪽 신원 블록을 그만큼 눌러 이름·소개가 부자연스럽게
+      줄바꿈되곤 했다 — 이 칸에 항상 같은 최대 폭을 주고, 그 폭 안에서는 문구가 줄바꿈
+      되도록(whiteSpace:nowrap 제거) 바꿔 어떤 상태가 떠도 옆 블록을 밀어내지 않는다. */
+  const actionBox = pub && (
+    <div style={{ flexShrink: 0, maxWidth: desk ? 260 : 132, textAlign: "right", display: "flex", alignItems: desk ? "center" : "flex-start", justifyContent: "flex-end", gap: 6 }}>
+      {!isSelf && (
+        me ? (
+          reqState === "accepted" ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: T.ink }}><UserCheck size={14} style={{ flexShrink: 0 }} />{desk && t("친구")}</span>
+            : reqState === "pending" ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: T.inkSoft }}><Clock size={14} style={{ flexShrink: 0 }} />{desk && t("요청됨")}</span>
+              : reqState === "exists" ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: T.inkSoft }}><UserCheck size={14} style={{ flexShrink: 0 }} /></span>
+                : <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={doReq} disabled={reqBusy} aria-label={t("친구 요청")} title={t("친구 요청")} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 9, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, border: "none", cursor: reqBusy ? "default" : "pointer", opacity: reqBusy ? 0.6 : 1, fontSize: 12.5, whiteSpace: "nowrap" }}><UserPlus size={14} />{desk && t("친구 요청")}</motion.button>
+        ) : null
+      )}
+      {desk && !isSelf && me && onNav && reqState === "accepted" && !blockedByMe && <button onClick={() => onNav("chat", pub.displayId || pubUsername)} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 9, background: T.ebony2, color: T.ivory, border: "1px solid #000", fontWeight: 800, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap" }}><MessageCircle size={14} />{t("채팅")}</button>}
+      {/* 세로 점 세 개 — 항상 이 칸의 맨 오른쪽(내 페이지·다른 사람 페이지 같은 자리·같은 디자인) */}
+      <ProfileMoreMenu label={isSelf ? t("설정") : t("신고, 차단")} items={isSelf
+        ? (onEditProfile ? [{ key: "edit", label: t("프로필 편집"), icon: User, onClick: onEditProfile }] : [])
+        : (me && pubUid ? [{ key: "report", label: t("신고하기"), icon: Flag, danger: true, onClick: () => setReportOpen(true) }, { key: "block", label: blockedByMe ? t("차단 해제") : t("차단"), icon: Ban, danger: true, onClick: () => setBlocked(!blockedByMe) }] : [])} />
+    </div>
+  );
+  const inviteNote = inviteMsg && <div style={{ fontSize: 11.5, fontWeight: 700, color: T.best, marginBottom: 10, padding: "7px 10px", borderRadius: 8, background: "rgba(120,200,120,.15)", border: "1px solid rgba(120,200,120,.4)" }}>{inviteMsg}</div>;
+  const statsPanel = pub && (
+    <AnimatePresence mode="wait">
+      <motion.div key={statsView} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: MOTION_EASE }}>
+        <ProfileStatsPanel columns={desk} hideRecentGames={hideRecentGames} pub={pub} statsView={statsView} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} hideTierRow={wide} mySolved={mySolved} myLineSolves={myLineSolves} ownerUid={pubUid} viewerUid={myUid} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
+      </motion.div>
+    </AnimatePresence>
+  );
   return (
-    <div style={embedded ? { borderRadius: 16, overflow: "hidden", border: "1px solid #C9B58C", background: T.paper } : docked ? { minHeight: "100%", background: T.paper } : { position: "fixed", inset: 0, zIndex: 300, background: T.paper, overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
+    <div style={embedded ? { borderRadius: 16, overflow: "hidden", border: "1px solid #C9B58C", background: T.paper } : docked ? { minHeight: "100%", background: T.paper } : { position: "fixed", inset: 0, zIndex: 300, background: desk ? "linear-gradient(180deg,#E9DCC2,#DDCCAA)" : T.paper, overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
+      {desk && onNav && <DeskHeader current={isSelf ? "user" : null} me={me} photo={myPhoto} unread={unread} requests={requests} onNav={onNav} />}
       {safetyMsg && <div role="status" style={{ position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", zIndex: 410, padding: "10px 16px", borderRadius: 12, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, border: "1px solid " + T.brass, fontSize: 12.5, fontWeight: 700 }}>{safetyMsg}</div>}
       <AnimatePresence>
         {reportOpen && <ReportSheet key="profile-report" targetName={(pub && pub.nickname) || pubUsername || t("사용자")} snippet={null} alreadyBlocked={blockedByMe} onSubmit={submitProfileReport} onClose={() => setReportOpen(false)} />}
@@ -493,7 +576,7 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="flex items-center justify-between" style={{ padding: "14px 16px", borderBottom: "1px solid #E4D5B6", position: embedded ? "static" : "sticky", top: 0, background: T.paper, zIndex: 5, gap: 8 }}>
+      {!desk && <div className="flex items-center justify-between" style={{ padding: "14px 16px", borderBottom: "1px solid #E4D5B6", position: embedded ? "static" : "sticky", top: 0, background: T.paper, zIndex: 5, gap: 8 }}>
         <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
           {!docked && !embedded && <button onClick={onClose} aria-label={t("뒤로")} className="press" style={{ width: 30, height: 30, borderRadius: 9, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><ArrowLeft size={16} /></button>}
           {/* (v0.6.1, 사용자 요청) "프로필" 글자 자리에 @아이디 — 카드 안의 @아이디 줄은 없앴다. */}
@@ -505,12 +588,28 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
           {pub && statsViewToggle(statsView, setStatsView, 1.1)}
           {/* (v0.7.5, 사용자 요청) 신고·차단 메뉴는 내 페이지의 점 세 개 버튼과 같은 자리(신원 줄 오른쪽)로 옮겼다 */}
         </div>
-      </div>
-      <div style={{ maxWidth: docked || embedded ? "none" : wide ? 920 : 480, margin: "0 auto", padding: embedded ? (wide ? "20px 24px 28px" : "16px 14px 24px") : docked ? "14px 14px 40px" : wide ? "26px 24px 60px" : "18px 16px 60px" }}>
+      </div>}
+      <div style={{ maxWidth: docked || embedded ? "none" : wide ? 1180 : 480, margin: "0 auto", padding: embedded ? (wide ? "20px 24px 28px" : "16px 14px 24px") : docked ? "14px 14px 40px" : wide ? "26px 24px 60px" : "18px 16px 60px" }}>
         {notFound ? (
           <p style={{ fontSize: 13, color: T.inkSoft, textAlign: "center", padding: "40px 0" }}>{t("이 MID의 유저 없음")}</p>
         ) : !pub ? (
           <p style={{ fontSize: 12.5, color: T.inkSoft, textAlign: "center", padding: "40px 0" }}>{t("불러오는 중…")}</p>
+        ) : desk ? (
+          <>
+            <motion.section initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: MOTION_EASE }} aria-label={t("프로필")}
+              style={{ position: "relative", background: T.paper, border: "1px solid #DCCBA8", borderRadius: 18, boxShadow: "0 1px 0 rgba(255,255,255,.5) inset, 0 10px 28px -12px rgba(20,10,4,.35)", padding: "24px 28px", marginBottom: 22 }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 32 }}>
+                {identity}
+                <div style={{ width: 380, maxWidth: "40%", flexShrink: 0, display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div className="flex items-start" style={{ justifyContent: "flex-end", gap: 10 }}>{statsViewToggle(statsView, setStatsView, 1.1)}{actionBox}</div>
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>{statsView === "oc" ? <TierRatingRow pub={pub} /> : <ChesscomRatingRow ccHeaderProf={ccHeaderProf} />}</div>
+                </div>
+              </div>
+              {inviteNote && <div style={{ marginTop: 14 }}>{inviteNote}</div>}
+              {(pub.achv || pub.title || (pub.featuredTitles || []).length > 0) && <div style={{ marginTop: 18, marginBottom: -14, maxWidth: 560 }}><ProfileAchievements pub={pub} onOpenTitle={onOpenTitle} /></div>}
+            </motion.section>
+            <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.08, ease: MOTION_EASE }}>{statsPanel}</motion.div>
+          </>
         ) : (
           <div style={{ display: "flex", flexDirection: wide ? "row" : "column", gap: wide ? 84 : 0, alignItems: "flex-start" }}>
             {/* 왼쪽(데스크톱) / 상단(모바일) — 신원·MID·친구 요청. 처음 진입할 때 한 번, 왼쪽에서
@@ -522,75 +621,13 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
               {/* (사용자 요청) 신원 블록(사진+이름) 오른쪽에, 사진과 y좌표를 맞춰(alignItems:flex-start)
                   친구 요청 버튼 영역을 별도 칸으로 오른쪽 정렬한다. */}
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {statsView === "cc" && pub.chesscom ? (
-                    <ChesscomHeaderIdentity ccHeaderProf={ccHeaderProf} fallbackUsername={pub.chesscom} noMargin />
-                  ) : (
-                    <div className="flex items-start gap-3">
-                      {/* (버그 수정, 사용자 요청) MID를 사진과 무관하게 카드 하단에 "MID ABCDE1234"로 한
-                          줄 따로 차지하던 것을, 프로필 사진 바로 아래에 "#ABCDE1234" 형태로 가운데 정렬해
-                          붙였다 — 사진의 일부처럼 보이도록. */}
-                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
-                      <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
-                        {/* (사용자 요청) 지금 접속 중이면 아바타 테두리를 따라 은은하게 퍼지는 링을 계속
-                            내보낸다 — 친구 로스터의 접속 표시와 같은 시각 언어(teal)를 프로필 히어로에도 이어,
-                            "정적인 사진"이 아니라 "지금 여기 있는 사람"으로 느껴지게 한다. */}
-                        {/* (버그 수정, 사용자 제보) 그랜드마스터 프로필(무지개 테두리)에서 이 링이 겹쳐
-                            보일 때 한 바퀴가 끝나고 다음 바퀴가 시작되는 순간 부자연스럽게 깜빡였다 —
-                            opacity가 [0.55, 0]으로 시작값이 0이 아니라, 매 반복 경계에서 0(이전 바퀴의
-                            끝)에서 0.55(다음 바퀴의 시작)로 순간이동해 눈에 띄는 "팝"이 생겼다(v0.4.5
-                            매칭 대기 화면 궤도 애니메이션과 같은 종류의 원인). opacity가 매 바퀴 시작과
-                            끝 모두에서 0이 되도록(가운데서만 0.55까지 올라갔다 다시 0으로) 바꿔, 반복
-                            경계가 항상 "안 보이는" 상태끼리 이어지게 했다 — 순간이동 자체는 여전히
-                            있지만 그 순간 아무것도 안 보이므로 체감상 끊김이 사라진다. */}
-                        {!!selPresence[pubUid] && (Date.now() - selPresence[pubUid]) < ONLINE_WINDOW_MS && (
-                          <motion.span
-                            animate={{ scale: [1, 1.14, 1.28], opacity: [0, 0.55, 0] }}
-                            transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut", times: [0, 0.35, 1] }}
-                            style={{ position: "absolute", inset: -3, borderRadius: 18, border: "2px solid " + T.brilliant, pointerEvents: "none" }}
-                          />
-                        )}
-                        {pub.photo ? <img src={pub.photo} alt="" style={{ width: 64, height: 64, borderRadius: 16, objectFit: "cover", border: "1px solid #C9B58C", ...(gmPhotoRingStyle(tierFromXp(pub.xp || 0).tier.key === "grandmaster") || {}) }} />
-                          : <span style={{ width: 64, height: 64, borderRadius: 16, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 26 }}>{(pub.nickname || pubUsername || "?")[0].toUpperCase()}</span>}
-                        <OnlineDot lastSeenMs={selPresence[pubUid]} overlay size={13} />
-                      </span>
-                      {!!mid && <div style={{ fontSize: 9.5, fontWeight: 700, color: T.inkSoft, fontFamily: "ui-monospace,monospace", marginTop: 4 }}>#{mid}</div>}
-                      </div>
-                      {/* (사용자 요청) 이름이 항상 고정된 y좌표에 오도록 — 소개(bio)가 없어도 그 자리를
-                          그대로 비워 둔다(항상 렌더링하되 내용만 비게 두면 아래 presence 줄이 끌려
-                          올라오지 않는다). */}
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 17, fontWeight: 800, color: T.ink }}>{pub.nickname || pub.displayId || pubUsername}</div>
-                        <div style={{ fontSize: 12, color: T.ink, marginTop: 5, minHeight: 15 }}>{pub.bio ? <UgcText text={pub.bio} kind="bio" authorUid={pubUid} mine={!!myUid && pubUid === myUid} inline render={(shown, tg) => <>{tg}{shown}</>} /> : ""}</div>
-                        {presenceLabel(selPresence[pubUid]) && <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 3 }}>OpenChess {presenceLabel(selPresence[pubUid])}</div>}
-                      </div>
-                    </div>
-                  )}
-                </div>
-                {/* (버그 수정, 사용자 제보) 이 칸이 flexShrink:0 + 내부 문구들이 전부 whiteSpace:nowrap
-                    이라, "이미 친구이거나 요청 중입니다"처럼 긴 문구가 뜨면 그 문구의 전체 폭만큼
-                    이 칸이 넓어지면서 flex:1인 왼쪽 신원 블록을 그만큼 눌러 이름·소개가 부자연스럽게
-                    줄바꿈되곤 했다 — 이 칸에 항상 같은 최대 폭을 주고, 그 폭 안에서는 문구가 줄바꿈
-                    되도록(whiteSpace:nowrap 제거) 바꿔 어떤 상태가 떠도 옆 블록을 밀어내지 않는다. */}
-                <div style={{ flexShrink: 0, maxWidth: 132, textAlign: "right", display: "flex", alignItems: "flex-start", justifyContent: "flex-end", gap: 6 }}>
-                  {!isSelf && (
-                    me ? (
-                      reqState === "accepted" ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: T.ink }}><UserCheck size={14} style={{ flexShrink: 0 }} /></span>
-                        : reqState === "pending" ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: T.inkSoft }}><Clock size={14} style={{ flexShrink: 0 }} /></span>
-                          : reqState === "exists" ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: T.inkSoft }}><UserCheck size={14} style={{ flexShrink: 0 }} /></span>
-                            : <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={doReq} disabled={reqBusy} aria-label={t("친구 요청")} title={t("친구 요청")} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 9, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, border: "none", cursor: reqBusy ? "default" : "pointer", opacity: reqBusy ? 0.6 : 1, fontSize: 12.5, whiteSpace: "nowrap" }}><UserPlus size={14} /></motion.button>
-                    ) : null
-                  )}
-                  {/* 세로 점 세 개 — 항상 이 칸의 맨 오른쪽(내 페이지·다른 사람 페이지 같은 자리·같은 디자인) */}
-                  <ProfileMoreMenu label={isSelf ? t("설정") : t("신고, 차단")} items={isSelf
-                    ? (onEditProfile ? [{ key: "edit", label: t("프로필 편집"), icon: User, onClick: onEditProfile }] : [])
-                    : (me && pubUid ? [{ key: "report", label: t("신고하기"), icon: Flag, danger: true, onClick: () => setReportOpen(true) }, { key: "block", label: blockedByMe ? t("차단 해제") : t("차단"), icon: Ban, danger: true, onClick: () => setBlocked(!blockedByMe) }] : [])} />
-                </div>
+                {identity}
+                {actionBox}
               </div>
               {/* (v0.7.4, 사용자 요청) 장착 칭호 — 사진·이름·소개 줄은 칭호가 없던 때의 배치 그대로 두고, 그 바로 아래에 별도의 한 줄로 표시한다. 누르면 도감 업적 화면에서 그 칭호를 흔들어 보여 준다. */}
               {/* (v0.7.5, 사용자 요청) 칭호 한 줄 → "업적" 섹션: 달성 수/전체 + 대표 칭호 2개(프로필 편집에서 고름, 기본은 등급 높은 순) */}
               <ProfileAchievements pub={pub} onOpenTitle={onOpenTitle} />
-              {inviteMsg && <div style={{ fontSize: 11.5, fontWeight: 700, color: T.best, marginBottom: 10, padding: "7px 10px", borderRadius: 8, background: "rgba(120,200,120,.15)", border: "1px solid rgba(120,200,120,.4)" }}>{inviteMsg}</div>}
+              {inviteNote}
               {/* (사용자 요청) 데스크톱 레이아웃에서는 티어·퍼즐 레이팅을 오른쪽 통계 열(토글에 따라
                   바뀌는 패널)이 아니라 이 왼쪽 열, 유저 정보 바로 아래에 항상 표시한다 — 오른쪽
                   패널(ProfileStatsPanel)에는 hideTierRow로 같은 내용이 중복 렌더링되지 않게 한다. */}
@@ -603,11 +640,7 @@ export function UserProfilePage({ onEditProfile, docked, embedded, compact, hide
             <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.08, ease: MOTION_EASE }}
               style={{ flex: 1, minWidth: 0, width: "100%" }}>
               {/* (사용자 요청) OC/Chess.com 통계 토글이 뚝 바뀌는 대신 부드럽게 크로스페이드된다. */}
-              <AnimatePresence mode="wait">
-                <motion.div key={statsView} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: MOTION_EASE }}>
-                  <ProfileStatsPanel hideRecentGames={hideRecentGames} pub={pub} statsView={statsView} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} hideTierRow={wide} mySolved={mySolved} myLineSolves={myLineSolves} ownerUid={pubUid} viewerUid={myUid} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
-                </motion.div>
-              </AnimatePresence>
+              {statsPanel}
             </motion.div>
           </div>
         )}
@@ -2129,6 +2162,8 @@ function userSearchRow(r, onClick, right, opts) {
 // 창 틀이 주는 제목 줄·닫기 버튼을 쓴다. 창의 높이·스크롤은 틀이 맡으므로 카드는 내용만큼 늘어난다.
 const dockedOuter = { position: "static", display: "flex", flexDirection: "column", flex: 1, minHeight: 0 };
 const dockedCard = { width: "100%", maxWidth: "none", maxHeight: "none", height: "auto", minHeight: "100%", display: "flex", flexDirection: "column", background: T.paper, border: "none", borderRadius: 0, boxShadow: "none" };
+// (v0.8.8) 전용 페이지(/search·/chat·/friend, app/windowPages.jsx)의 카드 바탕
+const PAGE_CARD = { background: T.paper, border: "1px solid #DCCBA8", borderRadius: 16, boxShadow: "0 1px 0 rgba(255,255,255,.5) inset, 0 8px 24px -14px rgba(20,10,4,.35)" };
 // (v0.7.5, 사용자 요청) "유저 검색" → "검색": 유저·오프닝·마스터·퍼즐·업적을 한 번에 찾는다.
 //  · 검색 바 바로 아래의 분류 토글로 한 종류만 고를 수 있다(전체면 종류마다 몇 개씩, 한 종류면 전부).
 //  · 결과는 종류와 상관없이 같은 바깥 블록(components/searchResultRow.jsx SEARCH_BLOCK — 유저 행 모양이 기준)에 담고, 안쪽 요소는 원래 각 검색 화면의 모양을 그대로 쓴다.
@@ -2175,7 +2210,7 @@ function searchPuzzles(q, puzzles) {
   }
   return out;
 }
-export function SearchModal({ onClose, me, myUid, onOpenUserProfile, docked, puzzles, earnedTitles, onOpenOpening, onOpenMaster, onOpenPuzzle, onOpenTitle, onPicked }) {
+export function SearchModal({ onClose, me, myUid, onOpenUserProfile, docked, puzzles, earnedTitles, onOpenOpening, onOpenMaster, onOpenPuzzle, onOpenTitle, onPicked, page }) {
   const [q, setQ] = useState(""); const [results, setResults] = useState([]); const [busy, setBusy] = useState(false); const [searched, setSearched] = useState(false);
   const [kind, setKind] = useState("all");
   const run = async () => { if (!q.trim()) return; setBusy(true); setSearched(true); const r = await userSearch(q.trim()); setResults(r); setBusy(false); };
@@ -2222,7 +2257,10 @@ export function SearchModal({ onClose, me, myUid, onOpenUserProfile, docked, puz
   // 결과를 고르면 검색 창을 기록(history) 건드리지 않고 닫은 뒤 이동한다(onClose는 뒤로가기를 부르므로 곧이어 바뀐 주소를 되돌릴 수 있다). 유저는 예전처럼 창을 둔 채 프로필로.
   const done = (fn) => () => { if (onPicked) onPicked(); fn(); };
   const narrow = useNarrow(640);
-  const LIMIT = kind === "all" ? 4 : 60;
+  // (v0.8.8) 전용 페이지(/search) — 넓은 화면에서는 왼쪽 분류 목록 + 오른쪽 두 열 결과
+  const pageWide = !useNarrow(880) && !!page;
+  const listStyle = (gap) => (pageWide ? { display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10, alignItems: "start" } : { display: "flex", flexDirection: "column", gap });
+  const LIMIT = kind === "all" ? (pageWide ? 6 : 4) : 60;
   const section = (k, list, render, emptyText) => {
     if (kind !== "all" && kind !== k) return null;
     if (kind === "all" && !list.length) return null;
@@ -2233,13 +2271,101 @@ export function SearchModal({ onClose, me, myUid, onOpenUserProfile, docked, puz
           {kind === "all" && list.length > LIMIT && <button onClick={() => setKind(k)} className="press" style={{ background: "none", border: "none", color: T.brass, fontSize: 11.5, fontWeight: 800, cursor: "pointer", padding: 0 }}>{t("더 보기")}</button>}
         </div>
         {list.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{emptyText}</div>
-          : <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{list.slice(0, LIMIT).map(render)}</div>}
+          : <div style={listStyle(6)}>{list.slice(0, LIMIT).map(render)}</div>}
       </div>
     );
   };
   const userList = ql ? results : [];
   const anyHit = !!hits && (userList.length + hits.opening.length + hits.master.length + hits.puzzle.length + hits.title.length) > 0;
   const placeholder = kind === "user" ? t("아이디 또는 #MID로 검색") : kind === "all" ? t("유저, 오프닝, 마스터, 퍼즐, 업적 검색") : t("{0} 검색", kindLabel(kind));
+  const counts = hits ? { user: userList.length, opening: hits.opening.length, master: hits.master.length, puzzle: hits.puzzle.length, title: hits.title.length } : {};
+  const body = ql ? (
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      {(kind === "all" || kind === "user") && (busy && !userList.length
+        ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("검색 중…")}</div>
+        : section("user", userList, (r, i) => <FadeIn key={r.id} index={i}>{userSearchRow(r, () => open(r.username), <span style={{ flexShrink: 0 }}><TierStatPill totalXp={(r.pub && r.pub.xp) || 0} size={40} gauge={false} /></span>, { isMe: r.id === myUid })}</FadeIn>, searched ? t("일치하는 유저 없음") : ""))}
+      {hits && section("opening", hits.opening, (it) => (
+        <SearchBlock key={it.name} onClick={done(() => onOpenOpening && onOpenOpening(it.name))}>
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: T.ink, display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ flexShrink: 0, fontFamily: SITE_FONT, fontSize: 9.5, fontWeight: 800, padding: "1px 6px", borderRadius: 999, color: "#8A6A2F", background: "rgba(196,154,80,.22)" }}>{it.path[0]}</span>
+              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.name}</span></span>
+            <span style={{ display: "block", fontSize: 10, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sansToPgnText(it.path)}</span>
+          </span>
+        </SearchBlock>
+      ), t("일치하는 오프닝 없음"))}
+      {hits && section("master", hits.master, (it) => (
+        <SearchBlock key={it.id} onClick={done(() => onOpenMaster && onOpenMaster(it.id))} style={{ gap: 6 }}>
+          <MasterResultInner tag={it.tag} tagLabel={it.tag === "tour" ? t("대회") : t("마스터")} flag={it.flag} title={it.title} sub={it.sub} />
+        </SearchBlock>
+      ), mastersMod ? t("일치하는 마스터, 대회 없음") : t("불러오는 중…"))}
+      {hits && section("puzzle", hits.puzzle, ({ p, name, no }) => (
+        <SearchBlock key={p.id} onClick={done(() => onOpenPuzzle && onOpenPuzzle(p.id))} style={{ gap: 6 }}>
+          <span style={{ flexShrink: 0, fontSize: 9, fontWeight: 800, padding: "1px 5px", borderRadius: 999, color: "#8A6A2F", background: "rgba(196,154,80,.22)" }}>#{no}</span>
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name || p.opening}</span>
+            {p.opening && name && <span style={{ display: "block", fontSize: 10, color: T.inkSoft, fontFamily: SITE_FONT, fontWeight: 500, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.opening}</span>}
+          </span>
+        </SearchBlock>
+      ), t("일치하는 퍼즐 없음"))}
+      {hits && section("title", hits.title, ({ id, d, earned: got }) => (
+        <SearchBlock key={id} onClick={done(() => onOpenTitle && onOpenTitle(id))}>
+          <SeriesGlyph series={d.series} size={26} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 12.5, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titleNameText(d)}</span>
+            <span style={{ display: "block", fontSize: 10.5, color: T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{seriesLabelText(d.series)}{d.rare ? ", " + t("희귀") : ", " + t("{0}단계", d.tier)}</span>
+          </span>
+          {got && <Check size={15} color="#3F7A3A" aria-label={t("획득")} />}
+        </SearchBlock>
+      ), t("일치하는 업적 없음"))}
+      {kind === "all" && !busy && hits && !anyHit && <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("검색 결과 없음")}</div>}
+    </div>
+  ) : kind !== "all" && kind !== "user" ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8, textAlign: "center" }}>{t("{0} 검색", kindLabel(kind))}</div>
+    : sugLoading ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("불러오는 중…")}</div>
+    : (sugFriends.length === 0 && sugTop.length === 0) ? null
+      : <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          {sugFriends.length > 0 && (
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft, marginBottom: 6 }}>{t("알 수도 있는 사람")}</div>
+              <div style={listStyle(6)}>
+                {sugFriends.map((r, i) => <FadeIn key={r.id} index={i}>{userSearchRow(r, () => open(r.username),
+                  <span style={{ fontSize: 10.5, color: T.inkSoft, flexShrink: 0, whiteSpace: "nowrap" }}>{tx("같이 아는 친구 {0}명", r.mutual)}</span>)}</FadeIn>)}
+              </div>
+            </div>
+          )}
+          {sugTop.length > 0 && (
+            <div>
+            {page && <div style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft, marginBottom: 6 }}>{t("리더보드")}</div>}
+            <div style={listStyle(5)}>
+              {sugTop.map((r, i) => <FadeIn key={r.id} index={i} style={{ width: "100%" }}>{userSearchRow(r, () => open(r.username),
+                <span style={{ flexShrink: 0 }}><TierStatPill totalXp={(r.pub && r.pub.xp) || 0} size={40} gauge={false} /></span>,
+                { rank: i + 1, isMe: r.id === myUid, compact: true })}</FadeIn>)}
+            </div>
+            </div>
+          )}
+        </div>;
+  if (page) return (
+    <div style={{ width: "100%", maxWidth: 1120, margin: "0 auto", padding: pageWide ? "30px 28px 64px" : "18px 14px 48px", boxSizing: "border-box" }}>
+      <div className="flex items-center" style={{ gap: 12, height: pageWide ? 58 : 48, padding: "0 8px 0 18px", borderRadius: 16, background: "#fff", border: "1px solid #C9B58C", boxShadow: "0 10px 26px -14px rgba(20,10,4,.45)" }}>
+        <Search size={20} style={{ color: T.brass, flexShrink: 0 }} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && run()} placeholder={placeholder} aria-label={t("검색")} autoFocus
+          style={{ flex: 1, minWidth: 0, height: "100%", border: "none", outline: "none", background: "transparent", color: T.ink, fontSize: pageWide ? 17 : 15, fontWeight: 600 }} />
+        {!!q && <button onClick={() => setQ("")} aria-label={t("지우기")} className="press" style={{ width: 32, height: 32, borderRadius: 9, border: "none", background: "transparent", color: T.inkSoft, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><X size={15} /></button>}
+        <button onClick={run} className="press" style={{ height: pageWide ? 42 : 34, padding: "0 20px", borderRadius: 11, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer", fontSize: 13.5, flexShrink: 0 }}>{t("검색")}</button>
+      </div>
+      <div style={{ display: "flex", flexDirection: pageWide ? "row" : "column", alignItems: pageWide ? "flex-start" : "stretch", gap: pageWide ? 24 : 12, marginTop: pageWide ? 24 : 12 }}>
+        <div role="radiogroup" aria-label={t("검색 분류")} style={pageWide ? { width: 210, flexShrink: 0, position: "sticky", top: 88, display: "flex", flexDirection: "column", gap: 4, padding: 10, ...PAGE_CARD } : { display: "flex", gap: 5, overflowX: "auto" }}>
+          {SEARCH_KINDS.map((k) => { const on = kind === k, n = k === "all" ? null : kind === "all" || kind === k ? counts[k] : null; return (
+            <button key={k} role="radio" aria-checked={on} onClick={() => setKind(k)} className="press"
+              style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: pageWide ? "11px 14px" : "6px 12px", borderRadius: pageWide ? 11 : 999, fontSize: pageWide ? 14 : 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", fontFamily: SITE_FONT,
+                border: "1px solid " + (on ? "#000" : pageWide ? "transparent" : "#D6C39C"), background: on ? "linear-gradient(180deg,#3A2516,#241509)" : pageWide ? "transparent" : "#FBF5E8", color: on ? T.brassHi : T.ink }}>
+              {kindLabel(k)}{n != null && ql && <span style={{ fontSize: 12, fontVariantNumeric: "tabular-nums", opacity: .75 }}>{n}</span>}</button>
+          ); })}
+        </div>
+        <div style={{ flex: 1, minWidth: 0, ...PAGE_CARD, padding: pageWide ? 22 : 14, boxSizing: "border-box", minHeight: 320 }}>{body}</div>
+      </div>
+    </div>
+  );
   return (
     <div className={docked ? undefined : "oc-modal-bg"} onClick={docked ? undefined : onClose} style={docked ? dockedOuter : { position: "fixed", inset: 0, background: "rgba(10,6,3,.6)", zIndex: 80, display: "flex", alignItems: narrow ? "stretch" : "flex-start", justifyContent: "center", padding: narrow ? 0 : "60px 16px" }}>
       <div onClick={(e) => e.stopPropagation()} style={docked ? dockedCard : { width: "100%", maxWidth: narrow ? "100%" : 460, height: narrow ? "100%" : undefined, maxHeight: narrow ? "100%" : "min(680px, 86vh)", display: "flex", flexDirection: "column", background: T.paper, borderRadius: narrow ? 0 : 14, border: narrow ? "none" : "1px solid #DCCBA8", boxShadow: narrow ? "none" : "0 20px 50px -10px rgba(0,0,0,.7)", overflow: "hidden" }}>
@@ -2263,68 +2389,7 @@ export function SearchModal({ onClose, me, myUid, onOpenUserProfile, docked, puz
           </div>
         </div>
         <div style={{ padding: 16, overflowY: "auto", flex: 1 }}>
-          {ql ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              {(kind === "all" || kind === "user") && (busy && !userList.length
-                ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("검색 중…")}</div>
-                : section("user", userList, (r, i) => <FadeIn key={r.id} index={i}>{userSearchRow(r, () => open(r.username), <span style={{ flexShrink: 0 }}><TierStatPill totalXp={(r.pub && r.pub.xp) || 0} size={40} gauge={false} /></span>, { isMe: r.id === myUid })}</FadeIn>, searched ? t("일치하는 유저 없음") : ""))}
-              {hits && section("opening", hits.opening, (it) => (
-                <SearchBlock key={it.name} onClick={done(() => onOpenOpening && onOpenOpening(it.name))}>
-                  <span style={{ minWidth: 0, flex: 1 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: T.ink, display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ flexShrink: 0, fontFamily: SITE_FONT, fontSize: 9.5, fontWeight: 800, padding: "1px 6px", borderRadius: 999, color: "#8A6A2F", background: "rgba(196,154,80,.22)" }}>{it.path[0]}</span>
-                      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.name}</span></span>
-                    <span style={{ display: "block", fontSize: 10, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sansToPgnText(it.path)}</span>
-                  </span>
-                </SearchBlock>
-              ), t("일치하는 오프닝 없음"))}
-              {hits && section("master", hits.master, (it) => (
-                <SearchBlock key={it.id} onClick={done(() => onOpenMaster && onOpenMaster(it.id))} style={{ gap: 6 }}>
-                  <MasterResultInner tag={it.tag} tagLabel={it.tag === "tour" ? t("대회") : t("마스터")} flag={it.flag} title={it.title} sub={it.sub} />
-                </SearchBlock>
-              ), mastersMod ? t("일치하는 마스터, 대회 없음") : t("불러오는 중…"))}
-              {hits && section("puzzle", hits.puzzle, ({ p, name, no }) => (
-                <SearchBlock key={p.id} onClick={done(() => onOpenPuzzle && onOpenPuzzle(p.id))} style={{ gap: 6 }}>
-                  <span style={{ flexShrink: 0, fontSize: 9, fontWeight: 800, padding: "1px 5px", borderRadius: 999, color: "#8A6A2F", background: "rgba(196,154,80,.22)" }}>#{no}</span>
-                  <span style={{ minWidth: 0, flex: 1 }}>
-                    <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name || p.opening}</span>
-                    {p.opening && name && <span style={{ display: "block", fontSize: 10, color: T.inkSoft, fontFamily: SITE_FONT, fontWeight: 500, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.opening}</span>}
-                  </span>
-                </SearchBlock>
-              ), t("일치하는 퍼즐 없음"))}
-              {hits && section("title", hits.title, ({ id, d, earned: got }) => (
-                <SearchBlock key={id} onClick={done(() => onOpenTitle && onOpenTitle(id))}>
-                  <SeriesGlyph series={d.series} size={26} />
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 12.5, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titleNameText(d)}</span>
-                    <span style={{ display: "block", fontSize: 10.5, color: T.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{seriesLabelText(d.series)}{d.rare ? ", " + t("희귀") : ", " + t("{0}단계", d.tier)}</span>
-                  </span>
-                  {got && <Check size={15} color="#3F7A3A" aria-label={t("획득")} />}
-                </SearchBlock>
-              ), t("일치하는 업적 없음"))}
-              {kind === "all" && !busy && hits && !anyHit && <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("검색 결과 없음")}</div>}
-            </div>
-          ) : kind !== "all" && kind !== "user" ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8, textAlign: "center" }}>{t("{0} 검색", kindLabel(kind))}</div>
-            : sugLoading ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("불러오는 중…")}</div>
-            : (sugFriends.length === 0 && sugTop.length === 0) ? null
-              : <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-                  {sugFriends.length > 0 && (
-                    <div>
-                      <div style={{ fontSize: 11.5, fontWeight: 800, color: T.inkSoft, marginBottom: 6 }}>{t("알 수도 있는 사람")}</div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                        {sugFriends.map((r, i) => <FadeIn key={r.id} index={i}>{userSearchRow(r, () => open(r.username),
-                          <span style={{ fontSize: 10.5, color: T.inkSoft, flexShrink: 0, whiteSpace: "nowrap" }}>{tx("같이 아는 친구 {0}명", r.mutual)}</span>)}</FadeIn>)}
-                      </div>
-                    </div>
-                  )}
-                  {sugTop.length > 0 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                      {sugTop.map((r, i) => <FadeIn key={r.id} index={i} style={{ width: "100%" }}>{userSearchRow(r, () => open(r.username),
-                        <span style={{ flexShrink: 0 }}><TierStatPill totalXp={(r.pub && r.pub.xp) || 0} size={40} gauge={false} /></span>,
-                        { rank: i + 1, isMe: r.id === myUid, compact: true })}</FadeIn>)}
-                    </div>
-                  )}
-                </div>}
+          {body}
         </div>
       </div>
     </div>
@@ -2372,8 +2437,26 @@ function FriendRow({ id, pub, right, onClick, lastSeenMs }) {
     </div>
   );
 }
+// (v0.8.8) /chat 오른쪽 칸 — 지금 대화 상대의 프로필 요약. 소개는 대화 내용이 아니라 프로필 글이라 번역 대상(UgcText)이다.
+function PeerInfoPane({ pane, peer, pub, onProfile }) {
+  const presence = usePresenceMap(useMemo(() => [peer.uid], [peer.uid]));
+  return (
+    <aside aria-label={t("프로필")} style={{ ...pane, overflowY: "auto", padding: "28px 20px", alignItems: "center", textAlign: "center", boxSizing: "border-box" }}>
+      <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+        {peer.photo ? <img src={peer.photo} alt="" style={{ width: 96, height: 96, borderRadius: 24, objectFit: "cover", border: "1px solid #C9B58C" }} />
+          : <span style={{ width: 96, height: 96, borderRadius: 24, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 38 }}>{(pub.nickname || peer.username || "?")[0].toUpperCase()}</span>}
+        <OnlineDot lastSeenMs={presence[peer.uid]} overlay size={16} />
+      </span>
+      <div style={{ fontSize: 19, fontWeight: 900, color: T.ink, marginTop: 14, overflowWrap: "anywhere" }}>{pub.nickname || peer.username}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 700, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: 2 }}>@{peer.username}</div>
+      {pub.bio && <div style={{ fontSize: 13, color: T.ink, lineHeight: 1.55, marginTop: 12, overflowWrap: "anywhere" }}><UgcText text={pub.bio} kind="bio" authorUid={peer.uid} inline render={(shown, tg) => <>{tg}{shown}</>} /></div>}
+      <div style={{ marginTop: 18, display: "flex", justifyContent: "center" }}><TierRatingRow pub={pub} /></div>
+      <button onClick={onProfile} className="press" style={{ width: "100%", marginTop: 12, padding: "11px 0", borderRadius: 11, border: "1px solid #000", background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontSize: 13, fontWeight: 800, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 }}><User size={14} />{t("프로필 보기")}</button>
+    </aside>
+  );
+}
 // (18차 UX7) 채팅 모아보기 모달 — 대화가 있었던 상대를 최근 메시지와 함께 나열, 클릭하면 해당 채팅으로.
-export function ChatsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, myLegacies, myIsGM, myChesscomGames, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
+export function ChatsModal({ docked, onOpenChat, page, peer, onPeer, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, myLegacies, myIsGM, myChesscomGames, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   const [rows, setRows] = useState(null);
   // (버그 수정, 사용자 요청) 프로필 사진의 Discord식 접속 표시(OnlineDot)를 채팅 목록에도.
   const chatPresence = usePresenceMap(useMemo(() => (rows || []).map((r) => r.uid), [rows]));
@@ -2416,7 +2499,30 @@ export function ChatsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoard
   // 불러와 실제 읽음 상태를 반영한다.
   const closeChatWith = useCallback(() => { setChatWith(null); loadRows(); }, [loadRows]);
   // 도킹 창 모드: 대화는 별도 창에서 읽히므로, 이 목록은 주기적으로 다시 불러와 안 읽은 수·마지막 메시지를 최신으로 둔다.
-  useEffect(() => { if (!docked) return undefined; const id = setInterval(loadRows, 15000); return () => clearInterval(id); }, [docked, loadRows]);
+  useEffect(() => { if (!docked && !page) return undefined; const id = setInterval(loadRows, 15000); return () => clearInterval(id); }, [docked, page, loadRows]);
+  // (v0.8.8) 전용 페이지(/chat) — 주소의 상대(?with=아이디)를 열고, 목록에서 고르면 주소도 바꾼다.
+  const pageNarrow = useNarrow(880), showInfo = !useNarrow(1200);
+  const [peerMissing, setPeerMissing] = useState(false);
+  const chatName = (chatWith && chatWith.username) || null;
+  useEffect(() => {
+    if (!page) return undefined;
+    setPeerMissing(false);
+    if (!peer) { setChatWith(null); return undefined; }
+    if (chatName && chatName.toLowerCase() === peer.toLowerCase()) return undefined;
+    let off = false;
+    userProfile(peer).then((r) => {
+      if (off) return;
+      if (!r || r.id === myUid) { setPeerMissing(true); return; }
+      setProfiles((prev) => ({ ...prev, [r.id]: { username: r.username, pub: r.pub || {} } }));
+      setChatWith({ uid: r.id, username: (r.pub && r.pub.displayId) || r.username, photo: (r.pub && r.pub.photo) || null });
+    });
+    return () => { off = true; };
+  }, [page, peer, myUid]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const openRow = (c) => {
+    if (docked && onOpenChat) { onOpenChat(c); return; }
+    setChatWith(c);
+    if (page) { setRows((prev) => (prev || []).map((r) => (r.uid === c.uid ? { ...r, unread: 0 } : r))); if (onPeer) onPeer(c.username); }
+  };
   // (v0.3.4 기능) 대화 행을 꾹 누르거나(모바일) 오른쪽 클릭하면(컴퓨터) 고정/고정 해제·알림 받기/
   // 끄기·삭제 메뉴가 뜬다 — 채팅 메시지 롱프레스와 같은 480ms 임계값, safeAreaDx로 화면 가장자리
   // 잘림을 막는다(이 메뉴는 전체 폭 목록 행에 뜨는 표준 드롭다운이라, 말풍선 옆으로 띄우는
@@ -2481,9 +2587,99 @@ export function ChatsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoard
     const uid = confirmClear.uid;
     setConfirmClear(null);
     setRows((prev) => (prev || []).filter((r) => r.uid !== uid));
+    if (page && chatWith && chatWith.uid === uid) { setChatWith(null); if (onPeer) onPeer(null); }
     await chatClearConversation(uid);
   };
   const ctxItemStyle = { display: "flex", alignItems: "center", gap: 7, padding: "7px 9px", borderRadius: 6, background: "transparent", border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, color: T.ivory, textAlign: "left", width: "100%" };
+  const list = (
+  <div ref={rowsRef} style={{ padding: 12, minHeight: 140, maxHeight: narrow || page ? undefined : 440, flex: narrow || page ? "1 1 auto" : undefined, overflowY: "auto" }}>
+    {rows == null ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("불러오는 중…")}</div>
+      : rows.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("채팅 없음. 친구 목록에서 시작")}</div>
+      : rows.map(({ uid, m, unread, pinned, muted }, i) => {
+        const pr = profiles[uid] || {}; const pub = pr.pub || {};
+        return (
+          <FadeIn key={uid} index={i}>
+          <div style={{ position: "relative" }}>
+          <button
+            onClick={() => { if (pressFiredRef.current) { pressFiredRef.current = false; return; } const c = { uid, username: pub.displayId || pr.username || "", photo: pub.photo || null }; openRow(c); }}
+            onMouseDown={onRowDown(uid)} onMouseUp={onRowUp} onMouseLeave={onRowUp}
+            onTouchStart={onRowDown(uid)} onTouchEnd={onRowUp}
+            onContextMenu={onRowContext(uid)}
+            className="press text-left" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "9px 10px", borderRadius: 10, border: "none", background: page && chatWith && chatWith.uid === uid ? "linear-gradient(90deg,rgba(196,154,80,.34),rgba(196,154,80,.14))" : ctxFor === uid ? "rgba(196,154,80,.14)" : "transparent", cursor: "pointer" }}>
+            <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+              {pub.photo ? <img src={pub.photo} alt="" style={{ width: 40, height: 40, borderRadius: 11, objectFit: "cover", border: "1px solid #C9B58C", flexShrink: 0 }} />
+                : <span style={{ width: 40, height: 40, borderRadius: 11, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 16, flexShrink: 0 }}>{(pub.nickname || pr.username || "?")[0].toUpperCase()}</span>}
+              <OnlineDot lastSeenMs={chatPresence[uid]} overlay size={12} />
+            </span>
+            <span style={{ minWidth: 0, flex: 1 }}>
+              <span className="flex items-center gap-1">
+                {/* (v0.3.4 기능) 고정한 대화는 이름 옆에 핀 아이콘. */}
+                {pinned && <Pin size={10} style={{ color: T.brass, flexShrink: 0 }} fill={T.brass} />}
+                {/* (v0.3.5 기능) 사용자 요청 — 알림을 꺼 둔 상대는 이름 옆에 알림 해제 아이콘(BellOff, 종 + /)을 함께 보여준다. */}
+                {muted && <BellOff size={10} style={{ color: T.inkSoft, flexShrink: 0 }} />}
+                <span style={{ display: "block", fontSize: 13, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pub.nickname || pub.displayId || pr.username}</span>
+              </span>
+              <span style={{ display: "block", fontSize: 11, color: unread > 0 ? T.ink : T.inkSoft, fontWeight: unread > 0 ? 800 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.share_reward ? t("🎉 공유 보상 XP +{0}", m.share_reward.amount) : m.puzzle_no != null ? t("🧩 퍼즐 공유") : m.legacy_slot != null ? t("💎 유산 공유") : m.review_id != null ? t("📊 리뷰 공유") : m.pvp_invite_id != null ? t("⚔️ 실시간 대국 신청") : m.poll ? t("📊 \"여기서 뭐 둘래?\" 투표") : m.cobo ? t("👥 같이 보기 보드 초대") : m.quiz ? t("🧠 최선의 수 퀴즈") : m.roulette ? t("🎰 오프닝 룰렛") : m.emoji ? t("(이모티콘)") : (m.body || "")}</span>
+            </span>
+            <span style={{ fontSize: 9.5, color: T.inkSoft, flexShrink: 0 }}>{relTime(m.created_at)}</span>
+            {/* (18차 보충 UX7) 상대별 안읽은 메시지 수를 빨간 원+흰 숫자로 표시 — 읽으면 사라진다 */}
+            {unread > 0 && <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 999, background: T.blunder, color: "#fff", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{unread > 99 ? "99+" : unread}</span>}
+          </button>
+          {ctxFor === uid && (
+            <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} style={{ position: "absolute", right: 0, ...(ctxDown ? { top: "calc(100% + 2px)" } : { bottom: "calc(100% + 2px)" }), transform: ctxDx ? "translateX(" + ctxDx + "px)" : undefined, zIndex: 30, width: CTX_MENU_W, background: T.ebony2, borderRadius: 10, border: "1px solid #000", padding: 4, display: "flex", flexDirection: "column", gap: 1, boxShadow: "0 10px 24px -8px rgba(0,0,0,.6)" }}>
+              <button onClick={() => togglePin(uid, pinned)} className="press" style={ctxItemStyle}>{pinned ? <PinOff size={13} /> : <Pin size={13} />}{pinned ? t("고정 해제") : t("고정")}</button>
+              <button onClick={() => toggleMute(uid, muted)} className="press" style={ctxItemStyle}>{muted ? <Bell size={13} /> : <BellOff size={13} />}{muted ? t("알림 받기") : t("알림 끄기")}</button>
+              <button onClick={() => { setCtxFor(null); setConfirmClear({ uid, username: pub.nickname || pub.displayId || pr.username }); }} className="press" style={{ ...ctxItemStyle, color: "#F4A0A0" }}>{tx("{0}삭제", <Trash2 size={13} />)}</button>
+            </div>
+          )}
+          </div>
+          </FadeIn>
+        );
+      })}
+  </div>
+  );
+  const panel = chatWith && (
+    <ChatPanel key={chatWith.uid} hideBack={!!page && !pageNarrow} onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={myUid} myUsername={me} otherUid={chatWith.uid} otherUsername={chatWith.username} otherPhoto={chatWith.photo} onBack={() => { closeChatWith(); if (page && onPeer) onPeer(null); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow={narrow || !!page} myLegacies={myLegacies} myIsGM={myIsGM} myChesscomGames={myChesscomGames} engine={engine}
+    mySolved={mySolved} myLineSolves={myLineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
+  );
+  const clearDialog = confirmClear && (
+      <div onClick={() => setConfirmClear(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 90, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 300, width: "100%", background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 14, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: T.ink, marginBottom: 6 }}>{t("대화 삭제")}</div>
+          <p style={{ fontSize: 13, color: T.inkSoft, marginBottom: 16 }}>{tx("{0}님과의 대화를 삭제할까요? 내 화면에서만 사라지고 상대 화면에는 남음", confirmClear.username)}</p>
+          <div className="flex gap-2 justify-end">
+            <button onClick={() => setConfirmClear(null)} className="press" style={{ padding: "8px 14px", borderRadius: 9, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 700, cursor: "pointer" }}>{t("취소")}</button>
+            <button onClick={doClear} className="press" style={{ padding: "8px 14px", borderRadius: 9, border: "none", background: T.blunder, color: "#fff", fontWeight: 800, cursor: "pointer" }}>{t("삭제")}</button>
+          </div>
+        </div>
+      </div>
+    );
+  if (page) {
+    const info = chatWith ? profiles[chatWith.uid] || {} : {}, ip = info.pub || {};
+    const pane = { ...PAGE_CARD, minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", ...(pageNarrow ? { borderRadius: 0, border: "none" } : null) };
+    return (
+      <div style={{ flex: 1, minHeight: 0, width: "100%", maxWidth: 1440, margin: "0 auto", boxSizing: "border-box", padding: pageNarrow ? 0 : "20px 24px 24px", display: "grid", gap: 16, gridTemplateColumns: pageNarrow ? "minmax(0,1fr)" : showInfo && chatWith ? "340px minmax(0,1fr) 290px" : "320px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr)" }}>
+        {(!pageNarrow || !chatWith) && (
+          <section aria-label={t("채팅")} style={pane}>
+            <div style={{ padding: "16px 20px 12px", borderBottom: "1px solid #E4D5B6", fontSize: 18, fontWeight: 900, color: T.ink, flexShrink: 0 }}>{t("채팅")}</div>
+            {list}
+          </section>
+        )}
+        {(!pageNarrow || chatWith) && (
+          <section aria-label={t("채팅")} style={pane}>
+            {panel || (
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, color: T.inkSoft, padding: 24, textAlign: "center" }}>
+                <MessageCircle size={46} style={{ color: T.brass }} />
+                <div style={{ fontSize: 15, fontWeight: 800, color: T.ink }}>{peerMissing ? t("일치하는 유저 없음") : peer ? t("불러오는 중…") : t("왼쪽 목록에서 대화 선택")}</div>
+              </div>
+            )}
+          </section>
+        )}
+        {showInfo && chatWith && <PeerInfoPane pane={pane} peer={chatWith} pub={ip} onProfile={() => onOpenUserProfile && onOpenUserProfile(chatWith.username)} />}
+        {clearDialog}
+      </div>
+    );
+  }
   return (
     <>
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={docked ? undefined : onClose} style={docked ? dockedOuter : { position: "fixed", inset: 0, background: "rgba(10,6,3,.6)", zIndex: 80, display: "flex", alignItems: narrow ? "stretch" : "flex-start", justifyContent: "center", padding: narrow ? 0 : "60px 16px" }}>
@@ -2501,71 +2697,15 @@ export function ChatsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoard
         )}
         {chatWith ? (
           <div style={{ flex: narrow ? "1 1 auto" : undefined, minHeight: narrow ? 0 : undefined, display: narrow ? "flex" : undefined, flexDirection: narrow ? "column" : undefined }}>
-            <ChatPanel onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={myUid} myUsername={me} otherUid={chatWith.uid} otherUsername={chatWith.username} otherPhoto={chatWith.photo} onBack={closeChatWith} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow={narrow} myLegacies={myLegacies} myIsGM={myIsGM} myChesscomGames={myChesscomGames} engine={engine}
-              mySolved={mySolved} myLineSolves={myLineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
+            {panel}
           </div>
         ) : (
-          <div ref={rowsRef} style={{ padding: 12, minHeight: 140, maxHeight: narrow ? undefined : 440, flex: narrow ? "1 1 auto" : undefined, overflowY: "auto" }}>
-            {rows == null ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("불러오는 중…")}</div>
-              : rows.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("채팅 없음. 친구 목록에서 시작")}</div>
-              : rows.map(({ uid, m, unread, pinned, muted }, i) => {
-                const pr = profiles[uid] || {}; const pub = pr.pub || {};
-                return (
-                  <FadeIn key={uid} index={i}>
-                  <div style={{ position: "relative" }}>
-                  <button
-                    onClick={() => { if (pressFiredRef.current) { pressFiredRef.current = false; return; } const c = { uid, username: pub.displayId || pr.username || "", photo: pub.photo || null }; if (docked && onOpenChat) onOpenChat(c); else setChatWith(c); }}
-                    onMouseDown={onRowDown(uid)} onMouseUp={onRowUp} onMouseLeave={onRowUp}
-                    onTouchStart={onRowDown(uid)} onTouchEnd={onRowUp}
-                    onContextMenu={onRowContext(uid)}
-                    className="press text-left" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "9px 10px", borderRadius: 10, border: "none", background: ctxFor === uid ? "rgba(196,154,80,.14)" : "transparent", cursor: "pointer" }}>
-                    <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
-                      {pub.photo ? <img src={pub.photo} alt="" style={{ width: 40, height: 40, borderRadius: 11, objectFit: "cover", border: "1px solid #C9B58C", flexShrink: 0 }} />
-                        : <span style={{ width: 40, height: 40, borderRadius: 11, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 16, flexShrink: 0 }}>{(pub.nickname || pr.username || "?")[0].toUpperCase()}</span>}
-                      <OnlineDot lastSeenMs={chatPresence[uid]} overlay size={12} />
-                    </span>
-                    <span style={{ minWidth: 0, flex: 1 }}>
-                      <span className="flex items-center gap-1">
-                        {/* (v0.3.4 기능) 고정한 대화는 이름 옆에 핀 아이콘. */}
-                        {pinned && <Pin size={10} style={{ color: T.brass, flexShrink: 0 }} fill={T.brass} />}
-                        {/* (v0.3.5 기능) 사용자 요청 — 알림을 꺼 둔 상대는 이름 옆에 알림 해제 아이콘(BellOff, 종 + /)을 함께 보여준다. */}
-                        {muted && <BellOff size={10} style={{ color: T.inkSoft, flexShrink: 0 }} />}
-                        <span style={{ display: "block", fontSize: 13, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pub.nickname || pub.displayId || pr.username}</span>
-                      </span>
-                      <span style={{ display: "block", fontSize: 11, color: unread > 0 ? T.ink : T.inkSoft, fontWeight: unread > 0 ? 800 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.share_reward ? t("🎉 공유 보상 XP +{0}", m.share_reward.amount) : m.puzzle_no != null ? t("🧩 퍼즐 공유") : m.legacy_slot != null ? t("💎 유산 공유") : m.review_id != null ? t("📊 리뷰 공유") : m.pvp_invite_id != null ? t("⚔️ 실시간 대국 신청") : m.poll ? t("📊 \"여기서 뭐 둘래?\" 투표") : m.cobo ? t("👥 같이 보기 보드 초대") : m.quiz ? t("🧠 최선의 수 퀴즈") : m.roulette ? t("🎰 오프닝 룰렛") : m.emoji ? t("(이모티콘)") : (m.body || "")}</span>
-                    </span>
-                    <span style={{ fontSize: 9.5, color: T.inkSoft, flexShrink: 0 }}>{relTime(m.created_at)}</span>
-                    {/* (18차 보충 UX7) 상대별 안읽은 메시지 수를 빨간 원+흰 숫자로 표시 — 읽으면 사라진다 */}
-                    {unread > 0 && <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 999, background: T.blunder, color: "#fff", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{unread > 99 ? "99+" : unread}</span>}
-                  </button>
-                  {ctxFor === uid && (
-                    <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} style={{ position: "absolute", right: 0, ...(ctxDown ? { top: "calc(100% + 2px)" } : { bottom: "calc(100% + 2px)" }), transform: ctxDx ? "translateX(" + ctxDx + "px)" : undefined, zIndex: 30, width: CTX_MENU_W, background: T.ebony2, borderRadius: 10, border: "1px solid #000", padding: 4, display: "flex", flexDirection: "column", gap: 1, boxShadow: "0 10px 24px -8px rgba(0,0,0,.6)" }}>
-                      <button onClick={() => togglePin(uid, pinned)} className="press" style={ctxItemStyle}>{pinned ? <PinOff size={13} /> : <Pin size={13} />}{pinned ? t("고정 해제") : t("고정")}</button>
-                      <button onClick={() => toggleMute(uid, muted)} className="press" style={ctxItemStyle}>{muted ? <Bell size={13} /> : <BellOff size={13} />}{muted ? t("알림 받기") : t("알림 끄기")}</button>
-                      <button onClick={() => { setCtxFor(null); setConfirmClear({ uid, username: pub.nickname || pub.displayId || pr.username }); }} className="press" style={{ ...ctxItemStyle, color: "#F4A0A0" }}>{tx("{0}삭제", <Trash2 size={13} />)}</button>
-                    </div>
-                  )}
-                  </div>
-                  </FadeIn>
-                );
-              })}
-          </div>
+          list
         )}
       </motion.div>
     </motion.div>
     {/* (v0.3.4 기능) 대화 삭제 확인 — 친구 삭제 확인 다이얼로그와 동일한 패턴. */}
-    {confirmClear && (
-      <div onClick={() => setConfirmClear(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 90, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-        <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 300, width: "100%", background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 14, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: T.ink, marginBottom: 6 }}>{t("대화 삭제")}</div>
-          <p style={{ fontSize: 13, color: T.inkSoft, marginBottom: 16 }}>{tx("{0}님과의 대화를 삭제할까요? 내 화면에서만 사라지고 상대 화면에는 남음", confirmClear.username)}</p>
-          <div className="flex gap-2 justify-end">
-            <button onClick={() => setConfirmClear(null)} className="press" style={{ padding: "8px 14px", borderRadius: 9, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 700, cursor: "pointer" }}>{t("취소")}</button>
-            <button onClick={doClear} className="press" style={{ padding: "8px 14px", borderRadius: 9, border: "none", background: T.blunder, color: "#fff", fontWeight: 800, cursor: "pointer" }}>{t("삭제")}</button>
-          </div>
-        </div>
-      </div>
-    )}
+    {clearDialog}
     </>
   );
 }
@@ -2700,7 +2840,7 @@ function PvpSpectateModal({ gameId, onClose }) {
     </div>
   );
 }
-export function FriendsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenOpening, onOpenGame, onOpenGameAnalyze, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenPuzzle, onOpenUserProfile, mySolved, myLineSolves, myLegacies, myIsGM, myChesscomGames, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
+export function FriendsModal({ docked, onOpenChat, page, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenOpening, onOpenGame, onOpenGameAnalyze, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenPuzzle, onOpenUserProfile, mySolved, myLineSolves, myLegacies, myIsGM, myChesscomGames, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   const meId = myUid || "";
   const [tab, setTab] = useState("friends");
   const [edges, setEdges] = useState([]);
@@ -2709,7 +2849,7 @@ export function FriendsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoa
   const [pending, setPending] = useState({}); // uid -> true
   const [reqNotice, setReqNotice] = useState(""); // (BUG-043) 친구 요청이 서버에서 거절됐을 때(차단 관계 등) 안내 문구
   const [chatWith, setChatWith] = useState(null); // (17차) 채팅 상대: { uid, username }
-  const startChat = (c) => { if (docked && onOpenChat) onOpenChat(c); else setChatWith(c); };   // 도킹 창 모드에서는 대화마다 별도 창
+  const startChat = (c) => { if ((docked || page) && onOpenChat) onOpenChat(c); else setChatWith(c); };   // 도킹 창 모드에서는 대화마다 별도 창, 전용 페이지(/friend)에서는 /chat으로
   // (버그 수정) 친구 삭제 버튼을 누르면 곧장 삭제되던 것 — 확인 다이얼로그를 띄운 뒤 확정해야 지워지게 한다.
   const [confirmRemove, setConfirmRemove] = useState(null); // 삭제 확인 대상: { uid, username, pub }
   // (v0.3.3 UI) 채팅·프로필·검색 창(v0.3.2)과 마찬가지로, 모바일에서는 이 친구 창도 카드가 아니라
@@ -2744,7 +2884,7 @@ export function FriendsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoa
   useEffect(() => {
     // (코드 리뷰 수정) 관전 버튼은 '친구' 탭에서만 보이는데, 다른 탭을 보는 동안에도 이 폴링이 계속
     // 돌면 화면에 전혀 쓰이지 않는 쿼리를 15초마다 낭비하게 된다 — 친구 탭을 보고 있을 때만 돈다.
-    if (tab !== "friends" || !friends.length) { setFriendActiveGames({}); return; }
+    if ((!page && tab !== "friends") || !friends.length) { setFriendActiveGames({}); return; }
     let cancelled = false;
     const orExpr = "(white_uid.in.(" + friends.map(encodeURIComponent).join(",") + "),black_uid.in.(" + friends.map(encodeURIComponent).join(",") + "))";
     const fetchActive = async () => {
@@ -2771,7 +2911,7 @@ export function FriendsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoa
     // 만한 화면이라, 15초마다 다시 확인한다(realtime 구독까지는 과함 — 버튼 유무만 맞으면 충분).
     const id = setInterval(fetchActive, 15000);
     return () => { cancelled = true; clearInterval(id); };
-  }, [friends, tab]);
+  }, [friends, tab, page]);
 
   const relOf = (uid) => { if (friends.includes(uid)) return "friend"; if (outgoing.includes(uid)) return "sent"; if (incoming.includes(uid)) return "incoming"; return "none"; };
   const uname = (uid) => (profiles[uid] && profiles[uid].username) || uid;
@@ -2834,6 +2974,104 @@ export function FriendsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoa
     </button>
   );
 
+  // (v0.8.8) 전용 페이지(/friend)는 목록 안에서 이름·아이디로 거를 수 있고, 접속 중인 친구를 앞에 둔다.
+  const [filter, setFilter] = useState("");
+  const pageNarrow = useNarrow(980);
+  const shownFriends = !page ? friends : friends.filter((u) => {
+    const f = filter.trim().toLowerCase(), pf = profiles[u] || {}, pb = pf.pub || {};
+    return !f || [pf.username, pb.nickname, pb.displayId].some((x) => x && String(x).toLowerCase().includes(f));
+  }).sort((a, b) => (presenceMap[b] || 0) - (presenceMap[a] || 0));
+  const friendsBody = (
+    shownFriends.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{friends.length ? t("일치하는 유저 없음") : page ? t("아직 친구 없음") : t("친구 없음. ‘추가’에서 아이디로 검색해 요청 발송")}</div>
+      : <div style={page ? { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,290px),1fr))", gap: 10 } : { display: "flex", flexDirection: "column", gap: 6 }}><AnimatePresence>{shownFriends.map((u, i) => (
+          // (버그 수정) 목록 줄의 삭제 버튼은 없애고(프로필 클릭 후 우상단에서만 삭제 가능),
+          // 채팅 버튼도 텍스트 대신 아이콘으로 — 헤더의 채팅 버튼과 같은 아이콘으로 통일.
+          <FadeIn key={u} index={i}><FriendRow id={uname(u)} pub={(profiles[u] || {}).pub} lastSeenMs={presenceMap[u]} onClick={() => viewProfileUid(u)} right={<>
+            {/* (기능7, 사용자 요청) 친구가 지금 실시간 대국 중이면 참가하지 않고 구경만 할 수 있는 관전 버튼. */}
+            {friendActiveGames[u] != null && <button onClick={() => setSpectateGameId(friendActiveGames[u])} aria-label={t("관전")} title={t("관전")} className="press" style={{ width: 30, height: 30, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Eye size={14} /></button>}
+            <button onClick={() => startChat({ uid: u, username: ((profiles[u] || {}).pub || {}).displayId || uname(u), photo: ((profiles[u] || {}).pub || {}).photo || null })} aria-label={t("채팅")} title={t("채팅")} className="press" style={{ width: 30, height: 30, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MessageCircle size={14} /></button>
+          <FriendMenu disabled={!!pending[u]} onProfile={() => viewProfileUid(u)} onRemove={() => setConfirmRemove({ uid: u, username: uname(u), pub: (profiles[u] || {}).pub })} />
+          </>} /></FadeIn>
+        ))}</AnimatePresence></div>
+  );
+  const requestsBody = (
+    incoming.length === 0 && outgoing.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("받은/보낸 요청 없음")}</div>
+      : <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {incoming.length > 0 && <div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft, marginBottom: 6, letterSpacing: ".02em" }}>{t("받은 요청")}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><AnimatePresence>{incoming.map((u, i) => (
+              <FadeIn key={u} index={i}><FriendRow id={uname(u)} pub={(profiles[u] || {}).pub} lastSeenMs={presenceMap[u]} onClick={() => viewProfileUid(u)} right={<>{btn(t("수락"), () => doAccept(u), "gold", !!pending[u])}{btn(t("거절"), () => doReject(u), "ghost", !!pending[u])}</>} /></FadeIn>
+            ))}</AnimatePresence></div>
+          </div>}
+          {outgoing.length > 0 && <div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft, marginBottom: 6, letterSpacing: ".02em" }}>{t("보낸 요청")}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><AnimatePresence>{outgoing.map((u, i) => (
+              <FadeIn key={u} index={i}><FriendRow id={uname(u)} pub={(profiles[u] || {}).pub} lastSeenMs={presenceMap[u]} onClick={() => viewProfileUid(u)} right={btn(t("취소"), () => doRemove(u), "ghost", !!pending[u])} /></FadeIn>
+            ))}</AnimatePresence></div>
+          </div>}
+        </div>
+  );
+  const addBody = (
+    <div>
+      {/* (사용자 요청) 검색 박스를 친구 링크 박스보다 위에 표시한다. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runSearch()} placeholder={t("아이디 또는 #MID로 검색")} autoFocus={!page} style={{ flex: 1, minWidth: 0, padding: "9px 12px", borderRadius: 9, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontSize: 13 }} />
+        <button onClick={runSearch} className="press" style={{ padding: "9px 14px", borderRadius: 9, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer", fontSize: 12 }}>{t("검색")}</button>
+      </div>
+      {!!myMid && <InviteLinkBox mid={myMid} />}
+      {reqNotice && <div role="status" style={{ fontSize: 12, fontWeight: 700, color: T.blunder, padding: "2px 4px 8px" }}>{reqNotice}</div>}
+      {busy ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("검색 중…")}</div>
+        : results.length === 0 ? (searched ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("일치하는 유저 없음")}</div> : null)
+          : <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{results.map((r, i) => {
+              const uid = r.id; const rel = relOf(uid); const busyId = !!pending[uid];
+              const right = rel === "friend" ? statusChip(t("친구"), <UserCheck size={12} />)
+                : rel === "sent" ? statusChip(t("요청됨"), <Clock size={12} />)
+                  : rel === "incoming" ? btn(t("수락"), () => doAccept(uid), "gold", busyId)
+                    : btn(t("요청"), () => doRequestByName(r.username, uid), "gold", busyId);
+              return <FadeIn key={uid} index={i}><FriendRow id={r.username} pub={r.pub} onClick={() => openProfile(r.username)} right={right} /></FadeIn>;
+            })}</div>}
+    </div>
+  );
+  const dialogs = (
+    <>
+    {spectateGameId != null && <PvpSpectateModal gameId={spectateGameId} onClose={() => setSpectateGameId(null)} />}
+    {confirmRemove && (
+      <div onClick={() => setConfirmRemove(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 90, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 300, width: "100%", background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 14, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: T.ink, marginBottom: 6 }}>{t("친구 삭제")}</div>
+          <p style={{ fontSize: 13, color: T.inkSoft, marginBottom: 16 }}>{tx("{0}님을 친구 목록에서 삭제할까요?", (confirmRemove.pub && confirmRemove.pub.nickname) || confirmRemove.username)}</p>
+          <div className="flex gap-2 justify-end">
+            <button onClick={() => setConfirmRemove(null)} className="press" style={{ padding: "8px 14px", borderRadius: 9, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 700, cursor: "pointer" }}>{t("취소")}</button>
+            <button onClick={() => { doRemove(confirmRemove.uid); setConfirmRemove(null); }} className="press" style={{ padding: "8px 14px", borderRadius: 9, border: "none", background: T.blunder, color: "#fff", fontWeight: 800, cursor: "pointer" }}>{t("삭제")}</button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
+  );
+  if (page) {
+    const head = (label, n) => <div className="flex items-center gap-2" style={{ fontSize: 16, fontWeight: 900, color: T.ink }}>{label}{n > 0 && <span style={{ fontSize: 13, fontWeight: 800, color: T.brass, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums" }}>{n}</span>}</div>;
+    const card = { ...PAGE_CARD, padding: pageNarrow ? 14 : 20, boxSizing: "border-box", minWidth: 0 };
+    return (
+      <div style={{ width: "100%", maxWidth: 1240, margin: "0 auto", boxSizing: "border-box", padding: pageNarrow ? "14px 12px 48px" : "28px 28px 64px", display: "grid", gap: pageNarrow ? 14 : 22, gridTemplateColumns: pageNarrow ? "minmax(0,1fr)" : "minmax(0,1fr) 380px", alignItems: "start" }}>
+        <section style={{ ...card, minHeight: pageNarrow ? 0 : 420 }} aria-label={t("친구")}>
+          <div className="flex items-center justify-between" style={{ gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+            {head(t("친구"), friends.length)}
+            {friends.length > 0 && <div className="flex items-center gap-2" style={{ width: 240, maxWidth: "100%", height: 38, padding: "0 12px", borderRadius: 11, background: "#fff", border: "1px solid #C9B58C", boxSizing: "border-box" }}>
+              <Search size={14} style={{ color: T.brass, flexShrink: 0 }} />
+              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("친구 목록에서 찾기")} aria-label={t("친구 목록에서 찾기")} style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", color: T.ink, fontSize: 13 }} />
+            </div>}
+          </div>
+          {loading && !edges.length ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("불러오는 중…")}</div> : friendsBody}
+        </section>
+        <div style={pageNarrow ? { display: "contents" } : { display: "flex", flexDirection: "column", gap: 22, minWidth: 0 }}>{/* 좁은 화면: 요청 → 친구 → 추가 순서 */}
+          {(incoming.length > 0 || outgoing.length > 0 || !pageNarrow) && <section style={{ ...card, order: pageNarrow ? -1 : undefined }} aria-label={t("요청")}><div style={{ marginBottom: 12 }}>{head(t("요청"), incoming.length)}</div>{requestsBody}</section>}
+          <section style={{ ...card, order: pageNarrow ? 1 : undefined }} aria-label={t("추가")}><div style={{ marginBottom: 12 }}>{head(t("추가"), 0)}</div>{addBody}</section>
+        </div>
+        {dialogs}
+      </div>
+    );
+  }
   return (
     <>
     <div className={docked ? undefined : "oc-modal-bg"} onClick={docked ? undefined : onClose} style={docked ? dockedOuter : { position: "fixed", inset: 0, background: "rgba(10,6,3,.6)", zIndex: 82, display: "flex", alignItems: narrow ? "stretch" : "flex-start", justifyContent: "center", padding: narrow ? 0 : "60px 16px" }}>
@@ -2864,53 +3102,11 @@ export function FriendsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoa
               {!SB_ON ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("친구 기능은 서버 연결이 필요합니다. (현재 오프라인 모드)")}</div>
                 : loading ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("불러오는 중…")}</div>
                 : tab === "friends" ? (
-                  friends.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("친구 없음. ‘추가’에서 아이디로 검색해 요청 발송")}</div>
-                    : <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><AnimatePresence>{friends.map((u, i) => (
-                        // (버그 수정) 목록 줄의 삭제 버튼은 없애고(프로필 클릭 후 우상단에서만 삭제 가능),
-                        // 채팅 버튼도 텍스트 대신 아이콘으로 — 헤더의 채팅 버튼과 같은 아이콘으로 통일.
-                        <FadeIn key={u} index={i}><FriendRow id={uname(u)} pub={(profiles[u] || {}).pub} lastSeenMs={presenceMap[u]} onClick={() => viewProfileUid(u)} right={<>
-                          {/* (기능7, 사용자 요청) 친구가 지금 실시간 대국 중이면 참가하지 않고 구경만 할 수 있는 관전 버튼. */}
-                          {friendActiveGames[u] != null && <button onClick={() => setSpectateGameId(friendActiveGames[u])} aria-label={t("관전")} title={t("관전")} className="press" style={{ width: 30, height: 30, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Eye size={14} /></button>}
-                          <button onClick={() => startChat({ uid: u, username: ((profiles[u] || {}).pub || {}).displayId || uname(u), photo: ((profiles[u] || {}).pub || {}).photo || null })} aria-label={t("채팅")} title={t("채팅")} className="press" style={{ width: 30, height: 30, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MessageCircle size={14} /></button>
-                        <FriendMenu disabled={!!pending[u]} onProfile={() => viewProfileUid(u)} onRemove={() => setConfirmRemove({ uid: u, username: uname(u), pub: (profiles[u] || {}).pub })} />
-                        </>} /></FadeIn>
-                      ))}</AnimatePresence></div>
+                  friendsBody
                 ) : tab === "requests" ? (
-                  incoming.length === 0 && outgoing.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("받은/보낸 요청 없음")}</div>
-                    : <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                        {incoming.length > 0 && <div>
-                          <div style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft, marginBottom: 6, letterSpacing: ".02em" }}>{t("받은 요청")}</div>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><AnimatePresence>{incoming.map((u, i) => (
-                            <FadeIn key={u} index={i}><FriendRow id={uname(u)} pub={(profiles[u] || {}).pub} lastSeenMs={presenceMap[u]} onClick={() => viewProfileUid(u)} right={<>{btn(t("수락"), () => doAccept(u), "gold", !!pending[u])}{btn(t("거절"), () => doReject(u), "ghost", !!pending[u])}</>} /></FadeIn>
-                          ))}</AnimatePresence></div>
-                        </div>}
-                        {outgoing.length > 0 && <div>
-                          <div style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft, marginBottom: 6, letterSpacing: ".02em" }}>{t("보낸 요청")}</div>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><AnimatePresence>{outgoing.map((u, i) => (
-                            <FadeIn key={u} index={i}><FriendRow id={uname(u)} pub={(profiles[u] || {}).pub} lastSeenMs={presenceMap[u]} onClick={() => viewProfileUid(u)} right={btn(t("취소"), () => doRemove(u), "ghost", !!pending[u])} /></FadeIn>
-                          ))}</AnimatePresence></div>
-                        </div>}
-                      </div>
+                  requestsBody
                 ) : (
-                  <div>
-                    {/* (사용자 요청) 검색 박스를 친구 링크 박스보다 위에 표시한다. */}
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-                      <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runSearch()} placeholder={t("아이디 또는 #MID로 검색")} autoFocus style={{ flex: 1, minWidth: 0, padding: "9px 12px", borderRadius: 9, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontSize: 13 }} />
-                      <button onClick={runSearch} className="press" style={{ padding: "9px 14px", borderRadius: 9, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer", fontSize: 12 }}>{t("검색")}</button>
-                    </div>
-                    {!!myMid && <InviteLinkBox mid={myMid} />}
-                    {reqNotice && <div role="status" style={{ fontSize: 12, fontWeight: 700, color: T.blunder, padding: "2px 4px 8px" }}>{reqNotice}</div>}
-                    {busy ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("검색 중…")}</div>
-                      : results.length === 0 ? (searched ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("일치하는 유저 없음")}</div> : null)
-                        : <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{results.map((r, i) => {
-                            const uid = r.id; const rel = relOf(uid); const busyId = !!pending[uid];
-                            const right = rel === "friend" ? statusChip(t("친구"), <UserCheck size={12} />)
-                              : rel === "sent" ? statusChip(t("요청됨"), <Clock size={12} />)
-                                : rel === "incoming" ? btn(t("수락"), () => doAccept(uid), "gold", busyId)
-                                  : btn(t("요청"), () => doRequestByName(r.username, uid), "gold", busyId);
-                            return <FadeIn key={uid} index={i}><FriendRow id={r.username} pub={r.pub} onClick={() => openProfile(r.username)} right={right} /></FadeIn>;
-                          })}</div>}
-                  </div>
+                  addBody
                 )}
             </div>
           </>
@@ -2919,19 +3115,7 @@ export function FriendsModal({ docked, onOpenChat, me, myUid, onClose, onOpenBoa
     </div>
     {/* (버그 수정) 친구 삭제는 되돌릴 수 없는 동작이라, 곧장 지우지 않고 한 번 더 확인받는다
         (로그아웃 확인 다이얼로그와 동일한 패턴) — 친구 모달(zIndex 82) 위에 뜨도록 더 높은 zIndex. */}
-    {spectateGameId != null && <PvpSpectateModal gameId={spectateGameId} onClose={() => setSpectateGameId(null)} />}
-    {confirmRemove && (
-      <div onClick={() => setConfirmRemove(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 90, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-        <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 300, width: "100%", background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 14, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: T.ink, marginBottom: 6 }}>{t("친구 삭제")}</div>
-          <p style={{ fontSize: 13, color: T.inkSoft, marginBottom: 16 }}>{tx("{0}님을 친구 목록에서 삭제할까요?", (confirmRemove.pub && confirmRemove.pub.nickname) || confirmRemove.username)}</p>
-          <div className="flex gap-2 justify-end">
-            <button onClick={() => setConfirmRemove(null)} className="press" style={{ padding: "8px 14px", borderRadius: 9, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 700, cursor: "pointer" }}>{t("취소")}</button>
-            <button onClick={() => { doRemove(confirmRemove.uid); setConfirmRemove(null); }} className="press" style={{ padding: "8px 14px", borderRadius: 9, border: "none", background: T.blunder, color: "#fff", fontWeight: 800, cursor: "pointer" }}>{t("삭제")}</button>
-          </div>
-        </div>
-      </div>
-    )}
+    {dialogs}
     </>
   );
 }

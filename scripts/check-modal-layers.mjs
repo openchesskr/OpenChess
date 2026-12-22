@@ -14,7 +14,7 @@ const authZ = (shell.slice(a, a + 12000).match(/position: "fixed", inset: 0[^}]*
 if (!(Number(authZ) >= 90)) fails.push("app/shell.jsx: AuthModal 바깥 층 zIndex가 90 미만(" + authZ + ")");
 // (v0.7.5, BUG-156) 프로필 편집은 /user 페이지(전체 화면, position fixed) 위에서 열린다 — 편집 화면 z-index가 /user 페이지보다 높아야 한다.
 const social = rd("app/social.jsx"); const b = social.indexOf("export function UserProfilePage");
-const userZ = Number((social.slice(b, b + 40000).match(/position: "fixed", inset: 0, zIndex: (\d+), background: T\.paper/) || [])[1]);
+const userZ = Number((social.slice(b, b + 40000).match(/position: "fixed", inset: 0, zIndex: (\d+), background: (?:desk \? "[^"]*" : )?T\.paper/) || [])[1]);
 const pe = rd("app/profileEdit.jsx");
 const profZ = Number((pe.match(/export const PROFILE_EDIT_Z = (\d+)/) || [])[1]);
 if (!userZ) fails.push("app/social.jsx: UserProfilePage 전체 화면 층의 zIndex를 찾지 못함");

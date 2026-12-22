@@ -3,7 +3,7 @@
  *  ① lib/attendance.js: 하루 1회 집계(같은 날 다시 와도 그대로), 어제에 이어 +1, 하루 이상 건너뛰면 1, 일일 퍼즐 연속 이어받기, 7일 출석 계단(기물)
  *  ② App.jsx: 헤더 숫자가 출석 기록(attendShown)이고, 로그아웃 때 연속 기록을 비우며(BUG-239), 출석 기록이 진행 저장(로컬·서버) 양쪽에 들어감
  *  ②-1 (v0.8.5) 헤더 연속 출석을 누르면 퍼즐 탭이 아니라 출석 애니메이션, 애니메이션에 "기록이 끊겨" 문구 없음, 휴대폰 배경음악은 화면이 숨겨지면 멈춤
- *  ③ 최근 대국 알림: 쓸어 넘기면(onSwipeAway) 대기열 전체를 비움, ×·자동 닫힘은 한 장만
+ *  ③ 최근 대국 알림(v0.8.8): × 버튼(onCloseAll)은 대기열 전체를 비움, 쓸어 넘기기·자동 닫힘(onClose)은 한 장만
  */
 import { readFileSync } from "node:fs";
 import { attendTick, attendShown, attendLadder, normalizeAttend, prevDay, ATTEND_WEEK_COINS } from "../src/lib/attendance.js";
@@ -60,7 +60,8 @@ if (!/revoke all on public\.attendance_days from public, anon, authenticated/.te
 const app = read("src/App.jsx");
 if (!/<StreakCount count=\{attendShown\(attendStreak, attendDay\)\}/.test(app)) fails.push("App.jsx: 헤더 StreakCount가 연속 출석(attendShown)을 보여 주지 않음");
 if ((app.match(/dailyPuzzleStreak, attendStreak, lineClearOn/g) || []).length < 4) fails.push("App.jsx: attendStreak이 로컬·서버 진행 저장(값·의존성)에 모두 들어 있지 않음");
-const lo = app.slice(app.indexOf("const logout = useCallback("), app.indexOf("}, []);", app.indexOf("const logout = useCallback(")));
+const lo = app.slice(app.indexOf("const resetAccountState = useCallback("), app.indexOf("}, []);", app.indexOf("const resetAccountState = useCallback(")));   // (v0.8.8) logout과 다른 탭 로그아웃이 함께 쓴다
+if (!/const logout = useCallback\(\(\) => \{ authLogout\(\); resetAccountState\(\); \}/.test(app)) fails.push("App.jsx logout: resetAccountState를 부르지 않음");
 if (!/setAttendStreak\(ATTEND_EMPTY\)/.test(lo) || !/setDailyPuzzleStreak\(\{ (count: 0|\.\.\.DAILY_STREAK_EMPTY)/.test(lo)) fails.push("App.jsx logout: 연속 기록을 비우지 않음(BUG-239)");
 if (!/attendCheckIn\(\)\.then/.test(app) || !/applyEconomyRef\.current\(e\)/.test(app.slice(app.indexOf("attendCheckIn().then")))) fails.push("App.jsx: 로그인 사용자 출석을 서버(attend_check_in)로 하지 않거나 코인 결과를 반영하지 않음");
 if (!/ATTEND_CELEBRATE_KEY/.test(app) || !/<AttendCelebration /.test(app)) fails.push("App.jsx: 하루 첫 접속 출석 애니메이션 연결이 없음");
@@ -79,8 +80,9 @@ if (!/visibilitychange/.test(bgm) || /isTouchOnly/.test(bgm) || !/pagehide/.test
 // ③ 최근 대국 알림
 const shell = read("src/app/shell.jsx");
 const toast = shell.slice(shell.indexOf("export function ChesscomGameToast("));
-if (!/onDragEnd[\s\S]{0,400}swipeRef\.current\(\)/.test(toast)) fails.push("ChesscomGameToast: 쓸어 넘겨 닫을 때 onSwipeAway를 부르지 않음");
-if (!/onSwipeAway=\{stopCcToasts\}/.test(app) || !/setCcQueue\(\[\]\)/.test(app.slice(app.indexOf("const stopCcToasts")))) fails.push("App.jsx: 쓸어 넘기면 대기열 전체를 비우지 않음");
+if (!/onDragEnd[\s\S]{0,400}closeRef\.current\(\)/.test(toast) || /swipeRef|onSwipeAway/.test(toast)) fails.push("ChesscomGameToast: 쓸어 넘기면 한 장만(onClose) 닫아야 함");
+if (!/\(onCloseAll \|\| onClose\)\(\)/.test(toast)) fails.push("ChesscomGameToast: × 버튼이 onCloseAll을 부르지 않음");
+if (!/onClose=\{dismissCcToast\} onCloseAll=\{stopCcToasts\}/.test(app) || !/setCcQueue\(\[\]\)/.test(app.slice(app.indexOf("const stopCcToasts")))) fails.push("App.jsx: × 버튼이 대기열 전체를 비우지 않음");
 
 if (fails.length) { console.error("✘ check-attendance:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-attendance: 출석 집계·출석 계단·7일 코인 보상(서버)·헤더 연결(누르면 출석 애니메이션)·배경음악 백그라운드 정지·로그아웃 초기화·알림 쓸어 넘기기 통과");

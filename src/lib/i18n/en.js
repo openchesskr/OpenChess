@@ -7508,4 +7508,10 @@ export default {
   "카드를 섞는 중…": "Shuffling cards…",
   "상대 차례": "Opponent's turn",
   "로그인하면 실시간 대전, 레이팅, 랭킹": "Log in for live matches, rating and rankings",
+  "알림 모두 지우기": "Clear all notifications",
+  "왼쪽 목록에서 대화 선택": "Pick a chat from the list on the left",
+  "아직 친구 없음": "No friends yet",
+  "친구 목록에서 찾기": "Find in friends",
+  "외부 창으로 열기": "Open in a new tab",
+  "개발자 기록": "Developer log",
 };

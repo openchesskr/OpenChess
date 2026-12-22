@@ -7,7 +7,7 @@ import { isNativeApp, oauthRedirectUrl, openMailto, startOAuthNavigation } from 
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { Zap, ChevronDown, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Volume2, VolumeX, ChevronUp, Users, Copy, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Volume2, VolumeX, Users, Copy, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
 import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
@@ -19,7 +19,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ReportsDevPanel } from "../components/chatPlus.jsx";
 import { BlockListBody, BlockListPage, BLOCK_INLINE_MAX } from "../components/blockList.jsx";
 import { ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
-import { CHANGELOG } from "./changelogHistory.js";
 import { t, tx, lang, LANGS, setLang, fmtDateOnly } from "../lib/i18n.js";
 import Dropdown from "../components/Dropdown.jsx";
 import { ToggleSwitch } from "../components/uiPrimitives.jsx";   // (v0.8.0, BUG-202) 공용 켜기/끄기 스위치
@@ -716,7 +715,6 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
   const [blockPageOpen, setBlockPageOpen] = useState(false);
   const friendProgressOn = useFriendProgressPref();
   const openBlockMore = () => { if (onOpenBlockWindow && onOpenBlockWindow()) return; setBlockPageOpen(true); };
-  const [devLogOpen, setDevLogOpen] = useState(false);
   // (v0.3.9 기능) 사용자 요청 — 로그아웃 상태에서 뜨는 "계정" 박스와 같은 자리에, 로그인 상태에서는
   // OpenChess 프로필의 상단 요소(아바타·칭호·닉네임·소개, MyProfileCard 최상단과 같은 구성)를 압축해
   // 보여주고 "자세히 보기"로 전체 프로필 카드(ProfileWindow)를 연다 — 헤더 드롭다운의 화살표 버튼과
@@ -1019,27 +1017,8 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
                 {canManageCodev && <button onClick={() => removeCodev(id)} className="press" style={{ fontSize: 11.5, padding: "2px 8px", borderRadius: 6, border: "1px solid " + T.blunder, background: "transparent", color: T.blunder, cursor: "pointer" }}>{t("해제")}</button>}
               </div>
             ))}
-          {/* (v0.2.0) 업데이트 공지 팝업은 버전마다 최초 접속 시 한 번만 뜨고 다시 안 뜨므로, 그
-              내용(버전·날짜·항목·참여 개발자)을 여기 "개발자 기록"으로 항상 남겨 언제든 다시 볼 수 있게 한다. */}
-          <button onClick={() => setDevLogOpen((v) => !v)} className="press flex items-center justify-between" style={{ width: "100%", marginTop: 10, padding: "8px 10px", borderRadius: 8, border: "1px solid #DCCBA8", background: devLogOpen ? "#0000000d" : "transparent", color: T.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{tx("개발자 기록 {0}", devLogOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
-          </button>
-          {devLogOpen && (
-            <div style={{ marginTop: 10, maxHeight: 320, overflowY: "auto", paddingRight: 4 }}>
-              {CHANGELOG.map((v, i) => (
-                <div key={v.version} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: i < CHANGELOG.length - 1 ? "1px dashed #DCCBA8" : "none" }}>
-                  <div className="flex items-center gap-2" style={{ marginBottom: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 800, color: i === 0 ? T.brass : T.inkSoft, fontFamily: SITE_FONT }}>v{v.version}</span>
-                    <span style={{ fontSize: 11.5, color: T.inkSoft }}>{v.date}</span>
-                  </div>
-                  <ul style={{ margin: 0, paddingLeft: 16 }}>
-                    {v.items.map((t, j) => <li key={j} style={{ fontSize: 11.5, color: T.ink, fontWeight: 600, lineHeight: 1.55, marginBottom: 3 }}>{t}</li>)}
-                  </ul>
-                  {v.dev && v.dev.length > 0 && <div style={{ fontSize: 11.5, color: T.inkSoft, marginTop: 3 }}>{tx("개발: {0}", v.dev.join(", "))}</div>}
-                </div>
-              ))}
-            </div>
-          )}
-  
+          {/* (v0.8.8, 사용자 요청) 개발자 기록은 이 블록 안에 펼치는 대신 전용 페이지(/developer-log, src/DeveloperLogPage.jsx)로 옮겼다. */}
+          <a href="/developer-log" className="press flex items-center justify-between" style={{ width: "100%", boxSizing: "border-box", marginTop: 10, padding: "8px 10px", borderRadius: 8, border: "1px solid #DCCBA8", background: "transparent", color: T.ink, fontSize: 12.5, fontWeight: 700, textDecoration: "none" }}>{tx("개발자 기록 {0}", <ChevronRight size={14} />)}</a>
           </div>
       </div>
 
@@ -1227,7 +1206,7 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 12px", marginBottom: 14, borderRadius: 10, background: "rgba(196,154,80,.12)", border: "1px solid rgba(196,154,80,.35)" }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: T.brass, letterSpacing: ".06em", marginBottom: 2 }}>MID</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: T.ink, fontFamily: "ui-monospace,monospace", letterSpacing: ".05em" }}>{mid == null ? t("불러오는 중…") : (mid || "-")}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: T.ink, fontFamily: SITE_FONT, letterSpacing: ".05em" }}>{mid == null ? t("불러오는 중…") : (mid || "-")}</div>
           </div>
           {!!mid && (
             <button onClick={copyMid} className="press" style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontWeight: 700, fontSize: 11, cursor: "pointer" }}>

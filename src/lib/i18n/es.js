@@ -7508,4 +7508,10 @@ export default {
   "카드를 섞는 중…": "Barajando cartas…",
   "상대 차례": "Turno del rival",
   "로그인하면 실시간 대전, 레이팅, 랭킹": "Inicia sesión para partidas en vivo, rating y clasificación",
+  "알림 모두 지우기": "Borrar todas las notificaciones",
+  "왼쪽 목록에서 대화 선택": "Elige un chat de la lista de la izquierda",
+  "아직 친구 없음": "Aún no hay amigos",
+  "친구 목록에서 찾기": "Buscar entre amigos",
+  "외부 창으로 열기": "Abrir en una pestaña nueva",
+  "개발자 기록": "Registro de desarrollo",
 };

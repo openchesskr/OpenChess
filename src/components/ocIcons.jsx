@@ -192,6 +192,8 @@ const DEF = {
   Maximize2: () => [...bar([[16.4, 7.6], [13, 11]], 2.5), ...head([21, 3], 1, -1, 7.5, 4.8), ...bar([[7.6, 16.4], [11, 13]], 2.5), ...head([3, 21], -1, 1, 7.5, 4.8)],
   Minimize2: () => [...bar([[21, 3], [17.6, 6.4]], 2.5), ...head([13.5, 10.5], -1, 1, 7, 4.6), ...bar([[3, 21], [6.4, 17.6]], 2.5), ...head([10.5, 13.5], 1, -1, 7, 4.6)],
   ExternalLink: () => [...bar([[11, 5], [5, 5], [5, 19], [19, 19], [19, 13]], 2.4), ...bar([[11, 13], [16.5, 7.5]], 2.4), ...head([21, 3], 1, -1, 7.2, 4.6)],
+  // (v0.8.8) 외부 창으로 열기 — 오른쪽 위 모서리가 뚫린 정사각형을 화살표가 뚫고 나간다(작은 크기에서도 구멍이 보이게 화살대와 테두리를 떼어 둔다)
+  PopOut: () => [...bar([[10.4, 5.2], [3.7, 5.2], [3.7, 20.3], [18.8, 20.3], [18.8, 13.6]], 2.6), ...bar([[9.2, 14.8], [16.6, 7.4]], 2.9), ...head([22.4, 1.6], 1, -1, 8.4, 5.6)],
   MoreVertical: () => [...disc(12, 5, 2.3, 8), ...disc(12, 12, 2.3, 8), ...disc(12, 19, 2.3, 8)],
   Search: () => [...ring(10.5, 10.5, 6.2, 2.9), ...bar([[15.3, 15.3], [20.6, 20.6]], 3.4), hl(7.8, 7, 1)],
   Filter: () => gem([[3, 4], [21, 4], [14, 12.5], [14, 19], [10, 21], [10, 12.5]], [12, 9]),
@@ -392,7 +394,7 @@ export const materialIcon = (name) => mat[name] || mat.assignment;
 export const OC_ICON_NAMES = Object.keys(made);
 
 export const { X, Check, ChevronRight, ChevronLeft, ChevronUp, ChevronDown, ChevronsRight, ChevronsLeft, ChevronsUp, Plus, Minus, Scissors, GitBranch, ArrowLeft, ArrowRight, ArrowUpDown, ArrowRightLeft,
-  MoveDiagonal, Maximize2, Minimize2, ExternalLink, MoreVertical, Search, Filter, Circle, Square, Ban, Info, HelpCircle, RotateCcw, RotateCw, RefreshCw, Repeat2, Undo2, Reply, Shuffle, Route,
+  MoveDiagonal, Maximize2, Minimize2, ExternalLink, PopOut, MoreVertical, Search, Filter, Circle, Square, Ban, Info, HelpCircle, RotateCcw, RotateCw, RefreshCw, Repeat2, Undo2, Reply, Shuffle, Route,
   User, Users, UserPlus, UserCheck, Lock, Shield, ShieldAlert, Crown, Trophy, Medal, Gem, Star, Sparkles, Heart, Flame, Zap, Coins, HandCoins, Sword, Swords, Castle, Target, Crosshair, Dices,
   Puzzle, Scale, GitFork, Pin, PinOff, Flag, Shell, BookOpen, Book, BookMarked, Bookmark, Library, FileText, FolderOpen, ClipboardPaste, Copy, Save, Pencil, Trash2, Image, Camera, ListChecks,
   List, Rows3, PanelBottom, Grid3x3, ScanLine, SlidersHorizontal, Languages, MessageCircle, MessageSquare, Send, Mail, Share2, ThumbsUp, ThumbsDown, Handshake, Smile, Bell, BellOff, Globe,

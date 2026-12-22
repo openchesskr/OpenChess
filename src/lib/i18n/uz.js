@@ -6940,4 +6940,11 @@ export default {
   "카드를 섞는 중…": "Kartalar aralashtirilmoqda…",
   "상대 차례": "Raqib navbati",
   "로그인하면 실시간 대전, 레이팅, 랭킹": "Jonli bellashuv, reyting va reyting jadvali uchun tizimga kiring",
+  "알림 모두 지우기": "Barcha bildirishnomalarni tozalash",
+  "왼쪽 목록에서 대화 선택": "Chapdagi roʻyxatdan suhbatni tanlang",
+  "아직 친구 없음": "Hozircha doʻstlar yo‘q",
+  "친구 목록에서 찾기": "Doʻstlar roʻyxatidan topish",
+  "외부 창으로 열기": "Yangi varaqda ochish",
+  "개발자 기록": "Ishlab chiquvchi qaydlari",
+  "리더보드": "Peshqadamlar jadvali",
 };
