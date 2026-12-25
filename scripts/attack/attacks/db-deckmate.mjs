@@ -120,14 +120,23 @@ export default [
         const outsider = await call(U.bob, { action: "dm_timeout", game_id: id });
         const seq0 = sb.admin(`select seq from public.deckmate_games where game_id=${id}`).out;
         sb.admin(`update public.deckmate_games set piles = jsonb_set(piles, '{clock,at}', '1000') where game_id=${id}`);
+        // (BUG-302) 시간이 지난 뒤 직접 고른 카드로 교체·내기 — 거부돼야 한다
+        const own = view(sb, U.mallory, id).hand.filter((c) => !dmIsSpecial(c.ch)).slice(0, 1).map((c) => c.id);
+        const lateSwap = await call(U.mallory, { action: "dm_swap", game_id: id, cards: own }), latePlay = await call(U.mallory, { action: "dm_play", game_id: id, cards: own }), lateBan = await call(U.mallory, { action: "dm_ban", game_id: id, cards: own });
+        const lateActs = [lateSwap.code, latePlay.code, lateBan.code].join();
+        // (BUG-302) 시계가 없는 상태 — 바로 시간 초과로 넘기지 않고 새로 재야 한다
+        sb.admin(`update public.deckmate_games set piles = piles - 'clock' where game_id=${id}`);
+        const noClock = await call(U.victim, { action: "dm_timeout", game_id: id }), healed = view(sb, U.victim, id).clock;
+        const noClockOk = noClock.code === 409 && !!healed && Math.abs(healed.at - Date.now()) < 60000 && sb.admin(`select sans::text from public.pvp_games where id=${id}`).out === "[]";
+        sb.admin(`update public.deckmate_games set piles = jsonb_set(piles, '{clock,at}', '1000') where game_id=${id}`);
         const late = await call(U.victim, { action: "dm_timeout", game_id: id });            // 지난 차례 — 상대가 청해도 서버가 진행
         const again = await call(U.victim, { action: "dm_timeout", game_id: id });
         const sans = JSON.parse(sb.admin(`select sans::text from public.pvp_games where id=${id}`).out);
-        return { clocks, v0, early: early.code, forged: forged.code, outsider: outsider.code, seq0, late: late.code, leaked: JSON.stringify((late.body && late.body.drawn) || []), again: again.code, sans };
+        return { lateActs, noClockOk, clocks, v0, early: early.code, forged: forged.code, outsider: outsider.code, seq0, late: late.code, leaked: JSON.stringify((late.body && late.body.drawn) || []), again: again.code, sans };
       });
       const moved = out.sans.length === 1 ? out.sans[0].auto === true && out.sans[0].c === "w" : out.sans.length === 0;   // 수를 뒀거나(대부분) 둘 수 없어 손패만 교체
       const clockOk = out.clocks === "null/null" && out.v0.clock && [15000, 30000].includes(out.v0.clock.ms) && Math.abs(Number(out.v0.now) - Date.now()) < 60000;
-      const breached = out.early !== 409 || out.forged !== 409 || out.outsider !== 403 || out.seq0 !== "0" || out.late !== 200 || out.leaked !== "[]" || out.again !== 409 || !moved || !clockOk;
-      return { breached, evidence: `이른 요청 ${out.early} · 위조 시각 ${out.forged} · 제3자 ${out.outsider} · 지난 뒤 ${out.late}(${out.sans.length ? "무작위 수 " + out.sans[0].san : "손패 교체"}) · 상대 새 카드 id ${out.leaked === "[]" ? "숨김" : "노출!"} · 연달아 ${out.again} · 차례 시계 ${clockOk ? "정상" : "이상 " + JSON.stringify([out.clocks, out.v0.clock, out.v0.now])}` };
+      const breached = out.lateActs !== "409,409,409" || !out.noClockOk || out.early !== 409 || out.forged !== 409 || out.outsider !== 403 || out.seq0 !== "0" || out.late !== 200 || out.leaked !== "[]" || out.again !== 409 || !moved || !clockOk;
+      return { breached, evidence: `늦은 교체·내기·금지 ${out.lateActs} · 시계 없음 ${out.noClockOk ? "새로 잼" : "뚫림"} · 이른 요청 ${out.early} · 위조 시각 ${out.forged} · 제3자 ${out.outsider} · 지난 뒤 ${out.late}(${out.sans.length ? "무작위 수 " + out.sans[0].san : "손패 교체"}) · 상대 새 카드 id ${out.leaked === "[]" ? "숨김" : "노출!"} · 연달아 ${out.again} · 차례 시계 ${clockOk ? "정상" : "이상 " + JSON.stringify([out.clocks, out.v0.clock, out.v0.now])}` };
     } },
 ];

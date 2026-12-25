@@ -25,6 +25,10 @@ async function rest(env, path, init = {}) {
 }
 const rpc = (env, name, args) => rest(env, "/rest/v1/rpc/" + name, { method: "POST", body: JSON.stringify(args) });
 
+// 제시간에 낸 카드가 통신 지연으로 늦게 닿는 만큼만 봐준다(상대 화면이 dm_timeout을 대신 청하는 2초와 같다)
+const LATE_GRACE_MS = 2000;
+const validClock = (c) => !!c && Number.isFinite(c.at) && Number.isFinite(c.ms) && c.ms > 0;
+
 export async function handleDeckmate(req, res, env) {
   const { action, game_id, cards } = req.body || {};
   const gameId = Number(game_id);
@@ -52,16 +56,26 @@ export async function handleDeckmate(req, res, env) {
     st = s.ok && s.body && s.body[0];
     if (!st) { res.status(502).json({ error: "init failed" }); return; }
   }
+  // (v0.8.9 BUG-302) 시계가 없거나 망가진 상태를 "시간이 지났다"로 보지 않는다 — 지금부터 새로 재도록 저장하고 끝낸다
+  const now = Date.now(), clock = validClock(st.piles.clock) ? st.piles.clock : null;
+  if (!clock && game.status === "active" && (action === "dm_sync" || action === "dm_timeout")) {
+    const piles = { ...st.piles, clock: null };
+    piles.clock = dmNextClock(null, { fen: st.fen, piles, swaps: st.swaps }, now);
+    const c = await rpc(env, "deckmate_commit", { p_game_id: gameId, p_seq: st.seq, p_fen: st.fen, p_piles: piles, p_swaps: st.swaps, p_turn: null, p_status: null, p_reason: null });
+    if (action === "dm_timeout") { res.status(409).json({ error: "not expired" }); return; }
+    if (!c.ok && !/stale state/.test(JSON.stringify(c.body || ""))) { res.status(502).json({ error: "commit failed" }); return; }
+  }
   if (action === "dm_sync") { res.status(200).json({ ok: true }); return; }
   if (game.status !== "active") { res.status(409).json({ error: "game over" }); return; }
 
   const plies = Array.isArray(game.sans) ? game.sans.length : 0;
-  const state = { fen: st.fen, piles: st.piles, swaps: st.swaps }, clock = st.piles.clock, now = Date.now();
+  const state = { fen: st.fen, piles: st.piles, swaps: st.swaps }, turn = st.fen.split(" ")[1];
   let step;
   if (action === "dm_timeout") {
-    if (clock && now < clock.at + clock.ms) { res.status(409).json({ error: "not expired" }); return; }
-    step = dmTimeout(state, plies, st.fen.split(" ")[1], cryptoRng);
-  } else step = dmStep(state, plies, color, action.slice(3), Array.isArray(cards) ? cards.map(String) : [], cryptoRng);
+    if (now < clock.at + clock.ms) { res.status(409).json({ error: "not expired" }); return; }
+    step = dmTimeout(state, plies, turn, cryptoRng);
+  } else if (clock && color === turn && now >= clock.at + clock.ms + LATE_GRACE_MS) { res.status(409).json({ error: "expired" }); return; }   // (BUG-302) 제한 시간이 지난 뒤의 내기·교체·금지는 받지 않는다 — 화면이 dm_timeout을 청한다
+  else step = dmStep(state, plies, color, action.slice(3), Array.isArray(cards) ? cards.map(String) : [], cryptoRng);
   if (!step.ok) { res.status(422).json({ error: step.error }); return; }
   if (!step.outcome) step.state.piles.clock = dmNextClock(state, step.state, now);
   const { status, reason } = dmStatusOf(step.outcome);
@@ -73,5 +87,5 @@ export async function handleDeckmate(req, res, env) {
     const stale = c.body && /stale state/.test(JSON.stringify(c.body));
     res.status(stale ? 409 : 502).json({ error: stale ? "stale" : "commit failed" }); return;
   }
-  res.status(200).json({ ok: true, game: c.body, drawn: action === "dm_timeout" && st.fen.split(" ")[1] !== color ? [] : step.drawn, bonus: step.bonus, auto: step.auto || null });
+  res.status(200).json({ ok: true, game: c.body, drawn: action === "dm_timeout" && turn !== color ? [] : step.drawn, bonus: step.bonus, auto: step.auto || null });
 }

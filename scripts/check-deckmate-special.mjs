@@ -121,7 +121,7 @@ ok(promos > 0 && castles > 0, `봇끼리 두는 동안 승진(${promos})·캐슬
   ok((dm.match(/<DmLayout /g) || []).length === 2 && (dm.match(/boardRef=\{boardRef\}/g) || []).length === 2 && /onPlay=\{playMine\}/.test(dm), "두 화면이 같은 게임 화면 틀(DmLayout)·끌어서 내기(boardRef·onPlay)를 쓰지 않음");
   ok(/swallow\.current = true/.test(dm) && /const sg = turned \? -1 : 1/.test(dm) && /touchAction: "none"/.test(dm), "카드 끌기가 누르기와 겹치거나, 뒤집힌 화면·터치에서 어긋남");
   ok(/dmTimeout\(/.test(dm) && /deckmateAction\("dm_timeout"/.test(dm), "시간 초과 처리가 화면에 연결되지 않음");
-  ok(/now < clock\.at \+ clock\.ms/.test(api) && /dmNextClock\(state, step\.state, now\)/.test(api) && /'clock', v_st\.piles -> 'clock'/.test(sql), "서버가 남은 시간을 판정하지 않거나 시계를 돌려주지 않음");
+  ok(/now < clock\.at \+ clock\.ms/.test(api) && /color === turn && now >= clock\.at \+ clock\.ms \+ LATE_GRACE_MS/.test(api) && /if \(!clock && game\.status === "active"/.test(api) && /dmNextClock\(state, step\.state, now\)/.test(api) && /'clock', v_st\.piles -> 'clock'/.test(sql), "서버가 남은 시간을 판정하지 않거나 시계를 돌려주지 않음");
   const back = anim.slice(anim.indexOf("export function DeckCardBack("), anim.indexOf("function useBoxPx("));
   ok(/FacetPieceAt type="N"/.test(back) && !/FacetDiamond/.test(back) && /<DeckCardBack live=/.test(dm), "카드 덱 뒷면이 금빛 나이트 연출이 아님");
 }
