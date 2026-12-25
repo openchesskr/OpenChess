@@ -7,10 +7,11 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { lichessRowToPuzzle } from "../src/lib/lichessPuzzle.js";
 
 const APPLY = process.argv.includes("--apply");
-const DIR = join(new URL("..", import.meta.url).pathname, "public/lichess-puzzles");
+const DIR = fileURLToPath(new URL("../public/lichess-puzzles/", import.meta.url))   // (BUG-298) Windows 경로에서도 동작;
 const rows = [];
 for (const f of readdirSync(DIR).filter((x) => /^r\d+\.json$/.test(x))) for (const r of JSON.parse(readFileSync(join(DIR, f), "utf8"))) rows.push(r);
 const bad = rows.filter((r, i) => i % 50 === 0 && !lichessRowToPuzzle(r));
