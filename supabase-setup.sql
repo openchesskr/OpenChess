@@ -2633,6 +2633,14 @@ begin
 end; $$;
 grant execute on function public.push_register(text, text, text, boolean, boolean, boolean) to authenticated;
 
+-- 로그아웃한 폰의 등록을 지운다. 연결이 없을 때 로그아웃하면 나중에(이미 로그인이 풀린 뒤) 다시 부르므로 로그인 없이도 부를 수 있다.
+-- 토큰은 그 폰만 아는 긴 무작위 값이라, 값을 아는 것 자체가 그 폰이라는 증거다. 할 수 있는 일도 그 폰의 알림을 끊는 것뿐이고 결과를 알려 주지 않는다.
+create or replace function public.push_unregister(p_token text)
+returns void language sql security definer set search_path = public as $$
+  delete from public.push_devices where token = p_token;
+$$;
+grant execute on function public.push_unregister(text) to anon, authenticated;
+
 -- 보낼 알림 적기(내부 전용). 알림 때문에 채팅·친구·대국 자체가 실패하면 안 되므로 오류는 경고만 남긴다.
 create or replace function public._push_enqueue(p_from uuid, p_to uuid, p_kind text, p_ref bigint)
 returns void language plpgsql security definer set search_path = public as $$
@@ -5700,7 +5708,7 @@ declare
     'am_content_editor', 'daily_puzzle_pick_ensure_today', 'leaderboard_top', 'puzzle_rating_leaderboard', 'minigame_leaderboard',
     'profile_rank', 'profile_recent_games', 'profiles_search_by_mid_prefix', 'puzzle_line_avg_solve_ms',
     'puzzle_popularity_all', 'puzzle_rank', 'puzzle_solve', 'social_legacy_feed', 'social_profile',
-    'search_puzzles_prefix', 'username_available', 'my_deletion_pending'
+    'search_puzzles_prefix', 'username_available', 'my_deletion_pending', 'push_unregister'
   ];
   v_auth text[] := array[
     'gen_mid',

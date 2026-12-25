@@ -1953,8 +1953,8 @@ export default function App() {
     if (!loaded || !isNativeApp()) return;
     const sync = () => { if (document.visibilityState !== "hidden") { clearDeliveredPush(); if (uid || !loadRefresh()) syncPush(uid); } };   // 저장된 로그인이 남아 있으면(연결이 없어 아직 못 되살림) 지우지 않는다
     sync();
-    window.addEventListener(PUSH_PREF_EVENT, sync); document.addEventListener("visibilitychange", sync);
-    return () => { window.removeEventListener(PUSH_PREF_EVENT, sync); document.removeEventListener("visibilitychange", sync); };
+    window.addEventListener(PUSH_PREF_EVENT, sync); window.addEventListener("online", sync); document.addEventListener("visibilitychange", sync);
+    return () => { window.removeEventListener(PUSH_PREF_EVENT, sync); window.removeEventListener("online", sync); document.removeEventListener("visibilitychange", sync); };
   }, [loaded, uid]);
   useEffect(() => { if (uid && (friendsOpen || chatsOpen)) askPushOnce(); }, [uid, friendsOpen, chatsOpen]);
   // 알림을 누르면 그 대화·친구 요청·대국으로 간다. 앱이 꺼져 있었으면 로그인이 되살아날 때까지 기다린다. 대국 중이거나 다른 계정에 온 알림이면 옮기지 않는다.

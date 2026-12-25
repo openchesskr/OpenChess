@@ -84,6 +84,14 @@ A.setSbToken("good"); A.savePushPref({ invite: false }); log = []; await hs.regi
 eq(JSON.parse(hit("push_register")[0][1].body), { p_token: "T".repeat(30), p_platform: "android", p_locale: "ko", p_chat: true, p_friend: true, p_invite: false }, "등록 내용");
 calls.length = 0; await Promise.all([A.syncPush(null), A.syncPush("B"), A.syncPush(null)]); eq([calls.filter((c) => c === "register").length, calls.at(-1), A.loadPushPref().live], [0, "clear", false], "로그인과 로그아웃이 겹쳐도 마지막 상태(로그아웃)로 끝남");
 log = []; await hs.registration({ value: "T".repeat(30) }); eq(hit("push_register").length, 0, "로그아웃한 뒤 늦게 온 주소는 등록하지 않음");
+// (BUG-314) 연결 없이 로그아웃해도 서버 목록에서 끝내 빠진다
+const T1 = "T".repeat(30), T2 = "U".repeat(30), gone = () => hit("push_unregister").map(([, o]) => JSON.parse(o.body).p_token), realFetch = globalThis.fetch;
+await A.syncPush("A"); await hs.registration({ value: T1 }); globalThis.fetch = async () => { throw new Error("offline"); };
+await A.syncPush(null); eq([A.loadPushPref().live, A.loadPushPref().token], [false, T1], "연결 없이 로그아웃하면 지울 주소를 기억함");
+globalThis.fetch = realFetch; log = []; await A.syncPush(null); eq([gone(), A.loadPushPref().token], [[T1], ""], "연결되면 서버 목록에서 뺌");
+log = []; await A.syncPush(null); eq(gone(), [], "뺀 뒤에는 다시 부르지 않음");
+await A.syncPush("A"); await hs.registration({ value: T1 }); log = []; await hs.registration({ value: T2 }); eq([gone(), A.loadPushPref().token], [[T1], T2], "주소가 바뀌면 옛 주소를 뺌");
+log = []; { const reg = hs.registration({ value: T2 }), out = A.syncPush(null); await Promise.all([reg, out]); } eq([log.at(-1)[0].endsWith("/push_unregister"), A.loadPushPref().token], [true, ""], "등록과 로그아웃이 겹치면 삭제가 마지막");
 calls.length = 0; await A.syncPush(null); eq(calls, [], "이미 지운 폰은 다시 지우지 않음");
 const taps = []; A.listenPushTap((x) => taps.push(x)); const tap = (d, actionId = "tap") => hs.pushNotificationActionPerformed({ actionId, notification: { data: d } });
 for (const m of msgs) tap(m.data); tap({ kind: "evil", uid: "B" }); tap({ kind: "chat" }); tap(msgs[0].data, "dismiss"); eq([taps.map((x) => x.kind), taps[0]], [KINDS, { kind: "chat", uid: "B", sender: "alice", ref: 5 }], "서버가 보낸 내용을 앱이 그대로 읽음");
