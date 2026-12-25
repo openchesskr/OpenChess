@@ -7,6 +7,7 @@ import { REP_AWARE_MIN_ELO, repetitionAwareScores } from "../lib/botRepetition.j
 import { sanSrc, legalDests, plyIsWhite, fenOfRoot, MAX_SEARCH_DEPTH, uciToSan, boardOfRoot, stripSuffix, parseFenFull, replayFromFen, epTarget, colorOfRoot, gameEndState, pvpStatusFromEnd, safeGameEndState, fenLegalDests, liveLegalDests, buildSan, plyMoveNum } from "../lib/chessRules.js";
 import { DailyQuestCard, PlayQuestCard } from "./dailyQuest.jsx";
 import { SwipePager } from "../components/swipePager.jsx";
+import { useViewportCenterShift } from "../components/twoPane.jsx";
 import { emitPlayEvent } from "../lib/playQuest.js";
 import { ownPriorMoveWasSacrifice, isSacrifice } from "../lib/moveQuality.js";
 import { CHESS_RATING_CATS, TC_CAT_KEY, TC_KEY_CAT, chessRatingGame, isChessRatingGame } from "../lib/chessRating.js";
@@ -1051,8 +1052,6 @@ const MG_LABELS = [
 // (v0.8.9, 사용자 요청) 이름이 놓이는 아래 세 줄(1~3랭크)은 보드 대신 다른 플레이 블록과 같은 크림색 바탕, 글자도 같은 갈색(T.ink).
 //  무대(기물이 서고 움직이는 칸)는 위 다섯 줄(lib/hubStage.js STAGE_ROWS)이라 바탕이 장면을 가리지 않는다.
 const MG_STRIP_TOP = STAGE_ROWS / 8 * 100 + "%";
-// 레이팅 — 완전히 불투명한 금색 상자에 크림색 글자
-const MG_CHIP_STYLE = { background: "#9C6D1C", color: "#FFF6E2", borderRadius: "0.45em", border: "1px solid #E2B45A", boxShadow: "0 1px 0 #4A2F0A", textShadow: "none", lineHeight: 1.2 };
 // 앱 체스보드 조각 — 장착한 보드 스킨·기물 스킨을 그대로 쓴다. rows×cols와 전역 좌표 오프셋(rowOffset·colOffset,
 // 위에서 아래·왼쪽에서 오른쪽)을 받아, 조각끼리 이어 붙이거나 8×8의 일부를 잘라도 체크 무늬가 실제 보드와 같다.
 // 테두리 없이 그려, 버튼 윤곽(clip-path)이 그대로 보드의 가장자리가 된다.
@@ -1715,7 +1714,7 @@ function MinigameHubBoard({ stats, onPick, maxWidth = PLAY_HUB_MAX_W }) {
         {MG_LABELS.map((lb) => {
           const st = stats && stats[lb.gameType];
           const rated = st && st.rated_games >= MINIGAME_PLACEMENT;
-          const chip = rated ? <MgRatingChip style={MG_CHIP_STYLE}>{st.rating}</MgRatingChip> : null;
+          const chip = rated ? <MgRatingChip>{st.rating}</MgRatingChip> : null;
           return (
             <div key={lb.gameType} data-mg-label={lb.gameType} style={{ position: "absolute", [lb.right ? "right" : "left"]: MG_PAD + 1 + "%", bottom: lb.bottom + "%", display: "flex", flexDirection: "row", alignItems: "center", gap: "1.6cqw", color: T.ink }}>
               {lb.chip === "left" && chip}
@@ -5957,16 +5956,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   }, [gridMode, step]);   // eslint-disable-line react-hooks/exhaustive-deps
   // (v0.8.4, 사용자 요청) 두 열을 뷰포트 정가운데 기준으로 대칭 — 세로 스크롤바가 자리를 차지하는 브라우저에서는 본문 가운데가 뷰포트 가운데보다
   //  스크롤바 폭의 절반만큼 왼쪽이라, 그만큼 오른쪽으로 옮긴다. 재기는 크기 변화 알림 안에서만.
-  const [scrollbarShift, setScrollbarShift] = useState(0);
-  useEffect(() => {
-    if (!gridMode || typeof window === "undefined" || typeof ResizeObserver === "undefined") return undefined;
-    const de = document.documentElement;
-    const measure = () => { const v = Math.max(0, Math.round((window.innerWidth - de.clientWidth) / 2)); setScrollbarShift((p) => (p !== v ? v : p)); };
-    const ro = new ResizeObserver(measure);
-    ro.observe(de);
-    window.addEventListener("resize", measure);
-    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [gridMode]);
+  const scrollbarShift = useViewportCenterShift(gridMode);
   const hubTopNode = (
         <div style={{ maxWidth: step === "setup" ? hubMaxW : wideGame ? boardSize + GAME_SIDE_W + 24 : 460, margin: "0 auto", ...(gridMode ? { height: "100%", display: "flex", flexDirection: "column" } : null) }}>
         {step === "setup" ? (

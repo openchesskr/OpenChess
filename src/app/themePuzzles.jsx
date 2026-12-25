@@ -104,7 +104,7 @@ const sourceLabel = (p) => (p.source === "game" ? t("실전 대국 포지션")  
     : "OpenChess #" + p.no);
 
 /* ── 퍼즐 하나 풀기 ── (v0.8.3) 플레이 탭 메인 퍼즐 트리(puzzlePath.jsx)도 같은 풀이 화면을 쓴다 */
-//  (v0.8.5) 일일 퍼즐 전용 화면(dailyPuzzle.jsx)도 쓴다 — label: 아래 출처 표기 대신 쓸 글, onStep(찾은 내 수 개수, 상태): 진행 표시용,
+//  (v0.9.0부터 일일 퍼즐은 일반 풀이 화면 puzzle.jsx를 쓴다) label: 아래 출처 표기 대신 쓸 글, onStep(찾은 내 수 개수, 상태): 진행 표시용,
 //  onNext가 없으면 "다음 퍼즐" 버튼을 숨긴다.
 export function PuzzleSolver({ p, onSolved, onNext, label, onStep }) {
   const [fen, setFen] = useState(p.fen), [i, setI] = useState(0), [sel, setSel] = useState(null), [state, setState] = useState("idle"), [wrongAt, setWrongAt] = useState(null), [lastTo, setLastTo] = useState(null);

@@ -22,8 +22,8 @@ export function LegacyCard({ head, children, style }) {
 export function LegacyHeading({ icon, title, sub }) {
   return (
     <>
-      <span aria-hidden="true" style={{ display: "inline-flex", flexShrink: 0 }}>{icon}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      {icon && <span aria-hidden="true" style={{ display: "inline-flex", flexShrink: 0 }}>{icon}</span>}
+      <div style={{ flex: 1, minWidth: 0, paddingLeft: icon ? 0 : 4 }}>
         <div style={{ fontSize: 15, fontWeight: 900, lineHeight: 1.25, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
         {sub && <div style={{ fontSize: 11.5, fontWeight: 700, color: LEGACY_SOFT, lineHeight: 1.35, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
       </div>

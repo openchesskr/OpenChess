@@ -1,20 +1,19 @@
 // (v0.8.5, 사용자 요청) 일일 퍼즐 전용 화면 — 퍼즐 번호 하나에서 날짜로 고른 라인 하나(lib/dailyLine.js)만 푼다.
-//  예전엔 일일 퍼즐을 누르면 그 번호의 퍼즐 전체(모든 라인·모식도)가 일반 풀이 화면으로 열렸다.
-//  · 왼쪽(휴대폰은 위): 크림색 판 위의 풀이 보드 — 학습 탭 추가 학습·플레이 탭 메인 퍼즐과 같은 PuzzleSolver(themePuzzles.jsx)
-//  · 오른쪽(휴대폰은 아래): 날짜·퍼즐 번호·라인 번호, 찾을 내 수 진행(보석), 완료 표시
+// (v0.9.0, 사용자 요청) 보드·애니메이션·수 아이콘·힌트는 일반 퍼즐 풀이 화면(puzzle.jsx PuzzleSolver)을 그대로 쓴다 — 순환 import를 피하려고 PuzzleTab이 Solver로 넘긴다.
+//  · 1페이지(데스크톱 왼쪽): 날짜와 체스보드. 코치·설명 글은 없다.
+//  · 2페이지(데스크톱 오른쪽): 퍼즐 정보 — 이름·오프닝·번호·라인·테마·차례, 찾을 내 수 진행(보석), 완료 표시·연속 일수
 //  · 풀면: 일일 퍼즐 완료(onSolved, id "daily:날짜") + 원래 퍼즐의 그 라인 풀이로도 인정(onLineSolved — 별·XP는 서버가 그 퍼즐의 실제 라인으로 확인)
-import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { T } from "../lib/theme.js";
 import { t, WORD_BREAK } from "../lib/i18n.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { ChevronLeft } from "../components/ocIcons.jsx";
+import { PieceGlyph } from "../components/pieces.jsx";
 import { FacetCrown, FacetDiamond, GOLD, facetRamp } from "../components/facetIcons.jsx";
-import { useNarrow, puzzleThemeLabel } from "./common.jsx";
-import { PuzzleSolver } from "./themePuzzles.jsx";
-import { isDailyLine } from "../lib/dailyLine.js";
+import { puzzleThemeLabel } from "./common.jsx";
+import { useTwoPane } from "../components/twoPane.jsx";
+import { InfoRow } from "../components/infoRow.jsx";
+import { isDailyLine, dailySolverPuzzle } from "../lib/dailyLine.js";
 
-const PAPER = "#F1E6D0", INK = "#2A1B0E", SOFT = "#7A6648";
 const ACCENT = "#C49A50";   // 사이트 금빛 갈색(T.brass)
 
 /* 찾을 내 수 진행 — 찾은 수는 금빛 보석, 지금 찾을 수는 갈색 보석, 남은 수는 작은 어두운 보석 */
@@ -44,76 +43,60 @@ function DailyDoneMark({ size = 46 }) {
 
 const fmtDate = (d) => String(d || "").replace(/-/g, "/");
 
-export function DailyPuzzleScreen({ puzzle, solved, streak, onClose, onSolved, onLineSolved }) {
-  const narrow = useNarrow(860);
+function DailyInfo({ puzzle, found, done, streak, wide }) {
+  const total = (puzzle.line.length + 1) / 2, theme = (puzzle.themes || [])[0], white = puzzle.startFen.split(" ")[1] !== "b";
+  return (
+    <div style={{ background: T.paper, border: "1px solid #DCCBA8", borderRadius: 14, padding: 20, boxSizing: "border-box", display: "flex", flexDirection: "column", fontFamily: SITE_FONT, ...(wide ? { flex: "1 1 auto" } : { minHeight: "clamp(420px, calc(100dvh - 230px), 640px)" }) }}>
+      <div style={{ fontSize: 11.5, fontWeight: 800, color: T.brass }}>{t("퍼즐 정보")}</div>
+      <div style={{ marginTop: 3, fontSize: 20, fontWeight: 900, color: T.ink, lineHeight: 1.3, wordBreak: WORD_BREAK }}>{puzzle.name || puzzle.opening || t("일일 퍼즐")}</div>
+      <div style={{ marginTop: 14 }}>
+        <InfoRow label={t("날짜")}>{fmtDate(puzzle.date)}</InfoRow>
+        {puzzle.opening && puzzle.opening !== puzzle.name && <InfoRow label={t("오프닝")}>{puzzle.opening}</InfoRow>}
+        {theme && <InfoRow label={t("테마")}>{puzzleThemeLabel(theme)}</InfoRow>}
+        {puzzle.srcNo != null && <InfoRow label={t("퍼즐 번호")}>{"#" + puzzle.srcNo}</InfoRow>}
+        <InfoRow label={t("라인")}>{t("라인 {0}", puzzle.lineNo)}</InfoRow>
+        <InfoRow label={t("내 진영")}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><PieceGlyph type="K" color={white ? "w" : "b"} size={22} />{white ? t("백") : t("흑")}</span></InfoRow>
+        <InfoRow label={t("연속 해결")} last>{t("{0}일", streak || 0)}</InfoRow>
+      </div>
+      <div style={{ marginTop: "auto", paddingTop: 18 }}>
+        <div style={{ borderRadius: 12, padding: "14px 16px", background: "linear-gradient(180deg,#3A2516,#24150B)", border: "1px solid #6B4F22", display: "flex", alignItems: "center", gap: 14, minHeight: 78, boxSizing: "border-box" }}>
+          {done && <DailyDoneMark />}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="flex items-center justify-between" style={{ gap: 8, marginBottom: 8 }}>
+              <span style={{ fontSize: 14, fontWeight: 900, color: T.brassHi }}>{done ? t("일일 퍼즐 완료") : t("찾을 수")}</span>
+              <span style={{ fontSize: 13, fontWeight: 800, color: T.ivory }}>{(done ? total : Math.min(found, total)) + "/" + total}</span>
+            </div>
+            <DailyGems total={total} found={Math.min(found, total)} solved={done} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DailyPuzzleScreen({ Solver, puzzle, solved, streak, engine, liveOn, lineClearOn, myUid, onOpenAnalysis, onOpenAnalysisFen, onClose, onSolved, onLineSolved }) {
+  const wide = useTwoPane();
   const [found, setFound] = useState(0);
-  const [state, setState] = useState("idle");
+  const [doneNow, setDoneNow] = useState(false);
   const reportedRef = useRef(false);
-  useEffect(() => { setFound(0); setState("idle"); reportedRef.current = false; window.scrollTo({ top: 0, behavior: "auto" }); }, [puzzle && puzzle.id]);
-  if (!isDailyLine(puzzle)) return null;   // 옛 형식 객체는 호출부(PuzzleTab)가 걸러 낸다 — 여기선 방어만
-  const total = (puzzle.line.length + 1) / 2;
-  const isSolved = !!(solved && solved.has(puzzle.id));
-  const done = isSolved || state === "ok";
-  const theme = (puzzle.themes || [])[0];
-  const p = { id: puzzle.id, fen: puzzle.startFen, sol: puzzle.line };
+  useEffect(() => { setFound(0); setDoneNow(false); reportedRef.current = false; }, [puzzle && puzzle.id]);
+  const p = useMemo(() => (isDailyLine(puzzle) ? dailySolverPuzzle(puzzle) : null), [puzzle]);
+  if (!p) return null;   // 옛 형식 객체는 호출부(PuzzleTab)가 걸러 낸다 — 여기선 방어만
+  const done = !!(solved && solved.has(puzzle.id)) || doneNow;
   const handleSolved = () => {
+    setDoneNow(true);
     if (reportedRef.current) return;   // 다시 풀기로 또 풀어도 한 번만 알린다
     reportedRef.current = true;
     if (onSolved) onSolved(puzzle.id);
     if (onLineSolved && puzzle.srcId && puzzle.srcTag) onLineSolved(puzzle.srcId, puzzle.srcTag, null);
   };
-  const chip = (txt, gold) => (
-    <span style={{ display: "inline-flex", alignItems: "center", height: 26, padding: "0 10px", borderRadius: 999, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap",
-      background: gold ? "linear-gradient(180deg,#3A2516,#24150B)" : "rgba(255,255,255,.06)", border: "1px solid " + (gold ? "#6B4F22" : "rgba(235,221,196,.16)"), color: gold ? T.brassHi : T.ivory }}>{txt}</span>
-  );
-  const info = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-      <div style={{ borderRadius: 16, background: "linear-gradient(180deg," + T.ebony3 + "," + T.ebony2 + ")", border: "1px solid #000", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06), 0 8px 18px -10px rgba(0,0,0,.7)", padding: 16 }}>
-        <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", color: ACCENT }}>DAILY LINE</div>
-        <div style={{ marginTop: 4, fontSize: 17, fontWeight: 900, color: T.ivoryHi, lineHeight: 1.3, wordBreak: WORD_BREAK }}>{puzzle.name || puzzle.opening || t("일일 퍼즐")}</div>
-        {puzzle.opening && puzzle.name && puzzle.opening !== puzzle.name && <div style={{ marginTop: 3, fontSize: 12.5, fontWeight: 700, color: "rgba(235,221,196,.62)" }}>{puzzle.opening}</div>}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
-          {puzzle.srcNo != null && chip(t("퍼즐 #{0}", puzzle.srcNo), true)}
-          {chip(t("라인 {0}", puzzle.lineNo), true)}
-          {theme && chip(puzzleThemeLabel(theme), false)}
-        </div>
-        <div style={{ height: 1, background: "rgba(235,221,196,.10)", margin: "14px 0 12px" }} />
-        <div style={{ fontSize: 12.5, fontWeight: 800, color: T.ivory, marginBottom: 8 }}>{t("내 수 {0}개를 찾으세요", total)}</div>
-        <DailyGems total={total} found={Math.min(found, total)} solved={done} />
-        <p style={{ margin: "12px 0 0", fontSize: 12, lineHeight: 1.6, color: "rgba(235,221,196,.62)", fontWeight: 600 }}>{t("이 라인 하나만 풀면 오늘의 퍼즐이 끝납니다.")}</p>
-      </div>
-      <AnimatePresence initial={false}>
-        {done && (
-          <motion.div key="done" initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.28 }}
-            style={{ display: "flex", alignItems: "center", gap: 12, borderRadius: 16, padding: "12px 14px", background: "linear-gradient(180deg,#3A2516,#24150B)", border: "1px solid #6B4F22", boxShadow: "0 0 0 1px rgba(236,203,134,.12) inset" }}>
-            <DailyDoneMark />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 900, color: T.brassHi }}>{t("일일 퍼즐 완료")}</div>
-              {streak > 0 && <div style={{ marginTop: 2, fontSize: 12, fontWeight: 700, color: "rgba(236,203,134,.72)" }}>{t("{0}일 연속", streak)}</div>}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
   return (
-    <div style={{ fontFamily: SITE_FONT, maxWidth: 1040, margin: "0 auto", padding: narrow ? "4px 0 24px" : "8px 0 32px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
-        <button type="button" onClick={onClose} className="press" aria-label={t("뒤로")} style={{ width: 38, height: 38, borderRadius: 11, border: "1px solid #000", background: T.ebony2, color: T.ivoryHi, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-          <ChevronLeft size={18} />
-        </button>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: ACCENT }}>{t("일일 퍼즐")}</div>
-          <div style={{ fontSize: narrow ? 19 : 22, fontWeight: 900, color: T.ivoryHi, lineHeight: 1.15 }}>{fmtDate(puzzle.date)}</div>
-        </div>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) 300px", gap: 16, alignItems: "start" }}>
-        <div style={{ borderRadius: 16, background: PAPER, border: "1px solid #DCCBA8", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)", padding: 14, minWidth: 0 }}>
-          <PuzzleSolver p={p} onSolved={handleSolved} label={<span style={{ color: SOFT }}>{t("{0} 일일 퍼즐", fmtDate(puzzle.date))}</span>}
-            onStep={(n, st) => { setFound(n); setState(st); }} />
-        </div>
-        {info}
-      </div>
-    </div>
+    <Solver key={p.id} daily puzzle={p} engine={engine} liveOn={liveOn} lineClearOn={lineClearOn} myUid={myUid} onOpenAnalysis={onOpenAnalysis} onOpenAnalysisFen={onOpenAnalysisFen}
+      onClose={onClose} onLineSolved={handleSolved} onProgress={setFound}
+      head={<>
+        <div style={{ fontSize: 11.5, fontWeight: 800, color: T.brass }}>{t("일일 퍼즐")}</div>
+        <div style={{ fontSize: 19, fontWeight: 900, color: T.ink, lineHeight: 1.25, fontFamily: SITE_FONT }}>{fmtDate(puzzle.date)}</div>
+      </>}
+      rightPane={<DailyInfo puzzle={puzzle} found={found} done={done} streak={streak} wide={wide} />} />
   );
 }

@@ -35,10 +35,33 @@ function playAll(fen, sans) {
   return c;
 }
 
+/** (v0.9.0) 고른 라인 각 수의 등급(k)·평가치(ev)·함께 정답으로 받는 수(a) — 원래 퍼즐 트리에 이미 계산돼 있던 값을 옮겨, 엔진 없이도 모든 수에 수 아이콘이 뜬다. */
+export function dailyLineMeta(tree, sans) {
+  let node = tree;
+  return (sans || []).map((san) => {
+    node = node && (node.children || []).find((n) => n && n.pass !== false && clean(n.san) === clean(san));
+    if (!node) return null;
+    return { ...(node.kind ? { k: node.kind } : {}), ...(node.ev != null ? { ev: node.ev } : {}), ...(Array.isArray(node.accept) && node.accept.length ? { a: node.accept.slice(0, 12) } : {}) };
+  });
+}
+/** 일반 퍼즐 풀이 화면(puzzle.jsx PuzzleSolver)이 받는 퍼즐 — 갈래 없는 라인 하나짜리 트리. 직전 수를 알면 그 수부터 보여 준다. */
+export function dailySolverPuzzle(p) {
+  const meta = Array.isArray(p.meta) ? p.meta : [];
+  let child = null;
+  for (let i = p.line.length - 1; i >= 0; i--) {
+    const m = meta[i] || {};
+    child = { san: clean(p.line[i]), pass: true, children: child ? [child] : [], ...(m.k ? { kind: m.k } : {}), ...(m.ev != null ? { ev: m.ev } : {}), ...(Array.isArray(m.a) ? { accept: m.a } : {}), ...(i === p.line.length - 1 ? { tag: "daily" } : {}) };
+  }
+  const start = Array.isArray(p.setupSans) && p.mistakeSan ? playAll(START_FEN, [...p.setupSans, p.mistakeSan]) : null;
+  const known = !!start && start.fen().split(" ").slice(0, 2).join(" ") === p.startFen.split(" ").slice(0, 2).join(" ");
+  return { id: p.id, date: p.date, name: p.name, opening: p.opening, themes: p.themes, tree: { san: "", children: [child] },
+    ...(known && p.setupSans.length ? { setupSans: p.setupSans, mistakeSan: p.mistakeSan } : { fen: p.startFen }) };
+}
+
 /** 일일 퍼즐 객체를 만든다. 고를 수 있는 라인이 없거나 수순이 합법이 아니면 null.
  *  lines: [{ tag, sans }] — 풀이자 수로 시작하고 풀이자 수로 끝나는(홀수 길이) 라인들(common.jsx treeLinesOf와 같은 형식)
  *  fen: FEN 퍼즐의 시작 FEN(없으면 표준 시작 위치), startSans: 그 위치에서 풀이 시작 국면까지 둔 수순. */
-export function buildDailyLine({ dateStr, lines, startSans = null, fen = null, srcNo = null, srcId = null, name = "", opening = "", themes = [], setupSans = null, mistakeSan = null }) {
+export function buildDailyLine({ dateStr, lines, startSans = null, fen = null, srcNo = null, srcId = null, name = "", opening = "", themes = [], setupSans = null, mistakeSan = null, tree = null }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return null;
   const ok = (lines || []).filter((l) => l && Array.isArray(l.sans) && l.sans.length % 2 === 1);
   if (!ok.length) return null;
@@ -55,6 +78,7 @@ export function buildDailyLine({ dateStr, lines, startSans = null, fen = null, s
     lineNo: idx + 1, startFen, line: pick.sans.slice(),
     name: name || "", opening: opening || "", themes: Array.isArray(themes) ? themes.slice() : [],
     setupSans: Array.isArray(setupSans) ? setupSans.slice() : null, mistakeSan: mistakeSan || null,
+    meta: dailyLineMeta(tree, pick.sans),
   };
 }
 

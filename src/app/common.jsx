@@ -5904,7 +5904,7 @@ async function resolveDailyPuzzle(dateStr, engine) {
     }
     if (!theme) return null;
     // 카드 미리보기(AnimatedMove)는 시작 국면 직전 수를 움직여 보여준다 — 시작 국면이 setupSans 끝이므로 그 마지막 수.
-    return buildDailyLine({ dateStr, lines: treeLinesOf(gen.tree), startSans: setupSans, name: puzzleName(theme, setupSans, firstSan), opening, themes: [theme],
+    return buildDailyLine({ dateStr, tree: gen.tree, lines: treeLinesOf(gen.tree), startSans: setupSans, name: puzzleName(theme, setupSans, firstSan), opening, themes: [theme],
       setupSans: setupSans.slice(0, -1), mistakeSan: setupSans.length ? setupSans[setupSans.length - 1] : null });
   }
   // (v0.5.4 버그 수정, 사용자 제보 "일일 퍼즐이 안 뜬다") 오늘 몫이 비어 있으면(pg_cron 미실행·밤 실행 실패·
@@ -5920,9 +5920,9 @@ async function resolveDailyPuzzle(dateStr, engine) {
   if (!p || !p.id || !isSupportedPuzzle(p)) return null;   // (v0.8.3) 없앤 테마만 붙은 옛 퍼즐은 쓰지 않는다
   // 라인은 일반 풀이 화면과 같은 유효 트리(개발자 재생성 > 저장된 tree > 구버전 lines)에서 고른다 — 풀었을 때 원래 퍼즐의 그 라인으로 인정된다.
   // (v0.8.5) FEN 퍼즐(setupSans 없이 fen만)도 받는다 — 예전엔 dailyLineId가 setupSans.join에서 터져 그날 카드가 끝내 "불러오지 못함"이었다(BUG-250).
-  const lines = treeLinesOf(puzzleTreeOf(p));
+  const tree = puzzleTreeOf(p), lines = treeLinesOf(tree);
   const pgn = Array.isArray(p.setupSans) && p.setupSans.length > 0;
-  return buildDailyLine({ dateStr, lines, startSans: [...(pgn ? p.setupSans : []), ...(p.mistakeSan ? [p.mistakeSan] : [])], fen: pgn ? null : (p.fen || null),
+  return buildDailyLine({ dateStr, tree, lines, startSans: [...(pgn ? p.setupSans : []), ...(p.mistakeSan ? [p.mistakeSan] : [])], fen: pgn ? null : (p.fen || null),
     srcNo: no, srcId: p.id, name: p.name, opening: p.opening, themes: themesOf(p), setupSans: pgn ? p.setupSans : null, mistakeSan: pgn ? p.mistakeSan : null });
 }
 // (v0.3.1 성능) 캐러셀이 느렸던 원인 — resolveDailyPuzzle은 로컬 체스 엔진으로 genPuzzleTree를

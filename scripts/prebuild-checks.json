@@ -16,6 +16,8 @@
     "check-puzzle-intent",
     "check-puzzle-solve",
     "check-daily-line",
+    "check-two-pane",
+    "check-tx-usage",
     "check-attendance",
     "check-analysis-pos",
     "check-master-shards",

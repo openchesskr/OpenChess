@@ -91,6 +91,7 @@
    - (v0.9.0 진행) 앱 틀(`android/`·`ios/`, Capacitor 8), 서버 허용(`api/_lib/cors.js`), 앱 로그인 PKCE, 진동(`src/lib/haptics.js`), 공유·클립보드, 앱 빌드(`npm run build:app`)와 Actions 시험 빌드. 빌드·설치 방법은 `APP_BUILD.md`
    - (v0.9.0 진행) 일일 퍼즐 알림(`src/lib/dailyReminder.js`): 폰에 14일치를 미리 예약하고 푼 날은 뺀다. 설정 탭 퍼즐 설정 카드에서 켠다(기본 꺼짐)
    - (v0.9.0 진행) 채팅, 친구, 대국 알림(`src/lib/pushNotify.js`, `api/_lib/push.js`, SQL N+3.2): DB 트리거가 보낼 알림을 적고, 행동한 사람의 앱이 서버를 깨우면 Firebase로 보낸다. 채팅 내용은 싣지 않는다. 설정 방법은 `APP_BUILD.md`
+   - (v0.9.0 진행) 상세 화면 통일(`src/components/twoPane.jsx`): 퍼즐, 일일 퍼즐, 유산, 대국은 데스크톱 좌우 두 열, 모바일 가로 넘김 2페이지. 새 상세 화면도 이 부품을 쓴다(`check-two-pane`이 검사)
    - Firebase 설정값 입력 완료(2026/12/25). 남은 일정은 아래 "v1.0.0까지의 계획"
    - 남음: 실기기 수신 확인, iOS 알림(Apple 개발자 계정 필요), 출시할 때 개인정보처리방침 시행일 갱신(`LegalPage.jsx` EFFECTIVE_ISO)
 

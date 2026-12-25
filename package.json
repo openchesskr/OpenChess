@@ -18,6 +18,8 @@
     "build:app": "node scripts/build-app.mjs",
     "check:app-shell": "node scripts/check-app-shell.mjs",
     "check:push": "node scripts/check-push.mjs",
+    "check:tx-usage": "node scripts/check-tx-usage.mjs",
+    "check:two-pane": "node scripts/check-two-pane.mjs",
     "preview": "vite preview",
     "refresh": "node scripts/refresh-data.mjs",
     "list-external-game-urls": "node scripts/list-external-game-urls.mjs",

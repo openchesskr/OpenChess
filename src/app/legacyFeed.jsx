@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useRef, useContext } from "react";
 import { Heart, Send, Repeat2, X } from "../components/ocIcons.jsx";
 import { SB_ON, sbSelect, sbRpc } from "../lib/supabaseClient.js";
-import { LegacyPlayer, legacyHeadOf, legacyCloseBtn, LEGACY_CARD_W } from "../components/legacyPlayer.jsx";
+import { LegacyPlayer, LegacyPanes, LEGACY_SCROLL_BOX, legacyHeadOf, legacyCloseBtn, LEGACY_CARD_W } from "../components/legacyPlayer.jsx";
 import { LegacyCard, LegacyHeading, LEGACY_INK, LEGACY_SOFT, LEGACY_LINE } from "../components/legacyKit.jsx";
+import { LegacyInfo } from "../components/legacyInfo.jsx";
 import { SITE_URL } from "../lib/siteConfig.js";
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
 import { T } from "../lib/theme.js";
@@ -119,10 +120,10 @@ export function LegacyPostPage({ mid, id, viewerUid, onClose, onOpenProfile }) {
   const note = (text) => <p style={{ color: LEGACY_SOFT, fontSize: 13, textAlign: "center", padding: "60px 16px", margin: 0, lineHeight: 1.7 }}>{text}</p>;
   const closeBtn = <button type="button" onClick={onClose} aria-label={t("닫기")} className="press" style={legacyCloseBtn}><X size={15} /></button>;
   return (
-    <div role="dialog" aria-modal="true" aria-label={t("유산")} style={{ position: "fixed", inset: 0, zIndex: 300, overflowY: "auto", display: "flex", background: "#F1E6D0", padding: "16px 12px" }}>
-      <div style={{ width: "100%", maxWidth: LEGACY_CARD_W, margin: "auto" }}>
-        {st.loading || st.missing ? <LegacyCard head={<><LegacyHeading title={t("유산")} />{closeBtn}</>}>{note(st.loading ? t("불러오는 중…") : t("삭제되었거나 존재하지 않는 유산임"))}</LegacyCard> : (
-          <LegacyCard head={<><LegacyHeading {...legacyHeadOf(st.kind, st.entry, info && info.label)} />{closeBtn}</>}>
+    <div role="dialog" aria-modal="true" aria-label={t("유산")} style={{ position: "fixed", inset: 0, zIndex: 300, ...LEGACY_SCROLL_BOX, background: "#F1E6D0" }}>
+      <div style={{ width: "100%", minWidth: 0, margin: "auto" }}>
+        {st.loading || st.missing ? <LegacyCard style={{ maxWidth: LEGACY_CARD_W, margin: "0 auto" }} head={<><LegacyHeading title={t("유산")} />{closeBtn}</>}>{note(st.loading ? t("불러오는 중…") : t("삭제되었거나 존재하지 않는 유산임"))}</LegacyCard> : (
+          <LegacyPanes info={<LegacyInfo kind={st.kind} entry={st.entry} owner={st.name} onOwner={onOpenProfile ? () => onOpenProfile(mid) : null} likes={counts[id] || 0} reposts={reposts} />} player={<LegacyCard style={{ minHeight: "100%" }} head={<><LegacyHeading {...legacyHeadOf(st.kind, st.entry, info && info.label)} />{closeBtn}</>}>
             <LegacyPlayer kind={st.kind} entry={st.entry} />
             <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 8px 8px", borderTop: "1px solid " + LEGACY_LINE }}>
               <button type="button" onClick={toggle ? () => toggle(id) : undefined} disabled={!toggle} aria-pressed={on} aria-label={t("유산 좋아요")} className="press" style={{ ...act, color: on ? "#D9534F" : LEGACY_INK }}><Heart size={24} fill={on ? "#D9534F" : "none"} />{counts[id] || 0}</button>
@@ -135,7 +136,7 @@ export function LegacyPostPage({ mid, id, viewerUid, onClose, onOpenProfile }) {
               </div>
             </div>
             {!viewerUid && <p style={{ textAlign: "center", color: LEGACY_SOFT, fontSize: 12, margin: 0, padding: "0 16px 12px" }}>{t("로그인하면 좋아요, 리포스트, 친구에게 보내기를 할 수 있음")}</p>}
-          </LegacyCard>
+          </LegacyCard>} />
         )}
       </div>
       {sending && st.kind && <ShareWithLink item={{ id, owner: st.owner, entry: st.entry, kind: st.kind }} viewerUid={viewerUid} zIndex={350} onClose={() => setSending(false)} />}
