@@ -68,7 +68,7 @@ try {
     delete from public.move_notes; delete from public.minigame_stats; delete from public.pvp_games where id > 2; delete from public.deckmate_games; delete from public.pvp_queue; delete from public.pvp_invites;
     delete from public.economy_ledger; delete from public.economy_claims; delete from public.economy_anomalies; delete from public.economy; delete from public.rate_limits;
     delete from public.user_progress where id<>'${U.victim}';
-    delete from public.puzzle_rating_events; delete from public.puzzle_difficulty; delete from public.puzzle_rating_state; delete from public.lichess_rating_events; delete from public.lichess_puzzles;
+    delete from public.puzzle_rating_events; delete from public.puzzle_difficulty; delete from public.puzzle_rating_state;
     alter table public.profiles disable trigger profiles_pub_guard; update public.profiles set pub='{}'::jsonb; alter table public.profiles enable trigger profiles_pub_guard;   -- 앞 공격의 퍼즐 레이팅이 기준선(옛 공개 값)으로 이월되지 않게
   `);
   for (const a of ALL) {

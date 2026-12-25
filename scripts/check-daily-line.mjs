@@ -55,7 +55,7 @@ const puzzleTab = read("src/app/puzzle.jsx");
 ok(/if \(active && active\.isDaily\) return isDailyLine\(active\)\s*\?\s*<DailyPuzzleScreen/.test(puzzleTab), "소셜 탭이 일일 퍼즐을 전용 화면(DailyPuzzleScreen)으로 열지 않음");
 const app = read("src/App.jsx");
 ok(/supportedPuzzleList = \(arr\) => \(Array\.isArray\(arr\) \? arr\.filter\(\(p\) => isSupportedPuzzle\(p\) && !p\.isDaily\)/.test(app), "내 퍼즐 목록에서 일일 퍼즐을 거르지 않음");
-ok(/if \(!puzzleActive \|\| puzzleActive\.isDaily(?: \|\| isLichessPuzzle\(puzzleActive\))?\) return; setPuzzles\(/.test(app), "연 일일 퍼즐이 내 퍼즐 목록에 쌓임");   // (v0.8.7 7단계) Lichess 전술 퍼즐도 함께 거른다
+ok(/if \(!puzzleActive \|\| puzzleActive\.isDaily\) return; setPuzzles\(/.test(app), "연 일일 퍼즐이 내 퍼즐 목록에 쌓임");
 ok(/<PuzzleTab onDailySolved=\{onSolved\}/.test(app), "일일 퍼즐 완료가 App onSolved로 이어지지 않음(오늘의 퍼즐 퀘스트·연속 기록)");
 ok(!/setDailyPuzzleStreak\((d|pr)\.dailyPuzzleStreak/.test(app), "불러온 연속 기록을 normalizeDailyStreak 없이 그대로 씀");
 const sql = read("supabase-setup.sql");

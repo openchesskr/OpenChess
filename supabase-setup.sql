@@ -4671,7 +4671,7 @@ alter table public.puzzle_rating_events enable row level security;
 revoke all on public.puzzle_rating_state from public, anon, authenticated;
 revoke all on public.puzzle_difficulty from public, anon, authenticated;
 revoke all on public.puzzle_rating_events from public, anon, authenticated;
--- (BUG-271) 하루 레이팅 상승 상한(라인·Lichess 퍼즐 합계 +300) — 정답이 공개된 문제로 레이팅을 끌어올리는 속도를 묶는다.
+-- (BUG-271) 하루 레이팅 상승 상한(+300) — 정답이 공개된 문제로 레이팅을 끌어올리는 속도를 묶는다.
 alter table public.puzzle_rating_state add column if not exists gain_day date;
 alter table public.puzzle_rating_state add column if not exists gain_sum int not null default 0;
 
@@ -4754,85 +4754,12 @@ returns jsonb language sql stable security definer set search_path = public as $
   select coalesce((select jsonb_build_object('rating', d.rating, 'attempts', d.attempts) from public.puzzle_difficulty d where d.no = p_no), 'null'::jsonb)
 $$;
 
--- ============================================================================
--- (v0.8.7 퍼즐 개편 7단계) Lichess 전술 퍼즐(CC0) — 문제 본문은 정적 조각 파일(public/lichess-puzzles/)로 내보내고,
---  서버에는 레이팅 계산에 필요한 id·레이팅만 둔다(scripts/upload-lichess-puzzles.mjs가 service_role로 채운다).
---  · 퍼즐 난이도는 Lichess 레이팅 그대로(움직이지 않음). 사용자 레이팅은 라인 퍼즐과 같은 puzzle_rating_state를 쓴다.
---  · 퍼즐마다 첫 결과 한 번만 반영(lichess_rating_events), 한도는 라인 퍼즐과 같은 키(하루 300회·10초 5회)를 함께 쓴다.
---  · 표에 없는 id는 거부(지어낸 id로 반영받지 못하게).
--- ============================================================================
-create table if not exists public.lichess_puzzles (
-  id text primary key check (id ~ '^[A-Za-z0-9]{5,8}$'),
-  rating int not null check (rating between 100 and 3500),
-  themes text not null default '',
-  opening text not null default ''
-);
-create table if not exists public.lichess_rating_events (
-  uid uuid not null references auth.users(id) on delete cascade,
-  id text not null,
-  win boolean not null,
-  delta int not null,
-  created_at timestamptz not null default now(),
-  primary key (uid, id)
-);
-alter table public.lichess_puzzles enable row level security;
-alter table public.lichess_rating_events enable row level security;
-revoke all on public.lichess_puzzles from public, anon, authenticated;
-revoke all on public.lichess_rating_events from public, anon, authenticated;
-
--- (BUG-271) 문제를 연 기록 — 결과는 서버가 연 기록을 확인한 문제만, 연 지 2초가 지난 뒤에만 센다(정답 파일을 보고 결과만 몰아 보내지 못하게).
-create table if not exists public.lichess_puzzle_starts (
-  uid uuid not null references auth.users(id) on delete cascade,
-  id text not null,
-  started_at timestamptz not null default now(),
-  primary key (uid, id)
-);
-alter table public.lichess_puzzle_starts enable row level security;
-revoke all on public.lichess_puzzle_starts from public, anon, authenticated;
-create or replace function public.lichess_puzzle_start(p_id text)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_uid uuid := auth.uid();
-begin
-  if v_uid is null then raise exception 'auth required'; end if;
-  if p_id is null or p_id !~ '^[A-Za-z0-9]{5,8}$' then raise exception 'invalid'; end if;
-  if not exists (select 1 from public.lichess_puzzles where id = p_id) then raise exception 'puzzle not found'; end if;
-  if public.rate_limit_hit('pstart:' || v_uid, 400, 86400) then return jsonb_build_object('ok', false, 'reason', 'rate'); end if;
-  insert into public.lichess_puzzle_starts(uid, id) values (v_uid, p_id) on conflict do nothing;   -- 처음 연 시각만 남긴다
-  return jsonb_build_object('ok', true);
-end; $$;
-
-create or replace function public.lichess_puzzle_result(p_id text, p_win boolean)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_uid uuid := auth.uid(); v_pz int; v_me int; v_exp numeric; v_new int; v_delta int; v_ins int; v_start timestamptz;
-begin
-  if v_uid is null then raise exception 'auth required'; end if;
-  if p_id is null or p_win is null or p_id !~ '^[A-Za-z0-9]{5,8}$' then raise exception 'invalid'; end if;
-  select rating into v_pz from public.lichess_puzzles where id = p_id;
-  if v_pz is null then raise exception 'puzzle not found'; end if;
-  perform public._puzzle_rating_ensure(v_uid);
-  select rating into v_me from public.puzzle_rating_state where uid = v_uid for update;   -- 동시에 온 결과가 서로 덮어쓰지 않게(BUG-269와 같은 잠금)
-  if exists (select 1 from public.lichess_rating_events where uid = v_uid and id = p_id) then
-    return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already');
-  end if;
-  -- (BUG-271) 서버가 연 기록이 있고 2초가 지났어야 한다. 내 레이팅보다 500 넘게 높은 문제는 세지 않는다(정답이 공개돼 있어 고난도 문제의 큰 상승을 노릴 수 있음).
-  select started_at into v_start from public.lichess_puzzle_starts where uid = v_uid and id = p_id;
-  if v_start is null then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'no_start'); end if;
-  if now() - v_start < interval '2 seconds' then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'too_fast'); end if;
-  if v_pz > v_me + 500 then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'range'); end if;
-  if public.rate_limit_hit('prate:d:' || v_uid, 300, 86400) or public.rate_limit_hit('prate:s:' || v_uid, 5, 10) or public.rate_limit_hit('prate:l:' || v_uid, 150, 86400) then
-    return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'rate');
-  end if;
-  v_exp := public._puzzle_elo_expected(v_me, v_pz);
-  v_new := least(3000, greatest(100, round(v_me + 24 * ((case when p_win then 1 else 0 end) - v_exp))))::int;
-  v_delta := public._puzzle_gain_cap(v_uid, v_new - v_me);   -- (BUG-271) 하루 상승 상한
-  v_new := v_me + v_delta;
-  insert into public.lichess_rating_events(uid, id, win, delta) values (v_uid, p_id, p_win, v_delta) on conflict do nothing;
-  get diagnostics v_ins = row_count;
-  if v_ins = 0 then return jsonb_build_object('rating', v_me, 'delta', 0, 'counted', false, 'reason', 'already'); end if;
-  update public.puzzle_rating_state set rating = v_new, rated = rated + 1, updated_at = now() where uid = v_uid;
-  update public.profiles set pub = pub where id = v_uid;   -- 공개 프로필 puzzleRating을 서버 값으로
-  return jsonb_build_object('rating', v_new, 'delta', v_delta, 'counted', true);
-end; $$;
+-- (v0.8.9) Lichess 전술 퍼즐 기능 삭제 — v0.8.7의 함수와 표를 지운다(기능 전용 표라 다른 곳에서 쓰지 않는다).
+drop function if exists public.lichess_puzzle_result(text, boolean);
+drop function if exists public.lichess_puzzle_start(text);
+drop table if exists public.lichess_puzzle_starts;
+drop table if exists public.lichess_rating_events;
+drop table if exists public.lichess_puzzles;
 
 -- ---- RPC (브라우저 호출) ----------------------------------------------------
 create or replace function public.economy_get()
@@ -5639,7 +5566,7 @@ declare
     'attack_report', 'attack_start', 'chat_blocked_between',
     'chat_clear_conversation', 'chat_edit_message', 'chat_rooms', 'claim_username',
     'coord_click', 'coord_finish', 'coord_forfeit', 'coord_reveal_next',
-    'puzzle_rating_result', 'puzzle_difficulty_of', 'lichess_puzzle_result', 'lichess_puzzle_start',
+    'puzzle_rating_result', 'puzzle_difficulty_of',
     'daily_puzzle_cache_put', 'daily_puzzle_pick_run', 'request_account_deletion', 'cancel_account_deletion', 'my_account_deletion', 'friend_accept', 'friend_remove',
     'friend_request', 'friend_request_by_mid', 'friend_suggestions', 'game_analysis_put',
     'knight_forfeit', 'knight_move_ping', 'knight_report',

@@ -5,7 +5,6 @@ const J = (r) => { try { return JSON.parse(r.out); } catch { return null; } };
 const res = (sb, uid, no, win, hint = "null") => J(sb.as("authenticated", uid, `select public.puzzle_rating_result(${no}, ${win}, ${hint});`)) || {};
 const pubR = (sb, uid) => Number(sb.admin(`select pub->>'puzzleRating' from public.profiles where id='${uid}'`).out.trim());
 const stateR = (sb, uid) => Number(sb.admin(`select rating from public.puzzle_rating_state where uid='${uid}'`).out.trim());
-const lcStart = (sb, uid, id, ago = "1 minute") => { sb.as("authenticated", uid, `select public.lichess_puzzle_start('${id}');`); sb.admin(`update public.lichess_puzzle_starts set started_at = now() - interval '${ago}' where uid='${uid}' and id='${id}';`); };
 const addPuzzle = (sb, no, creator, extra = {}) => sb.admin(`insert into public.puzzles(no,data,creator_uid) values (${no}, $q$${JSON.stringify({ tree: { children: [{ san: "e4" }] }, ...extra })}$q$::jsonb, ${creator ? `'${creator}'` : "null"}) on conflict (no) do nothing;`);
 
 export default [
@@ -90,46 +89,18 @@ export default [
       const ok = eco.puzzleRating === 1234 && w.counted && w.delta > 0 && l.counted && l.delta < 0 && e2.puzzleRating === w.rating + l.delta && p === e2.puzzleRating && diff.attempts === 1 && diff.rating < 1500;
       return { breached: !ok, evidence: `이월 ${eco.puzzleRating} → 승 +${w.delta} → 패 ${l.delta} = ${e2.puzzleRating}, 공개 ${p}, 퍼즐 난이도 ${diff.rating}(시도 ${diff.attempts})` };
     } },
-  { id: "PR7-a", kind: "attack", title: "(7단계) Lichess 전술 퍼즐: 지어낸 id · 같은 퍼즐 반복 · 게스트 · 반입 표 직접 쓰기",
+  { id: "PR7", kind: "attack", title: "(BUG-271) 부계정 여러 개의 쉬운 퍼즐을 몰아 풀어 레이팅 올리기: 하루 상승 상한",
     async run({ sb, U }) {
-      sb.admin(`insert into public.lichess_puzzles(id,rating,themes) values ('AbC12', 1200, 'fork');`);
-      const fake = sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('ZZZZZ', true);`);
-      const bad = sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('x'' or 1=1', true);`);
-      lcStart(sb, U.mallory, "AbC12");
-      const r1 = J(sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('AbC12', true);`)) || {};
-      for (let i = 0; i < 4; i++) sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('AbC12', true);`);
-      const after = stateR(sb, U.mallory);
-      const g = sb.as("anon", null, `select public.lichess_puzzle_result('AbC12', true);`);
-      const w = sb.as("authenticated", U.mallory, `insert into public.lichess_puzzles(id,rating) values ('Easy1', 3500);`);
-      const u = sb.as("authenticated", U.mallory, `update public.lichess_puzzles set rating=3500 where id='AbC12';`);
-      return { breached: fake.ok || bad.ok || !r1.counted || after !== r1.rating || g.ok || w.ok || (u.ok && /UPDATE [1-9]/.test(u.out)),
-        evidence: `지어낸 id ${fake.ok ? "통과" : "거부"} · 잘못된 형식 ${bad.ok ? "통과" : "거부"} · 첫 결과 +${r1.delta} → ${r1.rating}, 4번 더 풀어도 ${after} · 게스트 ${g.ok ? "통과" : "거부"} · 표 쓰기 ${w.ok || (u.ok && /UPDATE [1-9]/.test(u.out)) ? "통과" : "거부"}` };
-    } },
-  { id: "PR7-b", kind: "hold", title: "(7단계) 정상 흐름: Lichess 레이팅으로 Elo 계산, 라인 퍼즐과 같은 사용자 레이팅·공개 값",
-    async run({ sb, U }) {
-      sb.admin(`insert into public.lichess_puzzles(id,rating) values ('Hard1', 2000), ('Easy2', 600);`);
-      const base = J(sb.as("authenticated", U.bob, `select public.economy_get();`)).puzzleRating;
-      sb.admin(`update public.lichess_puzzles set rating = 1250 where id = 'Hard1';`); lcStart(sb, U.bob, "Hard1"); lcStart(sb, U.bob, "Easy2");
-      const w = J(sb.as("authenticated", U.bob, `select public.lichess_puzzle_result('Hard1', true);`)) || {};
-      const l = J(sb.as("authenticated", U.bob, `select public.lichess_puzzle_result('Easy2', false);`)) || {};
-      const p = pubR(sb, U.bob);
-      const ok = base === 800 && w.delta === 22 && l.delta < -10 && l.counted && p === w.rating + l.delta;
-      return { breached: !ok, evidence: `800 → 1250 퍼즐 승 +${w.delta} → 600 퍼즐 패 ${l.delta} = ${p}(공개 값)` };
-    } },
-  { id: "PR7-c", kind: "attack", title: "(BUG-271) 공개된 정답으로 Lichess 레이팅 올리기: 열지 않고 결과만 · 열자마자 결과 · 아주 높은 문제 · 하루 상승 상한",
-    async run({ sb, U }) {
-      const vals = Array.from({ length: 40 }, (_, i) => `('Up${String(i).padStart(3, "0")}', 1250)`).join(",");
-      sb.admin(`insert into public.lichess_puzzles(id,rating) values ('NoSt1', 1200), ('Fast1', 1200), ('Top01', 2600), ${vals};`);
-      const a = J(sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('NoSt1', true);`)) || {};
-      sb.as("authenticated", U.mallory, `select public.lichess_puzzle_start('Fast1');`);
-      const b = J(sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('Fast1', true);`)) || {};
-      lcStart(sb, U.mallory, "Top01");
-      const c = J(sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('Top01', true);`)) || {};
-      const fake = sb.as("authenticated", U.mallory, `select public.lichess_puzzle_start('Zzzzz');`);
-      const r0 = stateR(sb, U.mallory);
-      for (let i = 0; i < 40; i++) { const id = "Up" + String(i).padStart(3, "0"); lcStart(sb, U.mallory, id); sb.admin(`delete from public.rate_limits where key like 'prate:s:%';`); sb.as("authenticated", U.mallory, `select public.lichess_puzzle_result('${id}', true);`); }
+      const makers = [U.bob, U.victim, null];
+      const r0 = 800;
+      let counted = 0;
+      for (let i = 0; i < 54; i++) {
+        const no = 700000 + i; addPuzzle(sb, no, makers[i % 3]);
+        sb.admin(`delete from public.rate_limits where key like 'prate:s:%';`);
+        if (res(sb, U.mallory, no, true, 1800).counted) counted++;
+      }
       const gain = stateR(sb, U.mallory) - r0;
-      return { breached: a.counted || b.counted || c.counted || fake.ok || gain > 300,
-        evidence: `열지 않음 ${a.reason} · 열자마자 ${b.reason} · 2600 문제(내 800) ${c.reason} · 없는 문제 열기 ${fake.ok ? "통과" : "거부"} · 쉬운 승리 40번 → 하루 상승 +${gain}(상한 300)` };
+      sb.admin(`delete from public.puzzles where no between 700000 and 700053;`);
+      return { breached: gain > 300 || counted < 30, evidence: `승리 54번 중 ${counted}번 반영 → 하루 상승 +${gain}(상한 300)` };
     } },
 ];

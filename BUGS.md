@@ -320,6 +320,7 @@ OpenChess 개발 과정에서 발견된 모든 버그를 기록한다. 규칙은
 - **근본 원인**: `new URL(..., import.meta.url).pathname`은 Windows에서 `/C:/...`가 되고, `path.join`을 거치면 `\C:\...`라는 없는 경로가 된다.
 - **수정 내용**: 두 스크립트의 경로를 `fileURLToPath`로, 동적 import를 `pathToFileURL`로 바꿨다. 같은 표현을 쓰는 다른 개발용 스크립트는 그대로 두었다(빌드 전 검사는 Linux에서 실행).
 - **검증**: 모의 서버로 두 스크립트의 미리보기와 `--apply` 저장을 끝까지 실행. Windows 경로 형태는 `path.win32`로 재현.
+- **비고**: `upload-lichess-puzzles.mjs`는 같은 버전에서 Lichess 전술 퍼즐 기능과 함께 삭제했다.
 
 ### BUG-297 · [P2] 영어·스페인어·힌디어·우즈베크어에서 도감 탭 이름이 "오프닝"으로 나옴
 - **상태**: 수정 완료(v0.8.8)

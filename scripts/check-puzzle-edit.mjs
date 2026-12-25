@@ -78,6 +78,7 @@ if (!/firstBranches > 1 \? 2 : 1/.test(common)) fails.push("genPuzzleTree가 fir
   const guard = (sq.match(/function public\._profiles_pub_guard\(\)[\s\S]*?end; \$\$;/) || [""])[0];
   if (!/v_pub := v_pub \|\| coalesce\(\(select jsonb_build_object\('puzzleRating', rating\) from public\.puzzle_rating_state/.test(guard)) fails.push("공개 프로필 puzzleRating을 서버 값(puzzle_rating_state)으로 덮어쓰지 않음");
   const fn = (sq.match(/function public\.puzzle_rating_result\([\s\S]*?end; \$\$;/) || [""])[0];
+  if (!/_puzzle_gain_cap\(v_uid, v_new - v_me\)/.test(fn)) fails.push("(BUG-271) 퍼즐 결과에 하루 상승 상한(_puzzle_gain_cap)이 없음");
   if (!/from public\.puzzle_rating_events where uid = v_uid and no = p_no/.test(fn)) fails.push("puzzle_rating_result가 퍼즐마다 첫 결과 한 번만 반영하지 않음");
   if (!/v_creator = v_uid/.test(fn)) fails.push("puzzle_rating_result가 내가 만든 퍼즐을 빼지 않음");
   if (!/least\(1800, greatest\(800, coalesce\(p_hint/.test(fn)) fails.push("puzzle_rating_result가 난이도 힌트를 800~1800으로 자르지 않음");
