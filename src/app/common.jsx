@@ -5962,11 +5962,11 @@ export function resolveDailyPuzzleCached(dateStr, engine) {
   const p = fetchDailyPuzzleCache(dateStr).then((cached) => {
     // (BUG-319) 캐시는 로그인한 누구나 먼저 올릴 수 있어 내용을 믿지 않는다. 믿는 것은 서버가 그날의 선정과 대조한 원래 퍼즐 번호(srcNo)뿐이고,
     //  이름·라인·정답은 원래 퍼즐에서 다시 만든다(요청 수는 이름만 새로 읽던 예전과 같다). 캐시의 라인은 원래 퍼즐에 실제로 있을 때만 이어 쓴다.
-    //  원래 퍼즐이 지워졌으면 캐시로 그날의 문제를 유지하되, 다른 퍼즐의 풀이 기록으로는 이어지지 않게 srcId를 뗀다.
+    //  원래 퍼즐이 지워졌으면 캐시로 그날의 문제를 유지하되, 남이 쓴 글(이름·오프닝·테마)과 등급·정답 표시, 다른 퍼즐 풀이 기록으로의 연결은 모두 뗀다(합법인 수순만 남음).
     //  srcNo가 없는 캐시는 개발자 지정 날짜 것으로, 서버가 개발자에게만 쓰기를 허용한다.
     if (cached) {
       if (cached.srcNo == null) return cached;
-      return dailyFromSource(dateStr, cached.srcNo, cached.line).then((made) => made || { ...cached, srcId: null, srcTag: null });
+      return dailyFromSource(dateStr, cached.srcNo, cached.line).then((made) => made || { ...cached, srcId: null, srcTag: null, name: "", opening: "", themes: [], meta: [] });
     }
     // (v0.5.0 변경) 커뮤니티 선정 경로(daily_puzzle_picks)는 창작 시점에 이미 만들어진 라인을 그대로
     // 쓰므로 로컬 엔진이 필요 없다 — 개발자 오버라이드(daily_puzzles_dev, 드문 경로)만 여전히

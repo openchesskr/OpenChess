@@ -64,7 +64,7 @@ ok(normalizeDailyStreak({ count: 3, best: 5, lastDate: "2026-12-18", v: DAILY_LI
 const common = read("src/app/common.jsx");
 const cachedFn = common.slice(common.indexOf("export function resolveDailyPuzzleCached("), common.indexOf("export function openingNameOf("));
 ok(cachedFn.length > 0 && !/puzzleShare\(/.test(cachedFn), "resolveDailyPuzzleCached가 일일 퍼즐을 puzzles 표에 다시 올림(puzzleShare)");
-ok(/dailyFromSource\(dateStr, cached\.srcNo, cached\.line\)/.test(cachedFn) && /srcId: null, srcTag: null/.test(cachedFn), "(BUG-319) 캐시 내용을 원래 퍼즐에서 다시 만들지 않고 그대로 씀");
+ok(/dailyFromSource\(dateStr, cached\.srcNo, cached\.line\)/.test(cachedFn) && /srcId: null, srcTag: null, name: "", opening: "", themes: \[\], meta: \[\]/.test(cachedFn), "(BUG-319) 캐시 내용을 원래 퍼즐에서 다시 만들지 않고 그대로 씀");
 ok(/isDailyLine\(d\)/.test(common), "서버 캐시에서 옛 형식 일일 퍼즐을 거르지 않음");
 const resolveFn = common.slice(common.indexOf("async function resolveDailyPuzzle("), common.indexOf("async function fetchDailyPuzzleCache("));
 ok(/buildDailyLine\(/.test(resolveFn) && !/lines:\s*p\.lines|tree:\s*p\.tree/.test(resolveFn), "resolveDailyPuzzle가 라인 하나가 아니라 퍼즐 전체를 돌려줌");
