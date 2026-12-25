@@ -44,8 +44,6 @@ const ZONES = [
   ["src/components/introArrows.jsx", null, null],   // (v0.8.5) 도감 시작 연출: 칩 둘레 방향 화살표(FacetArrow 부품)   // (v0.8.5) 일일 퍼즐 전용 화면: 찾을 수 진행 보석·완료 왕관
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패
   ["src/AboutPage.jsx", "function Diamond(", "\n}\n"],
-  ["src/AboutPage.jsx", "function DexCircuitDemo(", "\n}\n"],   // (v0.8.8) /about 새 소식: 도감 회로(칩·전류), 유산 액자, 탭 동기화
-  ["src/AboutPage.jsx", "function TabSyncDemo(", "\n}\n"],
 ];
 let n = 0;
 for (const [file, from, to] of ZONES) {
