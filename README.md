@@ -92,6 +92,7 @@
    - (v0.9.0 진행) 일일 퍼즐 알림(`src/lib/dailyReminder.js`): 폰에 14일치를 미리 예약하고 푼 날은 뺀다. 설정 탭 퍼즐 설정 카드에서 켠다(기본 꺼짐)
    - (v0.9.0 진행) 채팅, 친구, 대국 알림(`src/lib/pushNotify.js`, `api/_lib/push.js`, SQL N+3.2): DB 트리거가 보낼 알림을 적고, 행동한 사람의 앱이 서버를 깨우면 Firebase로 보낸다. 채팅 내용은 싣지 않는다. 설정 방법은 `APP_BUILD.md`
    - (v0.9.0 진행) 상세 화면 통일(`src/components/twoPane.jsx`): 퍼즐, 일일 퍼즐, 유산, 대국은 데스크톱 좌우 두 열, 모바일 가로 넘김 2페이지. 새 상세 화면도 이 부품을 쓴다(`check-two-pane`이 검사)
+   - (v0.9.0 진행) 메인 퍼즐 확대: 테마 24개 × 단계 8개 × 12문제 = 2304문제(`src/lib/puzzlePathChapters.js`가 짜임의 기준). 예전 마스터 대국 150문제는 풀이 기록이 문제 id로 남아 있어 원래 단계에 그대로 두고, 나머지는 Lichess 공개 퍼즐 DB(CC0)에서 고른다. 다시 만들기: `zstd -dc lichess_db_puzzle.csv.zst | node scripts/build-puzzle-path.mjs`. 풀이 화면은 사용자 퍼즐과 같은 `PuzzleSolver`(`puzzle.main`)이고, 퍼즐 보드는 카드 폭을 거의 다 채운다
    - Firebase 설정값 입력 완료(2026/12/25). 남은 일정은 아래 "v1.0.0까지의 계획"
    - 남음: 실기기 수신 확인, iOS 알림(Apple 개발자 계정 필요), 출시할 때 개인정보처리방침 시행일 갱신(`LegalPage.jsx` EFFECTIVE_ISO)
 

@@ -1,7 +1,7 @@
 // (v0.8.3, 사용자 요청) 플레이 탭 "퍼즐" — 레슨처럼 단계마다 난이도가 오르는 메인 퍼즐 트리 + 사용자가 만든 퍼즐.
-//  · 메인 퍼즐: src/data/puzzlePath.json(scripts/build-puzzle-path.mjs) — 실제 마스터 대국의 체크메이트 수순 150문제.
-//    장 5개(1수·2수·희생으로 끝내기·3수·4수 메이트) × 단계 6개 × 문제 5개. 단계의 문제를 모두 풀면 다음 단계가 열린다.
-//  · 진행은 이 기기에 저장한다(PATH_KEY). 풀이 화면은 학습 탭 추가 학습과 같은 PuzzleSolver(themePuzzles.jsx)를 쓴다.
+//  · 메인 퍼즐: src/data/puzzlePath.json(scripts/build-puzzle-path.mjs) — (v0.9.0, 사용자 요청) 테마(장) 24개 × 단계 8개 × 문제 12개 = 2304문제.
+//    마스터 대국 체크메이트(예전 150문제, 풀이 기록 유지) + Lichess 공개 퍼즐 DB(CC0). 단계의 문제를 모두 풀면 다음 단계가 열린다.
+//  · 진행은 이 기기에 저장한다(PATH_KEY). 풀이 화면은 사용자 퍼즐과 같은 두 페이지 화면(puzzle.jsx PuzzleSolver)을 쓴다.
 //  · 사용자 퍼즐: 앱이 들고 있는 퍼즐 목록(App puzzles)을 소셜 탭과 같은 PuzzleCard로 — 누르면 퍼즐 풀이 화면(onOpenPuzzle)으로 간다.
 //  · 아이콘·장식은 파셋 부품(레슨과 같은 LessonIcon·FacetDiamond)과 OpenChess 아이콘 세트만(scripts/check-facet-icons.mjs ZONES 등록).
 // (v0.8.5, 사용자 요청) 메인 퍼즐 경로는 레슨 경로(lessons.jsx LessonPath)와 같은 디자인 — 고정 높이 판 안에서 아래(1단계)에서 위로 스크롤,
@@ -13,21 +13,21 @@ import { motion, AnimatePresence } from "framer-motion";
 import { T } from "../lib/theme.js";
 import { t } from "../lib/i18n.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { Lock, Check, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Play, List } from "../components/ocIcons.jsx";
+import { Lock, Check, ChevronUp, ChevronDown, Play, List } from "../components/ocIcons.jsx";
 import { FacetDiamond, GOLD, facetRamp, mixHex } from "../components/facetIcons.jsx";
 import { PuzzleCard, Mascot, useNarrow, PUZZLE_THEME_KEYS, puzzleThemeLabel, puzzleNo, themesOf, isPuzzlePlayable, isSupportedPuzzle, friendEdges } from "./common.jsx";
 import { CHECKER, ProgressRing, CtaButton, LessonIcon, listToHere } from "./lessons.jsx";
-import { usePuzzleFilters, PuzzleFilterMenu, PuzzleSearchSuggest, PuzzleFilterChips, puzzleMatchers, sortPuzzleFeed, puzzleSearchSuggestions, allOpeningEntries, openingNamesAlong, themeSolveRates, puzzleRatingOf } from "./puzzle.jsx";
+import { PuzzleSolver, usePuzzleFilters, PuzzleFilterMenu, PuzzleSearchSuggest, PuzzleFilterChips, puzzleMatchers, sortPuzzleFeed, puzzleSearchSuggestions, allOpeningEntries, openingNamesAlong, themeSolveRates, puzzleRatingOf } from "./puzzle.jsx";
 import { SwipePager } from "../components/swipePager.jsx";
-import { PuzzleSolver } from "./themePuzzles.jsx";
 import { attackHash } from "../lib/attackPool.js";
 import PATH_DATA from "../data/puzzlePath.json";
+import { PATH_LEVELS, PATH_PER } from "../lib/puzzlePathChapters.js";
+import { angleLabel } from "../lib/lessonPuzzles.js";
 import { PATH_KEY, readPathProgress, writePathProgress } from "../lib/puzzlePathProgress.js";
 import { FriendPill, useFriendProgressPref } from "../components/friendPill.jsx";
 import { SB_ON, sbSelect } from "../lib/supabaseClient.js";
 
 export { PATH_KEY };
-export const PATH_LEVELS = 6, PATH_PER = 5;
 const PAPER = "#F1E6D0", INK = "#2A1B0E";
 const alpha = (h, a) => { const n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; };
 
@@ -37,23 +37,49 @@ const CHAPTERS = {
   m2: { color: "#3E9FC4", glyph: ["Q", "Eye"], title: () => t("{0}수 메이트", 2), desc: () => t("상대 응수까지 내다보는 체크메이트") },
   sac: { color: "#16B5A6", glyph: ["R", "Gem"], title: () => t("희생으로 끝내기"), desc: () => t("기물을 내주고 킹을 잡는 체크메이트") },
   m3: { color: "#C49A50", glyph: ["N", "Route"], title: () => t("{0}수 메이트", 3), desc: () => t("긴 수순을 끝까지 계산하는 체크메이트") },
-  m4: { color: "#C8453B", glyph: ["K", "Trophy"], title: () => t("{0}수 메이트", 4), desc: () => t("마스터 대국의 긴 마무리") },
+  m4: { color: "#C8453B", glyph: ["K", "Trophy"], title: () => t("{0}수 메이트", 4), desc: () => t("네 수 앞까지 계산하는 체크메이트") },
+  hangingPiece: { color: "#5FA98A", glyph: ["P", "Coins"], title: () => angleLabel("hangingPiece"), desc: () => t("지켜지지 않은 기물 잡기") },
+  fork: { color: "#D08A3C", glyph: ["N", "GitFork"], title: () => angleLabel("fork"), desc: () => t("한 수로 두 기물 동시에 공격") },
+  pin: { color: "#7C86C9", glyph: ["B", "Pin"], title: () => angleLabel("pin"), desc: () => t("뒤 기물 때문에 움직일 수 없는 기물 노리기") },
+  skewer: { color: "#B46A8E", glyph: ["R", "ArrowRight"], title: () => angleLabel("skewer"), desc: () => t("앞 기물을 비키게 하고 뒤 기물 잡기") },
+  backRankMate: { color: "#6C93B8", glyph: ["R", "PanelBottom"], title: () => angleLabel("backRankMate"), desc: () => t("맨 뒷줄에 갇힌 킹 잡기") },
+  discoveredAttack: { color: "#A9A03F", glyph: ["B", "Eye"], title: () => angleLabel("discoveredAttack"), desc: () => t("앞 기물을 옮겨 뒤 기물의 공격 열기") },
+  capturingDefender: { color: "#C2674A", glyph: ["R", "ShieldAlert"], title: () => angleLabel("capturingDefender"), desc: () => t("지키는 기물부터 없애기") },
+  deflection: { color: "#4FA3A8", glyph: ["Q", "Undo2"], title: () => angleLabel("deflection"), desc: () => t("지키는 기물을 다른 곳으로 끌어내기") },
+  attraction: { color: "#B07AC0", glyph: ["K", "Target"], title: () => angleLabel("attraction"), desc: () => t("상대 기물을 나쁜 칸으로 불러들이기") },
+  doubleCheck: { color: "#D2694F", glyph: ["N", "Swords"], title: () => angleLabel("doubleCheck"), desc: () => t("두 기물로 동시에 체크하기") },
+  trappedPiece: { color: "#7FA05A", glyph: ["Q", "Lock"], title: () => angleLabel("trappedPiece"), desc: () => t("도망갈 칸이 없는 기물 잡기") },
+  intermezzo: { color: "#C98F5A", glyph: ["B", "Timer"], title: () => angleLabel("intermezzo"), desc: () => t("되잡기 전에 끼워 넣는 강한 수") },
+  smotheredMate: { color: "#5E7FC0", glyph: ["N", "Shell"], title: () => angleLabel("smotheredMate"), desc: () => t("자기 기물에 갇힌 킹을 나이트로 잡기") },
+  advancedPawn: { color: "#9BB04A", glyph: ["P", "ChevronsUp"], title: () => angleLabel("advancedPawn"), desc: () => t("승격을 앞둔 폰의 힘 쓰기") },
+  xRayAttack: { color: "#4C9BC0", glyph: ["R", "ScanLine"], title: () => angleLabel("xRayAttack"), desc: () => t("다른 기물 너머로 이어지는 공격과 수비") },
+  clearance: { color: "#C57A9B", glyph: ["B", "Maximize2"], title: () => angleLabel("clearance"), desc: () => t("내 기물을 비켜 길과 칸 열기") },
+  quietMove: { color: "#8B8FB0", glyph: ["Q", "Pause"], title: () => angleLabel("quietMove"), desc: () => t("체크도 잡기도 아닌 결정적인 수") },
+  pawnEndgame: { color: "#B59A4A", glyph: ["P", "Flag"], title: () => angleLabel("pawnEndgame"), desc: () => t("킹과 폰만 남은 승부") },
+  rookEndgame: { color: "#A8705A", glyph: ["R", "Hourglass"], title: () => angleLabel("rookEndgame"), desc: () => t("룩이 남은 엔드게임의 정확한 수") },
 };
 /* (v0.8.8, 사용자 요청) 단계 아이콘 — 레슨과 같은 형식(파셋 기물 + 오른쪽 아래 개념 배지, lessons.jsx LessonIcon). 아이콘은 단계를 구분하는 표시일 뿐, 그 단계 문제의 정답 기물을 뜻하지 않는다. */
-export const LEVEL_GLYPH = {
-  m1: [["R", "Crown"], ["B", "Crosshair"], ["Q", "Target"], ["K", "Crown"], ["N", "Zap"], ["Q", "Star"]],
-  m2: [["R", "Repeat2"], ["Q", "Eye"], ["K", "Crosshair"], ["P", "ChevronsUp"], ["Q", "Route"], ["B", "MoveDiagonal"]],
-  sac: [["B", "Gem"], ["N", "Flame"], ["P", "Rocket"], ["R", "Gem"], ["Q", "HandCoins"], ["K", "Sword"]],
-  m3: [["R", "Route"], ["P", "Sparkles"], ["B", "Brain"], ["Q", "Compass"], ["N", "Shuffle"], ["K", "Hourglass"]],
-  m4: [["P", "Medal"], ["R", "Flag"], ["Q", "Brain"], ["K", "ListChecks"], ["N", "Swords"], ["Q", "Trophy"]],
-};
+const G_PIECES = ["R", "B", "Q", "K", "N", "P", "Q", "R"];
+const G_BADGES = ["Crosshair", "Zap", "Target", "Repeat2", "Route", "Gem", "Flame", "Brain", "Compass", "Shuffle", "Medal", "Swords", "Star", "Sparkles", "Rocket", "ListChecks", "Trophy", "MoveDiagonal", "Sword"];
+export const levelGlyph = (ci, li) => [G_PIECES[(ci * 3 + li) % 8], G_BADGES[(ci * 5 + li) % G_BADGES.length]];
 const themeOf = (c) => ({ c, hi: mixHex(c, "#FFFFFF", 0.42), lo: mixHex(c, "#000000", 0.32), edge: mixHex(c, "#000000", 0.58), bg: mixHex(c, "#0B0704", 0.88), bg2: mixHex(c, "#0B0704", 0.76) });   // 레슨 stageTheme과 같은 비율
 
-/* 데이터 → 장·단계·문제. 문제 = PuzzleSolver 형식 { id, fen, sol(SAN 배열), source, from } */
-function toPuzzle(row) {
-  const c = new Chess(row[0]); const sol = [];
-  for (const u of String(row[1]).split(" ").filter(Boolean)) { const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); if (!m) break; sol.push(m.san); }
-  return { id: "pp" + attackHash(row[0]), fen: row[0], sol, source: "theme", from: row[3] ? "g:" + row[3] : "" };
+/* 데이터 → 장·단계·문제. 문제 = { id(포지션 해시 — 풀이 기록 열쇠), row }. 수순은 그 문제를 열 때만 푼다(2천 문제를 한꺼번에 두지 않게). */
+const toPuzzle = (row) => ({ id: "pp" + attackHash(row[0]), row });
+/* 풀이 화면(puzzle.jsx PuzzleSolver) 형식 — 수순이 짝수 개면 첫 수는 상대의 직전 수. 마지막에 메이트가 되는 다른 수도 정답(accept). */
+function solverPuzzle({ id, row }, theme) {
+  const c = new Chess(row[0]), ms = [];
+  for (const u of row[1].split(" ")) {
+    const sans = c.moves(), m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
+    ms.push({ san: m.san.replace(/[+#]+$/, ""), mates: sans.filter((x) => x.endsWith("#") && x !== m.san).map((x) => x.replace(/#$/, "")) });
+  }
+  const lead = ms.length % 2 === 0 ? ms.shift().san : null;
+  let child = null;
+  for (let i = ms.length - 1; i >= 0; i--) {
+    const mine = i % 2 === 0, last = i === ms.length - 1;
+    child = { san: ms[i].san, pass: true, children: child ? [child] : [], ...(mine ? { kind: theme === "sac" && i === 0 ? "brilliant" : "best" } : {}), ...(mine && last && ms[i].mates.length ? { accept: ms[i].mates } : {}), ...(last ? { tag: "main" } : {}) };
+  }
+  return { id, main: true, name: "", themes: [], fen: row[0], ...(lead ? { mistakeSan: lead } : {}), tree: { san: "", rating: row[2], children: [child] } };
 }
 let builtPath = null;
 export function puzzlePath() {
@@ -69,7 +95,7 @@ export function puzzlePath() {
 /* 진행(이 기기) — 푼 문제 id 집합 */
 function loadSolved() { const s = readPathProgress().s; return new Set(Array.isArray(s) ? s : []); }
 // (v0.8.5) 지금 할 단계 번호(at)도 같이 저장한다 — App이 공개 프로필(puzzlePathAt)로 올려 친구 화면의 경로에 내 프로필이 뜬다.
-function pathAtOf(set) { const { levels } = puzzlePath(); const i = levels.findIndex((_, k) => levelStatus(levels, k, set) === "current"); return i < 0 ? levels.length : i; }
+function pathAtOf(set) { const { levels } = puzzlePath(); const i = levels.findIndex((lv) => !levelDone(lv, set)); return i < 0 ? levels.length : i; }
 function saveSolved(set) { writePathProgress(set, pathAtOf(set)); }
 
 /* (v0.8.5, 사용자 요청) 친구들의 메인 퍼즐 진척 — 친구 공개 프로필의 puzzlePathAt(지금 할 단계)별로 묶는다. { [단계 번호]: [{ id, username, photo }] } */
@@ -93,10 +119,10 @@ function useFriendPath(myUid) {
   return byLevel;
 }
 export const levelDone = (lv, solved) => lv.puzzles.every((p) => solved.has(p.id));
-// 단계 상태: 앞 단계를 다 풀어야 열린다(첫 단계는 처음부터 열림)
-export function levelStatus(levels, i, solved) {
-  if (levelDone(levels[i], solved)) return "done";
-  return i === 0 || levelDone(levels[i - 1], solved) ? "current" : "locked";
+/* 단계 상태: 처음으로 덜 푼 단계가 current, 그 뒤는 잠김. 예전(v0.8.x) 경로에서 이미 풀던 단계는 앞 단계가 늘어났어도 다시 잠그지 않는다(open). */
+export function levelStatus(levels, solved) {
+  const cur = levels.findIndex((lv) => !levelDone(lv, solved));
+  return levels.map((lv, i) => (levelDone(lv, solved) ? "done" : i === cur ? "current" : lv.puzzles.some((p) => solved.has(p.id)) ? "open" : "locked"));
 }
 
 /* 장 표지 — 둥근 배지(왼쪽 위 밝은 면) 안에 단계 칸과 같은 형식의 기물 + 개념 배지 */
@@ -128,7 +154,7 @@ function LevelTile({ lv, status, size, onOpen, shake }) {
       {!locked && <span aria-hidden="true" style={{ ...sq, marginTop: -side / 2 + 7, background: th.edge, boxShadow: "0 10px 18px -6px rgba(0,0,0,.6)" }} />}
       <span className="pp-face" aria-hidden="true" style={{ ...sq, background: face, boxShadow: locked ? "inset 0 0 0 1.5px rgba(255,255,255,.12)" : "inset 0 2px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.18)" }} />
       <span style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}>
-        {locked ? <Lock size={size * 0.2} color="rgba(255,255,255,.42)" /> : <LessonIcon glyph={LEVEL_GLYPH[lv.ch][lv.li]} size={size * 0.52} th={th} />}
+        {locked ? <Lock size={size * 0.2} color="rgba(255,255,255,.42)" /> : <LessonIcon glyph={levelGlyph(lv.ci, lv.li)} size={size * 0.52} th={th} />}
       </span>
       {done && <span aria-hidden="true" style={{ position: "absolute", zIndex: 2, left: size * 0.22 - 10, top: size * 0.22 - 10, width: 20, height: 20, borderRadius: "50%", background: PAPER, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 4px rgba(0,0,0,.4)" }}><Check size={12} color={th.lo} /></span>}
       {cur && (
@@ -163,7 +189,6 @@ function ChapterMark({ chId, ci, done, total }) {
 
 /* 메인 퍼즐 경로 — 레슨 경로와 같은 판: 고정 높이(height) 안에서 아래(1장 1단계)에서 위로 스크롤 */
 const PAT = [0, 1, 0, -1];
-const topIn = (sc, el) => el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
 const solvedIn = (lv, solved) => lv.puzzles.filter((p) => solved.has(p.id)).length;
 function PathView({ solved, onOpen, height, friendsAt = {} }) {
   const { levels, chapters } = puzzlePath();
@@ -181,10 +206,13 @@ function PathView({ solved, onOpen, height, friendsAt = {} }) {
     }
     return { items, height: y + BOTTOM };
   }, [levels, chapters, DX, ROW, TOP, BOTTOM]);
-  const scRef = useRef(null), tileRefs = useRef({});
+  const scRef = useRef(null);
+  // 단계가 192개라 화면 근처(위아래 VIEW)만 그린다. 스크롤 400px마다만 다시 그린다.
+  const [near, setNear] = useState(0), VIEW = 1500;
+  const shown = (y) => Math.abs(y - near) < VIEW;
   const showFriends = useFriendProgressPref();   // (v0.8.5) 설정 탭 소셜 카드의 "친구 프로필 표시"
-  const status = (i) => levelStatus(levels, i, solved);
-  const curIdx = levels.findIndex((lv, i) => status(i) === "current");
+  const sts = useMemo(() => levelStatus(levels, solved), [levels, solved]), status = (i) => sts[i];
+  const curIdx = sts.indexOf("current");
   const cur = curIdx >= 0 ? levels[curIdx] : null;
   const [shakeIdx, setShakeIdx] = useState(-1);
   const [viewCi, setViewCi] = useState(cur ? cur.ci : chapters.length - 1);
@@ -195,14 +223,16 @@ function PathView({ solved, onOpen, height, friendsAt = {} }) {
   const vth = themeOf(CHAPTERS[chapters[viewCi]].color);
 
   const scrollToLevel = useCallback((idx, smooth = true) => {
-    const sc = scRef.current, el = tileRefs.current[idx]; if (!sc || !el) return;
-    sc.scrollTo({ top: topIn(sc, el) - sc.clientHeight / 2 + D / 2 + 10, behavior: smooth ? "smooth" : "auto" });
-  }, [D]);
+    const sc = scRef.current, it = layout.items.find((x) => x.lv && x.lv.idx === idx); if (!sc || !it) return;
+    if (!smooth || Math.abs(it.y - sc.scrollTop) > 6000) setNear(it.y);
+    sc.scrollTo({ top: it.y - sc.clientHeight / 2 + 10, behavior: smooth ? "smooth" : "auto" });
+  }, [layout]);
   // 처음 열 때(그리고 단계를 끝내 지금 할 단계가 바뀌면) 그 칸으로
   useLayoutEffect(() => { if (curIdx >= 0) scrollToLevel(curIdx, false); }, [curIdx, scrollToLevel]);
   const onScroll = () => {
     const sc = scRef.current; if (!sc) return;
     const mid = sc.scrollTop + sc.clientHeight * 0.55;
+    setNear(Math.round(mid / 400) * 400);
     let best = null, bd = Infinity;
     for (const it of layout.items) if (it.kind === "level") { const d = Math.abs(it.y - mid); if (d < bd) { bd = d; best = it.lv.ci; } }
     if (best != null && best !== viewCi) setViewCi(best);
@@ -241,17 +271,19 @@ function PathView({ solved, onOpen, height, friendsAt = {} }) {
         <div style={{ position: "relative", height: layout.height }}>
           <svg aria-hidden="true" width={SW} height={layout.height} style={{ position: "absolute", left: "50%", top: 0, marginLeft: -SW / 2, pointerEvents: "none" }}>
             {segs.map((sg, i) => {
+              if (!shown(sg.a.y)) return null;
               const th = themeOf(CHAPTERS[sg.b.lv.ch].color);
               return <line key={i} x1={SW / 2 + sg.a.x} y1={sg.a.y} x2={SW / 2 + sg.b.x} y2={sg.b.y} stroke={sg.lit ? th.hi : "rgba(255,255,255,.16)"} strokeWidth={sg.lit ? 5 : 3} strokeLinecap="round" strokeDasharray={sg.lit ? undefined : "1 10"} opacity={sg.lit ? 0.8 : 1} />;
             })}
           </svg>
           {layout.items.map((it) => {
+            if (!shown(it.y)) return null;
             if (it.kind === "chapter") {
               const lvs = levels.filter((lv) => lv.ci === it.ci);
               return <div key={"ch" + it.chId} style={{ position: "absolute", left: 0, right: 0, top: it.y }}><ChapterMark chId={it.chId} ci={it.ci} done={lvs.reduce((a, lv) => a + solvedIn(lv, solved), 0)} total={lvs.length * PATH_PER} /></div>;
             }
             return (
-              <div key={it.lv.idx} ref={(el) => { tileRefs.current[it.lv.idx] = el; }} style={{ position: "absolute", left: "50%", top: it.y - D / 2, marginLeft: it.x - D / 2, width: D, height: D, zIndex: it.lv.idx === curIdx ? 2 : 1 }}>
+              <div key={it.lv.idx} style={{ position: "absolute", left: "50%", top: it.y - D / 2, marginLeft: it.x - D / 2, width: D, height: D, zIndex: it.lv.idx === curIdx ? 2 : 1 }}>
                 <LevelTile lv={it.lv} size={D} status={status(it.lv.idx)} onOpen={open} shake={shakeIdx === it.lv.idx} />
                 {showFriends && friendsAt[it.lv.idx] && (() => { const A = narrow ? 24 : 28, sd = it.x > 0 ? -1 : 1;   // 경로 안쪽(가운데) 빈자리에 친구 알약
                   return <div style={{ position: "absolute", top: D / 2 - (A + 8) / 2, [sd > 0 ? "left" : "right"]: D * 0.9, zIndex: 3 }}><FriendPill list={friendsAt[it.lv.idx]} size={A} title={(n) => t("{0}님이 푸는 중", n)} /></div>; })()}
@@ -336,59 +368,48 @@ function PathView({ solved, onOpen, height, friendsAt = {} }) {
   );
 }
 
-/* 단계 풀기 — 문제 5개를 차례로. 다 풀면 단계 완료 카드 */
-function LevelPlayer({ lv, solved, onSolved, onBack, onNextLevel, hasNext }) {
-  const firstOpen = Math.max(0, lv.puzzles.findIndex((p) => !solved.has(p.id)));
-  const [k, setK] = useState(firstOpen);
-  const [cleared, setCleared] = useState(false);
-  const ch = CHAPTERS[lv.ch], th = themeOf(ch.color);
-  const p = lv.puzzles[k];
-  const next = () => {
-    const after = lv.puzzles.findIndex((q, i) => i > k && !solved.has(q.id));
-    const any = after >= 0 ? after : lv.puzzles.findIndex((q) => !solved.has(q.id));
-    if (any < 0) { setCleared(true); return; }
-    setK(any);
-  };
-  return (
-    <div style={{ fontFamily: SITE_FONT }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-        <button type="button" onClick={onBack} className="press" aria-label={t("뒤로")} style={{ width: 36, height: 36, borderRadius: 10, border: "1px solid #000", background: T.ebony2, color: T.ivoryHi, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}><ChevronLeft size={18} /></button>
-        <ChapterBadge chId={lv.ch} size={34} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {/* 퍼즐 화면(MinigameScreen) 바탕이 크림색이라 글자는 잉크색 */}
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: th.lo }}>{t("{0}단계", lv.idx + 1)}</div>
-          <div style={{ fontSize: 16, fontWeight: 900, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ch.title()}</div>
+/* 단계 풀기 — 사용자 퍼즐과 같은 두 페이지 화면(보드 | 모식도)으로 문제를 차례로. 머리에는 장·단계와 문제 진행 보석 */
+function LevelPlayer({ lv, solved, onSolved, onBack, onNextLevel, hasNext, ctx }) {
+  const [k, setK] = useState(() => Math.max(0, lv.puzzles.findIndex((p) => !solved.has(p.id))));
+  const c = ctx || {}, ch = CHAPTERS[lv.ch], p = lv.puzzles[k], rating = p.row[2];
+  const puzzle = useMemo(() => solverPuzzle(p, lv.ch), [p, lv.ch]);
+  const doneN = solvedIn(lv, solved);
+  const after = lv.puzzles.findIndex((q, i) => i > k && !solved.has(q.id)), any = after >= 0 ? after : lv.puzzles.findIndex((q) => !solved.has(q.id));
+  // 남은 문제가 있으면 그 문제로, 단계를 다 풀었으면 다음 단계로(마지막 단계면 목록으로). 다 푼 단계를 복습할 때는 순서대로 넘긴다.
+  const [review] = useState(() => levelDone(lv, solved));
+  const next = any >= 0 && any !== k ? { label: t("다음 퍼즐"), onClick: () => setK(any) } : any >= 0 ? null
+    : review && k + 1 < lv.puzzles.length ? { label: t("다음 퍼즐"), onClick: () => setK(k + 1) }
+      : hasNext ? { label: t("다음 단계"), onClick: onNextLevel } : { label: t("목록으로"), onClick: onBack };
+  const head = (
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, paddingRight: 40 }}>
+        <ChapterBadge chId={lv.ch} size={40} />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: T.brass }}>{ch.title()}</div>
+          <div style={{ fontSize: 19, fontWeight: 900, color: T.ink, lineHeight: 1.25 }}>{t("{0}단계", lv.idx + 1)}</div>
         </div>
-        {/* 문제 5개 진행 — 푼 문제는 금빛 보석, 지금 문제는 장 색 */}
-        <div role="list" aria-label={t("{0}/{1} 완료", lv.puzzles.filter((q) => solved.has(q.id)).length, PATH_PER)} style={{ display: "flex", gap: 2, flexShrink: 0 }}>
+      </div>
+      {/* 문제 진행 — 푼 문제는 금빛 보석, 지금 문제는 장 색 */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
+        <div role="list" aria-label={t("{0}/{1} 완료", doneN, PATH_PER)} style={{ display: "flex", gap: 2, flex: "0 1 auto", minWidth: 0, marginLeft: -2 }}>
           {lv.puzzles.map((q, i) => (
-            <button key={q.id} type="button" role="listitem" onClick={() => { setCleared(false); setK(i); }} aria-label={String(i + 1)} style={{ padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex" }}>
-              <svg width="18" height="18" viewBox="0 0 24 24"><FacetDiamond cx={12} cy={12} r={solved.has(q.id) || i === k ? 10 : 7.5} R={solved.has(q.id) ? GOLD : i === k ? facetRamp(ch.color) : facetRamp("#6B5A45")} gem={solved.has(q.id) || i === k} /></svg>
+            <button key={q.id} type="button" role="listitem" onClick={() => setK(i)} aria-label={String(i + 1)} aria-current={i === k || undefined} style={{ padding: "3px 0", minWidth: 0, flex: "0 1 19px", border: "none", background: "transparent", cursor: "pointer", display: "inline-flex" }}>
+              <svg width="100%" viewBox="0 0 24 24"><FacetDiamond cx={12} cy={12} r={i === k ? 11 : solved.has(q.id) ? 9 : 7} R={solved.has(q.id) ? GOLD : i === k ? facetRamp(ch.color) : facetRamp("#6B5A45")} gem={solved.has(q.id) || i === k} /></svg>
             </button>
           ))}
         </div>
+        <span style={{ fontSize: 11, fontWeight: 800, color: T.inkSoft, fontVariantNumeric: "tabular-nums" }}>{doneN}/{PATH_PER}</span>
+        <span style={{ flex: 1 }} />
+        {rating > 0 && <span title={t("퍼즐 레이팅")} style={{ padding: "3px 8px", borderRadius: 8, background: "rgba(196,154,80,.15)", border: "1px solid " + T.brass, color: T.brass, fontSize: 11, fontWeight: 800 }}>{rating}</span>}
       </div>
-      <div style={{ borderRadius: 16, background: PAPER, border: "1px solid #DCCBA8", boxShadow: "0 4px 0 #B59A6E, 0 9px 16px -9px rgba(0,0,0,.55)", padding: 14 }}>
-        <AnimatePresence mode="wait" initial={false}>
-          {cleared ? (
-            <motion.div key="clear" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "26px 10px", textAlign: "center" }}>
-              <ChapterBadge chId={lv.ch} size={64} />
-              <div style={{ fontSize: 20, fontWeight: 900, color: INK }}>{t("{0}단계 완료", lv.idx + 1)}</div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>
-                <button type="button" onClick={onBack} className="press" style={pill(false)}>{t("목록으로")}</button>
-                {hasNext && <button type="button" onClick={onNextLevel} className="press" style={pill(true)}>{t("다음 단계")}<ChevronRight size={14} /></button>}
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-              <PuzzleSolver p={p} onSolved={onSolved} onNext={next} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
+    </>
+  );
+  return (
+    <PuzzleSolver key={p.id} puzzle={puzzle} head={head} next={next} solvedTags={solved.has(p.id) ? MAIN_TAG : null} onClose={onBack} onLineSolved={() => onSolved(p.id)}
+      engine={c.engine} liveOn={c.liveOn} coachBubbleOn={c.coachBubbleOn} lineClearOn={c.lineClearOn} />
   );
 }
+const MAIN_TAG = ["main"];
 const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 6, height: 36, padding: "0 15px", borderRadius: 10, border: on ? "none" : "1px solid #D6C29A", background: on ? T.ebony2 : "rgba(255,255,255,.55)", color: on ? T.brassHi : INK, fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: SITE_FONT });
 
 /* 사용자 퍼즐 — 소셜 탭과 같은 검색창·정렬/필터 드롭다운·고른 필터 칩(puzzle.jsx 공용 부품)과 같은 카드. 고정 높이 판 안에서 목록만 스크롤 */
@@ -479,15 +500,15 @@ export default function PuzzleHub({ puzzles, solved, ctx, onOpenPuzzle, myUid })
   const wide = !useNarrow(899);
   const [pathSolved, setPathSolved] = useState(loadSolved);
   const friendsAt = useFriendPath(myUid);
-  // 예전 기록(단계 번호 없이 푼 문제만 저장)이면 한 번 계산해 둔다 — 그래야 공개 프로필에 지금 단계가 올라간다
-  useEffect(() => { if (readPathProgress().at == null) saveSolved(pathSolved); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 저장된 단계 번호가 없거나 지금 경로와 다르면(문제가 늘어난 v0.9.0 전 기록) 다시 계산해 둔다 — 공개 프로필에 지금 단계가 올라간다
+  useEffect(() => { if (readPathProgress().at !== pathAtOf(pathSolved)) saveSolved(pathSolved); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const [openIdx, setOpenIdx] = useState(null);
   const { levels } = puzzlePath();
   const onSolved = (id) => setPathSolved((prev) => { if (prev.has(id)) return prev; const n = new Set(prev); n.add(id); saveSolved(n); return n; });
   const lv = openIdx != null ? levels[openIdx] : null;
   if (lv) return (
-    <div style={{ width: "100%", maxWidth: 560, margin: "0 auto", fontFamily: SITE_FONT }}>
-      <LevelPlayer key={lv.idx} lv={lv} solved={pathSolved} onSolved={onSolved} onBack={() => setOpenIdx(null)} hasNext={lv.idx + 1 < levels.length} onNextLevel={() => setOpenIdx(lv.idx + 1)} />
+    <div style={{ width: "100%", fontFamily: SITE_FONT }}>
+      <LevelPlayer key={lv.idx} ctx={ctx} lv={lv} solved={pathSolved} onSolved={onSolved} onBack={() => setOpenIdx(null)} hasNext={lv.idx + 1 < levels.length} onNextLevel={() => setOpenIdx(lv.idx + 1)} />
     </div>
   );
   const H = wide ? HUB_H_WIDE : HUB_H_NARROW;

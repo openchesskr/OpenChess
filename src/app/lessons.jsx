@@ -138,7 +138,7 @@ export function ProgressRing({ done, total, color, size = 46, label }) {
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="4" />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - f)} style={{ transition: "stroke-dashoffset .6s, stroke .6s" }} />
       </svg>
-      <span style={{ fontFamily: SITE_FONT, fontSize: (String(done) + total).length > 5 ? size * 0.185 : 11.5, fontWeight: 900, color: "#FFF6E2", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{done}<span style={{ opacity: 0.55 }}>/{total}</span></span>
+      <span style={{ fontFamily: SITE_FONT, fontSize: (String(done) + total).length > 7 ? size * 0.15 : (String(done) + total).length > 5 ? size * 0.185 : 11.5, fontWeight: 900, color: "#FFF6E2", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{done}<span style={{ opacity: 0.55 }}>/{total}</span></span>
     </span>
   );
 }

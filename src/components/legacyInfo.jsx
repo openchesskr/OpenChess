@@ -19,6 +19,10 @@ const count = (sans, turn, white, re) => sans.reduce((n, s, i) => n + (plyIsWhit
 const SubTitle = ({ children }) => <div style={{ fontSize: 13, fontWeight: 900, margin: "18px 0 8px" }}>{children}</div>;
 const Side = ({ white, name }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><PieceGlyph type="K" color={white ? "w" : "b"} size={22} />{name || (white ? t("백") : t("흑"))}</span>;
 
+const castleSide = (sans, turn, white) => {
+  const m = sans.find((san, i) => plyIsWhite(i, turn) === white && /^O-O/.test(san));
+  return m ? (/^O-O-O/.test(m) ? t("퀸사이드") : t("킹사이드")) : t("없음");
+};
 export function LegacyInfo({ kind, entry, owner = "", onOwner, likes = null, reposts = null, style }) {
   const isGame = kind === "game", root = useMemo(() => entryRoot(entry), [entry]), turn = root ? root.turn : "w";
   const { sans, moveIndex } = entry, m = entry.meta || {};
@@ -27,7 +31,9 @@ export function LegacyInfo({ kind, entry, owner = "", onOwner, likes = null, rep
     const c = {}; (entry.kinds || []).forEach((k) => { if (QCOLOR[k]) c[k] = (c[k] || 0) + 1; });
     return Object.keys(c).sort((a, b) => (KIND_ORDER.indexOf(a) + 1 || 99) - (KIND_ORDER.indexOf(b) + 1 || 99)).map((k) => [k, c[k]]);
   }, [entry.kinds]);
-  const table = isGame ? [[t("잡은 횟수"), /x/], [t("체크"), /[+#]/], [t("캐슬링"), /^O-O/], [t("승격"), /=/]].map(([label, re]) => [label, count(sans, turn, true, re), count(sans, turn, false, re)]) : null;
+  const table = isGame ? [[t("잡은 횟수"), /x/], [t("체크"), /[+#]/], [t("승격"), /=/]].map(([label, re]) => [label, count(sans, turn, true, re), count(sans, turn, false, re)]) : null;
+  // (사용자 요청) 캐슬링은 한 대국에 한 번뿐이라 횟수 대신 어느 쪽으로 했는지 적는다
+  if (table) table.splice(2, 0, [t("캐슬링"), castleSide(sans, turn, true), castleSide(sans, turn, false)]);
   const rows = [
     isGame && [t("백"), <Side white name={m.white} />],
     isGame && [t("흑"), <Side name={m.black} />],

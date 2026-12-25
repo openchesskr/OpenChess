@@ -652,6 +652,7 @@ function NodeAct({ Icon, color, label, armed, busy, onClick }) {
   );
 }
 function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, exploredKeys, setupSans, setupLen, onPick, canEdit, revealAll, onAddMove, onDeleteMove, onCutSubtree, engine, onSuggestSiblings, onAddSibling, celebrateTag, shakeTag, fenRoot, onAutoExtend, onQuizEdit, quizBusy, fill = false, height: boxPx = 340, note = "" }) {
+  const turn0 = fenRoot ? fenRoot.turn : "w";   // (BUG-320) 흑 차례 FEN에서 시작하면 수 번호도 흑부터 센다
   const fsv = useSchematicFullscreen();   // (v0.6.4) 전체 화면 보기
   const quizTree = useMemo(() => treeHasQuiz(tree), [tree]);   // (v0.8.7) 문제 수(보석)·진행 수(자동 진행) 구분 표시
   // (기능) 라인 레이팅 — 각 라인 끝(리프)의 "라인 N" 옆에 그 라인의 기본 레이팅을 함께 보여준다.
@@ -659,7 +660,7 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
   // allLines·setupSans가 바뀔 때만 새로 계산한다.
   const lineRatings = useMemo(() => {
     const m = new Map();
-    for (const l of allLines) m.set(l.tag, puzzleLineBaseRating(setupSans, tree, l, fenRoot));
+    for (const l of allLines) m.set(l.tag, tree.rating || puzzleLineBaseRating(setupSans, tree, l, fenRoot));   // tree.rating: 메인 퍼즐의 실제 레이팅
     return m;
   }, [allLines, tree, setupSans, fenRoot]);
   // (v0.9.0, 사용자 요청) 위에서 아래로 뻗는 트리 — 가로 칸 = 갈래, 세로 칸 = 수순. 편집할 수 있으면 블록 안에 아이콘 줄이 하나 더 들어간다.
@@ -1004,7 +1005,7 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
             const kind = it.node.kind || m.kind;
             const adopt = it.node.adopt != null ? it.node.adopt : m.adopt;
             // 수 번호(예: "3.Nxe5"/"3...fxe5") — setup에 이어지는 전체 수순에서의 위치로 계산
-            const label = isRoot ? (rootLabel ? moveNumber(setupLen - 1) + rootLabel : t("시작")) : moveNumber(setupLen + it.depth - 1) + it.node.san;
+            const label = isRoot ? (rootLabel ? moveNumber(setupLen - 1, turn0) + rootLabel : t("시작")) : moveNumber(setupLen + it.depth - 1, turn0) + it.node.san;
             // 라인은 사용자 수(홀수 깊이)로 끝나야 완결된다 — 상대 응수로 끝난 리프는 "미완성"
             const incomplete = !isRoot && it.isLeaf && it.depth % 2 === 0 && !it.node.tag;
             const mine = !isRoot && it.depth % 2 === 1;   // 내 수(그 자식이 상대 응수 갈래)
@@ -1053,7 +1054,7 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
             <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 7, fontFamily: SITE_FONT, fontSize: 15, fontWeight: 800, color: T.ink }}>
                 {quizNode.q && <svg width="15" height="15" viewBox="0 0 14 14" aria-hidden="true"><FacetDiamond cx={7} cy={7} r={6.5} /></svg>}
-                {moveNumber(setupLen + quizAt.path.length - 1) + quizNode.san}
+                {moveNumber(setupLen + quizAt.path.length - 1, turn0) + quizNode.san}
                 <span style={{ fontSize: 11.5, fontWeight: 800, color: quizNode.q ? T.best : "#A08A5C" }}>{quizNode.q ? t("문제 수") : t("진행 수")}</span>
               </div>
               <button onClick={() => setQuizAt(null)} className="press" style={{ padding: "2px 8px", borderRadius: 6, border: "1px solid #C9B58C", background: "transparent", color: T.inkSoft, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{t("닫기")}</button>
@@ -1255,7 +1256,10 @@ function PuzzleQuizStrip({ width, prog, why, hint, notice }) {
   );
 }
 
-function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myUid, myPuzzleRating, engine, liveOn, canEdit, bumpContent, initialLineNo, onLineChange, onOpenAnalysis, lineClearOn, puzzleClearOn, coachBubbleOn, onDeletePuzzle, onPuzzleRenamed, onOpenProfile, onOpenAnalysisFen, daily = false, head = null, rightPane = null, onProgress }) {
+const BOARD_BLEED = 12;   // 보드와 카드 테두리 사이에 남는 여백 = 16 - 12 = 4px
+export function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myUid, myPuzzleRating, engine, liveOn, canEdit, bumpContent, initialLineNo, onLineChange, onOpenAnalysis, lineClearOn, puzzleClearOn, coachBubbleOn, onDeletePuzzle, onPuzzleRenamed, onOpenProfile, onOpenAnalysisFen, daily = false, head = null, rightPane = null, onProgress, next = null }) {
+  // (v0.9.0, 사용자 요청) 메인 퍼즐도 이 화면을 쓴다 — puzzle.main: 서버에 없는 퍼즐이라 생성자·서버 트리·풀이 시간·소셜 줄이 없고, head가 머리 정보를 대신하며, 풀면 next({ label, onClick }) 버튼이 두 페이지에 나온다.
+  const local = daily || !!puzzle.main;
   // (v0.9.0, 사용자 요청) daily: 일일 퍼즐 — 같은 보드·애니메이션·수 아이콘·힌트로 풀되, 퍼즐 머리 정보·코치·설명 글·서버 기록(생성자·풀이 시간)은 없고 오른쪽(2페이지)은 rightPane(일일 퍼즐 정보)이다.
   const wide = useTwoPane(), pagerApi = useRef(null);
   // (사용자 요청) 퍼즐 생성자에 한해, 2페이지(모식도)에서 자신이 만든 퍼즐을 삭제할 수 있게 — 실수로
@@ -1301,7 +1305,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   const [creatorInfo, setCreatorInfo] = useState(null); // { uid, username, editedAt } | null
   const puzzleNoForTag = puzzleNo(puzzle.id);
   useEffect(() => {
-    if (daily) return undefined;   // 일일 퍼즐 id(daily:날짜)는 퍼즐 번호가 아니다
+    if (local) return undefined;   // 일일 퍼즐 id(daily:날짜)·메인 퍼즐 id는 퍼즐 번호가 아니다
     let cancelled = false;
     let tries = 0;
     setCreatorInfo(null);
@@ -1361,7 +1365,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   const pathLenRef = useRef(0);
   useEffect(() => {
     setRemoteTree(null);
-    if (daily) return undefined;
+    if (local) return undefined;
     let dead = false;
     puzzleFetch(puzzleNo(puzzle.id)).then((remote) => {
       if (dead || !remote || remote.id !== puzzle.id || pathLenRef.current > 0) return;
@@ -1507,11 +1511,8 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
     });
     return () => { cancelled = true; };
   }, [curSans.join(" "), engine && engine.status, curNode.ev]);
-  // 데스크톱은 화면 높이에 맞춰 보드를 키운다(머리 정보·막대·버튼이 함께 보이도록), 모바일은 예전 크기 그대로
-  const [vh, setVh] = useState(() => (typeof window === "undefined" ? 800 : window.innerHeight));
-  useEffect(() => { const on = () => setVh(window.innerHeight); window.addEventListener("resize", on); return () => window.removeEventListener("resize", on); }, []);
-  const boardMax = wide ? Math.max(300, Math.min(456, vh - (daily ? 424 : 480))) : 380;
-  const [boardSize, boardRef] = useBoardSize(boardMax, 24);
+  // (사용자 요청) 보드는 카드 폭을 거의 다 채운다 — 카드 안쪽 여백(16px)을 BOARD_BLEED만큼 넘어 그리고, 화면 높이에 맞춰 줄이지 않는다(나머지 요소는 아래로 내려간다).
+  const [boardSize, boardRef] = useBoardSize(720, 22);
   // (20차 UX4) 화면이 짧아 스크롤을 맨 위로 올려도 보드 하단이 여전히 하단 탭 뒤에 걸치는 경우를
   // 대비해, 보드의 scrollMarginBottom(아래 style)만큼 여유를 두고 딱 필요한 만큼만 아래로 더 스크롤한다.
   useEffect(() => { if (boardRef.current) boardRef.current.scrollIntoView({ block: "nearest", behavior: "auto" }); }, [puzzle.id]);
@@ -1528,7 +1529,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
     if (onPuzzleRatingEvent) onPuzzleRatingEvent("win", avgRating, ratingNo);
     setSessionSolved((s) => (s.has(doneTag) ? s : new Set(s).add(doneTag)));
     if (onPuzzleSolveEvent) onPuzzleSolveEvent(puzzle.id);
-    if (!daily) puzzleLineSolveTimeAdd(puzzleNo(puzzle.id), doneTag, myUid, Date.now() - solveStartRef.current);
+    if (!local) puzzleLineSolveTimeAdd(puzzleNo(puzzle.id), doneTag, myUid, Date.now() - solveStartRef.current);
     // (20차 기능2) 보드에서 결과를 잠깐 보여준 뒤 모식도 페이지로 자동 전환 — 클리어 애니메이션 재생.
     // (v0.5.6, 사용자 요청) 마지막 수에 수 등급 이펙트가 뜨면 끝까지 본 뒤에 넘어간다(waitMoveFx).
     let cancelled = false;
@@ -1562,6 +1563,19 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
     }, 600);
     return () => { cancelled = true; clearTimeout(t1); timers.forEach(clearTimeout); };
   }, [autoKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 응수의 수 등급(트리에 없을 때만). 메인 퍼즐은 상대 수에 등급이 없어서, 사용자가 생각하는 동안 미리 계산해 두어야 정답을 둔 뒤 응수가 늦어지지 않는다.
+  const replyKinds = useRef(new Map());
+  const replyKind = (sans, san) => {
+    const key = [...sans, stripSuffix(san)].join(" "), m = replyKinds.current;
+    if (!m.has(key)) m.set(key, classifyMoveKind(engine, sans, stripSuffix(san), 12, fenRoot).catch(() => { m.delete(key); return null; }));
+    return m.get(key);
+  };
+  useEffect(() => {
+    if (!puzzle.main || !targetLine || !liveOn || !engine || engine.status !== "ready") return undefined;
+    let off = false;
+    (async () => { for (let i = 1; i < targetLine.sans.length && !off; i += 2) await replyKind([...setup, ...targetLine.sans.slice(0, i)], targetLine.sans[i]); })();
+    return () => { off = true; };
+  }, [puzzle.id, targetTag, liveOn, engine && engine.status]);   // eslint-disable-line react-hooks/exhaustive-deps
   // 상대(컴퓨터) 응수: 목표 라인을 따라가되, 벗어났으면 미해결 가지 우선(채택률 순)으로 자동 선택
   useEffect(() => {
     if (done || wrong || intro || isUserPly || !passKids.length) return;
@@ -1585,14 +1599,16 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
       // 바뀌어 보이는 문제가 있었다. 최종 등급이 정해진 뒤에야 애니메이션을 시작해 한 번만 보여준다.
       let kind = next.kind || null;
       if (!kind && liveOn && engine && engine.status === "ready") {
-        try { kind = await classifyMoveKind(engine, curSans, stripSuffix(next.san), 12, fenRoot); } catch { }
+        try { kind = await replyKind(curSans, next.san); } catch { }
       }
       // (v0.5.6, 사용자 요청) 방금 둔 내 수에 탁월·유일·최선 이펙트가 뜨고 있으면 끝까지 재생된 뒤에 응수를 둔다 — 예전엔
       // 1초 뒤 곧장 응수를 틀어 이펙트가 중간에 끊겼다(응수 동안은 lastQ가 비어 이펙트가 사라진다).
       await waitMoveFx(() => cancelled, waitTimers);
       if (cancelled) return;
       setReply({ sans: curSans, san: next.san, node: next, kind });
-      t2 = setTimeout(() => { setReply(null); setPathNodes((p) => [...p, next]); }, 900);
+      if (kind && !next.kind) { const k = [...keyArr, stripSuffix(next.san)].join(" "); setMeta((m) => ({ ...m, [k]: { ...m[k], kind } })); }   // 모식도 칸에도 같은 등급
+      // 방금 구한 등급을 들고 가야 응수가 끝난 뒤 같은 수를 다시 계산하며 "계산 중" 아이콘으로 바뀌지 않는다
+      t2 = setTimeout(() => { setReply(null); setPathNodes((p) => [...p, kind && !next.kind ? { ...next, kind } : next]); }, 900);
     }, 1000);
     const waitTimers = [];
     return () => { cancelled = true; clearTimeout(t1); if (t2) clearTimeout(t2); waitTimers.forEach(clearTimeout); };
@@ -1919,7 +1935,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
           // (v0.2.6 버그 수정) 구버전 퍼즐(kind/ev 미기록)을 배경에서 보강할 때도 얕은 depth(10)
           // 대신 게임 리뷰와 동일한 REVIEW_DEPTH로 평가해, 나중에 다시 봤을 때 값이 달라지지 않게 한다.
           if (it.node.ev == null) { try { const ev = await engine.evaluate(fenOfRoot(fenRoot, full), REVIEW_DEPTH, undefined, REVIEW_MOVETIME_MS); const w = posEvalToWhite(ev, full, fenRoot); if (w) m.ev = w; } catch { } }
-          if (it.node.kind == null) { try { const k = await classifyMoveKind(engine, prev, stripSuffix(it.node.san), REVIEW_DEPTH, fenRoot); if (k) m.kind = k; } catch { } }
+          if (it.node.kind == null) { try { const k = await (puzzle.main ? replyKind(prev, it.node.san) : classifyMoveKind(engine, prev, stripSuffix(it.node.san), REVIEW_DEPTH, fenRoot)); if (k) m.kind = k; } catch { } }
         }
         if (cancelled) return;
         if (Object.keys(m).length) setMeta((pm2) => ({ ...pm2, [key]: { ...pm2[key], ...m } }));
@@ -2067,11 +2083,12 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   // (v0.9.0, 사용자 요청) 1페이지(데스크톱 왼쪽) = 머리 정보와 보드, 2페이지(데스크톱 오른쪽) = 모식도 전체와 맨 아래 한 줄(공개 설정·삭제).
   const cardStyle = { position: "relative", background: T.paper, border: "1px solid #DCCBA8", borderRadius: 14, padding: 16, boxSizing: "border-box" };
   const editNote = editErr || (isMyPuzzle && !canEdit && creatorCooldownMs > 0 ? t("{0}분 뒤 편집 가능", Math.max(1, Math.ceil(creatorCooldownMs / 60000))) : "");
+  const nextBtn = next && done ? <button type="button" onClick={next.onClick} className="press" style={{ padding: "6px 14px", borderRadius: 9, border: "1px solid " + T.brass, background: "linear-gradient(180deg,#F3D57A," + T.brass + ")", color: "#241509", fontWeight: 800, cursor: "pointer", fontSize: 12 }}>{next.label}</button> : null;
   const boardCard = (
     <div style={{ ...cardStyle, minHeight: "100%" }}>
       <button onClick={onClose} aria-label={t("닫기")} className="press" style={{ position: "absolute", top: 12, right: 12, zIndex: 10, width: 30, height: 30, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer" }}><X size={16} /></button>
-      {daily ? (
-        <div style={{ paddingRight: 40, marginBottom: 12 }}>{head}</div>
+      {local ? (
+        <div style={{ marginBottom: 12 }}>{head}</div>
       ) : (<>
       {/* (사용자 요청) PGN/FEN 배지·퍼즐 레이팅 박스를 닫기 버튼 아래 별도 줄(절대 위치) 대신, 제작자
           표시와 같은 줄로 내렸다 — 제목 영역이 더는 그 자리를 피해 오른쪽 여백을 넓게 잡을 필요가
@@ -2190,7 +2207,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
                 가로채어져 칸의 onClick(기물 선택)이 전혀 발동하지 않았다 — HTML5 네이티브 드래그 앤 드롭은
                 별도 이벤트 체계라 이 영향을 안 받아 드래그로 두는 것만 됐다. SchematicEditor의 캔버스와
                 동일하게 "no-pan"을 줘서 이 영역 위의 포인터다운은 페이저가 아예 손대지 않게 한다. */}
-            <div ref={boardRef} className="no-pan" style={{ width: "100%", maxWidth: boardMax, margin: "0 auto", scrollMarginBottom: 84, position: "relative" }}>
+            <div ref={boardRef} className="no-pan" style={{ margin: "0 -" + BOARD_BLEED + "px", scrollMarginBottom: 84, position: "relative" }}>
             {/* (버그 수정) FEN 기반 사용자 생성 퍼즐(item 5)은 "직전 수(mistakeSan)"가 아예 없다 — 대국
                 기록 없이 지금 포지션 자체를 시작점으로 삼기 때문이다. 그런데도 intro 단계는 항상
                 AnimatedMove에 puzzle.mistakeSan을 그대로 넘겼다 — sanSrc(before, undefined, color)가
@@ -2243,6 +2260,7 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
               </div>
             ) : <div className="flex justify-center gap-2" style={{ marginTop: 12 }}>
               <button onClick={restart} className="press" style={{ padding: "6px 14px", borderRadius: 9, background: T.ebony2, color: T.ivory, border: "1px solid #000", fontWeight: 700, cursor: "pointer", fontSize: 12 }}>{done ? t("다시 풀기") : t("처음부터")}</button>
+              {nextBtn}
               {/* (버그 수정) 힌트 버튼이 현재 단계(1~3)를 그대로 보여준다 — 3단계에 닿으면 꽉 채운
                   배경으로 바뀐다. 예전엔 여기서 disabled로 막혀 힌트를 다시 숨길 방법이 없었다 —
                   이제 3단계에서도 눌러(토글) 원래(0단계, 힌트 없음) 상태로 되돌릴 수 있다. */}
@@ -2282,8 +2300,9 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   );
   const canDelete = (isMyPuzzle || canEdit) && !!onDeletePuzzle;
   const schematicCard = (
-    <div style={{ ...cardStyle, display: "flex", flexDirection: "column", ...(wide ? { flex: "1 1 auto" } : { minHeight: "clamp(420px, calc(100dvh - 230px), 760px)" }) }}>
+    <div style={{ ...cardStyle, display: "flex", flexDirection: "column", flex: "1 1 auto" }}>
       <PuzzleSchematic tree={tree} rootLabel={puzzle.mistakeSan} meta={meta} allLines={allLines} solvedNow={solvedNow} curKeys={pathNodes.map((n) => stripSuffix(n.san))} exploredKeys={everRevealed} setupSans={setup} setupLen={setup.length} onPick={onPickNode} canEdit={canEditPuzzle} onAddMove={addMoveToLeaf} onDeleteMove={deleteMoveFromLeaf} onCutSubtree={cutSubtreeFrom} engine={engine} onSuggestSiblings={suggestSiblings} onAddSibling={addSibling} onQuizEdit={canEditPuzzle ? solverQuizEdit : undefined} celebrateTag={celebrate ? celebrate.tag : null} shakeTag={celebrate ? nextTag : null} fenRoot={fenRoot} fill note={editNote} />
+      {nextBtn && <div className="flex justify-center" style={{ marginTop: 12, flexShrink: 0 }}>{nextBtn}</div>}
       {(canManageVisibility || canDelete) && (
         <div className="flex items-center" style={{ gap: 8, marginTop: 12, flexShrink: 0 }}>
           {canManageVisibility && [[true, t("공개")], [false, t("비공개")]].map(([v, lb]) => (
@@ -2296,10 +2315,10 @@ function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuz
   );
   return (
     <div>
-      <TwoPane wide={wide} apiRef={pagerApi} left={boardCard} right={rightPane || schematicCard} />
+      <TwoPane stretch wide={wide} apiRef={pagerApi} left={boardCard} right={rightPane || schematicCard} />
       {/* 라인을 클리어할 때마다 LINE CLEAR 배너, 모든 라인을 클리어했으면 이어서 별 3개 + PUZZLE CLEAR 배너(4.2초 뒤). 넘기는 페이지(transform) 밖에 둬야 화면 전체를 덮는다. */}
       {lineClearOn !== false && <LineClearBanner trigger={celebrate ? celebrate.tag : null} />}
-      {!daily && puzzleClearOn !== false && celebrate && fullyComplete && <PuzzleClearBanner trigger={celebrate.tag} />}
+      {!local && puzzleClearOn !== false && celebrate && fullyComplete && <PuzzleClearBanner trigger={celebrate.tag} />}
       {/* (사용자 요청) 퍼즐 삭제 확인 — 대화·친구 삭제 확인 다이얼로그와 동일한 패턴, 실수로 지우지
           않도록 한 번 더 물어본다. */}
       {confirmDeletePuzzle && (

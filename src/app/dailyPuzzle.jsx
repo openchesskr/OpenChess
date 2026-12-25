@@ -10,7 +10,6 @@ import { SITE_FONT } from "../components/engineLines.jsx";
 import { PieceGlyph } from "../components/pieces.jsx";
 import { FacetCrown, FacetDiamond, GOLD, facetRamp } from "../components/facetIcons.jsx";
 import { puzzleThemeLabel } from "./common.jsx";
-import { useTwoPane } from "../components/twoPane.jsx";
 import { InfoRow } from "../components/infoRow.jsx";
 import { isDailyLine, dailySolverPuzzle } from "../lib/dailyLine.js";
 
@@ -43,10 +42,10 @@ function DailyDoneMark({ size = 46 }) {
 
 const fmtDate = (d) => String(d || "").replace(/-/g, "/");
 
-function DailyInfo({ puzzle, found, done, streak, wide }) {
+function DailyInfo({ puzzle, found, done, streak }) {
   const total = (puzzle.line.length + 1) / 2, theme = (puzzle.themes || [])[0], white = puzzle.startFen.split(" ")[1] !== "b";
   return (
-    <div style={{ background: T.paper, border: "1px solid #DCCBA8", borderRadius: 14, padding: 20, boxSizing: "border-box", display: "flex", flexDirection: "column", fontFamily: SITE_FONT, ...(wide ? { flex: "1 1 auto" } : { minHeight: "clamp(420px, calc(100dvh - 230px), 640px)" }) }}>
+    <div style={{ background: T.paper, border: "1px solid #DCCBA8", borderRadius: 14, padding: 20, boxSizing: "border-box", display: "flex", flexDirection: "column", fontFamily: SITE_FONT, flex: "1 1 auto" }}>
       <div style={{ fontSize: 11.5, fontWeight: 800, color: T.brass }}>{t("퍼즐 정보")}</div>
       <div style={{ marginTop: 3, fontSize: 20, fontWeight: 900, color: T.ink, lineHeight: 1.3, wordBreak: WORD_BREAK }}>{puzzle.name || puzzle.opening || t("일일 퍼즐")}</div>
       <div style={{ marginTop: 14 }}>
@@ -75,7 +74,6 @@ function DailyInfo({ puzzle, found, done, streak, wide }) {
 }
 
 export function DailyPuzzleScreen({ Solver, puzzle, solved, streak, engine, liveOn, lineClearOn, myUid, onOpenAnalysis, onOpenAnalysisFen, onClose, onSolved, onLineSolved }) {
-  const wide = useTwoPane();
   const [found, setFound] = useState(0);
   const [doneNow, setDoneNow] = useState(false);
   const reportedRef = useRef(false);
@@ -93,10 +91,10 @@ export function DailyPuzzleScreen({ Solver, puzzle, solved, streak, engine, live
   return (
     <Solver key={p.id} daily puzzle={p} engine={engine} liveOn={liveOn} lineClearOn={lineClearOn} myUid={myUid} onOpenAnalysis={onOpenAnalysis} onOpenAnalysisFen={onOpenAnalysisFen}
       onClose={onClose} onLineSolved={handleSolved} onProgress={setFound}
-      head={<>
+      head={<div style={{ paddingRight: 40 }}>
         <div style={{ fontSize: 11.5, fontWeight: 800, color: T.brass }}>{t("일일 퍼즐")}</div>
         <div style={{ fontSize: 19, fontWeight: 900, color: T.ink, lineHeight: 1.25, fontFamily: SITE_FONT }}>{fmtDate(puzzle.date)}</div>
-      </>}
-      rightPane={<DailyInfo puzzle={puzzle} found={found} done={done} streak={streak} wide={wide} />} />
+      </div>}
+      rightPane={<DailyInfo puzzle={puzzle} found={found} done={done} streak={streak} />} />
   );
 }

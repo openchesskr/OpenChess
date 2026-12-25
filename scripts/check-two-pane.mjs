@@ -17,7 +17,9 @@ ok(/x: it\.x \* colW, y: it\.depth \* rowH/.test(sch) && /aria-label=\{label\}/.
 // 일일 퍼즐
 ok(!/themePuzzles|Mascot|haloSquares/.test(daily) && /<Solver key=\{p\.id\} daily puzzle=\{p\}/.test(daily) && /<DailyPuzzleScreen Solver=\{PuzzleSolver\}/.test(pz), "일일 퍼즐이 일반 퍼즐 풀이 화면(PuzzleSolver)을 쓰지 않거나 코치·금색 윤곽선이 되살아남");
 ok(/const coachHidden = daily \|\|/.test(solver) && /\{quizMode && !daily && <PuzzleQuizStrip/.test(solver), "일일 퍼즐에 코치·설명 글이 나옴");
-for (const m of ["puzzleCreatorInfo(", "puzzleFetch(", "puzzleLineSolveTimeAdd("]) { const i = solver.indexOf(m); ok(i > 0 && /if \((daily|!daily)\)/.test(solver.slice(Math.max(0, i - 900), i)), "일일 퍼즐 id로 서버에 " + m + ") 요청이 나감"); }
+ok(/const local = daily \|\| !!puzzle\.main;/.test(solver), "일일·메인 퍼즐을 서버에 없는 퍼즐(local)로 다루지 않음");
+ok(!/moveNumber\(setupLen[^,)]*\)/.test(pz), "모식도 수 번호가 흑 차례 FEN 시작을 무시함(BUG-320)");
+for (const m of ["puzzleCreatorInfo(", "puzzleFetch(", "puzzleLineSolveTimeAdd("]) { const i = solver.indexOf(m); ok(i > 0 && /if \((local|!local)\)/.test(solver.slice(Math.max(0, i - 900), i)), "일일 퍼즐 id로 서버에 " + m + ") 요청이 나감"); }
 { const start = ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nd4"], tree = { children: [{ san: "Nxd4", pass: true, kind: "best", ev: 1, accept: ["Nxe5"], children: [{ san: "exd4", pass: true, kind: "good", children: [{ san: "O-O", pass: true, kind: "excellent", tag: "L1", children: [] }] }] }] };
   const d = buildDailyLine({ dateStr: "2026-12-26", tree, lines: [{ tag: "L1", sans: ["Nxd4", "exd4", "O-O"] }], startSans: start, setupSans: start.slice(0, -1), mistakeSan: "Nd4", srcNo: 1, srcId: "x" });
   ok(d && isDailyLine(d) && d.meta.map((m) => m && m.k).join() === "best,good,excellent", "일일 퍼즐이 각 수의 등급을 담지 않음(엔진이 없으면 수 아이콘이 안 뜸)");

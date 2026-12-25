@@ -44,8 +44,8 @@ const OPENING = [
 ];
 const PATH = (await import(ROOT + "src/data/puzzlePath.json", { with: { type: "json" } })).default;
 const chapter = (id) => (Object.values(PATH).find((c) => c[0] === id) || [null, []])[1];
-const pathCases = [...chapter("sac").slice(0, 4).map((r) => ({ fen: r[0], uci: r[1], theme: "sacrifice", name: "마스터 희생 " + r[3] })),
-  ...chapter("m3").slice(0, 4).map((r) => ({ fen: r[0], uci: r[1], theme: "checkmate", name: "마스터 3수 메이트 " + r[3] }))];
+const pathCases = [...chapter("sac").filter((r) => r[3]).slice(0, 4).map((r) => ({ fen: r[0], uci: r[1], theme: "sacrifice", name: "마스터 희생 " + r[3] })),
+  ...chapter("m3").filter((r) => r[3]).slice(0, 4).map((r) => ({ fen: r[0], uci: r[1], theme: "checkmate", name: "마스터 3수 메이트 " + r[3] }))];
 const MAX = +(process.argv[2] || 99);
 const cases = [...OPENING, ...pathCases].slice(0, MAX);
 
