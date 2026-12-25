@@ -33,11 +33,12 @@ eq(isNativeApp(), false, "웹(Capacitor 없음)은 앱이 아님");
 const store = new Map(); const ls = new Map();
 globalThis.window = { location: { href: "http://localhost/", origin: "http://localhost", pathname: "/" }, localStorage: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v) } };
 const manifest = { full18: { dir: "18", files: [{ name: "boot-single.js", size: 10 }, { name: "a-part-0.wasm", size: 100 }] } };
-let corrupt = false;
+let corrupt = false; const dirs = new Set();   // 실제 안드로이드처럼 폴더가 없으면 저장이 실패한다(BUG-312). 너그러운 가짜라 이 버그를 놓쳤다
 const FS = {
   getUri: async ({ path }) => ({ uri: "file:///data/" + path }),
-  rmdir: async ({ path }) => { for (const k of [...store.keys()]) if (k.startsWith(path + "/")) store.delete(k); },
-  downloadFile: async ({ url, path }) => { const n = url.split("/").pop(); const f = manifest.full18.files.find((x) => x.name === n); store.set(path, corrupt ? f.size - 1 : f.size); },
+  rmdir: async ({ path }) => { for (const k of [...store.keys()]) if (k.startsWith(path + "/")) store.delete(k); if (!dirs.delete(path)) throw new Error("nf"); },
+  mkdir: async ({ path, recursive }) => { if (!recursive && path.includes("/")) throw new Error("no parent"); dirs.add(path); },
+  downloadFile: async ({ url, path }) => { if (!dirs.has(path.slice(0, path.lastIndexOf("/")))) throw new Error("open failed: ENOENT"); const n = url.split("/").pop(); const f = manifest.full18.files.find((x) => x.name === n); store.set(path, corrupt ? f.size - 1 : f.size); },
   stat: async ({ path }) => { if (!store.has(path)) throw new Error("nf"); return { size: store.get(path) }; },
   writeFile: async ({ path }) => { store.set(path, 1); },
   addListener: async () => ({ remove() { } }),

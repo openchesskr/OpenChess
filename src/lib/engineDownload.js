@@ -90,6 +90,7 @@ export async function downloadEngine(id) {
     const entry = await fetchManifestEntry(id);
     const dirPath = STORE_DIR + "/" + entry.dir;
     try { await fs().rmdir({ path: dirPath, directory: "DATA", recursive: true }); } catch { }
+    await fs().mkdir({ path: dirPath, directory: "DATA", recursive: true });   // (BUG-312) 안드로이드 downloadFile은 recursive를 무시하고 폴더를 만들지 않는다
     try { handle = await fs().addListener("progress", (ev) => { if (!ev || !ev.url) return; const f = entry.files.find((x) => ev.url.endsWith("/" + x.name)); if (f) { received[f.name] = ev.bytes || 0; setState(id, { progress: downloadProgress(entry, received) }); } }); } catch { }
     for (const f of entry.files) {
       if (abortFlags[id]) throw new Error("aborted");
@@ -104,6 +105,7 @@ export async function downloadEngine(id) {
     setState(id, { status: "ready", progress: 1 });
     return true;
   } catch (e) {
+    console.warn("engine download failed:", id, e);
     setState(id, { status: "error", progress: 0, error: String((e && e.message) || e) });
     return false;
   } finally { try { handle && handle.remove && handle.remove(); } catch { } }
