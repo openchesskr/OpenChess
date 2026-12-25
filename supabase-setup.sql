@@ -5386,7 +5386,7 @@ grant execute on function public.explorer_pgn_read(text) to service_role;
 grant execute on function public.explorer_pgn_save(text, text) to service_role;
 
 -- ============================================================================
--- (v0.7.8, 사용자 요청) 학습 탭 "추가 학습" — 최근에 본 레슨의 테마(포크·핀·백랭크 메이트 …)에 맞는 Lichess 테마 퍼즐을 서버가 받을 때마다 쌓는다.
+-- (v0.7.8, 사용자 요청) 학습 탭 "추가 학습" — 최근에 본 레슨의 테마(포크·핀·백랭크 메이트 …)에 맞는 실전 포지션을 서버가 받을 때마다 쌓는다(v0.8.9: 포지션과 정답 수순만).
 --  · 쓰기·읽기는 서버리스 함수(api/lichess.js ?puzzles=1, service_role)만 — 브라우저는 표·함수에 직접 접근할 수 없다(아래 $acl$ 허용 목록에 없음).
 --    서버가 Lichess에서 직접 받은 퍼즐을 chess.js로 다시 두어 보며 검증한 뒤(시작 FEN·정답 SAN) 넣으므로 가짜 퍼즐을 섞어 넣을 수 없다.
 --  · 키는 (theme, puzzle_id) — 한 퍼즐이 여러 테마에 걸릴 수 있다.
@@ -5396,11 +5396,17 @@ create table if not exists public.theme_puzzles (
   puzzle_id text not null,
   fen text not null,
   sol jsonb not null,
-  rating int,
-  themes jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   primary key (theme, puzzle_id)
 );
+-- (v0.8.9, 사용자 요청) 레이팅·테마 목록은 더 저장하지 않는다. 지우기 전에 옛 행 중 그 테마가 아닌 퍼즐(BUG-199 이전에 섞인 것)을 먼저 버린다.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'theme_puzzles' and column_name = 'themes') then
+    execute 'delete from public.theme_puzzles where not (themes ? theme)';
+    execute 'alter table public.theme_puzzles drop column themes, drop column if exists rating';
+  end if;
+end $$;
 alter table public.theme_puzzles enable row level security;
 revoke all on public.theme_puzzles from public, anon, authenticated;
 grant select on public.theme_puzzles to service_role;   -- (v0.8.8) 추가 학습 퍼즐 등록(api/_lib/studyPuzzles.js)이 받아 둔 퍼즐을 id로 읽는다
@@ -5415,9 +5421,8 @@ begin
     if coalesce(g ->> 'id', '') !~ '^[A-Za-z0-9]{4,10}$' then continue; end if;
     if coalesce(g ->> 'fen', '') !~ '^[pnbrqkPNBRQK1-8/]{15,90} [wb] [KQkq-]{1,4} ([a-h][36]|-) \d{1,3} \d{1,4}$' then continue; end if;
     if jsonb_typeof(g -> 'sol') <> 'array' or jsonb_array_length(g -> 'sol') not between 1 and 24 or length((g -> 'sol')::text) > 600 then continue; end if;
-    insert into public.theme_puzzles(theme, puzzle_id, fen, sol, rating, themes)
-    values (p_theme, g ->> 'id', g ->> 'fen', g -> 'sol', case when (g ->> 'rating') ~ '^\d{2,4}$' then (g ->> 'rating')::int end,
-            case when jsonb_typeof(g -> 'themes') = 'array' and length((g -> 'themes')::text) < 800 then g -> 'themes' else '[]'::jsonb end)
+    insert into public.theme_puzzles(theme, puzzle_id, fen, sol)
+    values (p_theme, g ->> 'id', g ->> 'fen', g -> 'sol')
     on conflict (theme, puzzle_id) do nothing;
     v_n := v_n + 1;
   end loop;
@@ -5429,7 +5434,7 @@ create or replace function public.theme_puzzle_read(p_theme text, p_n int defaul
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'stored', (select count(*) from public.theme_puzzles where theme = p_theme),
-    'puzzles', coalesce((select jsonb_agg(jsonb_build_object('id', puzzle_id, 'fen', fen, 'sol', sol, 'rating', rating, 'themes', themes)) from (
+    'puzzles', coalesce((select jsonb_agg(jsonb_build_object('id', puzzle_id, 'fen', fen, 'sol', sol)) from (
         select * from public.theme_puzzles where theme = p_theme order by random() limit least(greatest(p_n, 0), 30)) x), '[]'::jsonb)
   );
 $$;

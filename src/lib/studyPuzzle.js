@@ -69,9 +69,9 @@ export function lastMoveInto(fen) {
 }
 
 /* ── 테마 ── */
-export function studyThemes(fen, sol, lichessThemes) {
+export function studyThemes(fen, sol) {
   const out = [STUDY_THEME], c = new Chess(fen);
-  let sac = Array.isArray(lichessThemes) && lichessThemes.includes("sacrifice");
+  let sac = false;
   for (let i = 0; i < sol.length; i++) {
     const before = c.fen(), color = c.turn(), mv = c.move(sol[i]);
     if (sac || i % 2 === 1 || c.isCheckmate()) continue;   // 메이트를 준 수는 되잡힐 수 없으니 희생이 아니다
@@ -84,7 +84,7 @@ export function studyThemes(fen, sol, lichessThemes) {
   return out;
 }
 
-/** 퍼즐 본문(puzzles.data). item: { fen, sol, oks?, rating?, themes?(Lichess), source: "theme"|"lichess", from? }. 정답이 불법이면 null. */
+/** 퍼즐 본문(puzzles.data). item: { fen, sol, oks?, source: "theme"|"game", from? }. 정답이 불법이면 null. */
 export function studyPuzzleData(item, { lessonId, name }, salt = 0) {
   try {
     const c = new Chess(item.fen), sol = [], accepts = [];
@@ -102,21 +102,21 @@ export function studyPuzzleData(item, { lessonId, name }, salt = 0) {
       node = { san: sol[i], ...(mine ? { q: 1, ...(accepts[i / 2].length ? { accept: [sol[i], ...accepts[i / 2]] } : {}) } : {}), ...(i === sol.length - 1 ? { tag: "best" } : {}), children: node ? [node] : [] };
     }
     const prev = lastMoveInto(item.fen);
-    const from = item.source === "lichess" ? "lichess" : String(item.from || "").startsWith("g:") ? "master" : "openchess";
+    const from = item.source === "game" ? "game" : String(item.from || "").startsWith("g:") ? "master" : "openchess";
     return {
-      id: studyId(item.fen, sol, salt), study: lessonId, themes: studyThemes(item.fen, sol, item.themes), name: String(name || "").slice(0, 80),
+      id: studyId(item.fen, sol, salt), study: lessonId, themes: studyThemes(item.fen, sol), name: String(name || "").slice(0, 80),
       fen: prev ? prev.fen : item.fen, setupSans: [], ...(prev ? { mistakeSan: prev.san } : {}),
       tree: { children: [node] }, lines: [{ tag: "best", solution: sol }], solution: sol, source: from,
-      ...(from === "master" ? { game: String(item.from).slice(2) } : {}), ...(Number.isFinite(item.rating) ? { lichessRating: item.rating } : {}),
+      ...(from === "master" ? { game: String(item.from).slice(2) } : {}),
     };
   } catch { return null; }
 }
 
-/** 한 레슨의 추가 학습 퍼즐 목록(은행 → Lichess, 같은 포지션과 레슨에 나온 포지션은 뺀다). lessons: 제외할 포지션을 가진 레슨 객체들. */
-export function studyItems(bank, lessonId, lichessRows, lessons) {
+/** 한 레슨의 추가 학습 퍼즐 목록(은행 → 실전 포지션, 같은 포지션과 레슨에 나온 포지션은 뺀다). lessons: 제외할 포지션을 가진 레슨 객체들. */
+export function studyItems(bank, lessonId, gameRows, lessons) {
   const keys = new Set(); for (const l of lessons || []) for (const k of lessonPositionKeys(l)) keys.add(k);
-  const lis = (lichessRows || []).map((p) => ({ fen: p.fen, sol: p.sol, rating: Number.isFinite(p.rating) ? p.rating : null, themes: p.themes, source: "lichess" }));
+  const games = (gameRows || []).map((p) => ({ fen: p.fen, sol: p.sol, source: "game" }));   // (v0.8.9, 사용자 요청) 포지션과 수순만 쓴다
   const seen = new Set(), out = [];
-  for (const p of [...bankPuzzles(bank, lessonId), ...lis]) { if (seen.has(p.fen) || puzzleHitsLesson(p, keys)) continue; seen.add(p.fen); out.push(p); }
+  for (const p of [...bankPuzzles(bank, lessonId), ...games]) { if (seen.has(p.fen) || puzzleHitsLesson(p, keys)) continue; seen.add(p.fen); out.push(p); }
   return out;
 }

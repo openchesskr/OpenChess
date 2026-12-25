@@ -1,8 +1,10 @@
-// (v0.7.8, 사용자 요청) 학습 탭 "추가 학습" — 최근에 본 레슨의 테마에 맞는 Lichess 테마 퍼즐.
+// (v0.7.8, 사용자 요청) 학습 탭 "추가 학습" — 최근에 본 레슨의 테마에 맞는 실전 포지션.
 //  api/lichess.js(?puzzles=1&angles=fork,pin)가 부르는 처리기(서버리스 함수 개수 제한 때문에 별도 함수가 아니다).
 //  · 받는 값은 테마 이름(허용 목록 LICHESS_ANGLES)뿐 — 임의 쿼리 중계 금지.
 //  · 쌓인 퍼즐(theme_puzzles, service_role RPC)에서 무작위로 답하고, 테마당 쌓인 수가 모자라면 Lichess /api/puzzle/next?angle=에서 몇 개씩 더 받아 쌓는다(테마당 10분에 6회까지).
 //  · Lichess 퍼즐은 chess.js로 처음부터 다시 두어 시작 FEN을 만들고, 정답 UCI가 모두 합법인지 확인한 뒤 SAN으로 바꿔 넣는다(이상하면 버림).
+//  · (v0.8.9, 사용자 요청) 저장·응답하는 것은 포지션(fen)과 정답 수순(sol)뿐이다(id는 중복 제거·등록용, 화면에 보이지 않음).
+//    레이팅·테마 목록은 받은 자리에서 "요청한 테마가 맞는가"(BUG-199)만 확인하고 버린다.
 //  · DB가 없거나 실패해도 새로 받은 퍼즐만으로 답한다. scripts/check-theme-puzzles.mjs가 순수 함수를 검사한다.
 import { Chess } from "chess.js";
 import { clientIp, supabaseEnv, rateLimited } from "./server.js";
@@ -27,7 +29,7 @@ export function parseAngles(raw) {
   return out;
 }
 
-/** Lichess /api/puzzle/next 응답 → { id, fen, sol(SAN), rating, themes } | null. 시작 포지션 = game.pgn의 수를 모두 둔 뒤(상대의 마지막 수까지). */
+/** Lichess /api/puzzle/next 응답 → { id, fen, sol(SAN) } | null. 시작 포지션 = game.pgn의 수를 모두 둔 뒤(상대의 마지막 수까지). */
 export function parseLichessPuzzle(j) {
   try {
     if (!j || typeof j !== "object" || !j.game || !j.puzzle) return null;
@@ -44,22 +46,20 @@ export function parseLichessPuzzle(j) {
       if (!m) return null;
       sol.push(m.san);
     }
-    const rating = Number.isFinite(+pz.rating) && +pz.rating >= 100 && +pz.rating <= 3500 ? Math.round(+pz.rating) : null;
-    const themes = Array.isArray(pz.themes) ? pz.themes.filter((x) => typeof x === "string" && /^[A-Za-z0-9_]{2,40}$/.test(x)).slice(0, 12) : [];
-    return { id, fen, sol, rating, themes };
+    return { id, fen, sol };
   } catch { return null; }
 }
 
 /** (BUG-199) Lichess가 준 퍼즐이 요청한 테마를 정말 갖는가 — 테마 정보가 없거나 다른 테마면 그 묶음에 넣지 않는다
  *  (로그인하지 않은 요청에 Lichess가 테마와 무관한 퍼즐을 줄 수 있어, 예전엔 엉뚱한 퍼즐이 "스모더드 메이트"로 쌓일 수 있었다). */
-export const hasTheme = (p, angle) => !!p && Array.isArray(p.themes) && p.themes.includes(angle);
-/** 화면 값: 쌓인 퍼즐 + 새로 받은 퍼즐을 id로 합쳐 n개. angle을 주면 그 테마를 가진 퍼즐만. */
+export const hasTheme = (j, angle) => !!(j && j.puzzle && Array.isArray(j.puzzle.themes) && j.puzzle.themes.includes(angle));
+/** 화면 값: 쌓인 퍼즐 + 새로 받은 퍼즐을 id로 합쳐 n개. 새로 받은 것은 이미 테마를 확인했다. 쌓인 것에 옛 themes 칸이 남아 있으면(SQL 갱신 전) angle이 든 것만. */
 export function mergePuzzles(stored, fresh, n = 8, angle = null) {
   const seen = new Set(), out = [];
   for (const p of [...(fresh || []), ...((stored && stored.puzzles) || [])]) {
     if (!p || !p.id || seen.has(p.id) || !Array.isArray(p.sol) || typeof p.fen !== "string") continue;
-    if (angle && !hasTheme(p, angle)) continue;
-    seen.add(p.id); out.push({ id: p.id, fen: p.fen, sol: p.sol, rating: p.rating == null ? null : p.rating, themes: Array.isArray(p.themes) ? p.themes : [] });
+    if (angle && Array.isArray(p.themes) && !p.themes.includes(angle)) continue;
+    seen.add(p.id); out.push({ id: p.id, fen: p.fen, sol: p.sol });
     if (out.length >= n) break;
   }
   return out;
@@ -89,8 +89,8 @@ export async function themePuzzlesHandler(req, res) {
         try {
           const up = await fetch("https://lichess.org/api/puzzle/next?angle=" + encodeURIComponent(angle), { headers: { "User-Agent": "openchess-theme-puzzles/1.0", Accept: "application/json" } });
           if (!up.ok) break;
-          const p = parseLichessPuzzle(await up.json());
-          if (p && hasTheme(p, angle) && !fresh.some((x) => x.id === p.id)) fresh.push(p);
+          const j = await up.json(), p = hasTheme(j, angle) ? parseLichessPuzzle(j) : null;
+          if (p && !fresh.some((x) => x.id === p.id)) fresh.push(p);
         } catch { break; }
       }
       if (fresh.length && env) { try { await rpc(env, "theme_puzzle_record", { p_theme: angle, p_puzzles: fresh }); } catch { /* 쌓기 실패 — 응답은 그대로 */ } }

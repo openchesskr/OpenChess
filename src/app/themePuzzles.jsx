@@ -1,7 +1,7 @@
 // (v0.7.8, 사용자 요청) 학습 탭 "추가 학습" — 레슨으로 보내는 대신, 가장 최근에 본 레슨들의 테마에 맞는 체스 퍼즐을 그 자리에서 푼다.
-//  · 테마: lib/lessonPuzzles.js(레슨 → Lichess 퍼즐 테마). 최근 본 레슨은 레슨을 열 때 이 기기에 기록된다.
+//  · 테마: lib/lessonPuzzles.js(레슨 → 테마). 최근 본 레슨은 레슨을 열 때 이 기기에 기록된다.
 //  · (v0.8.8, 사용자 요청) 카드를 퍼즐 목록으로 다시 짰다 — 목록을 굴리면 가운데에 온 퍼즐 하나만 펼쳐져 체스보드 미리보기(직전 수 애니메이션)가 나온다(PuzzleReel).
-//    나오는 퍼즐(레슨 퍼즐 은행 + Lichess 테마 퍼즐)은 모두 openchesskr 명의의 6자리 고유번호 퍼즐로 그 자리에서 등록된다(lib/studyPuzzle.js, 서버 api/_lib/studyPuzzles.js).
+//    나오는 퍼즐(레슨 퍼즐 은행 + 서버가 준 실전 포지션)은 모두 openchesskr 명의의 6자리 고유번호 퍼즐로 그 자리에서 등록된다(lib/studyPuzzle.js, 서버 api/_lib/studyPuzzles.js).
 //    번호는 서버가 등록을 확인해 준 것만 보인다. 다른 사용자가 만든 공개 퍼즐은 이 카드에 섞지 않는다(생성자가 달라서).
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, memo } from "react";
 import { Chess } from "chess.js";
@@ -67,7 +67,7 @@ async function buildRows(items, lessonId, alive) {
     const k = it.fen + "|" + it.sol.join(" ");
     if (!dataCache.has(k)) { await new Promise((r) => { setTimeout(r, 0); }); if (!alive()) return null; dataCache.set(k, studyPuzzleData(it, { lessonId, name: "" })); }
     const data = dataCache.get(k);
-    if (data) out.push({ id: data.id, fen: it.fen, sol: data.solution, oks: it.oks, rating: it.rating, source: it.source, from: it.from, themes: data.themes, prevFen: data.mistakeSan ? data.fen : null, prevSan: data.mistakeSan || null });
+    if (data) out.push({ id: data.id, fen: it.fen, sol: data.solution, oks: it.oks, source: it.source, from: it.from, themes: data.themes, prevFen: data.mistakeSan ? data.fen : null, prevSan: data.mistakeSan || null });
   }
   return out;
 }
@@ -97,9 +97,9 @@ function useStudyRows(g) {
   }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
   return state;
 }
-// 묶음 이름: 정확히 맞는 Lichess 테마가 있으면 그 이름, 없으면 레슨 이름(OpenChess 고유 테마).
+// 묶음 이름: 정확히 맞는 테마가 있으면 그 이름, 없으면 레슨 이름(OpenChess 고유 테마).
 const groupLabel = (g) => { const l = lessonById(g.lessonId); return g.own ? (l ? l.title() : g.lessonId) : angleLabel(g.angle); };
-const sourceLabel = (p) => (p.source === "lichess" ? "Lichess"   // (v0.8.1, 사용자 요청) Lichess 퍼즐 고유번호는 보이지 않는다
+const sourceLabel = (p) => (p.source === "game" ? t("실전 대국 포지션")   // (v0.8.9, 사용자 요청) 가져온 곳의 이름·고유번호·레이팅은 보이지 않는다
   : p.source === "theme" ? (p.from && p.from.startsWith("g:") ? t("마스터 대국") + ", " + p.from.slice(2) : t("OpenChess 테마 퍼즐"))
     : "OpenChess #" + p.no);
 
@@ -254,7 +254,7 @@ function PuzzleReel({ rows, reg, registering, solved, title, index, onIndex, onO
                     </div>
                     <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}><ThemeChips themes={row.themes} /></div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: INK, whiteSpace: "nowrap" }}><SideMark c={me} size={20} /><span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{turn}, {moves}</span></div>
-                    {wide && <div style={{ fontSize: 11.5, color: SOFT, lineHeight: 1.45, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{sourceLabel(row)}{row.rating ? ", " + row.rating : ""}</div>}
+                    {wide && <div style={{ fontSize: 11.5, color: SOFT, lineHeight: 1.45, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{sourceLabel(row)}</div>}
                     <button type="button" onClick={() => onOpen(i)} tabIndex={open ? 0 : -1} className="press" style={{ ...pill(true), marginTop: "auto", justifyContent: "center", width: "100%" }}>{done ? t("다시 풀기") : t("풀기")}<ChevronRight size={14} /></button>
                   </div>
                 </div>}

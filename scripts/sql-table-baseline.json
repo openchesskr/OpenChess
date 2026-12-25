@@ -338,8 +338,6 @@
     "puzzle_id",
     "fen",
     "sol",
-    "rating",
-    "themes",
     "created_at"
   ],
   "explorer_game_pgns": [

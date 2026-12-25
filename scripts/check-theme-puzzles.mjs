@@ -9,7 +9,7 @@ import { Chess } from "chess.js";
 import { allLessons, allSubLessons, lessonById } from "../src/lib/lessons/curriculum.js";
 import { readFileSync as rfs } from "node:fs";
 import { lessonTheme, angleLabel, ANGLE_LABEL_KEYS, LESSON_THEME_IDS, recentThemeGroups, puzzleMoveOk, bankPuzzles, pushRecent, RECENT_MAX, lessonPositionKeys, puzzleHitsLesson } from "../src/lib/lessonPuzzles.js";
-import { LICHESS_ANGLES, parseAngles, parseLichessPuzzle, mergePuzzles } from "../api/_lib/themePuzzles.js";
+import { LICHESS_ANGLES, parseAngles, parseLichessPuzzle, mergePuzzles, hasTheme } from "../api/_lib/themePuzzles.js";
 
 const fails = [];
 const ok = (c, m) => { if (!c) fails.push(m); };
@@ -27,14 +27,15 @@ ok(parseAngles("fork,evil") === null && parseAngles("") === null && parseAngles(
 // Lichess 응답 해석
 {
   const p = parseLichessPuzzle({ game: { pgn: "e4 e5 Qh5 Nc6 Bc4 Nf6" }, puzzle: { id: "Ab12C", solution: ["h5f7"], rating: 900, themes: ["mateIn1", "opening"] } });
-  ok(p && p.sol.join() === "Qxf7#" && p.fen === new Chess("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4").fen() && p.rating === 900, "parseLichessPuzzle: 스콜라 메이트 해석");
+  ok(p && p.sol.join() === "Qxf7#" && p.fen === new Chess("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4").fen() && Object.keys(p).join() === "id,fen,sol", "parseLichessPuzzle: 스콜라 메이트 해석(포지션과 수순만 남김)");
   ok(parseLichessPuzzle({ game: { pgn: "e4 e5" }, puzzle: { id: "Zz99", solution: ["a1a8"] } }) === null, "parseLichessPuzzle: 불법 정답 버림");
   ok(parseLichessPuzzle({ game: { pgn: "e4 e5 Kxe8" }, puzzle: { id: "Zz99", solution: ["e1e2"] } }) === null, "parseLichessPuzzle: 불법 기보 버림");
   ok(parseLichessPuzzle({ game: { pgn: "e4" }, puzzle: { id: "bad id!", solution: ["e7e5"] } }) === null, "parseLichessPuzzle: 이상한 id 버림");
   const m = mergePuzzles({ puzzles: [{ id: "a", fen: "x", sol: ["e4"] }, { id: "b", fen: "y", sol: ["d4"] }] }, [{ id: "a", fen: "x", sol: ["e4"] }], 5);
   ok(m.length === 2 && m[0].id === "a", "mergePuzzles: id 중복 제거");
   const mt = mergePuzzles({ puzzles: [{ id: "c", fen: "x", sol: ["e4"], themes: ["fork"] }, { id: "d", fen: "y", sol: ["d4"], themes: ["smotheredMate", "mateIn2"] }] }, [{ id: "e", fen: "z", sol: ["c4"] }], 5, "smotheredMate");
-  ok(mt.length === 1 && mt[0].id === "d", "mergePuzzles: 요청한 테마가 없는 Lichess 퍼즐은 버림(BUG-199)");
+  ok(mt.map((x) => x.id).join() === "e,d" && mt.every((x) => Object.keys(x).join() === "id,fen,sol"), "mergePuzzles: 다른 테마의 옛 행은 버리고(BUG-199) 포지션과 수순만 준다");
+  ok(hasTheme({ puzzle: { themes: ["fork"] } }, "fork") && !hasTheme({ puzzle: { themes: ["pin"] } }, "fork") && !hasTheme({ puzzle: {} }, "fork"), "hasTheme: 요청한 테마가 아닌 응답은 받지 않음(BUG-199)");
 }
 // 최근 레슨 → 퍼즐 묶음, 풀이 판정, 최근 목록
 {
@@ -81,7 +82,7 @@ ok(parseAngles("fork,evil") === null && parseAngles("") === null && parseAngles(
   const sub = allSubLessons()[0]; ok(lessonPositionKeys(sub).size > 0, "서브 레슨 포지션 키가 비어 있음");
   const ui = rfs(new URL("../src/app/themePuzzles.jsx", import.meta.url), "utf8");
   ok(/studyItems\(bank, g\.lessonId, li, lessons\)/.test(ui) && /puzzleHitsLesson\(p, keys\)/.test(rfs(new URL("../src/lib/studyPuzzle.js", import.meta.url), "utf8")), "themePuzzles.jsx: 화면에서 레슨 포지션 퍼즐을 거르지 않음");
-  ok(!/"Lichess #"/.test(ui) && !/p\.lid/.test(ui.replace(/lid: p\.id/, "")), "themePuzzles.jsx: Lichess 퍼즐 고유번호가 화면에 보임");
+  ok(!/"[^"\n]*Lichess[^"\n]*"/.test(ui.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")), "themePuzzles.jsx: 추가 학습 화면에 Lichess 이름이 보임(v0.8.9 사용자 요청)");
 }
 
 if (fails.length) { console.error("✗ check-theme-puzzles 실패 (" + fails.length + "건)\n  " + fails.join("\n  ")); process.exit(1); }
