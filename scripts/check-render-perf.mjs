@@ -11,7 +11,7 @@
 //  ⑥ 수 블록은 MoveTileItem(React.memo + tileSig) — 엔진 박자마다 블록 수십 개를 통째로 다시 그리지 않는다.
 //  ⑦ fmtFull은 만들어 둔 Intl.NumberFormat을 재사용(toLocaleString은 부를 때마다 포맷터를 새로 만든다).
 //  ⑧ 새 포지션 목록은 startTransition으로 늦게 넣고(movesKey), 그 사이(stale)엔 이전 목록에서 나온 값을 쓰지 않는다.
-//  ⑨ 배경(GeoBackdrop)은 배경 div 안에 — 따로 fixed로 두면 그 위 요소들이 전부 별도 합성 레이어로 올라가 휴대폰 GPU 메모리가 넘쳐 깜빡였다.
+//  ⑨ 사이트 바탕은 index.html의 단색 하나(v0.9.0 BUG-321) — 뒤에 고정 배경 층을 깔면 합성 레이어가 늘고, 짧은 화면에서 body 밖으로만 비쳐 경계선이 생긴다.
 //  ⑩ 화면 밖 페이지(oc-paused)의 장식 애니메이션은 끈다. SequenceBar의 스크롤 위치 읽기는 requestAnimationFrame 안에서.
 // (v0.8.4, 사용자 제보: 휴대폰 분석 탭에서 수를 둘수록 렉) 휴대폰(좁은 화면, 수 블록 창 꺼짐)에서는
 //  ⑪ 수 블록을 framer-motion FadeIn(등장 트윈 + layout 측정) 대신 CSS 등장(.oc-tile-in)으로 그린다 — 블록 수십 개가 각자 레이아웃을 잰다.
@@ -49,9 +49,8 @@ ok(/if \(stale\) return;[^\n]*\n\s*let cur = moves;/.test(hook), "엔진 effect�
 ok(/movesStale: stale/.test(hook) && /if \(movesStale\) return;[^\n]*\n\s*moves\.forEach/.test(an) && /if \(movesStale\) return \[\];/.test(an), "AnalysisTab의 등급 고정·화살표에 movesStale 가드 없음");
 // ⑨⑩
 const app = read("src/App.jsx");
-ok(/zIndex: -2[^\n]*><GeoBackdrop \/><\/div>/.test(app), "GeoBackdrop이 배경 div 밖에 따로 있음(합성 레이어 폭증)");
 const sh = read("src/app/shell.jsx");
-ok(!/position: "fixed"[^\n]*zIndex: -1/.test(sh.slice(sh.indexOf("GeoBackdrop"), sh.indexOf("GeoBackdrop") + 3000)), "GeoBackdrop svg가 다시 fixed + 음수 z-index");
+ok(!/GeoBackdrop/.test(app + sh) && !/position: "fixed", inset: 0, zIndex: -\d/.test(app) && /html,body\{margin:0;background:#1B1009\}/.test(read("index.html")), "사이트 바탕이 단색 하나가 아님(BUG-321: 뒤에 배경 층을 다시 깔면 짧은 화면에서 경계선이 보이고 합성 레이어가 늘어남)");
 ok(/\.oc-paused :is\(\[class\^="gx-"\][^\n]*animation: none !important/.test(read("src/index.css")), "index.css에 화면 밖 페이지 장식 애니메이션 끄기(.oc-paused) 규칙 없음");
 const sbI = cm.indexOf("const curSpanRef = useRef(null);");
 ok(sbI > 0 && /useEffect\(\(\) => \{\s*const raf = requestAnimationFrame\(/.test(cm.slice(sbI, sbI + 1200)), "SequenceBar 자동 스크롤이 effect 안에서 바로 위치를 읽음(강제 레이아웃) — requestAnimationFrame 안에서 읽을 것");
