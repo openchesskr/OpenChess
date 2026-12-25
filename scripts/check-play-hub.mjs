@@ -37,6 +37,7 @@ ok(/const MG_KNIGHT_AVOID = stageBlocked\("knight"\)/.test(play), "나이트 레
 ok(!/radial-gradient|비네트 중심/.test(hub), "미니게임 버튼에 비네트가 남아 있음");
 ok((play.match(/gameType: "\w+", lines: [^\n]*bottom: MG_LABEL_(UP|DN)/g) || []).length === 4, "네 버튼 이름이 모두 아래쪽에 있지 않음");
 ok(/MG_CHIP_STYLE = \{ background: "#[0-9A-F]{6}", color: "#FFF6E2"/.test(play), "레이팅 표시가 불투명한 금색 바탕 + 크림색 글자가 아님");
+ok(/data-mg-strip=""[^\n]*top: MG_STRIP_TOP[^\n]*T\.paper/.test(hub) && /MG_STRIP_TOP = STAGE_ROWS \/ 8/.test(play) && /data-mg-label=[^\n]*color: T\.ink \}/.test(hub), "미니게임 버튼 아래 세 줄이 크림색 바탕 + 갈색 글자가 아님(v0.8.9)");
 const inst = (l) => { const m = /^(\d\d):(\d\d) GMT/.exec(resetClock(l)); return (((+m[1] * 60 + +m[2] - LANG_GMT[l]) % 1440) + 1440) % 1440; };
 ok(["ko", "en", "hi", "ja", "zh", "es", "uz"].every((l) => l in LANG_GMT && inst(l) === 900), "초기화 시각이 언어마다 같은 순간(15:00 UTC)이 아님");
 ok(resetClock("ko") === "00:00 GMT+9" && resetClock("hi") === "20:30 GMT+5:30" && resetClock("en") === "10:00 GMT-5", "초기화 시각 표기가 틀림");

@@ -338,8 +338,6 @@
     "puzzle_id",
     "fen",
     "sol",
-    "rating",
-    "themes",
     "created_at"
   ],
   "explorer_game_pgns": [
@@ -385,23 +383,5 @@
     "win",
     "delta",
     "created_at"
-  ],
-  "lichess_puzzles": [
-    "id",
-    "rating",
-    "themes",
-    "opening"
-  ],
-  "lichess_rating_events": [
-    "uid",
-    "id",
-    "win",
-    "delta",
-    "created_at"
-  ],
-  "lichess_puzzle_starts": [
-    "uid",
-    "id",
-    "started_at"
   ]
 }

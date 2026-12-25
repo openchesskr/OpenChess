@@ -1,14 +1,12 @@
-// (v0.8.8, 사용자 요청) 유산 재생기 — 사이트의 디자인 원칙(소셜 게시물과 같은 상아색 카드 + 파셋 금색)으로 처음부터 다시 디자인했다. 부품은 legacyKit.jsx.
-//  예전(v0.7.4)의 /about풍 HUD(자른 패널·십자선·스캔 라인·네온 테두리빛·영어 상태 줄·글리치)는 모두 없앴다.
-//  · 열릴 때: 액자의 네 변이 바깥에서 들어와 맞물리고 귀마다 보석이 박힌다. 명판에는 지금 수가 새겨진다.
-//  · 유산 수 직전 "주목": 나머지 기물이 흐려지고, 둘 기물이 살짝 들리며 출발 칸(금색)·도착 칸(등급 색) 네 귀에 삼각 쐐기가 맞물린다.
-//  · 유산 수: 두 면짜리 띠가 자취로 남고, 도착하면 팔각 고리와 조각이 흩어지며 등급 배지가 찍힌다. 명판이 뒤집혀 등급이 새겨지고 양옆 월계수 잎이 돋는다.
-//  · 아래: 한 수에 보석 하나인 진행 표시(유산 수는 등급 색 큰 보석, 눌러서 이동), 이전·재생/일시정지·다음. 키보드 ←/→, 스페이스, Esc.
-// 수순 → 기물 위치 계산은 lib/legacyFrames.js(순수 함수), 연출 기준은 scripts/check-legacy-player.mjs가 지킨다.
-import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, useContext } from "react";
+// 유산·대국 재생기 — 소셜 게시물과 같은 상아색 카드 + 나무 테두리 보드. 부품은 legacyKit.jsx.
+//  (v0.8.9, 사용자 요청) 단순하게: 금색 액자·보석·월계수·명판·자취·조각·암전을 없애고, 방금 둔 수의 두 칸 색과 등급 배지로만 유산 수를 알린다. 세로 순서는 보드 → 수 이름 줄 → 진행 막대 → 버튼.
+//  · 해설: 유산 수로 옮겨 멈추고, 주인 진영의 마스코트(백 MILKU, 흑 KOKOA)가 그 수를 설명한다(legacyCommentary.jsx, 누를 때 불러온다).
+//  · 키보드 ←/→, 스페이스, Esc.
+// 수순 → 기물 위치 계산은 lib/legacyFrames.js(순수 함수), 재생 박자는 scripts/check-legacy-player.mjs가 지킨다.
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, useContext, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, Play, Pause, SkipBack, SkipForward, RotateCcw } from "./ocIcons.jsx";
+import { X, Play, Pause, SkipBack, SkipForward, RotateCcw, MessageCircle } from "./ocIcons.jsx";
 import { t } from "../lib/i18n.js";
 import { T, BOARD_SKINS, boardSquareBg } from "../lib/theme.js";
 import { QCOLOR } from "../lib/moveKinds.js";
@@ -18,12 +16,12 @@ import { moveNumber as moveNumberAt } from "../lib/chessRules.js";
 import { entryRoot } from "../lib/legacyEntry.js";
 import { buildFrames } from "../lib/legacyFrames.js";
 import { isLite } from "../lib/perfMode.js";
-import { GOLD } from "./facetIcons.jsx";
-import { FRAME, LEGACY_MEDIA_BG, LEGACY_LINE, LEGACY_SOFT, EASE, legacyRamp, LegacyFrame, BoardLayer, CornerWedges, MoveTrail, LandingBurst, LegacyPlaque, LegacyCard, LegacyHeading, LegacyTrack, legacyBtn } from "./legacyKit.jsx";
+import { SITE_FONT } from "./engineLines.jsx";
+import { LEGACY_LINE, LEGACY_SOFT, LEGACY_INK, legacyColor, LegacyCard, LegacyHeading, LegacyTrack, legacyBtn } from "./legacyKit.jsx";
 
+const LegacyCommentary = lazy(() => import("./legacyCommentary.jsx"));
 const SPRING = { type: "spring", stiffness: 240, damping: 27, mass: 0.8 };
-const HERO_SPRING = { type: "spring", stiffness: 120, damping: 20, mass: 1 };   // 유산 수는 조금 느리게(슬로모션)
-const INTRO_MS = 1100;
+const START_MS = 700;   // 열린 뒤 재생을 시작하기까지
 
 function Board({ frame, move, flip, heroMove, kind, spotlight, landed, epoch, step, lastKind }) {
   const ref = useRef(null); const [w, setW] = useState(0);
@@ -34,67 +32,53 @@ function Board({ frame, move, flip, heroMove, kind, spotlight, landed, epoch, st
     const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect();
   }, []);
   const skin = useContext(SkinContext), sk = BOARD_SKINS[skin.boardSkin] || BOARD_SKINS.classic;   // 피드 카드와 같은 내 보드·기물 스킨
-  const lite = isLite(), cell = w / 8, R = legacyRamp(kind);
+  const lite = isLite(), cell = w / 8, tone = legacyColor(kind);
   const vx = (c) => (flip ? 7 - c : c), vy = (r) => (flip ? 7 - r : r);   // 화면 칸(0~7)
   const pct = (n) => n * 12.5 + "%";
-  const mid = (sq) => [vx(sq[1]) + 0.5, vy(sq[0]) + 0.5];
   const heroPiece = spotlight && heroMove ? frame.find((p) => p.r === heroMove.from[0] && p.c === heroMove.from[1]) : null;
   return (
     <div ref={ref} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", overflow: "hidden" }}>
       <div style={{ position: "absolute", inset: 0, display: "grid", gridTemplateColumns: "repeat(8,1fr)", gridTemplateRows: "repeat(8,1fr)" }}>
         {Array.from({ length: 64 }, (_, k) => { const r = vy(k >> 3), c = vx(k & 7); return <div key={k} style={boardSquareBg(sk, (r + c) % 2 === 0, r, c)} />; })}
       </div>
-      {/* 방금 둔 수의 두 칸 — 도착한 유산 수는 등급 색 */}
-      {move && [move.from, move.to].map((sq, i) => (
-        <motion.span key={"ls" + epoch + "-" + step + i} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: landed ? 0.62 : 0.5 }} transition={{ duration: 0.3 }}
-          style={{ position: "absolute", left: pct(vx(sq[1])), top: pct(vy(sq[0])), width: "12.5%", height: "12.5%", background: landed ? R.l2 : GOLD.l2 }} />
+      {/* 칸 색: 방금 둔 수의 두 칸(유산 수는 등급 색), 유산 수 직전에는 그 수의 두 칸을 미리 옅게 */}
+      {(heroPiece ? [heroMove.from, heroMove.to] : move ? [move.from, move.to] : []).map((sq, i) => (
+        <motion.span key={"ls" + epoch + "-" + step + i} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: heroPiece ? 0.45 : 0.55 }} transition={{ duration: 0.3 }}
+          style={{ position: "absolute", left: pct(vx(sq[1])), top: pct(vy(sq[0])), width: "12.5%", height: "12.5%", background: landed || heroPiece ? tone : "#E8C46A" }} />
       ))}
-      <motion.div aria-hidden="true" initial={false} animate={{ opacity: spotlight ? 0.42 : 0 }} transition={{ duration: 0.45 }} style={{ position: "absolute", inset: 0, zIndex: 1, background: "#150C06", pointerEvents: "none" }} />
-      {/* 연출은 유산의 핵심이라 가벼운 모드에서도 보인다(한 번만 재생되는 짧은 효과 — v0.7.7 BUG-175) */}
-      <BoardLayer z={2}>
-        {heroPiece && (
-          <g key={"sp" + epoch}>
-            <CornerWedges x={vx(heroMove.from[1])} y={vy(heroMove.from[0])} />
-            <CornerWedges x={vx(heroMove.to[1])} y={vy(heroMove.to[0])} R={R} delay={0.35} />
-          </g>
-        )}
-        {landed && move && <MoveTrail key={"tr" + epoch} from={mid(move.from)} to={mid(move.to)} R={R} />}
-      </BoardLayer>
       <AnimatePresence>
         {cell > 0 && frame.map((p) => {
-          const hero = heroPiece && p.id === heroPiece.id, mover = landed && move && p.r === move.to[0] && p.c === move.to[1];
-          const sp = mover ? HERO_SPRING : SPRING, slide = lite ? { duration: 0.35, ease: "easeOut" } : sp;   // (v0.7.7) 가벼운 모드도 순간이동 대신 짧게 미끄러진다
+          const slide = lite ? { duration: 0.35, ease: "easeOut" } : SPRING, mover = move && p.r === move.to[0] && p.c === move.to[1];   // (v0.7.7) 가벼운 모드도 순간이동 대신 짧게 미끄러진다
           return (
-            <motion.div key={p.id} initial={false} animate={{ left: pct(vx(p.c)), top: pct(vy(p.r)), opacity: spotlight && !hero ? 0.45 : 1, scale: hero ? 1.16 : 1 }} exit={{ opacity: 0, scale: 0.4 }}
-              transition={{ left: slide, top: slide, opacity: { duration: 0.35 }, scale: { duration: 0.35, ease: EASE } }}
-              style={{ position: "absolute", width: "12.5%", height: "12.5%", display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", zIndex: hero || mover ? 5 : 3, filter: hero ? "drop-shadow(0 " + (cell * 0.1).toFixed(1) + "px " + (cell * 0.07).toFixed(1) + "px rgba(0,0,0,.55))" : "none" }}>
+            <motion.div key={p.id} initial={false} animate={{ left: pct(vx(p.c)), top: pct(vy(p.r)) }} exit={{ opacity: 0 }} transition={{ left: slide, top: slide, opacity: { duration: 0.2 } }}
+              style={{ position: "absolute", width: "12.5%", height: "12.5%", display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", zIndex: mover ? 4 : 3 }}>
               <PieceGlyph type={p.t} color={p.col} size={cell * 0.9} />
             </motion.div>
           );
         })}
       </AnimatePresence>
-      <BoardLayer z={6}>
-        {landed && move && <LandingBurst key={"lb" + epoch} x={mid(move.to)[0]} y={mid(move.to)[1]} R={R} />}
-        {move && move.capture && !landed && !lite && <LandingBurst key={"cp" + epoch + "-" + step} x={mid(move.to)[0]} y={mid(move.to)[1]} R={GOLD} small />}
-      </BoardLayer>
-      {/* 수 아이콘 — 리뷰 보드와 같은 자리(도착 칸 우상단 모서리)·같은 크기(칸의 44%). 유산 수는 도착할 때 도장처럼 찍힌다 */}
+      {/* 수 아이콘 — 리뷰 보드와 같은 자리(도착 칸 우상단 모서리)·같은 크기(칸의 44%). */}
       {move && lastKind && (
-        <motion.span key={"bd" + epoch + "-" + step} aria-hidden="true" initial={landed ? { opacity: 0, scale: 2.4 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 20, delay: landed ? 0.3 : 0 }}
+        <motion.span key={"bd" + epoch + "-" + step} aria-hidden="true" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.2, delay: landed ? 0.3 : 0.1 }}
           style={{ position: "absolute", left: "min(calc(" + pct(vx(move.to[1]) + 1) + " - " + cell * 0.26 + "px), calc(100% - " + cell * 0.46 + "px))", top: "max(0px, calc(" + pct(vy(move.to[0])) + " - " + cell * 0.18 + "px))", width: cell * 0.44, height: cell * 0.44, zIndex: 7, borderRadius: "50%" }}>{badgeIcon(lastKind, Math.max(12, cell * 0.44))}</motion.span>
       )}
     </div>
   );
 }
 
-/* 어두운 바탕 위 액자 + 명판 — 유산·대국 재생기와 새 게시물 미리보기가 같은 무대를 쓴다. */
-export function LegacyStage({ kind, draw, plaque, children }) {
+/* 나무 테두리 보드 칸 — 사이트의 다른 보드(Board·AnimatedMove)와 같은 테두리. 유산·대국 재생기와 새 게시물 미리보기가 같이 쓴다. */
+export function LegacyStage({ children }) {
+  return <div data-legacy-stage="" style={{ padding: 10, borderRadius: 12, background: "linear-gradient(160deg,#3A2516,#241509)", border: "1px solid #000", boxSizing: "border-box" }}><div style={{ borderRadius: 4, overflow: "hidden" }}>{children}</div></div>;
+}
+/* 보드 아래 한 줄 — 왼쪽: 지금 수 이름과 설명, 오른쪽: 해설 버튼 등 */
+function CaptionLine({ title, sub, subColor = LEGACY_SOFT, right }) {
   return (
-    <div style={{ background: LEGACY_MEDIA_BG, padding: plaque ? "14px 14px 10px" : 14 }}>
-      <div data-legacy-frame="" style={{ position: "relative", padding: FRAME + "%", marginBottom: plaque ? 10 : 0 }}>
-        <LegacyFrame kind={kind} draw={draw} />
-        <div style={{ position: "relative" }}>{children}</div>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, margin: "10px 0 4px", fontFamily: SITE_FONT }}>
+      <div aria-live="polite" style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", gap: 8, whiteSpace: "nowrap", overflow: "hidden" }}>
+        <span style={{ fontSize: 16, fontWeight: 900, color: LEGACY_INK }}>{title}</span>
+        {sub && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", fontSize: 12, fontWeight: 800, color: subColor }}>{sub}</span>}
       </div>
-      {plaque}
+      {right}
     </div>
   );
 }
@@ -129,15 +113,14 @@ export function LegacyPlayer(props) {
 }
 function LegacyMovePlayer({ kind, entry, autoPlay = true, onKey }) {
   const { sans, moveIndex, playCount } = entry;
-  const lite = isLite();
   const root = useMemo(() => entryRoot(entry), [entry]);
   const nameOf = (ply) => moveNumberAt(ply, root ? root.turn : "w") + sans[ply];
   const startCount = Math.max(0, moveIndex - (entry.beforeCount || 0));
   const endCount = Math.min(sans.length, moveIndex + Math.max(1, playCount || 1));
   const { frames, moves } = useMemo(() => buildFrames(sans.slice(0, endCount), root), [sans, endCount, root]);
-  const [step, setStep] = useState(startCount), [playing, setPlaying] = useState(false), [introDone, setIntroDone] = useState(false), [epoch, setEpoch] = useState(0);
+  const [step, setStep] = useState(startCount), [playing, setPlaying] = useState(false), [introDone, setIntroDone] = useState(false), [epoch, setEpoch] = useState(0), [talk, setTalk] = useState(false);
   const auto = useRef(autoPlay);
-  useEffect(() => { const id = setTimeout(() => { setIntroDone(true); if (auto.current) setPlaying(true); }, lite ? 500 : INTRO_MS); return () => clearTimeout(id); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const id = setTimeout(() => { setIntroDone(true); if (auto.current) setPlaying(true); }, START_MS); return () => clearTimeout(id); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!playing || !introDone) return undefined;
     if (step >= endCount) { setPlaying(false); return undefined; }
@@ -149,6 +132,7 @@ function LegacyMovePlayer({ kind, entry, autoPlay = true, onKey }) {
   // 열리는 동안 직접 넘기면 자동 재생은 시작하지 않는다
   const go = useCallback((n) => { auto.current = false; setIntroDone(true); setPlaying(false); setStep(Math.max(startCount, Math.min(endCount, n))); setEpoch((e) => e + 1); }, [startCount, endCount]);
   const toggle = () => { auto.current = false; setIntroDone(true); if (step >= endCount) { setStep(startCount); setEpoch((e) => e + 1); setPlaying(true); } else setPlaying((p) => !p); };
+  const toggleTalk = () => { if (!talk) go(moveIndex + 1); setTalk(!talk); };   // 해설을 열면 유산 수를 둔 장면에서 멈춘다
   usePlayerKeys(onKey, step, go, toggle);
   // 방금 둔 수의 등급 — 저장된 kinds(구버전은 없을 수 있음)에서, 없으면 유산 수 자리만 이 유산의 등급으로
   const saved = step > startCount && entry.kinds ? entry.kinds[step - 1] : null;
@@ -157,13 +141,14 @@ function LegacyMovePlayer({ kind, entry, autoPlay = true, onKey }) {
   const spotlight = step === moveIndex && introDone, landed = step === moveIndex + 1;
   const steps = Array.from({ length: endCount - startCount }, (_, i) => startCount + 1 + i);
   return (
-    <div style={{ width: "100%" }}>
-      <LegacyStage kind={kind} draw={!lite}
-        plaque={<LegacyPlaque turnKey={step + ":" + epoch + (spotlight ? "s" : "")} lit={landed} kind={kind} icon={landed ? badgeIcon(kind, 24) : null}
-          title={step > startCount ? nameOf(step - 1) : t("시작 위치")} sub={landed ? QLABEL[kind] || kind : spotlight ? t("이 수에 주목") : null} />}>
+    <div style={{ padding: "2px 12px 14px" }}>
+      <LegacyStage>
         <Board frame={frames[Math.min(step, frames.length - 1)]} move={move} flip={entry.side === "b"} heroMove={moves[moveIndex]} kind={kind} spotlight={spotlight} landed={landed} epoch={epoch} step={step} lastKind={lastKind} />
       </LegacyStage>
-      <div style={{ padding: "8px 12px 14px" }}>
+      <CaptionLine title={step > startCount ? nameOf(step - 1) : t("시작 위치")} sub={landed ? QLABEL[kind] || kind : null} subColor={legacyColor(kind)}
+        right={<button type="button" onClick={toggleTalk} aria-expanded={talk} className="press" style={{ ...legacyBtn(false, false), width: "auto", height: 34, padding: "0 12px", flexShrink: 0, ...(talk ? { background: "#EFE0BC", borderColor: T.brass } : null) }}><MessageCircle size={15} />{t("해설")}</button>} />
+      {talk && <Suspense fallback={<div style={{ height: 96 }} />}><LegacyCommentary entry={entry} kind={kind} root={root} /></Suspense>}
+      <div>
         <LegacyTrack steps={steps} step={step} hero={moveIndex + 1} kind={kind} onGo={go} labelOf={(s) => nameOf(s - 1)} />
         <div style={{ height: 8 }} />
         <Controls step={step} start={startCount} end={endCount} playing={playing} onGo={go} onToggle={toggle} />
@@ -172,7 +157,7 @@ function LegacyMovePlayer({ kind, entry, autoPlay = true, onKey }) {
   );
 }
 
-/* (v0.7.7, 사용자 요청 "대국도 게시물로") 대국 게시물 재생기 — 같은 액자·명판으로 첫 수부터 마지막 수까지 넘겨 본다.
+/* (v0.7.7, 사용자 요청 "대국도 게시물로") 대국 게시물 재생기 — 같은 보드·버튼으로 첫 수부터 마지막 수까지 넘겨 본다.
    진행은 막대(input range) 하나 + 이전·재생·다음, 아래에 기보(누르면 그 수로). 키보드 ←/→, 스페이스. */
 function GamePostPlayer({ entry, onKey }) {
   const { sans } = entry;
@@ -198,18 +183,18 @@ function GamePostPlayer({ entry, onKey }) {
   const m = entry.meta || {}, result = m.result && m.result !== "*" ? m.result : null;
   const counter = step + " / " + end;
   return (
-    <div style={{ width: "100%" }}>
-      <LegacyStage kind="game" draw={!isLite()}
-        plaque={<LegacyPlaque turnKey={step + ":" + epoch} lit={finished} kind="game" title={finished && result ? result : step > 0 ? moveNumberAt(step - 1, turn) + sans[step - 1] : t("시작 위치")} sub={finished && result ? t("최종 결과") : counter} />}>
+    <div style={{ padding: "2px 12px 14px" }}>
+      <LegacyStage>
         <Board frame={frames[Math.min(step, frames.length - 1)]} move={step > 0 ? moves[step - 1] : null} flip={entry.side === "b"} heroMove={null} kind="game" spotlight={false} landed={false} epoch={epoch} step={step} lastKind={null} />
       </LegacyStage>
-      <div style={{ padding: "8px 12px 14px" }}>
-        <input type="range" min={0} max={end} value={step} onChange={(e) => go(parseInt(e.target.value, 10) || 0)} aria-label={t("수 이동")} style={{ width: "100%", margin: "4px 0 8px", accentColor: T.brass }} />
+      <CaptionLine title={finished && result ? result : step > 0 ? moveNumberAt(step - 1, turn) + sans[step - 1] : t("시작 위치")} sub={finished && result ? t("최종 결과") : counter} />
+      <div>
+        <input type="range" min={0} max={end} value={step} onChange={(e) => go(parseInt(e.target.value, 10) || 0)} aria-label={t("수 이동")} style={{ width: "100%", margin: "4px 0 8px", accentColor: T.brass, colorScheme: "light" }} />
         <div ref={listRef} style={{ display: "flex", flexWrap: "wrap", gap: "2px 4px", maxHeight: 84, overflowY: "auto", overscrollBehavior: "contain", padding: "6px 8px", marginBottom: 12, borderRadius: 10, background: "#FBF5E8", border: "1px solid " + LEGACY_LINE }}>
           {sans.map((san, i) => {
             const cur = i + 1 === step, white = (turn === "w") === (i % 2 === 0);
             return (
-              <button key={i} type="button" data-cur={cur ? "1" : "0"} onClick={() => go(i + 1)} style={{ border: "none", background: cur ? "linear-gradient(180deg,#ECCB86,#C49A50)" : "transparent", color: cur ? "#2A1B08" : T.ink, padding: "2px 5px", borderRadius: 5, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: cur ? 900 : 700 }}>
+              <button key={i} type="button" data-cur={cur ? "1" : "0"} onClick={() => go(i + 1)} style={{ border: "none", background: cur ? "#E9D29A" : "transparent", color: cur ? "#2A1B08" : T.ink, padding: "2px 5px", borderRadius: 5, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: cur ? 900 : 700 }}>
                 {(white || i === 0) && <span style={{ color: cur ? "inherit" : LEGACY_SOFT }}>{moveNumberAt(i, turn)}</span>}{san}
               </button>
             );
@@ -227,7 +212,7 @@ export function legacyHeadOf(kind, entry, typeLabel) {
   return { icon: postBadge(kind, 30), title: kind === "game" ? (m.white || t("백")) + " vs " + (m.black || t("흑")) : moveNumberAt(entry.moveIndex, root ? root.turn : "w") + entry.sans[entry.moveIndex],
     sub: typeLabel || "" };
 }
-export const LEGACY_CARD_W = "clamp(280px, calc(100dvh - 290px), 460px)";   // 낮은 화면에서도 보드·버튼이 한 화면에 들어오게
+export const LEGACY_CARD_W = "clamp(280px, calc(100dvh - 280px), 460px)";   // 낮은 화면에서도 보드·버튼이 한 화면에 들어오게
 export const legacyCloseBtn = { width: 30, height: 30, flexShrink: 0, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 };
 
 /* 전체 화면 재생 — 기존 호출부(프로필·채팅·피드)가 그대로 쓰는 이름. */

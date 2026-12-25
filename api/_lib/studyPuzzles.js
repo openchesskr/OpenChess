@@ -35,7 +35,7 @@ export async function studyRegister(env, body, res, puzzleNoOf) {
       const l = lessonById(q.lesson), angles = (lessonTheme(l) || { angles: [] }).angles;
       let rows = [];
       if (q.li.length && angles.length) {   // 이 레슨 테마로 서버가 받아 둔 퍼즐만
-        const got = await get("theme_puzzles?select=puzzle_id,fen,sol,rating,themes&puzzle_id=in.(" + q.li.join(",") + ")&theme=in.(" + angles.join(",") + ")");
+        const got = await get("theme_puzzles?select=puzzle_id,fen,sol&puzzle_id=in.(" + q.li.join(",") + ")&theme=in.(" + angles.join(",") + ")");
         const by = new Map((Array.isArray(got) ? got : []).map((r) => [r.puzzle_id, r])); rows = q.li.map((i) => by.get(i)).filter(Boolean);
       }
       for (const item of studyItems(BANK, q.lesson, rows, [l])) {

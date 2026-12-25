@@ -39,7 +39,7 @@ ok(parseStudyRequest([{ lesson: "t_fork", li: ["abc12"] }]) && !parseStudyReques
 for (const d of [{ id: "study:x", themes: ["sacrifice"] }, { id: "w9", themes: ["sacrifice"], study: "t_fork" }, { id: "w9", themes: ["study"] }]) ok(validatePuzzle(puzzleNoOf(d.id), { ...d, setupSans: ["e4"], tree: { children: [{ san: "e5", children: [] }] } }) !== null, "일반 퍼즐 올리기로 추가 학습 퍼즐을 흉내 낼 수 있음: " + JSON.stringify(d));
 {
   Object.assign(process.env, { VITE_SUPABASE_URL: "https://sb.test", VITE_SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "svc" });
-  const db = new Map(), li = { puzzle_id: "abc12", fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", sol: ["Rd8#"], rating: 900, themes: ["fork"] };
+  const db = new Map(), li = { puzzle_id: "abc12", fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", sol: ["Rd8#"] };
   let puts = 0; const real = globalThis.fetch, asked = [];
   const j = (o, status = 200) => new Response(JSON.stringify(o), { status });
   globalThis.fetch = async (url, opt = {}) => {
@@ -64,6 +64,8 @@ for (const d of [{ id: "study:x", themes: ["sacrifice"] }, { id: "w9", themes: [
     ok(b.code === 200 && puts === before && b.body.puzzles.length === all.length, "등록: 이미 있는 퍼즐을 다시 씀");
     ok(asked.some((u) => u.includes("theme=in.(fork)")), "등록: Lichess 퍼즐을 그 레슨 테마로 제한하지 않음");
     ok((await call({ mode: "study", items: [{ lesson: "nope" }] })).code === 400, "등록: 없는 레슨을 받음");
+    const gameRow = [...db.values()].find((d) => d.source === "game");
+    ok(gameRow && !/lichess/i.test(JSON.stringify(gameRow)) && !("lichessRating" in gameRow), "등록: 가져온 포지션에 포지션·수순 말고 다른 정보(출처 이름·레이팅)가 남음");
   } finally { globalThis.fetch = real; }
 }
 // 연결

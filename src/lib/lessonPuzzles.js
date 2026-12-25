@@ -94,9 +94,9 @@ export function noteLessonViewed(id) {
   try { const next = pushRecent(loadRecentLessons(), id); window.localStorage.setItem(RECENT_KEY, JSON.stringify(next)); listeners.forEach((fn) => { try { fn(next); } catch { /* 화면 쪽 오류는 무시 */ } }); } catch { /* 저장 실패해도 레슨은 계속 */ }
 }
 
-// Lichess 테마 중 레슨 개념과 꼭 맞지 않는 넓은 테마 — 이런 레슨은 "OpenChess 고유 테마"(레슨 이름)로 보여 준다.
+// 테마 중 레슨 개념과 꼭 맞지 않는 넓은 테마 — 이런 레슨은 "OpenChess 고유 테마"(레슨 이름)로 보여 준다.
 const BROAD = new Set(["advantage", "crushing", "equality", "middlegame", "opening", "endgame", "defensiveMove", "short", "long", "mateIn1", "mateIn2", "mateIn3", "mate"]);
-/** (v0.7.9) 레슨의 추가 학습 테마 — { lessonId, angle(Lichess), own(고유 테마 여부) }. 정확히 맞는 Lichess 테마가 없으면 own. */
+/** (v0.7.9) 레슨의 추가 학습 테마 — { lessonId, angle(테마 이름), own(고유 테마 여부) }. 정확히 맞는 테마가 없으면 own. */
 export function themeOf(lesson) {
   const th = lessonTheme(lesson); if (!th) return null;
   const angle = th.angles[0];

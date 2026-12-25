@@ -16,7 +16,12 @@ if (fs.existsSync(new URL("../src/lib/legacyMotion.js", import.meta.url)) || fs.
 { const kit = rd("src/components/legacyKit.jsx"), page = rd("src/app/legacyFeed.jsx"), comp = rd("src/app/postComposer.jsx"), nc = (s) => s.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "");
   const legacyAll = nc(kit + player + page);
   if (/AboutKit|KIT_CSS|useScramble|MONO\b|#20324D|#14213A|BOOTING|KEY MOVE/.test(legacyAll + nc(comp)) || fs.existsSync(new URL("../src/components/legacyFrame.jsx", import.meta.url))) fails.push("유산 화면에 옛 HUD·선 액자·남색 카드가 다시 들어옴 — components/legacyKit.jsx 부품을 쓸 것");
-  if (!/<LegacyCard /.test(player) || !/<LegacyCard /.test(page) || !/<LegacyStage /.test(player) || !/<LegacyStage /.test(comp)) fails.push("재생 창·공유 링크 페이지·새 게시물 미리보기가 같은 카드(LegacyCard)·액자(LegacyStage)를 쓰지 않음");
+  if (!/<LegacyCard /.test(player) || !/<LegacyCard /.test(page) || !/<LegacyStage>/.test(player) || !/<LegacyStage>/.test(comp)) fails.push("재생 창·공유 링크 페이지·새 게시물 미리보기가 같은 카드(LegacyCard)·보드 칸(LegacyStage)을 쓰지 않음");
+  // (v0.8.9, 사용자 요청) 단순한 디자인 유지 — 금색 액자·보석·월계수·명판·자취·조각·어두운 빛무리 배경이 되살아나지 않는다
+  if (/LegacyFrame\b|CornerWedges|MoveTrail|LandingBurst|LegacyLaurel|LegacyPlaque|FacetDiamond|radial-gradient/.test(legacyAll)) fails.push("유산·대국 재생 화면에 화려한 장식(액자·보석·월계수·자취·조각·빛무리)이 다시 들어옴");
+  // (v0.8.9, 사용자 요청) 해설 — 백 유산은 MILKU, 흑 유산은 KOKOA
+  const com = rd("src/components/legacyCommentary.jsx");
+  if (!/side === "b" \? "kokoa" : "milku"/.test(com) || !/mecFacts\(/.test(com) || !/<LegacyCommentary /.test(player)) fails.push("유산 해설 말풍선(주인 진영별 마스코트)이 재생기에 연결되지 않음");
   if (/LegacyStoneTile|LegacyBlockDecor|LegacyGuideModal/.test(all)) fails.push("쓰지 않는 옛 유산 타일·안내 창이 다시 생김"); }
 const rv = rd("src/app/review.jsx");
 if (!/onSaveLegacy/.test(rv) || !/legacyAction/.test(rv)) fails.push("ReviewPage: '유산으로 남기기'(onSaveLegacy/legacyAction)가 없음");

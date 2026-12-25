@@ -10,19 +10,21 @@ import { build } from "esbuild";
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Chess } from "chess.js";
-const ROOT = new URL("../", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("../", import.meta.url));   // (BUG-298) .pathname은 Windows에서 "/C:/..."가 돼 파일을 못 찾는다
+const mod = (p) => import(pathToFileURL(join(ROOT, p)).href);
 mkdirSync(join(ROOT, "node_modules/.gr"), { recursive: true });
 const dir = mkdtempSync(join(ROOT, "node_modules/.gr/m-"));
 const out = join(dir, "common.mjs");
 await build({ entryPoints: [join(ROOT, "src/app/common.jsx")], bundle: true, platform: "node", format: "esm", outfile: out, jsx: "automatic", logLevel: "error",
   loader: { ".jsx": "jsx", ".js": "jsx", ".png": "dataurl", ".json": "json", ".svg": "dataurl" }, external: ["react", "react-dom", "@supabase/*", "lucide-react", "chess.js"], define: { "import.meta.env": "{}" } });
-const C = await import(out);
+const C = await import(pathToFileURL(out).href);
 rmSync(dir, { recursive: true, force: true });
-const { parseFenFull, stripSuffix } = await import(ROOT + "src/lib/chessRules.js");
+const { parseFenFull, stripSuffix } = await mod("src/lib/chessRules.js");
 
 class Eng {
-  constructor() { this.p = spawn("node", [ROOT + "node_modules/stockfish18/bin/stockfish-18-lite-single.js"]); this.buf = ""; this.cb = null; this.q = Promise.resolve();
+  constructor() { this.p = spawn("node", [join(ROOT, "node_modules/stockfish18/bin/stockfish-18-lite-single.js")]); this.buf = ""; this.cb = null; this.q = Promise.resolve();
     this.p.stdout.on("data", (d) => { this.buf += d; let i; while ((i = this.buf.indexOf("\n")) >= 0) { const l = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1); if (this.cb) this.cb(l); } });
     this.send("uci"); this.send("setoption name Hash value 64"); }
   send(s) { this.p.stdin.write(s + "\n"); }
@@ -36,7 +38,7 @@ const eng = new Eng();
 const engine = { profile: "node", urls: [], status: "ready",
   evaluateMulti: (fen, d, n) => eng.run(fen, d, n),
   evaluate: async (fen, d) => { const L = await eng.run(fen, d, 1); return L[0] ? { cp: L[0].cp, mate: L[0].mate, pv: L[0].pv } : null; } };
-const { qtreeVerdict } = await import(ROOT + "api/puzzle-share.js");
+const { qtreeVerdict } = await mod("api/puzzle-share.js");
 const URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!URL_ || !KEY) { console.error("SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 환경변수가 필요함"); eng.p.kill(); process.exit(1); }
 const APPLY = process.argv.includes("--apply");

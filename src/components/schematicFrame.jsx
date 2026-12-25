@@ -10,7 +10,7 @@ import { Cpu, RotateCcw } from "./ocIcons.jsx";
 import { SCHEMATIC_DRAG_MULT, SCHEMATIC_ELECTRIC, SCHEMATIC_SELECT_GOLD, SCHEMATIC_SELECT_GLOW, DEX_ELECTRIC_FLOW_SPEED, SCHEMATIC_ZOOM_LABEL_BASE, SCHEMATIC_ZOOM_STEP, snapSchematicZoom, clampSchematicPan, anchoredZoomPan, schematicZoomLabel } from "../lib/schematicGeometry.js";
 import { SCHEM_CARD, wheelOnCard, cardArea, packView, unpackView, trimPolyStart, polyLen, polyPrefix, CHIP_CLEAR } from "../lib/schematicCard.js";
 import { useFitPanelHeight } from "../lib/dexPanel.js";
-import { readTabMemory, writeTabMemory } from "../lib/tabMemory.js";
+import { readTabMemoryThisLoad, writeTabMemory } from "../lib/tabMemory.js";
 import { createLayerHint } from "../lib/layerHint.js";
 import { INTRO_FROM, INTRO_HOLD_MS, INTRO_ZOOM_MS, INTRO_CLOSE, INTRO_GO_MS, introDelay, introEase, introReach } from "../lib/treeIntro.js";
 import { IntroDirArrows } from "./introArrows.jsx";
@@ -86,7 +86,10 @@ export function SchematicFrame({ memKey, layout, plaqueText, vertical, renderNod
   const panelH = useFitPanelHeight(boxRef, vertical);
   const baseZ = SCHEMATIC_ZOOM_LABEL_BASE, viewKey = memKey + ".view";
   const savedRef = useRef(undefined);
-  if (savedRef.current === undefined) savedRef.current = unpackView(readTabMemory(viewKey, null), O);
+  // (v0.8.9, 사용자 요청) 업적·스킨 도감도 사이트를 열고 처음 들어올 때는 늘 시작 연출. 예전엔 지난번에 보던 위치가 새로고침 뒤에도 남아 있으면 연출 없이 열려, 한 번 본 뒤로는 연출이 나오지 않았다.
+  //  탭·구역을 오가는 동안에는 전처럼 보던 위치 그대로.
+  if (savedRef.current === undefined) savedRef.current = unpackView(readTabMemoryThisLoad(viewKey, null), O);
+  useLayoutEffect(() => { if (!savedRef.current && selId) onSelect(null); }, []);   // eslint-disable-line react-hooks/exhaustive-deps — 연출은 가운데 칩에서 시작하므로 지난번에 고른 블록은 놓는다
   const [introOn, setIntroOn] = useState(!savedRef.current);
   const [arrowsOn, setArrowsOn] = useState(false), [flying, setFlying] = useState(false);
   const [zoomShown, setZoomShown] = useState(savedRef.current ? savedRef.current.z : baseZ * INTRO_FROM);

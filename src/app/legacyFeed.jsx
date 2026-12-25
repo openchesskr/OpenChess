@@ -119,7 +119,7 @@ export function LegacyPostPage({ mid, id, viewerUid, onClose, onOpenProfile }) {
   const note = (text) => <p style={{ color: LEGACY_SOFT, fontSize: 13, textAlign: "center", padding: "60px 16px", margin: 0, lineHeight: 1.7 }}>{text}</p>;
   const closeBtn = <button type="button" onClick={onClose} aria-label={t("닫기")} className="press" style={legacyCloseBtn}><X size={15} /></button>;
   return (
-    <div role="dialog" aria-modal="true" aria-label={t("유산")} style={{ position: "fixed", inset: 0, zIndex: 300, overflowY: "auto", display: "flex", background: "radial-gradient(130% 120% at 50% -10%, #34230F 0%, #150C06 65%)", padding: "16px 12px" }}>
+    <div role="dialog" aria-modal="true" aria-label={t("유산")} style={{ position: "fixed", inset: 0, zIndex: 300, overflowY: "auto", display: "flex", background: "#F1E6D0", padding: "16px 12px" }}>
       <div style={{ width: "100%", maxWidth: LEGACY_CARD_W, margin: "auto" }}>
         {st.loading || st.missing ? <LegacyCard head={<><LegacyHeading title={t("유산")} />{closeBtn}</>}>{note(st.loading ? t("불러오는 중…") : t("삭제되었거나 존재하지 않는 유산임"))}</LegacyCard> : (
           <LegacyCard head={<><LegacyHeading {...legacyHeadOf(st.kind, st.entry, info && info.label)} />{closeBtn}</>}>

@@ -1,7 +1,7 @@
 {
   "name": "opening-lab",
   "private": true,
-  "version": "0.8.8",
+  "version": "0.8.9",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/copy-engine.mjs",
@@ -87,6 +87,8 @@
     "check:master-prefix": "node scripts/check-master-prefix.mjs",
     "check:i18n": "node scripts/check-i18n.mjs && node scripts/test-i18n-runtime.mjs",
     "check:chess-rating": "node scripts/check-chess-rating.mjs",
+    "check:san-replay": "node scripts/check-san-replay.mjs",
+    "check:coach-tone": "node scripts/check-coach-tone.mjs",
     "check:attack": "node scripts/check-attack-positions.mjs",
     "check:study-puzzles": "node scripts/check-study-puzzles.mjs",
     "check:board-overlay": "node scripts/check-board-overlay.mjs",
@@ -128,10 +130,7 @@
     "check:attendance": "node scripts/check-attendance.mjs",
     "check:analysis-pos": "node scripts/check-analysis-pos.mjs",
     "check:daily-line": "node scripts/check-daily-line.mjs",
-    "puzzles:lichess-build": "node scripts/build-lichess-puzzles.mjs",
-    "puzzles:lichess-upload": "node scripts/upload-lichess-puzzles.mjs",
-    "deckmate:book": "node scripts/build-deckmate-book.mjs",
-    "check:lichess-puzzles": "node scripts/check-lichess-puzzles.mjs"
+    "deckmate:book": "node scripts/build-deckmate-book.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

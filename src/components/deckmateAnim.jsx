@@ -8,7 +8,8 @@
 //  카드는 아이콘 규칙대로 윤곽선 없이 면으로만(두께 면 위에 왼쪽 위 밝은 면 / 오른쪽 아래 어두운 면, 맨 앞 카드에만 금빛 보석) — check-facet-icons ZONES에 등록.
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { facetRamp, FacetDiamond, GOLD } from "./facetIcons.jsx";
+import { facetRamp, FacetDiamond, FacetCrown, GOLD } from "./facetIcons.jsx";
+import { FacetPieceAt } from "./pieceIcons.jsx";
 import { PieceGlyph, SkinContext } from "./pieces.jsx";
 import { BOARD_SKINS } from "../lib/theme.js";
 import { fenToBoard } from "../lib/chessRules.js";
@@ -126,21 +127,50 @@ export function DeckBanFace() {
     </svg>
   );
 }
-// (v0.8.6) 카드 뒷면 — 흑단 면(왼쪽 위 밝음 / 오른쪽 아래 어두움) 위에 금빛 마름모 하나(하이라이트), 받침은 가장 어두운 톤.
+// (v0.8.9, 사용자 요청) 특수 카드 — 승진(에메랄드 면 + 금빛 왕관, "f8=")·캐슬링(사파이어 면 + 상아 룩과 금빛 킹, "O-O"). 면 분할·광원은 다른 카드와 같다.
+const DECK_PROMO = facetRamp("#2F8068"), DECK_CASTLE = facetRamp("#4568A6"), DECK_PIECE = facetRamp("#F1E4C8");
+export function DeckSpecialFace({ kind, label }) {
+  const w = 22, h = 31, c = 2.6, R = kind === "castle" ? DECK_CASTLE : DECK_PROMO, x = 0, y = 0, cx = w / 2;
+  const face = pts(x, y, w, h, c);
+  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
+  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
+  const fs = label.length <= 3 ? 9.4 : label.length === 4 ? 7.4 : 6.2;
+  return (
+    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
+      <path d={pathOf(upper)} fill={R.l1} />
+      <path d={pathOf(lower)} fill={R.l2} />
+      <path d={pathOf([[x + 1.4, h * 0.6], [x + w - 1.4, h * 0.6], [x + w - 1.4, h * 0.86], [x + 1.4, h * 0.86]])} fill={R.base} />
+      {kind === "castle"
+        ? <g><FacetPieceAt type="R" cx={cx - 4.4} cy={9.6} h={10} R={DECK_PIECE} /><FacetPieceAt type="K" cx={cx + 3.8} cy={8.8} h={12.4} R={GOLD} /></g>
+        : <FacetCrown x={cx} y={9.8} s={12.5} />}
+      <text x={cx} y={h * 0.73 + fs * 0.35} textAnchor="middle" fontSize={fs} fontWeight="900" fontFamily={SITE_FONT} fill="#FFF6DE">{label}</text>
+    </svg>
+  );
+}
+// (v0.8.6) 카드 뒷면 — 흑단 면(왼쪽 위 밝음 / 오른쪽 아래 어두움).
+//  (v0.8.9, 사용자 요청) 가운데 마름모 대신 데크메이트 아이콘 애니메이션(modeHero DeckmateScene)의 금빛 나이트. live(덱 더미)면 같은 움직임으로 떠올랐다 사라지고,
+//  작은 뒷면(상대 손패)은 멈춘 채로 둔다.
 const DECK_EBONY = facetRamp("#5A3A20");
-export function DeckCardBack() {
+const DECK_POP_CSS = `@keyframes deckPop{0%{opacity:0;transform:translateY(5px)}18%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-2.5px)}}
+@keyframes deckGlow{0%,100%{opacity:.15}45%{opacity:.75}}
+.deck-pop{animation:deckPop 4.2s ease infinite}.deck-glow{animation:deckGlow 4.2s ease infinite}
+html[data-perf="lite"] .deck-pop,html[data-perf="lite"] .deck-glow{animation:none}`;
+export function DeckCardBack({ live = false }) {
   const w = 22, h = 31, c = 2.6, R = DECK_EBONY, x = 0, y = 0;
   const face = pts(x, y, w, h, c);
   const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
   const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
-  const inner = pts(x + 3, y + 3, w - 6, h - 6, 1.6);
+  const inner = pts(x + 2.4, y + 2.4, w - 4.8, h - 4.8, 1.6);
   return (
     <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      {live && <style>{DECK_POP_CSS}</style>}
       <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
       <path d={pathOf(upper)} fill={R.l2} />
       <path d={pathOf(lower)} fill={R.l3} />
-      <path d={pathOf(inner)} fill={R.l4} />
-      <FacetDiamond cx={w / 2} cy={h / 2} r={5} />
+      <path d={pathOf(inner)} fill={R.base} />
+      {live && <ellipse className="deck-glow" cx={w / 2} cy={h / 2 + 1} rx={7.6} ry={9.6} fill={GOLD.base} opacity=".4" />}
+      <g className={live ? "deck-pop" : undefined}><FacetPieceAt type="N" cx={w / 2} cy={h / 2} h={16} R={GOLD} /></g>
     </svg>
   );
 }

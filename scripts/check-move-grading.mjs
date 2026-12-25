@@ -188,7 +188,7 @@ if (rawSac !== 1) fails.push("src/App.jsx — 엔진 확인 없이 isSacrifice�
   if (r.moves[4].kind !== "only") fails.push("fixForcedOnlyMoves — 합법 수가 여럿인 3.Qxg6+까지 바꿈");
   const fen = { moves: [{ san: "Ke2", kind: "only" }] }; fixForcedOnlyMoves(fen);
   if (fen.moves[0].kind !== "only") fails.push("fixForcedOnlyMoves — 시작 포지션이 아닌 결과를 건드림");
-  for (const f of ["src/app/reviewCache.js", "src/app/profile.jsx", "src/app/common.jsx"]) if (!/fixForcedOnlyMoves\(/.test(readFileSync(new URL("../" + f, import.meta.url), "utf8"))) fails.push(f + " — 저장된 리뷰 결과를 읽을 때 fixForcedOnlyMoves를 거치지 않음");
+  for (const f of ["src/app/reviewCache.js", "src/app/profile.jsx", "src/app/common.jsx"]) if (!/usableReviewResult\(/.test(readFileSync(new URL("../" + f, import.meta.url), "utf8"))) fails.push(f + " — 저장된 리뷰 결과를 읽을 때 usableReviewResult를 거치지 않음");
 }
 // ⑤ (v0.7.8 BUG-177) 9...Bxh2+(Open Ruy Lopez, Riga)처럼 1순위 희생의 평가가 depth마다 -0.9~-1.6을 오가도 탁월이 유일한 수·최선으로 바뀌지 않는다.
 {

@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   if ((req.query || {}).games === "1") return explorerGamesHandler(req, res);
   // (v0.7.9, 사용자 요청) 전체 통계 대국의 기보(PGN) — 쌓인 대국만, 검증 후 저장(api/_lib/explorerGames.js explorerPgnHandler)
   if ((req.query || {}).gpgn === "1") return explorerPgnHandler(req, res);
-  // (v0.7.8, 사용자 요청) 학습 탭 "추가 학습"의 레슨 테마 퍼즐 — Lichess 테마 퍼즐을 받아 쌓는다(api/_lib/themePuzzles.js)
+  // (v0.7.8, 사용자 요청) 학습 탭 "추가 학습"의 레슨 테마 퍼즐 — 실전 포지션과 정답 수순을 받아 쌓는다(api/_lib/themePuzzles.js)
   if ((req.query || {}).puzzles === "1") return themePuzzlesHandler(req, res);
   const { master, pgn, ...params } = req.query || {};
   const env = supabaseEnv();

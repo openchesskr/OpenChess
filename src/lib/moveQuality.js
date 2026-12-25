@@ -1,5 +1,5 @@
 import {
-  canMove, exposesKing, sanSrc, applySan, kingPos, isAttacked, plyIsWhite, boardOfRoot, legalDests, buildSan,
+  canMove, exposesKing, pinResolvedPly, sanSrc, applySan, kingPos, isAttacked, plyIsWhite, boardOfRoot, legalDests, buildSan,
   startBoard, epTargetFromMoveInfo, countLegalMoves, fenOfRoot, stripSuffix,
 } from "./chessRules.js";
 
@@ -636,6 +636,13 @@ export function fixForcedOnlyMoves(result) {
     }
   } catch { /* 재생 실패 — 그대로 둔다 */ }
   return result;
+}
+// (v0.8.9 BUG-303) 저장된 리뷰 결과를 쓰기 전에 거치는 관문. 핀 때문에 표기만으로는 기물이 둘 이상인 수가 있는 대국은 예전 분석이 틀린 보드로 계산됐으므로 버린다(null → 다시 분석).
+//  sr(기보 해석 버전)이 붙은 결과는 고친 뒤에 분석한 것이라 그대로 쓴다. 나머지 대국의 저장된 결과는 영향이 없다.
+export function usableReviewResult(result) {
+  if (!result || !Array.isArray(result.moves)) return null;
+  if (!result.sr) { try { if (pinResolvedPly(result.moves.map((m) => m.san)) >= 0) return null; } catch { /* 해석할 수 없는 기보는 예전처럼 둔다 */ } }
+  return fixForcedOnlyMoves(result);
 }
 
 /* ============================================================ 품질·키워드 ============================================================ */

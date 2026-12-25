@@ -1,7 +1,7 @@
 // (v0.6.0, App.jsx 분할) 'profile' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
 import { normalizeLegacies, normalizeLegacyHistory } from "../lib/legacyEntry.js";
-import { fixForcedOnlyMoves } from "../lib/moveQuality.js";   // (v0.7.5) 강제 수를 유일한 수로 매긴 예전 저장 결과 바로잡기
+import { usableReviewResult } from "../lib/moveQuality.js";   // (v0.7.5) 강제 수를 유일한 수로 매긴 예전 저장 결과 바로잡기
 import { SB_ON, sbSelect, sbRpc } from "../lib/supabaseClient.js";
 import React, { useState, useEffect, useMemo, useRef, useContext } from "react";
 import { T, MOTION_EASE, TIER_DECAGON_PATH } from "../lib/theme.js";
@@ -36,7 +36,8 @@ async function reviewedAnalysesBatch(ccIds) {
     const map = {};
     for (const r of rows || []) {
       const a = r.analysis;
-      if (a && a.v === REVIEW_RESULT_CACHE_VERSION && a.result && a.result.moves) map[r.cc_id] = fixForcedOnlyMoves(a.result);
+      const ok = a && a.v === REVIEW_RESULT_CACHE_VERSION && a.result && usableReviewResult(a.result);
+      if (ok) map[r.cc_id] = ok;
     }
     return map;
   } catch { return {}; }
@@ -132,7 +133,7 @@ function AchievementDashboard({ hideRecentGames, pub, uid, mq, onOpenGame, onOpe
             const GIcon = g.Icon || Lock;
             const has = !!(r && (r.games > 0 || r.best_score != null));
             const placed = isPlacedStat(r);
-            const best = r ? minigameBestFromServer(g.gameType, r.best_score, r.best_detail) : null;
+            const best = r && g.gameType !== "deckmate" ? minigameBestFromServer(g.gameType, r.best_score, r.best_detail) : null;
             return (
               <div key={g.key} style={{ display: "flex", alignItems: "center", gap: 9, padding: "8px 10px", borderRadius: 10, background: "rgba(255,255,255,.55)", border: "1px solid rgba(150,112,58,.2)", opacity: has ? 1 : 0.55, minWidth: 0 }}>
                 <span style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(180deg," + g.accent + ",#241509)" }}><GIcon size={14} color="#fff" /></span>

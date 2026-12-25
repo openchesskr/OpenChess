@@ -5,13 +5,15 @@ import { t, tx } from "../lib/i18n.js";
 
 // (v0.7.2) 빠른 리뷰 전용 진입 연출 — 분석 진행률 0·25·50·75%마다 OPEN의 글자가 하나씩 켜지며
 // OBSERVE → PRACTICE → EVALUATE → NEXT LEVEL 단어가 글리치와 함께 바뀐다. 분석이 끝나면
-// NEXT LEVEL 확정 연출 뒤에 onDone을 불러 리뷰 화면으로 넘어간다. 이미 캐시돼 기다릴 일이 없었다면
-// 연출 없이 곧바로 넘어간다. 애니메이션은 기기의 "애니메이션 줄이기"가 아니라 사이트 설정만 따른다.
+// NEXT LEVEL 확정 연출 뒤에 onDone을 불러 리뷰 화면으로 넘어간다. 이미 분석된 대국도 2~3초 동안 같은 연출을 보여 준다(v0.8.9). 애니메이션은 기기의 "애니메이션 줄이기"가 아니라 사이트 설정만 따른다.
 // (v0.7.3) 단계는 분석 진행률이 아니라 시간 기준으로 한 칸씩 넘어간다 — 단계마다 최소 DWELL_MS씩 보여 줘서 분석이 빨리 끝나도 EVALUATE가 안 보이는 일이 없다.
 const DWELL_MS = 700;
 // (v0.7.4, 사용자 요청) 글자(O·P·E·N)가 거의 같은 시간씩 보이게 — 예전엔 분석 진행률(처음 25%가 엔진 준비로 가장 오래 걸림)에 맞춰 O가 대부분의 시간을 쓰고
 // P·E·N이 1초 안에 몰려 지나갔다. 이제 단계 길이는 "예상 전체 시간 ÷ 4"(진행률로 계속 보정, MIN~MAX로 제한)로 정하고, 분석이 먼저 끝나면 남은 글자도 MIN씩 보여 준다.
 const STAGE_MIN_MS = 1150, STAGE_MAX_MS = 6000, STAGE_DEFAULT_TOTAL_MS = 5200;
+// (v0.8.9, 사용자 요청 "빠른 리뷰에 더 빨리 진입") 분석이 끝난 뒤 남은 글자는 짧게(DONE_STAGE_MS) 넘기고 확정 연출도 줄인다. 예전엔 분석이 끝나도 글자마다 1.15초 + 확정 1.42초를 더 기다렸다.
+//  (사용자 요청) 이미 분석된 대국도 바로 넘기지 않고 네 글자를 고르게(CACHED_STAGE_MS) 켜는 2~3초 연출을 보여 준다.
+const DONE_STAGE_MS = 260, CACHED_STAGE_MS = 560, FINALE_MS = 450, LEAVE_MS = 270;
 // (v0.7.3) 게이지 막대 아래에 단계마다 붙는 이름 — 막대가 차기 시작하면 노이즈에서 풀려 나오고, 글리치 중에는 특수문자가 깜빡인다.
 const GAUGE_LABELS = ["OPENING", "PUZZLE", "ENDGAME", "NETWORK"];
 const WORDS = [
@@ -84,8 +86,8 @@ function GaugeLabel({ idle, final, full, on, glitch, colors }) {
 }
 
 // 한 글자(단계)가 보이는 시간 — 예상 전체 시간 ÷ 4(진행률로 보정), MIN~MAX 제한. 분석이 끝났으면 남은 단계는 MIN씩.
-function stageLen(pct, done, elapsed) {
-  if (done) return STAGE_MIN_MS;
+function stageLen(pct, done, elapsed, cached) {
+  if (done) return cached ? CACHED_STAGE_MS : DONE_STAGE_MS;
   const est = pct >= 0.08 ? elapsed / pct : Math.max(STAGE_DEFAULT_TOTAL_MS, elapsed * 2.2);   // 아직 진행률이 없으면(엔진 준비 중) 지금까지 걸린 시간에 비례해 늘린다
   return Math.max(STAGE_MIN_MS, Math.min(STAGE_MAX_MS, est / 4));
 }
@@ -97,22 +99,24 @@ export default function QuickReviewIntro({ done, gradedCount, total, colors, onD
   const [glitch, setGlitch] = useState(true);
   const [finale, setFinale] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const waitedRef = useRef(false);
   const mountedAt = useRef(Date.now());
-  if (!done) waitedRef.current = true;
+  // 들어오자마자(또는 캐시를 읽는 짧은 순간 뒤에) 이미 끝나 있었는지 — 한 번 정해지면 바뀌지 않는다
+  const cachedRef = useRef(null);
+  if (done && cachedRef.current == null) cachedRef.current = Date.now() - mountedAt.current < 900;
+  const cached = !!cachedRef.current;
 
   const stageStartRef = useRef(Date.now());
   useEffect(() => { stageStartRef.current = Date.now(); }, [shown]);
   // 지금 단계의 경과(0~0.96) — 게이지 칸이 단계 시간 동안 차오르다가 다음 단계가 시작될 때 가득 찬다.
   const [frac, setFrac] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setFrac(Math.min(0.96, (Date.now() - stageStartRef.current) / stageLen(pct, done, Date.now() - mountedAt.current))), 90);
+    const id = setInterval(() => setFrac(Math.min(0.96, (Date.now() - stageStartRef.current) / stageLen(pct, done, Date.now() - mountedAt.current, cached))), 90);
     return () => clearInterval(id);
   }, [pct, done]);
   useEffect(() => {
     if (shown >= 3) return undefined;
     if (shown >= 2 && !done) return undefined;   // EVALUATE는 분석이 끝날 때까지 머문다(NEXT LEVEL은 끝나야 켜짐)
-    const len = stageLen(pct, done, Date.now() - mountedAt.current);
+    const len = stageLen(pct, done, Date.now() - mountedAt.current, cached);
     const remaining = Math.max(0, len - (Date.now() - stageStartRef.current));
     const id = setTimeout(() => setShown((v) => Math.min(3, v + 1)), remaining);
     return () => clearTimeout(id);
@@ -130,17 +134,12 @@ export default function QuickReviewIntro({ done, gradedCount, total, colors, onD
     return () => clearInterval(id);
   }, [done]);
 
-  // 끝났을 때: 기다린 적이 없으면(캐시 등) 바로 넘기고, 기다렸다면 NEXT LEVEL까지 보여 준 뒤 확정 연출로 넘긴다.
+  // 끝났을 때: NEXT LEVEL까지 보여 준 뒤 확정 연출로 넘긴다(캐시된 결과도 같다).
   useEffect(() => {
-    if (!done) return undefined;
-    if (!waitedRef.current || Date.now() - mountedAt.current < 250) { onDone(); return undefined; }
-    return undefined;
-  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!done || !waitedRef.current || shown < 3) return undefined;
+    if (!done || shown < 3) return undefined;
     setFinale(true);
-    const t1 = setTimeout(() => setLeaving(true), STAGE_MIN_MS);
-    const t2 = setTimeout(onDone, STAGE_MIN_MS + 270);
+    const t1 = setTimeout(() => setLeaving(true), FINALE_MS);
+    const t2 = setTimeout(onDone, FINALE_MS + LEAVE_MS);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [done, shown]); // eslint-disable-line react-hooks/exhaustive-deps
 

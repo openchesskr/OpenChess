@@ -25,7 +25,7 @@ export default [
       Object.assign(process.env, { VITE_SUPABASE_URL: "https://sb.test", VITE_SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "svc" });
       const { default: handler } = await import(pathToFileURL(resolve("api", "puzzle-share.js")).href + "?t=" + Math.random());
       const real = globalThis.fetch, reply = (o, status = 200) => new Response(typeof o === "string" ? o : JSON.stringify(o), { status });
-      sb.admin("insert into public.theme_puzzles(theme, puzzle_id, fen, sol, rating) values ('fork', 'abc12', '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', '[\"Rd8#\"]', 900) on conflict do nothing;");
+      sb.admin("insert into public.theme_puzzles(theme, puzzle_id, fen, sol) values ('fork', 'abc12', '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', '[\"Rd8#\"]') on conflict do nothing;");
       let err = "";
       const inner = (v) => v.slice(4, -1);   // in.(a,b) → a,b
       const quoted = (v) => inner(v).split(",").map((x) => "'" + x + "'").join(",");
@@ -46,11 +46,11 @@ export default [
         const a = await call(), b = await call();
         const nos = ((a.body && a.body.puzzles) || []).map((x) => x.no);
         const row = nos.length ? last(sb.admin("select count(*) filter (where creator_username = 'openchesskr' and is_public and data -> 'themes' ? 'study') || '/' || count(*) from public.puzzles where no in (" + nos.join(",") + ");")) : "0";
-        const li = last(sb.admin("select count(*) from public.puzzles where data ->> 'source' = 'lichess' and data -> 'themes' ? 'checkmate';"));
+        const li = last(sb.admin("select count(*) from public.puzzles where data ->> 'source' = 'game' and data -> 'themes' ? 'checkmate';"));
         const evil = last(sb.admin("select count(*) from public.puzzles where data ->> 'id' = 'evil';"));
         const daily = last(sb.admin("select count(*) from public.puzzles p where p.no = public._daily_puzzle_pick_for(current_date) and p.data ->> 'study' is not null;"));
         const good = a.code === 200 && nos.length >= 4 && row === nos.length + "/" + nos.length && JSON.stringify(a.body) === JSON.stringify(b.body) && li === "1" && evil === "0" && daily === "0";
-        return { breached: !good, evidence: "응답 " + a.code + "·" + b.code + " · 등록 " + row + " · Lichess " + li + " · 보낸 본문 " + evil + " · 일일 퍼즐로 뽑힘 " + daily + (err ? " · 오류 " + err.slice(0, 200) : "") };
+        return { breached: !good, evidence: "응답 " + a.code + "·" + b.code + " · 등록 " + row + " · 실전 포지션 " + li + " · 보낸 본문 " + evil + " · 일일 퍼즐로 뽑힘 " + daily + (err ? " · 오류 " + err.slice(0, 200) : "") };
       } finally { globalThis.fetch = real; }
     } },
 ];
