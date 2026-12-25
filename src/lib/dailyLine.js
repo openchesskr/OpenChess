@@ -25,6 +25,9 @@ function fullFen(fen) {
   for (let i = f.length; i < 6; i++) f.push(def[i]);
   return f.slice(0, 6).join(" ");
 }
+const isSan = (s) => typeof s === "string" && s.length >= 2 && s.length <= 12;
+const isText = (s, max = 300) => s == null || (typeof s === "string" && s.length <= max);
+const isInt = (n) => Number.isSafeInteger(n) && n >= 0;
 const clean = (san) => String(san || "").replace(/[!?]+$/g, "");
 
 // 시작 국면에서 수순이 전부 합법이면 마지막 FEN, 아니면 null
@@ -44,12 +47,31 @@ export function dailyLineMeta(tree, sans) {
     return { ...(node.kind ? { k: node.kind } : {}), ...(node.ev != null ? { ev: node.ev } : {}), ...(Array.isArray(node.accept) && node.accept.length ? { a: node.accept.slice(0, 12) } : {}) };
   });
 }
+// (BUG-319) 서버 캐시의 내용은 로그인한 사람이면 누구나 먼저 올릴 수 있다 — 등급·평가치·동등 정답은 정해진 모양만 남기고 나머지는 버린다.
+const KINDS = new Set(["brilliant", "only", "best", "excellent", "good", "book", "inaccuracy", "miss", "mistake", "blunder"]);
+const num = (v, max) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= max;
+function cleanEv(ev) {
+  if (num(ev, 1e5)) return ev;
+  if (!ev || typeof ev !== "object") return null;
+  if (num(ev.mate, 500)) return { mate: ev.mate, ...(ev.win === "w" || ev.win === "b" ? { win: ev.win } : {}), ...(num(ev.plies, 1000) ? { plies: ev.plies } : {}) };
+  return num(ev.cp, 1e5) ? { cp: ev.cp } : null;
+}
+/** 라인의 각 수에 맞춘 안전한 meta. 동등 정답(a)은 그 국면에서 실제로 둘 수 있는 수만 남긴다. */
+export function cleanDailyMeta(p) {
+  const meta = Array.isArray(p.meta) ? p.meta : [], c = new Chess(p.startFen);
+  return p.line.map((san, i) => {
+    const m = meta[i] && typeof meta[i] === "object" ? meta[i] : {}, ev = cleanEv(m.ev), a = [];
+    for (const x of Array.isArray(m.a) ? m.a.slice(0, 12) : []) { if (!isSan(x)) continue; try { if (c.move(clean(x))) { c.undo(); a.push(x); } } catch { /* 둘 수 없는 수 */ } }
+    c.move(clean(san));
+    return { ...(typeof m.k === "string" && KINDS.has(m.k) ? { k: m.k } : {}), ...(ev != null ? { ev } : {}), ...(a.length ? { a } : {}) };
+  });
+}
 /** 일반 퍼즐 풀이 화면(puzzle.jsx PuzzleSolver)이 받는 퍼즐 — 갈래 없는 라인 하나짜리 트리. 직전 수를 알면 그 수부터 보여 준다. */
 export function dailySolverPuzzle(p) {
-  const meta = Array.isArray(p.meta) ? p.meta : [];
+  const meta = cleanDailyMeta(p);
   let child = null;
   for (let i = p.line.length - 1; i >= 0; i--) {
-    const m = meta[i] || {};
+    const m = meta[i];
     child = { san: clean(p.line[i]), pass: true, children: child ? [child] : [], ...(m.k ? { kind: m.k } : {}), ...(m.ev != null ? { ev: m.ev } : {}), ...(Array.isArray(m.a) ? { accept: m.a } : {}), ...(i === p.line.length - 1 ? { tag: "daily" } : {}) };
   }
   const start = Array.isArray(p.setupSans) && p.mistakeSan ? playAll(START_FEN, [...p.setupSans, p.mistakeSan]) : null;
@@ -85,7 +107,13 @@ export function buildDailyLine({ dateStr, lines, startSans = null, fen = null, s
 /** 지금 형식의 일일 퍼즐인가 — 서버 캐시·저장된 화면 상태처럼 밖에서 들어온 값은 이걸 통과해야 쓴다. */
 export function isDailyLine(p) {
   if (!p || p.v !== DAILY_LINE_V || !p.isDaily || typeof p.date !== "string" || p.id !== "daily:" + p.date) return false;
-  if (typeof p.startFen !== "string" || !Array.isArray(p.line) || !p.line.length || p.line.length % 2 !== 1) return false;
+  // (BUG-319) 화면이 그대로 그리는 칸의 형식까지 본다. 객체가 섞이면 그리다가 화면 전체가 멈춘다. 걸리면 버리고 각자 다시 만든다.
+  if (!isText(p.name) || !isText(p.opening) || !isText(p.srcId) || !isText(p.srcTag) || !(p.srcNo == null || isInt(p.srcNo)) || !(p.lineNo == null || isInt(p.lineNo))) return false;
+  if (p.themes != null && !(Array.isArray(p.themes) && p.themes.length <= 20 && p.themes.every((x) => typeof x === "string" && x.length <= 60))) return false;
+  if (p.setupSans != null && !(Array.isArray(p.setupSans) && p.setupSans.length <= 600 && p.setupSans.every(isSan))) return false;
+  if (!(p.mistakeSan == null || isSan(p.mistakeSan))) return false;
+  if (!Array.isArray(p.line) || p.line.length > 199 || !p.line.every(isSan)) return false;
+  if (typeof p.startFen !== "string" || p.startFen.length > 100 || !Array.isArray(p.line) || !p.line.length || p.line.length % 2 !== 1) return false;
   return !!playAll(p.startFen, p.line);
 }
 

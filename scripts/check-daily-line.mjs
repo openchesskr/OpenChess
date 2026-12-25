@@ -5,7 +5,7 @@
  *  · 서버 캐시 RPC는 새 형식(id 'daily:날짜', srcNo)으로 대조한다(BUG-251), 일일 퍼즐 데이터 초기화는 한 번만 실행된다.
  *  실행: node scripts/check-daily-line.mjs (prebuild에 포함) */
 import { readFileSync } from "node:fs";
-import { buildDailyLine, isDailyLine, dailyLineIndex, normalizeDailyStreak, DAILY_LINE_V } from "../src/lib/dailyLine.js";
+import { buildDailyLine, isDailyLine, dailySolverPuzzle, dailyLineIndex, normalizeDailyStreak, DAILY_LINE_V } from "../src/lib/dailyLine.js";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const fails = [];
@@ -39,6 +39,14 @@ const f = buildDailyLine({ dateStr: "2026-12-20", lines: [{ tag: "L1", sans: ["R
 ok(f && isDailyLine(f) && f.setupSans === null && f.line[0] === "Ra8#", "FEN 퍼즐로 일일 퍼즐을 만들지 못함");
 // 4) 옛 형식 거부
 ok(!isDailyLine({ id: "123456-2", isDaily: true, date: "2026-12-19", lines: [{ tag: "L1", solution: ["Qxf7#"] }], setupSans: startSans, mistakeSan: "Nf6" }), "옛 형식 일일 퍼즐 객체를 통과시킴");
+// (BUG-319) 남이 먼저 올린 캐시: 화면이 그리는 칸에 객체가 섞이면 버리고, 등급·평가치·동등 정답은 정해진 모양만 남긴다
+if (a) {
+  for (const bad of [{ name: { x: 1 } }, { opening: ["a"] }, { opening: "x".repeat(1000) }, { themes: [{}] }, { themes: "x" }, { srcNo: {} }, { lineNo: {} }, { setupSans: [{}] }, { mistakeSan: {} }, { srcTag: {} }, { line: [["e4"]] }]) ok(!isDailyLine({ ...a, ...bad }), "(BUG-319) 잘못된 형식의 캐시를 통과시킴: " + JSON.stringify(bad).slice(0, 60));
+  const first = a.line[0], evil = [null, 1, "x", [], [{ k: { x: 1 }, ev: { cp: "9" }, a: [{}, "zz", "Qh9"] }], [{ k: "constructor", ev: { cp: null }, a: "x" }], [{ k: "__proto__", ev: { mate: {} } }], [{ ev: [] }]];
+  for (const meta of evil) { let n = null; try { n = isDailyLine({ ...a, meta }) && dailySolverPuzzle({ ...a, meta }).tree.children[0]; } catch { /* 아래에서 실패 */ } ok(n && n.san && n.kind === undefined && n.ev === undefined && n.accept === undefined, "(BUG-319) 잘못된 meta를 거르지 않음: " + JSON.stringify(meta)); }
+  const good = dailySolverPuzzle({ ...a, meta: [{ k: "best", ev: { mate: 2, win: "w", plies: 3, junk: {} }, a: [first, "Zz9"] }] }).tree.children[0];
+  ok(good.kind === "best" && JSON.stringify(good.ev) === '{"mate":2,"win":"w","plies":3}' && good.accept.length === 1, "(BUG-319) 올바른 meta까지 버림");
+}
 if (a) ok(!isDailyLine({ ...a, line: ["Qxa8"] }), "불법 라인을 담은 객체를 통과시킴");
 // 5) 연속 기록 초기화
 ok(normalizeDailyStreak({ count: 9, best: 20, lastDate: "2026-12-18" }).count === 0, "버전 표시 없는 옛 연속 기록이 그대로 남음");
