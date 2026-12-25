@@ -251,6 +251,8 @@ export default {
   "배경음악 음량": "Volumen de la música de fondo",
   "효과음": "Efectos de sonido",
   "효과음 음량": "Volumen de los efectos",
+  "진동": "Vibración",
+  "로그인 실패. 잠시 후 다시 시도": "No se pudo iniciar sesión. Inténtalo de nuevo en un momento",
   "시각 효과": "Efectos visuales",
   "수 등급 이펙트": "Efectos de calificación de jugadas",
   "개발진": "Equipo de desarrollo",

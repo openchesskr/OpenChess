@@ -6,7 +6,7 @@ import { setItemRoomy } from "../lib/storageRoom.js";
 import { CC_TOAST_LABEL_FONT, ccWrColor } from "../lib/ccToastStyle.js";
 import React, { useRef, useState, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
 import { SB_ON, sbUpsert, sbRpc, sbSelect, sbInsert, SB_URL, SB_KEY, setSbToken, SB_TOKEN, sbHeaders, sbPatch } from "../lib/supabaseClient.js";
-import { oauthRedirectUrl, startOAuthNavigation } from "../lib/nativeApp.js";
+import { oauthRedirectUrl, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { engineUsable, isSameOriginUrl } from "../lib/engineDownload.js";
 import { K, KIT_CSS, Sys, Tag, AmbientLayer, Brackets } from "../components/AboutKit.jsx";
@@ -1859,10 +1859,21 @@ export function TierUpOverlay({ fromTierKey, fromDivision, toTierKey, toDivision
 // (v0.4.3 기능) OAuth 시작 — Google 전용이던 것을 provider 인자로 일반화(구글/애플/페이스북 공통).
 // GoTrue authorize 로 리다이렉트. 복귀 시 URL 해시에 세션 토큰이 담겨 돌아온다.
 // (v0.6.3) 앱에서는 시스템 브라우저로 열고(구글은 웹뷰 로그인을 막음) 커스텀 스킴 딥링크로 돌아온다(src/lib/nativeApp.js).
-function authOAuthStart(provider) {
+async function authOAuthStart(provider) {
   if (!SB_ON) return;
   const redirect = oauthRedirectUrl();
-  startOAuthNavigation(SB_URL + "/auth/v1/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirect));
+  const pkce = await pkceAuthorizeParams();   // 웹은 빈 문자열
+  startOAuthNavigation(SB_URL + "/auth/v1/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirect) + pkce);
+}
+/* (v0.9.0) 앱 로그인 복귀 — 일회용 코드를 세션으로 바꾼다. 실패하면 null. */
+export async function sessionFromCode(code, verifier) {
+  if (!SB_ON || !code || !verifier) return null;
+  try {
+    const r = await fetch(SB_URL + "/auth/v1/token?grant_type=pkce", { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.access_token ? { access_token: j.access_token, refresh_token: j.refresh_token || null } : null;
+  } catch { return null; }
 }
 const OAUTH_PROVIDER_LABELS = { google: "Google", apple: "Apple", facebook: "Facebook" };
 /* OAuth 복귀 해시(access_token 있고 recovery 아님) 파싱 */

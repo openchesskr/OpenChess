@@ -251,6 +251,8 @@ export default {
   "배경음악 음량": "Background music volume",
   "효과음": "Sound effects",
   "효과음 음량": "Sound effects volume",
+  "진동": "Vibration",
+  "로그인 실패. 잠시 후 다시 시도": "Sign-in failed. Please try again shortly",
   "시각 효과": "Visual effects",
   "수 등급 이펙트": "Move rating effects",
   "개발진": "Development team",

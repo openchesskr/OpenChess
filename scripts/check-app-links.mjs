@@ -85,7 +85,7 @@ for (const f of ["apple-app-site-association", "assetlinks.json"]) {
   const h = vj.headers.find((x) => x.source.includes(f)); if (!h || !h.headers.some((x) => x.key === "Content-Type" && x.value === "application/json")) fails.push("vercel.json에 " + f + " Content-Type(application/json) 헤더 없음");
 }
 const eng = vj.headers.find((x) => x.source === "/engine/(.*)"); if (!eng || !eng.headers.some((x) => x.key === "Access-Control-Allow-Origin")) fails.push("vercel.json /engine/ 에 CORS 헤더 없음(앱이 엔진 목록을 못 받음)");
-const pkg = JSON.parse(read("package.json")); if (!/prune-app-engines/.test(pkg.scripts["build:app"] || "")) fails.push("package.json build:app이 큰 엔진을 빼지 않음");
+const pkg = JSON.parse(read("package.json")); if (!/build-app\.mjs/.test(pkg.scripts["build:app"] || "") || !/prune-app-engines/.test(read("scripts/build-app.mjs"))) fails.push("package.json build:app이 큰 엔진을 빼지 않음");
 if (!existsSync(new URL("../scripts/prune-app-engines.mjs", import.meta.url))) fails.push("scripts/prune-app-engines.mjs 없음");
 if (!/engine\/manifest\.json/.test(read("scripts/copy-engine.mjs"))) fails.push("copy-engine.mjs가 manifest.json을 만들지 않음");
 

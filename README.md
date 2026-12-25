@@ -23,6 +23,7 @@
 - **첫 화면 번들에 탭·창을 다시 넣지 않는다(v0.7.9).** 분석 탭(기본 첫 화면)·공용 코드만 진입 파일(index)에 두고, 다른 탭·리뷰·마스터·채팅·친구 창은 `src/app/lazyScreens.jsx`의 `lazyScreen`으로 처음 열 때 받는다(첫 화면이 뜬 뒤 쉬는 시간에 미리 받음). App.jsx에서 탭 파일을 정적으로 import하지 말고, 여러 곳이 쓰는 상수·Context는 탭 파일 대신 가벼운 파일에 둔다(예: 미니게임 이름표 `playSpecialGames.jsx`, `legacyCtx.js`, 레슨 id `lessons/lessonIds.js`). 오프닝 스냅샷 SNAP은 `src/data/snapTree.js`(별도 청크). `check-bundle-split`(prebuild)이 구조를, `check-bundle-size`(postbuild)가 첫 화면 크기 예산을 지킨다. 번역도 같은 기준으로 첫 화면 몫(core)과 나머지(rest)로 빌드 때 자동으로 나뉜다(`scripts/lib/i18nSplit.mjs`) — 지연 화면 import는 반드시 `afterFullCatalog(() => import("…"))`로 감싸야 그 화면 번역을 먼저 받는다(`check-i18n-split`).
 - **빌드 전 검사는 `scripts/prebuild-checks.json`에 등록한다(v0.8.8).** `scripts/run-checks.mjs`가 CPU 수만큼 동시에 돌리므로, 검사끼리 순서나 같은 임시 파일에 기대지 않게 쓴다(임시 폴더는 `mkdtemp`). 등록하지 않은 `check-*`·`test-*` 파일이 있으면 빌드가 실패한다.
 - **계정에 저장하는 진행 필드를 늘릴 때(v0.8.8)** `progressSave`에 싣는 값은 `applyAccountProgress`(채우기)와 `resetAccountState`(되돌리기)에도 넣는다(`check-session-sync`가 대조).
+- **새 서버 함수는 `withCors`로 감싼다(v0.9.0).** 감싸지 않으면 앱에서 부를 수 없다(`check-app-shell`이 검사). 앱 전용 기능은 `src/lib/nativeApp.js`의 `nativePlugin()`으로 부르고 Capacitor 패키지를 웹 번들에 import하지 않는다.
 - **새 화면 문구는 `t()`로 감싼다(v0.6.0).** 한국어 원문이 키. 용어는 `src/lib/i18n/glossary.js` 표기를 쓰고, 번역 5개 언어를 `src/lib/i18n/*.js`에 추가한다. `npm run check:i18n`(prebuild)이 누락·용어 위반을 막는다. `t()` 결과를 비교·분기 값으로 쓰지 않는다.
 - **매 버전(모든 세션)마다 "개발자 기록"을 남긴다.** 이건 사용자가 머지 후에 체크해야 할 할 일(TODO) 목록이 아니라, 그 버전에서 실제로 무엇을 개발했고 무엇이 어떻게 적용됐는지에 대한 기술적 기록이다 — 원인 분석, 선택한 해결 방식, 실제로 바뀐 동작 위주로 서술한다. PR 본문이나 README 버전 기록에 적지 않고, 채팅으로 사용자에게 텍스트로 직접 작성해 보여준다. 문장은 사용자가 개발 중 쓰는 말투를 살려 "~할 것" 형식의 간결한 항목체로 적는다.
   - **시점**: 세션 중 커밋할 때마다 바로바로 남기지 않는다. "버전 종료" 프로토콜에서 PR을 머지한 직후, 그 PR(버전)에 실제로 들어간 변경사항 전체를 한 번에 모아 요약해서 남긴다 — 같은 세션에서 여러 번 커밋했어도 기록은 머지 후 한 번만.
@@ -87,6 +88,8 @@
    - (v0.6.4) 계정 탈퇴 점검(`/account-deletion` 안내 페이지, 탈퇴 시 대국 기권·퍼즐 삭제, `check:account-deletion`), 외부 링크 처리(앱에서는 시스템 브라우저·메일 앱·chess.com 앱으로 열기), 안드로이드 뒤로가기(히스토리 → 홈 탭 → 한 번 더 눌러 종료) 반영. 아직 남음: Sign in with Apple 사용자의 탈퇴 시 Apple 토큰 해지(Apple 요구, 0.9.0 로그인 설계와 함께)
 4. 개발자 계정·D-U-N-S·비공개 테스트 14일
 5. 0.9.0: 앱 틀(Capacitor 등), 푸시 알림, 진동, 뒤로가기 버튼 연결
+   - (v0.9.0 진행) 앱 틀(`android/`·`ios/`, Capacitor 8), 서버 허용(`api/_lib/cors.js`), 앱 로그인 PKCE, 진동(`src/lib/haptics.js`), 공유·클립보드, 앱 빌드(`npm run build:app`)와 Actions 시험 빌드. 빌드·설치 방법은 `APP_BUILD.md`
+   - 남음: 푸시 알림, 실기기 확인
 
 ## 버전 기록
 

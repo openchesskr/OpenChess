@@ -14,7 +14,7 @@ import { useRef, useState, useEffect, useCallback, useMemo, useLayoutEffect } fr
 import { tierFromXp, rollLineXp, TIERS } from "./lib/tierSystem.js";
 import { SB_ON, sbRpc, sbSelect } from "./lib/supabaseClient.js";
 import { engineNeedsDownload, initDownloadedEngines } from "./lib/engineDownload.js";
-import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink } from "./lib/nativeApp.js";
+import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink, takePkceVerifier } from "./lib/nativeApp.js";
 import { loadBgmVolume, loadBgmPref, saveBgmPref, saveBgmVolume, loadSfxPref, loadSfxVolume, saveSfxPref, saveSfxVolume, playSfx, loadReviewSpeedPref, saveReviewSpeedPref, loadReviewVolatilityPref, saveReviewVolatilityPref, loadQuickReviewPref, saveQuickReviewPref, QUICK_REVIEW_ENGINE } from "./lib/prefs.js";
 import { parseFenFull, sansToFen, stripSuffix } from "./lib/chessRules.js";
 import { loadCcSeen, saveCcSeen, latestEndTime, pendingCcGames, ccGameKey, recordAround, ratingDeltaOf } from "./lib/ccGameToast.js";
@@ -28,7 +28,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
-import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, dropLocalToken, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn } from "./app/shell.jsx";
+import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GeoBackdrop, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, dropLocalToken, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn, sessionFromCode } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
 import { PLAY_PVP_GAMES } from "./app/playSpecialGames.jsx";
 import { DockHost, useDockWindows } from "./components/DockWindows.jsx";
@@ -975,7 +975,7 @@ export default function App() {
   // 것처럼 보였다("계정을 바꿔도 퍼즐 데이터가 남아있다" 버그의 원인). dismissedAnnounceVersion·
   // 스킨 필드에는 이미 적용돼 있던 "없으면 기본값" 패턴을 나머지 모든 계정 데이터 필드에도 동일하게
   // 적용해, 로그인할 때마다 항상 이 계정의 실제 값(없으면 로그아웃과 동일한 기본값)으로 확정한다.
-  // (v0.6.3, 앱) 딥링크 — 시스템 브라우저 로그인 복귀(kr.openchess.app://auth/callback#access_token=…)와 앱 링크(https://openchess.kr/…)로 앱이 열릴 때.
+  // (v0.6.3, 앱) 딥링크 — 시스템 브라우저 로그인 복귀(kr.openchess.app://auth/callback?code=…)와 앱 링크(https://openchess.kr/…)로 앱이 열릴 때.
   // 웹에서는 listenDeepLinks가 아무 일도 하지 않는다. 로그인 복귀는 기존 OAuth 해시 경로(authFromHash)와 같은 처리를 거친다.
   const deepLinkRef = useRef(null);
   useEffect(() => listenDeepLinks((url) => { if (deepLinkRef.current) deepLinkRef.current(url); }), []);
@@ -1099,11 +1099,17 @@ export default function App() {
     if (!link) return;
     if (link.kind === "route") { if (link.path && link.path !== window.location.pathname + window.location.search) window.location.assign(link.path); return; }
     closeExternalBrowser();
-    const r = parseAuthFragment(link.hash || link.query);
+    const r = parseAuthFragment(link.hash) || parseAuthFragment(link.query);
     if (!r) return;
     if (r.kind === "error") { setAuthNotice(t("로그인 실패. 이미 다른 방식으로 가입된 이메일일 수 있음")); return; }
     if (r.kind === "recovery") { setRecovery(r.session); return; }
-    try { const oa = await authFromHash(r.session); if (oa) { if (oa.username) onAuth(oa); else setNeedUser(oa); } } catch { }
+    // (v0.9.0) 앱 로그인은 일회용 코드로만 받는다. 토큰이 실린 주소나 내가 시작하지 않은 로그인(확인 값 없음)은 무시한다 —
+    // 받아 주면 남이 만든 링크를 눌렀을 때 그 사람 계정으로 로그인될 수 있다.
+    if (r.kind !== "code") return;
+    const verifier = takePkceVerifier(); if (!verifier) return;
+    const session = await sessionFromCode(r.code, verifier);
+    if (!session) { setAuthNotice(t("로그인 실패. 잠시 후 다시 시도")); return; }
+    try { const oa = await authFromHash(session); if (oa) { if (oa.username) onAuth(oa); else setNeedUser(oa); window.dispatchEvent(new Event("oc:identities")); } } catch { }
   };
   // (v0.4.3 변경, 사용자 요청) "같은 기기(로컬 환경)에서는 로그인이 자동으로 풀리지 않게 해달라" —
   // 30분 유휴 자동 로그아웃(UX7)을 없앤다. 대신, 액세스 토큰(보통 발급 후 1시간 뒤 만료)이 오래

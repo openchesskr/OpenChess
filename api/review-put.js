@@ -4,6 +4,7 @@
 // (남는 한계: 합법적인 가짜 대국은 chess.com 원본과 대조하지 않는 한 판별할 수 없다 — BUGS.md BUG-115.)
 import { Chess } from "chess.js";
 import { clientIp, supabaseEnv, rateLimited, authUser } from "./_lib/server.js";
+import { withCors } from "./_lib/cors.js";
 
 function legalGame(sans, fenRoot) {
   if (!Array.isArray(sans) || !sans.length || sans.length > 1000) return false;
@@ -47,7 +48,7 @@ export function sanitizeAnalysis(a) {
   return ok ? a : null;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const env = supabaseEnv();
@@ -75,3 +76,5 @@ export default async function handler(req, res) {
     res.status(r.ok ? 200 : 502).json({ ok: r.ok });
   } catch { res.status(502).json({ error: "unavailable" }); }
 }
+
+export default withCors(handler);

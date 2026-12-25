@@ -1,0 +1,13 @@
+{
+  "appId": "kr.openchess.app",
+  "appName": "OpenChess",
+  "webDir": "dist",
+  "backgroundColor": "#1B1009",
+  "loggingBehavior": "debug",
+  "server": { "androidScheme": "https", "hostname": "localhost" },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "auto", "style": "DARK" }
+  }
+}

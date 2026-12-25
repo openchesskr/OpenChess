@@ -317,6 +317,8 @@ const DEF = {
   Globe: () => [...plate(circ(12, 12, 9.6, 20), 1.5), ...bar(ell(12, 12, 4.2, 9.2, 18), 1.3, { closed: true, tone: "c" }), ...bar([[3.2, 12], [20.8, 12]], 1.3, { tone: "c" })],
   Wifi: () => [...arc(12, 19, 13.4, -132, -48, 2.4, 12), ...arc(12, 19, 8.8, -132, -48, 2.4, 10), ...arc(12, 19, 4.4, -132, -48, 2.4, 8), ...disc(12, 19.6, 1.7, 8)],
   WifiOff: () => [...arc(12, 19, 13.4, -132, -48, 2.4, 12), ...arc(12, 19, 8.8, -132, -48, 2.4, 10), ...disc(12, 19.6, 1.7, 8), ...bar([[3, 3], [21, 21]], 2.4)],
+  // (v0.9.0) 진동: 휴대전화 몸통 + 양옆의 떨림 표시
+  Vibrate: () => [...plate(rr(7, 3, 10, 18, 2.2), 1.5, "b"), { d: pd(rr(9.4, 5.6, 5.2, 9.6, 0.6)), t: "a2" }, { d: pd(circ(12, 17.8, 1.1, 8)), t: "h" }, { d: pd([[4.6, 7.4], [4.6, 16.6], [2.6, 14.8], [2.6, 9.2]]), t: "a" }, { d: pd([[19.4, 7.4], [21.4, 9.2], [21.4, 14.8], [19.4, 16.6]]), t: "c" }],
   Volume2: () => [...gem([[3, 9], [7, 9], [12, 4.4], [12, 19.6], [7, 15], [3, 15]], [7.4, 12]), ...arc(12, 12, 4.4, -48, 48, 2.2, 8), ...arc(12, 12, 8.6, -50, 50, 2.2, 10)],
   VolumeX: () => [...gem([[3, 9], [7, 9], [12, 4.4], [12, 19.6], [7, 15], [3, 15]], [7.4, 12]), ...bar([[15.6, 9], [21.4, 15]], 2.4), ...bar([[21.4, 9], [19.2, 11.2]], 2.4), ...bar([[17.8, 12.8], [15.6, 15]], 2.4)],
   Youtube: null, Instagram: null,
@@ -400,5 +402,5 @@ export const { X, Check, ChevronRight, ChevronLeft, ChevronUp, ChevronDown, Chev
   User, Users, UserPlus, UserCheck, Lock, Shield, ShieldAlert, Crown, Trophy, Medal, Gem, Star, Sparkles, Heart, Flame, Zap, Coins, HandCoins, Sword, Swords, Castle, Target, Crosshair, Dices,
   Puzzle, Scale, GitFork, Pin, PinOff, Flag, Shell, BookOpen, Book, BookMarked, Bookmark, Library, FileText, FolderOpen, ClipboardPaste, Copy, Save, Pencil, Trash2, Image, Camera, ListChecks,
   List, Rows3, PanelBottom, Grid3x3, Eraser, ScanLine, SlidersHorizontal, Languages, MessageCircle, MessageSquare, Send, Mail, Share2, ThumbsUp, ThumbsDown, Handshake, Smile, Bell, BellOff, Globe,
-  Wifi, WifiOff, Volume2, VolumeX, Settings, Wrench, Cpu, Lightbulb, Rocket, Compass, Cloud, Palette, Clock, Timer, Hourglass, CalendarDays, CalendarCheck, Play, Pause, SkipForward, SkipBack,
+  Wifi, WifiOff, Vibrate, Volume2, VolumeX, Settings, Wrench, Cpu, Lightbulb, Rocket, Compass, Cloud, Palette, Clock, Timer, Hourglass, CalendarDays, CalendarCheck, Play, Pause, SkipForward, SkipBack,
   Eye, EyeOff, TrendingUp, TrendingDown, BarChart3, Brain, Sun, Moon, MoonStar, GraduationCap, MousePointer, Server, ShieldCheck, History, ClipboardList } = made;

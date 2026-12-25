@@ -42,6 +42,7 @@ import { LoadingRows } from "../components/motionKit.jsx";
 import UgcText from "../components/UgcText.jsx";
 import { useTabMemory } from "../lib/tabMemory.js";
 import { PieceIcon } from "../components/pieceIcons.jsx";   // (v0.8.0) 계산 중 안내 상자의 파셋 기물
+import { readClipboardText } from "../lib/share.js";
 async function lichessFetchText(url) {
   const hit = _lichessCache.get(url);
   if (hit && Date.now() - hit.t < 10 * 60 * 1000) return hit.data;
@@ -639,7 +640,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
     if (onLoadPgn) onLoadPgn(moves);
   };
   const pasteClipboard = async () => {
-    try { const raw = (await navigator.clipboard.readText()) || ""; setImportText(raw); loadImport(raw); }
+    try { const raw = await readClipboardText(); setImportText(raw); loadImport(raw); }
     catch { setImportErr(t("클립보드를 읽을 수 없음")); }
   };
   const importCard = (

@@ -239,6 +239,8 @@ export default {
   "배경음악 음량": "Fon musiqasi balandligi",
   "효과음": "Ovoz effektlari",
   "효과음 음량": "Ovoz effektlari balandligi",
+  "진동": "Tebranish",
+  "로그인 실패. 잠시 후 다시 시도": "Kirib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring",
   "시각 효과": "Vizual effektlar",
   "수 등급 이펙트": "Yurish bahosi effektlari",
   "개발진": "Ishlab chiquvchilar jamoasi",

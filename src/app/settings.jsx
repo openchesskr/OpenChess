@@ -3,11 +3,12 @@
 import { parseFenFull, startBoard, plyIsWhite, sanSrc, applySan } from "../lib/chessRules.js";
 import { useOAuthProviders } from "../lib/authProviders.js";
 import { SB_ON, sbSelect, sbRpc, sbInsert, sbUpsert, SB_TOKEN, SB_URL, sbHeaders } from "../lib/supabaseClient.js";
-import { isNativeApp, oauthRedirectUrl, openMailto, startOAuthNavigation } from "../lib/nativeApp.js";
+import { isNativeApp, oauthRedirectUrl, openMailto, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
+import { loadHapticPref, saveHapticPref, vibrate } from "../lib/haptics.js";
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
 import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
@@ -700,6 +701,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
   myUid, currentTitle, earnedTitles, onEquipTitle, onOpenOpening, onOpenGame, onOpenGameAnalyze, puzzleRating, solvedCount, lessonState, puzzles, solved, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle, reviewUnlocked, chesscomStatus, chesscom, onOpenAccountCenter, loginShakeTick, onOpenUserProfile }) {
   // (v0.6.3, 앱) 엔진 내려받기 진행·완료 상태가 바뀌면 이 탭을 다시 그린다(웹에서는 상태가 안 바뀌어 아무 일도 안 함).
   const [, setEngineUiTick] = useState(0);
+  const [hapticOn, setHapticOn] = useState(loadHapticPref);
   const bumpEngineUi = useCallback(() => setEngineUiTick((n) => n + 1), []);
   useEffect(() => subscribeEngineDownloads(bumpEngineUi), [bumpEngineUi]);
   const [codevId, setCodevId] = useState("");
@@ -963,6 +965,16 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
           <ToggleSwitch on={sfxOn} onChange={() => onToggleSfx()} label={t("효과음")} />
         </div>
         <input type="range" min={0} max={1} step={0.05} value={sfxVolume} onChange={(e) => onSfxVolumeChange(parseFloat(e.target.value))} disabled={!sfxOn} aria-label={t("효과음 음량")} style={{ width: "100%", marginTop: 8, accentColor: T.brass, opacity: sfxOn ? 1 : 0.4, cursor: sfxOn ? "pointer" : "default" }} />
+        {/* (v0.9.0) 진동 — 앱에서만 보인다(웹의 진동은 효과음 설정을 따른다). */}
+        {isNativeApp() && (
+          <div className="flex items-center justify-between" style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #E4D5B6" }}>
+            <div className="flex items-center gap-2">
+              <Vibrate size={15} style={{ color: hapticOn ? T.brass : T.inkSoft }} />
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("진동")}</span>
+            </div>
+            <ToggleSwitch on={hapticOn} onChange={() => { const v = !hapticOn; saveHapticPref(v); setHapticOn(v); if (v) vibrate(40); }} label={t("진동")} />
+          </div>
+        )}
       </div>
 
       {/* (v0.5.5, 사용자 요청) 시각 효과 — 수 등급 이펙트(분석·학습·퍼즐 탭, 리뷰 페이지, 무한 체크메이트 게임). v0.6.3부터 모든 등급을
@@ -1121,7 +1133,7 @@ async function getUserIdentities() {
 async function linkIdentityRedirect(provider) {
   if (!SB_ON || !SB_TOKEN) throw new Error("no session");
   const redirect = oauthRedirectUrl();
-  const url = SB_URL + "/auth/v1/user/identities/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirect);
+  const url = SB_URL + "/auth/v1/user/identities/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirect) + await pkceAuthorizeParams();
   const r = await fetch(url, { headers: sbHeaders() });
   const j = await r.json().catch(() => null);
   if (!r.ok || !j || !j.url) throw new Error("link_failed");
@@ -1154,6 +1166,8 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
   const [deletionAt, setDeletionAt] = useState(null); // 탈퇴 요청이 접수되면 삭제 예정 시각(ISO)
   const load = useCallback(async () => { setIdentities(await getUserIdentities()); }, []);
   useEffect(() => { load(); }, [load]);
+  // (v0.9.0) 앱에서는 시스템 브라우저에서 연결을 마치고 이 화면으로 돌아온다(웹은 페이지가 새로 열린다). 돌아온 뒤 목록을 다시 읽는다.
+  useEffect(() => { window.addEventListener("oc:identities", load); return () => window.removeEventListener("oc:identities", load); }, [load]);
   // (v0.4.3 기능, 사용자 요청) 계정마다 하나씩 부여되는 9자리 회원 번호(MID, v0.4.4부터 앞 영문
   // 대문자 5자리 + 뒤 숫자 4자리로 형식 고정 — 예: ABCDE1234) — profiles.mid는 가입 시(또는 이
   // 컬럼이 새로 생긴 기존 계정은 최초 조회 시) 서버가 자동으로 채워 두므로, 여기서는 조회만 한다.
@@ -1171,7 +1185,7 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
   const linkCount = (identities || []).length;
   const doLink = async (provider) => {
     setErr(""); setBusy(true);
-    try { await linkIdentityRedirect(provider); } catch { setErr(t("연결 시작 실패. Supabase 프로젝트에서 이 로그인 방식과 계정 연결(manual linking) 활성화 확인 필요")); setBusy(false); }
+    try { await linkIdentityRedirect(provider); if (isNativeApp()) setBusy(false); } catch { setErr(t("연결 시작 실패. Supabase 프로젝트에서 이 로그인 방식과 계정 연결(manual linking) 활성화 확인 필요")); setBusy(false); }
   };
   const doUnlink = async (identity) => {
     if (linkCount <= 1) { setErr(t("마지막 로그인 수단은 연결 해제 불가")); return; }

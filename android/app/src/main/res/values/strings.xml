@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">OpenChess</string>
+    <string name="title_activity_main">OpenChess</string>
+    <string name="package_name">kr.openchess.app</string>
+    <string name="custom_url_scheme">kr.openchess.app</string>
+</resources>

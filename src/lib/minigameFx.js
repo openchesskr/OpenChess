@@ -4,6 +4,7 @@
 // 추가하지 않는다(Vercel Deployment Storage 누적 문제, README 워크플로우 규칙 참고). 사이트 공통
 // 효과음 설정(켜기/끄기·볼륨, prefs.js의 loadSfxPref/loadSfxVolume)을 그대로 따르고, 진동(모바일)도
 // 효과음이 켜져 있을 때만 쓴다.
+import { vibrate } from "./haptics.js";
 import { loadSfxPref, loadSfxVolume } from "./prefs.js";
 
 let ctx = null;
@@ -62,6 +63,5 @@ export function fx(name) { try { const s = SOUNDS[name]; if (s) s(); } catch { }
 export function fxSeq(name, n, gapMs = 70) { for (let i = 0; i < Math.min(6, n); i++) setTimeout(() => fx(name), i * gapMs); }
 
 export function buzz(pattern) {
-  if (!loadSfxPref()) return;
-  try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern); } catch { }
+  vibrate(pattern, loadSfxPref());
 }
