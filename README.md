@@ -89,7 +89,8 @@
 4. 개발자 계정·D-U-N-S·비공개 테스트 14일
 5. 0.9.0: 앱 틀(Capacitor 등), 푸시 알림, 진동, 뒤로가기 버튼 연결
    - (v0.9.0 진행) 앱 틀(`android/`·`ios/`, Capacitor 8), 서버 허용(`api/_lib/cors.js`), 앱 로그인 PKCE, 진동(`src/lib/haptics.js`), 공유·클립보드, 앱 빌드(`npm run build:app`)와 Actions 시험 빌드. 빌드·설치 방법은 `APP_BUILD.md`
-   - 남음: 푸시 알림, 실기기 확인
+   - (v0.9.0 진행) 일일 퍼즐 알림(`src/lib/dailyReminder.js`): 폰에 14일치를 미리 예약하고 푼 날은 뺀다. 설정 탭 퍼즐 설정 카드에서 켠다(기본 꺼짐)
+   - 남음: 서버 푸시(친구 도전장 등, Firebase 필요), 실기기 확인
 
 ## 버전 기록
 

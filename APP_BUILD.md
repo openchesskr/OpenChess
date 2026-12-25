@@ -8,7 +8,7 @@ Capacitor 9는 Node 24와 Xcode 27이 필요해 8 계열로 맞췄다. `@capacit
 | `capacitor.config.json` | 앱 이름·식별자·웹뷰 설정 |
 | `android/`, `ios/` | 네이티브 프로젝트(아이콘, 시작 화면, 권한 설명, 딥링크) |
 | `scripts/build-app.mjs` | 앱용 웹 빌드 → 큰 엔진 제외 → 보안 정책 삽입 → 두 프로젝트에 복사 |
-| `src/lib/nativeApp.js`, `haptics.js` | 앱에서만 쓰는 기능(로그인, 딥링크, 뒤로가기, 진동) |
+| `src/lib/nativeApp.js`, `haptics.js`, `dailyReminder.js` | 앱에서만 쓰는 기능(로그인, 딥링크, 뒤로가기, 진동, 일일 퍼즐 알림) |
 | `api/_lib/cors.js` | 앱에서 오는 요청 허용 |
 
 ## 폰에 설치해 보기

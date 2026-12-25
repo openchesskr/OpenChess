@@ -15,6 +15,7 @@ import { tierFromXp, rollLineXp, TIERS } from "./lib/tierSystem.js";
 import { SB_ON, sbRpc, sbSelect } from "./lib/supabaseClient.js";
 import { engineNeedsDownload, initDownloadedEngines } from "./lib/engineDownload.js";
 import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink, takePkceVerifier } from "./lib/nativeApp.js";
+import { REMINDER_EVENT, listenReminderTap, syncReminders } from "./lib/dailyReminder.js";
 import { loadBgmVolume, loadBgmPref, saveBgmPref, saveBgmVolume, loadSfxPref, loadSfxVolume, saveSfxPref, saveSfxVolume, playSfx, loadReviewSpeedPref, saveReviewSpeedPref, loadReviewVolatilityPref, saveReviewVolatilityPref, loadQuickReviewPref, saveQuickReviewPref, QUICK_REVIEW_ENGINE } from "./lib/prefs.js";
 import { parseFenFull, sansToFen, stripSuffix } from "./lib/chessRules.js";
 import { loadCcSeen, saveCcSeen, latestEndTime, pendingCcGames, ccGameKey, recordAround, ratingDeltaOf } from "./lib/ccGameToast.js";
@@ -1924,6 +1925,24 @@ export default function App() {
     document.addEventListener("visibilitychange", sync);
     return () => { clearInterval(iv); document.removeEventListener("visibilitychange", sync); };
   }, []);
+  // (v0.9.0, 앱) 일일 퍼즐 알림 — 앱을 켜거나 돌아올 때, 퍼즐을 풀었을 때, 설정을 바꿨을 때 다시 예약한다(이미 푼 날은 울리지 않게).
+  useEffect(() => {
+    if (!loaded || !isNativeApp()) return;
+    const sync = () => { if (document.visibilityState !== "hidden") syncReminders({ streak: dailyPuzzleStreak, dayOf: todayStr }); };
+    sync();
+    window.addEventListener(REMINDER_EVENT, sync); document.addEventListener("visibilitychange", sync);
+    return () => { window.removeEventListener(REMINDER_EVENT, sync); document.removeEventListener("visibilitychange", sync); };
+  }, [loaded, dailyPuzzleStreak]);
+  // 알림을 누르면 오늘의 퍼즐을 연다. 앱이 꺼져 있었거나 날짜가 바뀐 직후면 퍼즐이 준비될 때까지 기다린다. 사람과 대국 중이면 화면을 옮기지 않는다.
+  const [reminderTapped, setReminderTapped] = useState(false);
+  useEffect(() => listenReminderTap(() => { if (!pvpPlayActiveRef.current) setReminderTapped(true); }), []);
+  useEffect(() => {
+    if (!reminderTapped || !loaded || !todayPuzzle) return;
+    setReminderTapped(false);
+    setReviewGame(null); setViewedProfileMid(null); setViewedProfileAutoInvite(false); setAnalysisFocus(null);
+    if (switchTabRef.current) switchTabRef.current("puzzle", "/social");
+    openDailyPuzzle(); closePuzzleNotice(false);
+  }, [reminderTapped, loaded, todayPuzzle, openDailyPuzzle, closePuzzleNotice]);
   //  (v0.8.4) 로그인했으면 서버(attend_check_in)가 출석한 날을 기록하고 연속 일수를 세며, 7일째마다 OC 나이트 코인을 지급한다(금액·날짜를 클라이언트가 정하지 않음).
   //  서버를 못 쓰면(오프라인·SQL 반영 전) 이 기기 기록으로 센다(보상 없음). 게스트는 늘 이 기기 기록.
   const attendInflightRef = useRef("");

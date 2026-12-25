@@ -8,6 +8,7 @@
   "android": { "allowMixedContent": false },
   "ios": { "contentInset": "never" },
   "plugins": {
-    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "auto", "style": "DARK" }
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "auto", "style": "DARK" },
+    "LocalNotifications": { "smallIcon": "ic_stat_openchess", "iconColor": "#C49A50", "presentationOptions": ["banner", "list", "sound"] }
   }
 }

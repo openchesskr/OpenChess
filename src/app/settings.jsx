@@ -5,6 +5,7 @@ import { useOAuthProviders } from "../lib/authProviders.js";
 import { SB_ON, sbSelect, sbRpc, sbInsert, sbUpsert, SB_TOKEN, SB_URL, sbHeaders } from "../lib/supabaseClient.js";
 import { isNativeApp, oauthRedirectUrl, openMailto, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
 import { loadHapticPref, saveHapticPref, vibrate } from "../lib/haptics.js";
+import { loadReminderPref, reminderAvailable, reminderHourLabel, reminderPermission, saveReminderPref } from "../lib/dailyReminder.js";
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
@@ -697,6 +698,43 @@ function DevRow({ name, role, onOpen, right }) {
     </div>
   );
 }
+// (v0.9.0) 일일 퍼즐 알림 켜기와 시각 — 앱에서만 보인다. 켤 때 폰의 알림 권한을 묻고, 거부하면 켜지지 않는다.
+function DailyReminderRow() {
+  const [pref, setPref] = useState(loadReminderPref);
+  const [blocked, setBlocked] = useState(false);
+  const update = (p) => { setPref(p); saveReminderPref(p); };
+  // 켜 둔 뒤 폰 설정에서 권한을 끈 경우도 알려 준다(폰 설정에 다녀오면 다시 확인).
+  useEffect(() => {
+    let off = false;
+    const check = () => { if (document.visibilityState !== "hidden") reminderPermission(false).then((ok) => { if (!off) setBlocked((b) => !ok && (b || loadReminderPref().on)); }); };
+    check(); document.addEventListener("visibilitychange", check);
+    return () => { off = true; document.removeEventListener("visibilitychange", check); };
+  }, []);
+  const toggle = async (on) => {
+    if (on && !(await reminderPermission(true))) { setBlocked(true); return; }
+    setBlocked(false); update({ ...pref, on });
+  };
+  return (
+    <>
+      <div style={{ height: 1, background: "#E4D5B6", margin: "14px 0" }} />
+      <div className="flex items-center justify-between" style={{ gap: 16 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("일일 퍼즐 알림")}</div>
+          <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("오늘의 퍼즐을 아직 풀지 않은 날에만 알림")}</div>
+        </div>
+        <ToggleSwitch on={pref.on} onChange={toggle} label={t("일일 퍼즐 알림")} />
+      </div>
+      {blocked && <div role="status" style={{ fontSize: 11.5, fontWeight: 700, color: "#9C3B2E", marginTop: 8 }}>{t("알림 권한 필요. 기기 설정에서 OpenChess 알림 허용")}</div>}
+      {pref.on && (
+        <div style={{ marginTop: 10 }}>
+          <label htmlFor="daily-reminder-hour" style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.inkSoft, marginBottom: 6 }}>{t("알림 시간")}</label>
+          <Dropdown id="daily-reminder-hour" ariaLabel={t("알림 시간")} value={pref.hour} onChange={(hour) => update({ ...pref, hour })}
+            options={Array.from({ length: 24 }, (_, h) => ({ value: h, label: reminderHourLabel(h) }))} />
+        </div>
+      )}
+    </>
+  );
+}
 export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setProfile, engine, engineStatus, liveOn, setLiveOn, enginePref, setEnginePref, reviewSpeed, setReviewSpeed, quickReview, setQuickReview, sharpOn, setSharpOn, user, isDev, isCodev, devOn, setDevOn, codevOn, setCodevOn, canManageCodev, canEdit, bumpContent, contentVer, openAuth, totalXp, setTotalXp, ocCoins, setOcCoins, bgmOn, bgmVolume, onToggleBgm, onBgmVolumeChange, sfxOn, sfxVolume, onToggleSfx, onSfxVolumeChange, lineClearOn, setLineClearOn, puzzleClearOn, setPuzzleClearOn, coachBubbleOn, setCoachBubbleOn, mgDangerOn, setMgDangerOn, moveFxMode, setMoveFxMode,
   myUid, currentTitle, earnedTitles, onEquipTitle, onOpenOpening, onOpenGame, onOpenGameAnalyze, puzzleRating, solvedCount, lessonState, puzzles, solved, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle, reviewUnlocked, chesscomStatus, chesscom, onOpenAccountCenter, loginShakeTick, onOpenUserProfile }) {
   // (v0.6.3, 앱) 엔진 내려받기 진행·완료 상태가 바뀌면 이 탭을 다시 그린다(웹에서는 상태가 안 바뀌어 아무 일도 안 함).
@@ -940,6 +978,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             </div>
           </React.Fragment>
         ))}
+        {reminderAvailable() && <DailyReminderRow />}
       </div>
 
       {/* (v0.1.4 기능) 사운드 — 배경음악·효과음 켜기/끄기와 세부 음량을 이 카드 하나로 모은다.

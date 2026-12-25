@@ -5,6 +5,7 @@
  *  ③ 진동: 무늬 변환, 앱에서만 울리는 보드 진동, 설정 끄기, 웹 동작 유지.
  *  ④ 앱 번들: 내려받기 목록의 큰 엔진이 모두 빠진다(BUG-307), 앱 CSP가 웹 정책에서 만들어진다.
  *  ⑤ 네이티브 프로젝트: 앱 식별자·스킴·버전·권한 설명·Capacitor 패키지 주 버전이 서로 맞는다.
+ *  ⑥ 일일 퍼즐 알림: 푼 날은 빼고 예약하며, 정확한 알람을 쓰지 않고, 권한이 없으면 예약하지 않는다.
  *  실행: node scripts/check-app-shell.mjs */
 import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -41,7 +42,7 @@ for (const f of [...fns.map((x) => "api/" + x), ...readdirSync(root + "api/_lib"
 // ② 앱 로그인
 const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 globalThis.window = { localStorage: mem(), sessionStorage: mem(), location: { href: "https://localhost/", origin: "https://localhost", pathname: "/" } };
-const listeners = {}; globalThis.document = { addEventListener: (n, f) => { listeners[n] = f; } };
+const listeners = {}; globalThis.document = { documentElement: {}, addEventListener: (n, f) => { listeners[n] = f; } };
 const N = await import("../src/lib/nativeApp.js");
 eq(await N.pkceAuthorizeParams(), "", "웹은 로그인 주소가 그대로");
 const impacts = []; let launch = null;
@@ -105,5 +106,24 @@ const caps = Object.entries(pkg.devDependencies).filter(([k]) => k.startsWith("@
 const plug = caps.map(([k]) => k.split("/")[1]).filter((k) => !["core", "cli", "android", "ios"].includes(k));
 for (const p of plug) ok(rd("android/capacitor.settings.gradle").includes("capacitor-" + p + "'") && rd("ios/App/CapApp-SPM/Package.swift").includes("@capacitor/" + p + '"'), "플러그인 " + p + "가 네이티브 프로젝트에 없음 — npx cap sync를 실행할 것");
 
+// ⑥ 일일 퍼즐 알림
+const R = await import("../src/lib/dailyReminder.js"), kst = (d) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10);
+const now0 = new Date(2026, 11, 25, 12), plan = (streak, hour = 20) => R.planReminders({ now: now0, hour, streak, dayOf: kst }), first = new Date(2026, 11, 25, 20);
+const none = plan(null); eq([none.length, none[0].at.getTime(), none[0].streakDays, new Set(none.map((x) => kst(x.at))).size], [R.REMINDER_DAYS, first.getTime(), 0, R.REMINDER_DAYS], "안 풀었으면 오늘부터 하루 하나씩");
+eq(plan(null, 9)[0].at.getTime(), new Date(2026, 11, 26, 9).getTime(), "지난 시각은 내일부터");
+const solvedToday = plan({ lastDate: kst(first), count: 5 }); eq([solvedToday[0].at.getTime(), solvedToday[0].streakDays, solvedToday[1].streakDays], [new Date(2026, 11, 26, 20).getTime(), 5, 0], "푼 날은 빼고, 연속 기록 문구는 이어질 수 있는 날에만");
+eq([plan({ lastDate: kst(new Date(first - 864e5)), count: 3 })[0].streakDays, plan({ lastDate: kst(new Date(first - 3 * 864e5)), count: 3 })[0].streakDays, plan({ lastDate: kst(new Date(first - 864e5)), count: 1 })[0].streakDays], [3, 0, 0], "연속 기록 문구 조건");
+window.dispatchEvent = () => { }; const calls = [], taps = []; let grant = "denied", tap = null;
+await R.syncReminders({ streak: null, dayOf: kst }); eq(calls, [], "웹에서는 아무 일도 하지 않음");
+const rec = (n, r) => async (a) => { calls.push([n, a]); return r; };
+window.Capacitor = { isNativePlatform: () => true, Plugins: { LocalNotifications: { cancel: rec("cancel"), schedule: rec("schedule"), createChannel: async () => { throw new Error("iOS"); }, checkPermissions: async () => ({ display: grant }), requestPermissions: rec("ask", { display: "denied" }), addListener: async (_n, f) => { tap = f; return { remove() { } }; } } } };
+await R.syncReminders({ streak: null, dayOf: kst }); eq(calls.map((c) => c[0]), ["cancel"], "처음에는 꺼져 있음");
+R.saveReminderPref({ on: true, hour: 8 }); calls.length = 0; await R.syncReminders({ streak: null, dayOf: kst }); eq(calls.map((c) => c[0]), ["cancel"], "권한이 없으면 예약도 권한 요청도 하지 않음");
+grant = "granted"; calls.length = 0; await Promise.all([R.syncReminders({ streak: null, dayOf: kst }), R.syncReminders({ streak: null, dayOf: kst })]); eq(calls.map((c) => c[0]), ["cancel", "schedule", "cancel", "schedule"], "겹쳐 불려도 차례로 실행");
+const sent = calls[1][1].notifications; ok(sent.length === R.REMINDER_DAYS && sent.every((n) => n.isExactNotification === false && n.schedule.at instanceof Date && n.schedule.at.getHours() === 8), "예약 내용(정확한 알람을 쓰면 안드로이드가 설정 화면을 연다)");
+R.listenReminderTap(() => taps.push(1)); tap({ actionId: "tap", notification: { id: sent[0].id } }); tap({ actionId: "dismiss", notification: { id: sent[0].id } }); tap({ actionId: "tap", notification: { id: 1 } }); eq(taps.length, 1, "일일 퍼즐 알림을 눌렀을 때만 반응");
+ok(/SCHEDULE_EXACT_ALARM" tools:node="remove"/.test(manifestXml), "정확한 알람 권한이 앱에 들어감");
+for (const d of ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]) ok(existsSync(root + "android/app/src/main/res/drawable-" + d + "/" + cfg.plugins.LocalNotifications.smallIcon + ".png"), "상태 표시줄 알림 아이콘 없음: " + d);
+
 if (fails.length) { console.error("✖ check-app-shell 실패:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✔ check-app-shell: 서버 함수 " + fns.length + "개 앱 허용, 앱 로그인(PKCE), 진동, 앱 번들·보안 정책, 안드로이드·iOS 프로젝트 설정이 맞다");
+console.log("✔ check-app-shell: 서버 함수 " + fns.length + "개 앱 허용, 앱 로그인(PKCE), 진동, 앱 번들·보안 정책, 안드로이드·iOS 프로젝트 설정, 일일 퍼즐 알림이 맞다");
