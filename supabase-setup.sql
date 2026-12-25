@@ -2642,6 +2642,7 @@ begin
   insert into public.push_outbox(from_uid, to_uid, kind, ref) values (p_from, p_to, p_kind, p_ref);
 exception when others then raise warning 'push enqueue failed: %', sqlerrm;
 end; $$;
+revoke all on function public._push_enqueue(uuid, uuid, text, bigint) from public, anon, authenticated;   -- 맨 끝 권한 블록도 막지만, 실행이 중간에 멈춰도 열려 있지 않게
 
 -- 채팅. 대국 신청은 pvp_invite_friend가 채팅 카드를 함께 남기므로 여기서 도전장 알림으로 보낸다(재신청도 매번 카드가 남는다).
 -- 알림을 꺼 둔 대화는 보내지 않는다. 대국 신청은 앱 안에서도 대화 알림 끄기와 상관없이 뜨므로 그대로 보낸다.
