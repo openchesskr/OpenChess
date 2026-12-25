@@ -48,6 +48,14 @@ if (a) {
   ok(good.kind === "best" && JSON.stringify(good.ev) === '{"mate":2,"win":"w","plies":3}' && good.accept.length === 1, "(BUG-319) 올바른 meta까지 버림");
 }
 if (a) ok(!isDailyLine({ ...a, line: ["Qxa8"] }), "불법 라인을 담은 객체를 통과시킴");
+// (BUG-319) 만든 것은 언제나 확인을 통과한다 — 시작 수순이 긴 퍼즐(id가 수백 자)도 열린다
+{ const w = ["Nf3", "Nf6", "Ng1", "Ng8"], long = Array.from({ length: 200 }, (_, i) => w[i % 4]), id = long.join(" ") + "|e4";
+  const b = buildDailyLine({ dateStr: "2026-12-26", lines: [{ tag: "L1", sans: ["e4", "e5", "d4"] }], startSans: long, setupSans: long.slice(0, -1), mistakeSan: long[199], srcNo: 1, srcId: id, name: "가".repeat(900) });
+  ok(b && isDailyLine(b) && b.srcId === id && b.name.length === 200, "(BUG-319) 시작 수순이 긴 퍼즐의 일일 퍼즐을 만들지 못함");
+  const two = [{ tag: "L1", sans: ["e4", "e5", "d4"] }, { tag: "L2", sans: ["d4", "d5", "c4"] }];
+  for (const [i, l] of two.entries()) { const k = buildDailyLine({ dateStr: "2026-12-26", lines: two, preferLine: l.sans }); ok(k && k.srcTag === l.tag && k.lineNo === i + 1, "캐시의 라인을 이어 쓰지 않음"); }
+  const base = buildDailyLine({ dateStr: "2026-12-26", lines: two }), fake = buildDailyLine({ dateStr: "2026-12-26", lines: two, preferLine: ["a3", "a6", "h3"] });
+  ok(base && fake && base.srcTag === fake.srcTag, "(BUG-319) 원래 퍼즐에 없는 라인을 캐시에서 받아들임"); }
 // 5) 연속 기록 초기화
 ok(normalizeDailyStreak({ count: 9, best: 20, lastDate: "2026-12-18" }).count === 0, "버전 표시 없는 옛 연속 기록이 그대로 남음");
 ok(normalizeDailyStreak({ count: 3, best: 5, lastDate: "2026-12-18", v: DAILY_LINE_V }).count === 3, "새 연속 기록을 지움");
@@ -56,6 +64,7 @@ ok(normalizeDailyStreak({ count: 3, best: 5, lastDate: "2026-12-18", v: DAILY_LI
 const common = read("src/app/common.jsx");
 const cachedFn = common.slice(common.indexOf("export function resolveDailyPuzzleCached("), common.indexOf("export function openingNameOf("));
 ok(cachedFn.length > 0 && !/puzzleShare\(/.test(cachedFn), "resolveDailyPuzzleCached가 일일 퍼즐을 puzzles 표에 다시 올림(puzzleShare)");
+ok(/dailyFromSource\(dateStr, cached\.srcNo, cached\.line\)/.test(cachedFn) && /srcId: null, srcTag: null/.test(cachedFn), "(BUG-319) 캐시 내용을 원래 퍼즐에서 다시 만들지 않고 그대로 씀");
 ok(/isDailyLine\(d\)/.test(common), "서버 캐시에서 옛 형식 일일 퍼즐을 거르지 않음");
 const resolveFn = common.slice(common.indexOf("async function resolveDailyPuzzle("), common.indexOf("async function fetchDailyPuzzleCache("));
 ok(/buildDailyLine\(/.test(resolveFn) && !/lines:\s*p\.lines|tree:\s*p\.tree/.test(resolveFn), "resolveDailyPuzzle가 라인 하나가 아니라 퍼즐 전체를 돌려줌");

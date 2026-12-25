@@ -82,8 +82,9 @@ export function dailySolverPuzzle(p) {
 
 /** 일일 퍼즐 객체를 만든다. 고를 수 있는 라인이 없거나 수순이 합법이 아니면 null.
  *  lines: [{ tag, sans }] — 풀이자 수로 시작하고 풀이자 수로 끝나는(홀수 길이) 라인들(common.jsx treeLinesOf와 같은 형식)
+ *  srcId는 퍼즐 id(시작 수순을 이어 붙인 긴 글자)라 길이 상한이 다른 글자보다 크다.
  *  fen: FEN 퍼즐의 시작 FEN(없으면 표준 시작 위치), startSans: 그 위치에서 풀이 시작 국면까지 둔 수순. */
-export function buildDailyLine({ dateStr, lines, startSans = null, fen = null, srcNo = null, srcId = null, name = "", opening = "", themes = [], setupSans = null, mistakeSan = null, tree = null }) {
+export function buildDailyLine({ dateStr, lines, startSans = null, fen = null, srcNo = null, srcId = null, name = "", opening = "", themes = [], setupSans = null, mistakeSan = null, tree = null, preferLine = null }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return null;
   const ok = (lines || []).filter((l) => l && Array.isArray(l.sans) && l.sans.length % 2 === 1);
   if (!ok.length) return null;
@@ -91,24 +92,28 @@ export function buildDailyLine({ dateStr, lines, startSans = null, fen = null, s
   const c0 = playAll(fen ? fullFen(fen) : START_FEN, startSans || []);
   const startFen = c0 ? c0.fen() : null;
   if (!startFen) return null;
-  const idx = dailyLineIndex(dateStr, ok.length);
+  // preferLine: 캐시에 있던 라인. 원래 퍼즐에 실제로 있는 라인일 때만 이어서 쓴다(하루 중에 퍼즐이 편집돼도 같은 문제가 유지된다).
+  const key = (sans) => sans.map(clean).join(" "), kept = Array.isArray(preferLine) ? ok.findIndex((l) => key(l.sans) === key(preferLine)) : -1;
+  const idx = kept >= 0 ? kept : dailyLineIndex(dateStr, ok.length);
   const pick = ok[idx];
   if (!playAll(startFen, pick.sans)) return null;
-  return {
+  const text = (s) => (typeof s === "string" ? s.slice(0, 200) : "");
+  const out = {
     v: DAILY_LINE_V, id: "daily:" + dateStr, isDaily: true, date: dateStr,
     srcNo: srcNo == null ? null : Number(srcNo), srcId: srcId || null, srcTag: pick.tag || null,
     lineNo: idx + 1, startFen, line: pick.sans.slice(),
-    name: name || "", opening: opening || "", themes: Array.isArray(themes) ? themes.slice() : [],
+    name: text(name), opening: text(opening), themes: Array.isArray(themes) ? themes.slice() : [],
     setupSans: Array.isArray(setupSans) ? setupSans.slice() : null, mistakeSan: mistakeSan || null,
     meta: dailyLineMeta(tree, pick.sans),
   };
+  return isDailyLine(out) ? out : null;   // 만든 것은 언제나 확인을 통과한다(만드는 쪽과 확인하는 쪽이 어긋나지 않게)
 }
 
 /** 지금 형식의 일일 퍼즐인가 — 서버 캐시·저장된 화면 상태처럼 밖에서 들어온 값은 이걸 통과해야 쓴다. */
 export function isDailyLine(p) {
   if (!p || p.v !== DAILY_LINE_V || !p.isDaily || typeof p.date !== "string" || p.id !== "daily:" + p.date) return false;
   // (BUG-319) 화면이 그대로 그리는 칸의 형식까지 본다. 객체가 섞이면 그리다가 화면 전체가 멈춘다. 걸리면 버리고 각자 다시 만든다.
-  if (!isText(p.name) || !isText(p.opening) || !isText(p.srcId) || !isText(p.srcTag) || !(p.srcNo == null || isInt(p.srcNo)) || !(p.lineNo == null || isInt(p.lineNo))) return false;
+  if (!isText(p.name) || !isText(p.opening) || !isText(p.srcId, 8000) || !isText(p.srcTag) || !(p.srcNo == null || isInt(p.srcNo)) || !(p.lineNo == null || isInt(p.lineNo))) return false;
   if (p.themes != null && !(Array.isArray(p.themes) && p.themes.length <= 20 && p.themes.every((x) => typeof x === "string" && x.length <= 60))) return false;
   if (p.setupSans != null && !(Array.isArray(p.setupSans) && p.setupSans.length <= 600 && p.setupSans.every(isSan))) return false;
   if (!(p.mistakeSan == null || isSan(p.mistakeSan))) return false;

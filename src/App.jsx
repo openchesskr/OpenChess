@@ -1291,7 +1291,7 @@ export default function App() {
   const onLineSolved = useCallback((id, tag, totalLines) => {
     // 별(해결한 라인 목록) 표시는 화면용 로컬 상태 — XP는 서버가 정한다.
     setLineSolves((prev) => {
-      const curArr = prev[id] || [];
+      const own = Object.prototype.hasOwnProperty.call(prev, id) ? prev[id] : null, curArr = Array.isArray(own) ? own : [];   // (BUG-319) "constructor" 같은 id에도 멈추지 않게
       if (curArr.includes(tag)) return prev;
       return { ...prev, [id]: [...curArr, tag] };
     });
