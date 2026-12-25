@@ -1,7 +1,6 @@
 // (v0.7.9, 사용자 요청 "레슨 수와 단계를 더 늘릴 것") 새 단계 "계산과 조합"(s_calc) — 기본 전술(한 수의 이득) 다음, 전략 전에
 //  여러 수를 이어 읽는 힘을 기른다: 2수 메이트 → 조용한 수 → 3수 메이트 → 내주고 메이트 → 메이트 위협 막기.
 //  포지션은 실제 마스터 대국의 메이트 수순(src/data/attackPositions.json)에서 골라, 2수 메이트는 첫 수가 유일한 것만 썼다.
-//  복습 문제·추가 학습 퍼즐은 다른 레슨처럼 대칭 변형으로 자동으로 생긴다(curriculum.js withReview, scripts/build-lesson-puzzles.mjs).
 import { t } from "../i18n.js";
 
 const L = (id, icon, title, sub, steps) => ({ id, stage: "s_calc", icon, title, sub, steps });

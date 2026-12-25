@@ -3,7 +3,7 @@
 //    서버가 자기 자료(퍼즐 은행, theme_puzzles 저장소)에서 본문을 만들어 넣으므로 누구도 openchesskr 이름으로 임의 퍼즐을 올릴 수 없다.
 //  · id는 내용(시작 포지션 + 정답 수순)으로만 정한다: 같은 문제는 어느 레슨에서 나와도 같은 번호다. 번호가 다른 퍼즐과 부딪히면 서버가 salt를 붙인다.
 //  · 테마: "study"(학습하기) + 그 포지션이 해당하는 테마(정답이 체크메이트로 끝나면 checkmate, 정답 수가 기물 희생이면 sacrifice).
-//  · 직전 수: 은행 퍼즐은 포지션만 있어 직전 수가 없다. 미리보기가 다른 퍼즐 카드처럼 움직이도록, 그 포지션으로 이어지는 합법적인 상대 수 하나를 거꾸로 찾아 붙인다.
+//  · 직전 수: 실전 포지션은 은행에 진짜 직전 수가 있고, 만든 포지션은 없다. 만든 포지션도 미리보기가 다른 퍼즐 카드처럼 움직이도록, 그 포지션으로 이어지는 합법적인 상대 수 하나를 거꾸로 찾아 붙인다.
 //  순수 함수 — scripts/check-study-puzzles.mjs가 검사한다.
 import { Chess } from "chess.js";
 import { boardOfRoot, parseFenFull } from "./chessRules.js";
@@ -84,7 +84,7 @@ export function studyThemes(fen, sol) {
   return out;
 }
 
-/** 퍼즐 본문(puzzles.data). item: { fen, sol, oks?, source: "theme"|"game", from? }. 정답이 불법이면 null. */
+/** 퍼즐 본문(puzzles.data). item: { fen, sol, oks?, source: "theme"|"game", from?, prev? }. 정답이 불법이면 null. */
 export function studyPuzzleData(item, { lessonId, name }, salt = 0) {
   try {
     const c = new Chess(item.fen), sol = [], accepts = [];
@@ -101,7 +101,7 @@ export function studyPuzzleData(item, { lessonId, name }, salt = 0) {
       const mine = i % 2 === 0;
       node = { san: sol[i], ...(mine ? { q: 1, ...(accepts[i / 2].length ? { accept: [sol[i], ...accepts[i / 2]] } : {}) } : {}), ...(i === sol.length - 1 ? { tag: "best" } : {}), children: node ? [node] : [] };
     }
-    const prev = lastMoveInto(item.fen);
+    const prev = item.prev || lastMoveInto(item.fen);   // 실전 포지션은 그 대국의 진짜 직전 수
     const from = item.source === "game" ? "game" : String(item.from || "").startsWith("g:") ? "master" : "openchess";
     return {
       id: studyId(item.fen, sol, salt), study: lessonId, themes: studyThemes(item.fen, sol), name: String(name || "").slice(0, 80),

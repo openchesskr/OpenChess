@@ -12,7 +12,7 @@ const F = (line) => { const c = new Chess(); for (const s of line.split(" ").fil
 const L = (id, stage, icon, title, sub, steps) => ({ id, stage, icon, title, sub, steps });
 const mv = (fen, say, uci, more) => ({ kind: "move", fen, say, line: [{ goal: { uci: Array.isArray(uci) ? uci : [uci] } }], hint: Array.isArray(uci) ? uci[0] : uci, ...(more || {}) });
 
-// (v0.7.8, 사용자 요청 "레슨 길이") 기존 레슨 끝에 붙는 확인 문제 — 복습(설명 없이 다시 풀기, curriculum.js withReview)과 함께 모든 레슨이 스텝 8개 이상이 된다.
+// (v0.7.8, 사용자 요청 "레슨 길이") 기존 레슨 끝에 붙는 확인 문제 — 모든 레슨이 스텝 8개 이상이 된다.
 const Q = (say, options, answer = 0) => ({ kind: "choice", say, options, answer });
 export const MORE_EXTRA = {
   b_board: () => [Q(t("e4 칸 이름에서 e는 무엇을 뜻할까요?"), [t("파일(세로줄)"), t("랭크(가로줄)"), t("기물 이름")])],
@@ -385,7 +385,6 @@ export const MORE_LESSONS = [
       { kind: "read", say: t("룩 하나를 내주고 퀸을 얻었습니다. 디코이는 희생 뒤에 확실한 이득이 따라야 합니다.") },
       { kind: "choice", say: t("디코이와 함께 자주 쓰이는 전술은?"), options: [t("포크"), t("캐슬링"), t("앙파상")], answer: 0 },
       { kind: "choice", say: t("디코이 희생이 실패하는 경우는?"), options: [t("상대가 희생한 기물을 잡지 않아도 될 때"), t("상대 킹이 있을 때"), t("보드가 넓을 때")], answer: 0 },
-      { kind: "move", fen, say: t("이번에는 설명 없이 처음부터 다시 두어 보세요."), line: line(), hint: "h1h8" },
     ];
   }),
   L("t_deflection", "s_tactic", "ArrowRight", () => t("디플렉션"), () => t("수비수를 떼어 내기"), () => {
@@ -424,7 +423,6 @@ export const MORE_LESSONS = [
       { kind: "choice", say: t("사잇수를 찾는 좋은 질문은?"), options: [t("당연한 수를 두기 전에 체크나 더 큰 위협이 있는가"), t("가장 빨리 둘 수 있는 수는 무엇인가")], answer: 0 },
       { kind: "read", say: t("상대가 기물을 잡았을 때도 마찬가지입니다. 되잡기 전에 체크로 상대 킹을 움직이게 하면 더 유리한 상태에서 되잡을 수 있습니다.") },
       { kind: "choice", say: t("사잇수가 통하려면 끼워 넣는 수가 어떤 수여야 할까요?"), options: [t("상대가 반드시 대응해야 하는 체크나 큰 위협"), t("아무 조용한 수"), t("폰을 미는 수")], answer: 0 },
-      { kind: "move", fen, say: t("이번에는 설명 없이 다시 두어 보세요."), line, hint: "h1h8" },
       { kind: "read", say: t("자동으로 되잡거나 피하기 전에 한 번 멈추는 습관이 사잇수를 찾게 해 줍니다.") },
     ];
   }),
@@ -447,7 +445,6 @@ export const MORE_LESSONS = [
       { kind: "move", fen, say: t("c8에 룩을 끼워 넣어 흑 룩이 d8을 지키지 못하게 하세요."), line, hint: "c1c8" },
       { kind: "choice", say: t("차단 전술에서 끼워 넣는 기물의 역할은?"), options: [t("상대 기물들 사이의 수비 줄을 끊는다"), t("상대 킹을 체크한다"), t("폰을 지킨다")], answer: 0 },
       { kind: "read", say: t("끼워 넣은 기물을 상대가 잡아도 좋습니다. 잡는 동안 수비가 늦어져 원하던 것을 얻을 수 있기 때문입니다.") },
-      { kind: "move", fen, say: t("이번에는 설명 없이 다시 두어 보세요."), line, hint: "c1c8" },
       { kind: "choice", say: t("차단이 자주 쓰이는 때는?"), options: [t("폰이 프로모션 직전이고 상대 기물이 프로모션 칸을 지킬 때"), t("오프닝 첫 수"), t("캐슬링할 때")], answer: 0 },
       { kind: "read", say: t("상대 기물이 멀리서 무언가를 지키고 있다면, 그 사이에 끼워 넣을 칸이 있는지 찾아보세요.") },
     ];
@@ -527,7 +524,6 @@ export const MORE_LESSONS = [
       { kind: "choice", say: t("퍼페추얼 체크를 노릴 만한 때는?"), options: [t("기물이 크게 뒤지지만 상대 킹이 노출되어 있을 때"), t("크게 앞서 있을 때"), t("오프닝 첫 수")], answer: 0 },
       { kind: "read", say: t("앞서 있는 쪽은 퍼페추얼 체크를 조심해야 합니다. 킹 주변에 체크를 막을 기물을 미리 준비하세요.") },
       { kind: "choice", say: t("퍼페추얼 체크를 막는 방법이 아닌 것은?"), options: [t("킹 주변에 체크를 막을 기물을 둔다"), t("킹이 숨을 칸을 만든다"), t("체크를 무시한다")], answer: 2 },
-      { kind: "move", fen, say: t("설명 없이 다시 체크를 이어 가 보세요."), line, hint: "e1e8" },
       { kind: "read", say: t("퍼페추얼 체크는 지는 쪽의 마지막 무기입니다. 질 것 같아도 상대 킹이 열려 있다면 끝까지 체크할 길을 찾아보세요.") },
     ];
   }),
@@ -543,7 +539,6 @@ export const MORE_LESSONS = [
       { kind: "choice", say: t("그리스 선물에서 희생하는 기물은?"), options: [t("비숍"), t("룩"), t("퀸")], answer: 0 },
       { kind: "read", fen: "5rk1/5pp1/4p3/4P1NQ/8/8/8/6K1 b - - 3 3", say: t("흑은 Qh7 메이트를 막기 어렵습니다. 비숍 하나를 주고 킹을 잡으러 가는 공격입니다.") },
       { kind: "choice", say: t("그리스 선물이 잘 통하지 않는 경우는?"), options: [t("흑 나이트가 f6에서 h7을 지킬 때"), t("백 퀸이 h5로 갈 수 있을 때"), t("흑이 킹사이드로 캐슬링했을 때")], answer: 0 },
-      { kind: "move", fen, say: t("이번에는 설명 없이 처음부터 다시 두어 보세요."), line, hint: "d3h7" },
       { kind: "read", say: t("희생은 계산이 뒷받침될 때만 탁월한 수가 됩니다. 조건을 하나씩 확인한 뒤에 비숍을 던지세요.") },
     ];
   }),
@@ -557,7 +552,6 @@ export const MORE_LESSONS = [
       { kind: "choice", say: t("흑이 Bxd1 대신 둘 수 있었던 좋은 수는?"), options: [t("dxe5로 나이트를 잡는다"), t("Bxd1으로 퀸을 잡는다")], answer: 0 },
       { kind: "read", say: t("핀처럼 보여도 상대 퀸을 공짜로 잡으면 더 큰 것을 잃을 수 있습니다. 상대가 기물을 내주면 왜 내주는지 먼저 의심하세요.") },
       { kind: "choice", say: t("레갈 메이트에서 체크메이트를 완성한 기물은?"), options: [t("나이트"), t("퀸"), t("룩")], answer: 0 },
-      { kind: "move", fen, say: t("이번에는 설명 없이 다시 두어 보세요."), line, hint: "f3e5" },
       { kind: "choice", say: t("레갈 메이트의 교훈으로 알맞은 것은?"), options: [t("공짜 퀸이 함정일 수 있다"), t("퀸은 항상 잡아야 한다"), t("나이트는 약하다")], answer: 0 },
     ];
   }),
@@ -571,7 +565,6 @@ export const MORE_LESSONS = [
       { kind: "choice", say: t("이 메이트의 이름은?"), options: [t("스모더드 메이트"), t("백랭크 메이트"), t("바보 메이트")], answer: 0 },
       { kind: "read", say: t("퀸 희생은 상대 기물을 원하는 칸으로 끌어들이는 디코이와 같은 원리입니다. 희생 뒤의 수를 끝까지 계산할 수 있을 때만 던지세요.") },
       { kind: "choice", say: t("퀸을 희생하기 전에 꼭 할 일은?"), options: [t("희생 뒤 체크메이트나 큰 이득까지 계산한다"), t("퀸이 가장 강하니 그냥 던진다")], answer: 0 },
-      { kind: "move", fen, say: t("이번에는 설명 없이 다시 두어 보세요."), line, hint: "d5g8" },
       { kind: "read", say: t("탁월한 수는 대부분 희생입니다. 기물 점수보다 상대 킹의 안전이 더 중요해지는 순간을 찾아보세요.") },
     ];
   }),
@@ -582,7 +575,6 @@ export const MORE_LESSONS = [
     { kind: "choice", say: t("교환 희생으로 얻을 수 있는 것이 아닌 것은?"), options: [t("상대 킹 주변을 열기"), t("상대의 강한 기물 없애기"), t("기물 점수 이득")], answer: 2 },
     { kind: "read", say: t("룩은 열린 줄이 있어야 힘을 쓰지만, 막힌 포지션에서는 나이트나 비숍보다 약할 때가 있습니다. 그럴 때 교환 희생이 통합니다.") },
     { kind: "choice", say: t("교환 희생을 할 만한 포지션은?"), options: [t("룩이 쓸 열린 줄이 없고 상대 기물이 강할 때"), t("룩이 오픈 파일을 지배할 때"), t("폰이 하나도 없는 엔드게임")], answer: 0 },
-    mv("6k1/5ppp/5n2/7Q/8/5R2/5PPP/6K1 w - - 0 1", t("이번에는 설명 없이 다시 두어 보세요."), "f3f6"),
     { kind: "read", say: t("기물 점수는 출발점일 뿐입니다. 탁월한 수를 찾으려면 기물이 실제로 얼마나 일을 하는지 함께 따져야 합니다.") },
   ]),
 ];

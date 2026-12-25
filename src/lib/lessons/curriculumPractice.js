@@ -1,5 +1,5 @@
-// (v0.7.9, 사용자 요청) 레슨 연습 문제 보충 — 레슨마다 본문 뒤·복습 앞에 붙는 새 포지션 문제(수 두기). 레슨 분량(최소 1분)과
-//  추가 학습 퍼즐 은행(scripts/build-lesson-puzzles.mjs — 레슨 문제의 대칭 변형)을 넉넉하게 한다. check-lessons가 모든 수를 검증한다.
+// (v0.7.9, 사용자 요청) 레슨 연습 문제 보충 — 레슨마다 본문 뒤에 붙는 새 포지션 문제(수 두기). 레슨 분량(최소 1분)을
+//  넉넉하게 한다. check-lessons가 모든 수를 검증한다.
 //  스텝 형식은 curriculum.js와 같다: { kind: "move", fen, say, line: [{ goal, reply?, say? }], hint }
 import { t } from "../i18n.js";
 

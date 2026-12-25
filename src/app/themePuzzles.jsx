@@ -2,7 +2,7 @@
 //  · 테마: lib/lessonPuzzles.js(레슨 → 테마). 최근 본 레슨은 레슨을 열 때 이 기기에 기록된다.
 //  · (v0.9.0, 사용자 요청) 목록의 모든 퍼즐에 체스보드와 번호·테마·풀기 버튼이 보인다(StudyList — 예전엔 가운데 하나만 펼쳤다). 보드는 화면에 보이는 것만 움직인다.
 //    "풀기"는 퍼즐 탭의 풀이 화면을 연다(App.jsx onOpenStudyPuzzle). 닫으면 학습 탭의 같은 화면·같은 자리로 돌아온다(learn.jsx, lib/learnPlace.js).
-//    나오는 퍼즐(레슨 퍼즐 은행 + 서버가 준 실전 포지션)은 모두 openchesskr 명의의 6자리 고유번호 퍼즐로 그 자리에서 등록된다(lib/studyPuzzle.js, 서버 api/_lib/studyPuzzles.js).
+//    나오는 퍼즐(레슨 퍼즐 은행)은 모두 openchesskr 명의의 6자리 고유번호 퍼즐로 그 자리에서 등록된다(lib/studyPuzzle.js, 서버 api/_lib/studyPuzzles.js).
 //    번호는 서버가 등록을 확인해 준 것만 보인다. 다른 사용자가 만든 공개 퍼즐은 이 카드에 섞지 않는다(생성자가 달라서).
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, memo } from "react";
 import { T } from "../lib/theme.js";
@@ -10,7 +10,6 @@ import { SITE_FONT } from "../components/engineLines.jsx";
 import { Board, Mascot, AnimatedMove, puzzleThemeLabel, themeAccentColor } from "./common.jsx";
 import { PieceIcon } from "../components/pieceIcons.jsx";
 import { Puzzle, Check, ChevronRight } from "../components/ocIcons.jsx";
-import { LICHESS_API } from "../lib/lichessApi.js";
 import { SB_ON } from "../lib/supabaseClient.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { parseFenFull } from "../lib/chessRules.js";
@@ -26,18 +25,7 @@ const CREAM = "#F1E6D0", LINE = "#D6C29A", INK = "#2A1B0E", SOFT = "#7A6648", SA
 export const STUDY_COLOR = T.boardDark;   // (v0.7.8, 사용자 요청) 추가 학습의 상징색 = 사이트 보드의 호두나무 갈색(파란색 대신)
 
 /* ── 불러오기 ── */
-const liCache = new Map();
-async function loadLichess(angles) {
-  const key = angles.join(",");
-  if (liCache.has(key)) return liCache.get(key);
-  const r = await fetch(LICHESS_API + "?puzzles=1&n=6&angles=" + encodeURIComponent(key));
-  if (!r.ok) throw new Error("tpz " + r.status);
-  const j = await r.json(); const out = (j && j.puzzles) || {};
-  // (BUG-199) 빈 결과는 기억하지 않는다 — 예전엔 처음 한 번 비어 오면(저장소가 비었거나 Lichess 한도) 새로고침 전까지 그 테마가 계속 비었다.
-  if (Object.values(out).some((v) => Array.isArray(v) && v.length)) liCache.set(key, out);
-  return out;
-}
-// (v0.7.9, BUG-199) OpenChess 테마 퍼즐 은행 — 모든 레슨의 고유 퍼즐(앱에 들어 있어 네트워크 없이도 나온다). 처음 쓸 때 한 번 받는다.
+// (v0.7.9, BUG-199) 레슨 퍼즐 은행 — 레슨마다 고유 퍼즐(앱에 들어 있어 네트워크 없이도 나온다). 처음 쓸 때 한 번 받는다.
 let bankPromise = null;
 const loadBank = () => (bankPromise ||= import("../data/lessonPuzzleBank.json").then((m) => m.default || m).catch(() => { bankPromise = null; return {}; }));
 
@@ -47,16 +35,16 @@ function useRecent() {
   return ids;
 }
 
-// 등록: 레슨 id와 Lichess 퍼즐 id만 보낸다 — 본문은 서버가 만든다. 응답 { ref, id, no }의 ref는 이 화면이 만든 퍼즐 id와 같다(번호가 부딪혀 id가 바뀌어도 짝을 찾는다).
+// (v0.9.0, 사용자 요청) 밖에서 그때그때 받아 오던 퍼즐은 없앴다 — 난이도와 필요한 지식을 고를 수 없어, 레슨만 듣고는 풀 수 없는 문제가 섞였다.
+// 등록: 레슨 id만 보낸다 — 본문은 서버가 만든다. 응답 { ref, id, no }의 ref는 이 화면이 만든 퍼즐 id와 같다(번호가 부딪혀 id가 바뀌어도 짝을 찾는다).
 const regCache = new Map();
-function registerStudy(lesson, li) {
+function registerStudy(lesson) {
   if (!SB_ON) return Promise.resolve(null);
-  const key = lesson + "|" + li.join(",");
-  if (!regCache.has(key)) regCache.set(key, fetch(apiUrl("/api/puzzle-share"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "study", items: [{ lesson, li }] }) })
+  if (!regCache.has(lesson)) regCache.set(lesson, fetch(apiUrl("/api/puzzle-share"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "study", items: [{ lesson }] }) })
     .then((r) => { if (!r.ok) throw new Error("study " + r.status); return r.json(); })
     .then((j) => new Map(((j && j.puzzles) || []).map((x) => [x.ref, x])))
-    .catch(() => { regCache.delete(key); return null; }));   // 실패는 기억하지 않는다 — 다음에 열면 다시 등록한다
-  return regCache.get(key);
+    .catch(() => { regCache.delete(lesson); return null; }));   // 실패는 기억하지 않는다 — 다음에 열면 다시 등록한다
+  return regCache.get(lesson);
 }
 // 퍼즐 본문(직전 수·테마 계산)은 하나에 수 ms — 한 번에 하지 않고 하나씩 쉬어 가며 만든다(휴대폰에서 화면이 멈추지 않게)
 const dataCache = new Map();
@@ -70,7 +58,7 @@ async function buildRows(items, lessonId, alive) {
   }
   return out;
 }
-/** 묶음 하나의 퍼즐 목록 → { loading, rows, reg: Map(ref → { id, no }) | null, registering } — 은행 퍼즐로 먼저 채우고 Lichess 퍼즐이 오면 뒤에 붙인다. */
+/** 묶음 하나의 퍼즐 목록 → { loading, rows, reg: Map(ref → { id, no }) | null, registering } */
 function useStudyRows(g) {
   const [state, setState] = useState({ loading: true, rows: [], reg: null, registering: false });
   const key = g ? g.lessonId + ":" + (g.viaSub || "") + ":" + g.angle : "";
@@ -82,14 +70,10 @@ function useStudyRows(g) {
     const lessons = [g.lessonId, ...(g.viaSub ? [g.viaSub] : [])].map(lessonById).filter(Boolean);
     (async () => {
       const bank = await loadBank();
-      const own = await buildRows(studyItems(bank, g.lessonId, [], lessons), g.lessonId, alive);
-      if (!own) return;
-      setState((s) => ({ ...s, rows: own }));
-      const li = await loadLichess([g.angle]).then((r) => r[g.angle] || [], () => []);
-      const rows = li.length ? await buildRows(studyItems(bank, g.lessonId, li, lessons), g.lessonId, alive) : own;
+      const rows = await buildRows(studyItems(bank, g.lessonId, [], lessons), g.lessonId, alive);
       if (!rows) return;
       setState((s) => ({ ...s, rows, loading: false }));
-      const reg = await registerStudy(g.lessonId, li.map((p) => p.id).slice(0, 10));
+      const reg = await registerStudy(g.lessonId);
       if (on) setState((s) => ({ ...s, reg, registering: false }));
     })();
     return () => { on = false; };
@@ -99,7 +83,7 @@ function useStudyRows(g) {
 // 묶음 이름: 정확히 맞는 테마가 있으면 그 이름, 없으면 레슨 이름(OpenChess 고유 테마).
 const groupLabel = (g) => { const l = lessonById(g.lessonId); return g.own ? (l ? l.title() : g.lessonId) : angleLabel(g.angle); };
 const sourceLabel = (p) => (p.source === "game" ? t("실전 대국 포지션")   // (v0.8.9, 사용자 요청) 가져온 곳의 이름·고유번호·레이팅은 보이지 않는다
-  : p.source === "theme" ? (p.from && p.from.startsWith("g:") ? t("마스터 대국") + ", " + p.from.slice(2) : t("OpenChess 테마 퍼즐"))
+  : p.source === "theme" ? t("OpenChess 테마 퍼즐")
     : "OpenChess #" + p.no);
 
 const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 6, height: 34, padding: "0 13px", borderRadius: 10, border: on ? "none" : "1px solid " + LINE, background: on ? T.ebony2 : "rgba(255,255,255,.55)", color: on ? T.brassHi : INK, fontSize: 12.5, fontWeight: 800, cursor: "pointer", fontFamily: SITE_FONT });

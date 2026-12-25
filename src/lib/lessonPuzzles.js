@@ -152,10 +152,12 @@ export function puzzleHitsLesson(p, keys) {
   return false;
 }
 
-/** (v0.7.9) OpenChess 테마 퍼즐 은행(src/data/lessonPuzzleBank.json, scripts/build-lesson-puzzles.mjs)의 한 레슨 → 퍼즐 목록. */
+/** 레슨 퍼즐 은행(src/data/lessonPuzzleBank.json)의 한 레슨 → 퍼즐 목록.
+ *  행: [fen, "SAN SAN …", 출처, 정답 목록?, 직전 수 [두기 전 fen, san]?, 난이도?]. 출처 "r" = 실전 대국에서 나온 포지션, "b" = 기물 움직임·기본 메이트를 연습하려고 만든 포지션.
+ *  (v0.9.0, 사용자 요청) 레슨까지 배운 것만으로 풀 수 있는 문제만 담는다 — 고르는 기준은 scripts/lessonPuzzleTools/README.md, 검사는 check-theme-puzzles. */
 export function bankPuzzles(bank, lessonId) {
   const rows = (bank && bank[lessonId]) || [];
-  return rows.map((r, k) => ({ id: "ob:" + lessonId + ":" + k, fen: r[0], sol: String(r[1]).split(" "), oks: Array.isArray(r[3]) ? r[3] : null, source: "theme", from: r[2] || "v", rating: null }));
+  return rows.map((r, k) => ({ id: "ob:" + lessonId + ":" + k, fen: r[0], sol: String(r[1]).split(" "), oks: Array.isArray(r[3]) ? r[3] : null, source: r[2] === "r" ? "game" : "theme", from: r[2] || "", prev: Array.isArray(r[4]) ? { fen: r[4][0], san: r[4][1] } : null, rating: null }));
 }
 
 /** 풀이 판정: 학습자 수(SAN)가 정답 sol[i]와 같으면 정답. 마지막 수가 메이트면 다른 메이트 수도 정답.
