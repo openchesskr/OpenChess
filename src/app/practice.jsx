@@ -167,7 +167,7 @@ export function DrillSection({ g, onReview, onGoAnalysis, empty }) {
 /* recent: 성장 분석과 같은 최근 5판(growthHome.jsx useRecentSources). onGoAnalysis: 분석 탭으로(리뷰된 판이 없을 때).
    (v0.7.8, 사용자 요청) 우측 영역은 실수 복습·추가 학습 두 블록만 — 위의 "맞춤 학습" 머리말·요약 칩은 없앴다.
    추가 학습은 레슨 추천(LessonRecs) 대신 최근에 본 레슨의 테마 퍼즐(themePuzzles.jsx). */
-export function PracticePanel({ recent, onReview, onGoAnalysis, loggedIn, onPuzzleSolved }) {
+export function PracticePanel({ recent, onReview, onGoAnalysis, loggedIn, onPuzzleSolved, studyExtra = 0 }) {
   const { g } = useCachedGrowth(recent);
   const empty = (
     <div style={{ textAlign: "center", padding: "6px 2px" }}>
@@ -179,7 +179,7 @@ export function PracticePanel({ recent, onReview, onGoAnalysis, loggedIn, onPuzz
   return (
     <section aria-label={t("실수 복습")} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <DrillSection g={g} onReview={onReview} onGoAnalysis={onGoAnalysis} empty={empty} />
-      <ThemePuzzles onPuzzleSolved={onPuzzleSolved} />
+      <ThemePuzzles onPuzzleSolved={onPuzzleSolved} extra={studyExtra} />
     </section>
   );
 }

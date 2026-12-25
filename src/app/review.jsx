@@ -1179,6 +1179,8 @@ const MiniAccCurve = React.memo(function MiniAccCurve({ curve, shownCount, moves
 const REVEAL_BASE_STEP_MS = 275;
 const REVEAL_MIN_STEP_MS = 112;
 const REVEAL_BACKLOG_FULL_SPEED = 9;
+// (v0.8.9, 사용자 요청) 이미 분석된 대국을 열 때의 짧은 연출 — 그래프가 REVEAL_CACHED_MS 동안 처음부터 끝까지 그려지고 REVEAL_CACHED_HOLD_MS 멈춘 뒤 넘어간다(합쳐 2~3초).
+const REVEAL_CACHED_MS = 1900, REVEAL_CACHED_HOLD_MS = 600;
 const REVEAL_HOLD_MS = 900;       // 그래프가 다 그려지고 분석도 끝난 뒤 다음 화면으로 넘어가기 전 잠깐 멈추는 시간
 // (v0.3.9 사용자 요청) visible — 체스보드 진입 연출(ReviewBoardIntroAnim)이 이 그래프를 전체
 // 덮개로 가리고 있는 동안은 false로 넘어온다. 실제 채점 데이터(result/moves 등)는 그 뒤에서도
@@ -1211,7 +1213,7 @@ function useElementBox() {
   useEffect(() => () => { if (roRef.current) roRef.current.disconnect(); }, []);
   return [box, ref];
 }
-function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onDone, narrow, sharpOn, sans, startWhite = true, visible = true, progressPct = 0 }) {
+function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onDone, narrow, sharpOn, sans, startWhite = true, visible = true, progressPct = 0, cached = false }) {
   const [box, boxRef] = useElementBox();
   const data = useMemo(() => buildRevealData(result, sharpOn), [result, sharpOn]);
   const { moves, evalWin, wCurve, bCurve, wMoves, bMoves, moveMeta } = data;
@@ -1242,7 +1244,15 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
     let raf;
     let curFloored = 0;
     let lastStepTs = null;
-    let lastRenderTs = 0;
+    let lastRenderTs = 0, t0 = null;
+    // 이미 분석된 대국: 수마다 머무는 시간 대신 정해진 시간 안에 전체를 고르게 그린다(대국 길이와 상관없이 같은 시간)
+    function tickCached(ts) {
+      if (t0 == null) t0 = ts;
+      const k = Math.min(1, (ts - t0) / REVEAL_CACHED_MS), v = targetRef.current * (1 - (1 - k) * (1 - k));
+      if (k >= 1 || ts - lastRenderTs >= 33) { lastRenderTs = ts; setProgress(k >= 1 ? targetRef.current : v); }
+      if (k < 1) raf = requestAnimationFrame(tickCached);
+    }
+    if (cached) { raf = requestAnimationFrame(tickCached); return () => cancelAnimationFrame(raf); }
     function tick(ts) {
       if (lastStepTs == null) lastStepTs = ts;
       const target = targetRef.current;
@@ -1272,7 +1282,7 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
     }
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [visible]);
+  }, [visible, cached]);
   const floored = Math.min(N, Math.floor(progress));
   // (버그 수정, 사용자 재보고) "정확도 증감 텍스트가 수 아이콘 등장 속도를 못 따라잡고 밀려서,
   // 그래프는 멈춰 있는데 밀린 토스트가 뒤늦게 연달아 표시된다" — 예전엔 토스트를 큐에 쌓아 두고
@@ -1325,10 +1335,10 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
   // 애니메이션까지 다시 억지로 재생할 필요는 없다.
   useEffect(() => {
     if (!resultDone) return;
-    if (!instant && progress < N) return;
-    const t = setTimeout(() => onDoneRef.current && onDoneRef.current(), instant ? 0 : REVEAL_HOLD_MS);
+    if ((cached || !instant) && progress < Math.min(moves.length, N)) return;
+    const t = setTimeout(() => onDoneRef.current && onDoneRef.current(), cached ? REVEAL_CACHED_HOLD_MS : instant ? 0 : REVEAL_HOLD_MS);
     return () => clearTimeout(t);
-  }, [resultDone, progress, N, instant]);
+  }, [resultDone, progress, N, instant, cached, moves.length]);
   const wVal = wCurve[Math.min(wShown, wCurve.length - 1)];
   const bVal = bCurve[Math.min(bShown, bCurve.length - 1)];
 
@@ -1471,6 +1481,9 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
   // 보여줄 데이터조차 없을 수 있는 구간) 시각적 주의를 끌기 위한 1회성 체스보드 연출
   // (ReviewBoardIntroAnim) — introRevealDone과 같은 패턴으로 sessionStorage에 시청 여부를 남겨,
   // 새로고침·이어보기에서는 다시 재생하지 않는다.
+  // (v0.8.9, 사용자 요청) 분석이 이미 끝나 있던 대국(이 기기·서버 캐시)도 2~3초 연출을 거쳐 들어간다 — 새로고침으로 이어 볼 때도 같다. 긴 보드 진입 연출은 이때 건너뛴다.
+  const [cachedEntry, setCachedEntry] = useState(() => !quick && !!loadCachedReviewResult(reviewResultStorageKey(game), game.sans ? game.sans.length : null, reviewDepth));
+  const [cachedIntroDone, setCachedIntroDone] = useState(false);
   const [quickIntroDone, setQuickIntroDone] = useState(false); // (v0.7.2) 빠른 리뷰 진입 연출(OPEN) 종료 여부
   const [boardIntroDone, setBoardIntroDone] = useState(() => !!quick || !!(savedPos && savedPos.boardIntroSeen)); // (v0.7.1) 빠른 리뷰는 보드 진입 연출 생략
   const [showingLine, setShowingLine] = useState(false);
@@ -1534,13 +1547,13 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
       const expectedLen = sans ? sans.length : null;
       const local = loadCachedReviewResult(resultCacheKey, expectedLen, reviewDepth);
       if (local) {
-        if (!cancelled) { setResult(local); setGradedCount(expectedLen || 0); setResultDone(true); analysisStartedRef.current = true; setCacheChecked(true); if (!game.id && !fenRoot && reviewDepth >= REVIEW_DEPTH) ocAnalysisShare(sans, local, reviewDepth); }
+        if (!cancelled) { setResult(local); setCachedEntry(true); setGradedCount(expectedLen || 0); setResultDone(true); analysisStartedRef.current = true; setCacheChecked(true); if (!game.id && !fenRoot && reviewDepth >= REVIEW_DEPTH) ocAnalysisShare(sans, local, reviewDepth); }
         return;
       }
       if (game.id) {
         const remote = await reviewedAnalysisFetch(game.id, expectedLen, reviewDepth);
         if (!cancelled && remote) {
-          setResult(remote); setGradedCount(expectedLen || 0); setResultDone(true); analysisStartedRef.current = true;
+          setResult(remote); setCachedEntry(true); setGradedCount(expectedLen || 0); setResultDone(true); analysisStartedRef.current = true;
           saveCachedReviewResult(resultCacheKey, remote, reviewDepth);
         }
       }
@@ -1562,7 +1575,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
         let pend = null, tmr = null;
         const push = () => { tmr = null; if (!cancelled && pend) { setResult(pend[0]); setGradedCount(pend[1]); pend = null; } };
         const r = await analyzeGame(sans, engine, reviewDepth, undefined, reviewMovetimeMs,
-          (partial, gradedIdx) => { if (cancelled) return; if (!quick) { setResult(partial); setGradedCount(gradedIdx); return; } pend = [partial, gradedIdx]; if (!tmr) tmr = setTimeout(push, 150); }, fenRoot, { quick: !!quick });
+          (partial, gradedIdx) => { if (cancelled) return; if (!quick) { setResult(partial); setGradedCount(gradedIdx); return; } pend = [partial, gradedIdx]; if (!tmr) tmr = setTimeout(push, 150); }, fenRoot, { quick: !!quick, foreground: true });
         if (tmr) clearTimeout(tmr);
         if (!cancelled) {
           setResult(r); setGradedCount(sans.length); setResultDone(true);
@@ -1905,7 +1918,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
     if (activeMove.kind === "book") { try { return mecBookFacts(effSans.slice(0, -1), activeMove.san, futureSans, fenRoot); } catch { return []; } }
     if (inMateSequence) {
       const n = Math.abs(activeEvalDisp.mate);
-      return [mecPick([t("체크메이트로 몰아가는 강제 수순이며, 메이트까지 {0}수 남았다.", n), t("이제부터는 체크메이트 수순이다. {0}수 뒤에 체크메이트이다.", n), t("메이트 {0}수 전이며, 체크메이트로 끝나는 강제 수순이다.", n)], effSans.length)];
+      return [mecPick([t("체크메이트로 몰아가는 강제 수순입니다. 메이트까지 {0}수 남았습니다.", n), t("이제부터는 체크메이트 수순입니다. {0}수 뒤에 체크메이트입니다.", n), t("메이트 {0}수 전입니다. 체크메이트로 끝나는 강제 수순입니다.", n)], effSans.length)];
     }
     try { return mecFacts(effSans.slice(0, -1), activeMove.san, activeMove.white ? "w" : "b", activeMove.kind, activeMove.best, activeMove.beforeCp, mecThreatOut.current, fenRoot, futureSans); } catch { return []; }
   }, [activeMove, effSans, inMateSequence, activeEvalDisp && activeEvalDisp.mate, fenRoot, exploring, sans, curPly]);
@@ -2220,7 +2233,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
       </div>
     );
   }
-  if (!introRevealDone || !resultDone || !result) return (
+  if (!introRevealDone || !resultDone || !result || (!quick && cachedEntry && !cachedIntroDone)) return (
     // (버그 수정) 여기서 position을 "relative"로 덮어썼더니 wrap 본래의 position:"fixed"(뷰포트
     // 전체를 덮는 실제 이유)가 사라져, 이 리뷰 대기 화면 자체가 더 이상 뷰포트에 고정되지 않고
     // 내용물 크기만큼만 차지하는 일반 블록이 돼 버렸다(그 위에 겹쳐 그려야 할 체스보드 오버레이가
@@ -2233,12 +2246,12 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
           숨어 있는 동안에도 실제 데이터를 그대로 이어받아 조용히 진행되고 있다가, 이 오버레이가
           끝나며 사라지면 바로 그 상태 그대로 자연스럽게 드러난다. */}
       <AnimatePresence>
-        {!boardIntroDone && <ReviewBoardIntroAnim sans={sans} flip={boardFlip} onDone={() => setBoardIntroDone(true)} />}
+        {!boardIntroDone && !cachedEntry && <ReviewBoardIntroAnim sans={sans} flip={boardFlip} onDone={() => setBoardIntroDone(true)} />}
       </AnimatePresence>
       {/* (v0.5.7, 사용자 요청) 삽화·상태 문구·그래프·진행 막대를 모두 ReviewAccuracyRevealAnim이 헤더 아래 남은 영역에 맞춰 한 번에 배치한다
           (reviewIntroLayout). 진행 막대는 예전처럼 채점된 수(gradedCount — 순서대로 채점, 애니메이션과 같은 속도) 기준. */}
       <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", padding: narrow ? "10px 14px 14px" : "16px 24px 20px", textAlign: "center" }}>
-        <ReviewAccuracyRevealAnim result={result} resultDone={resultDone} totalPlies={sans.length} instant={introRevealSeededRef.current} onDone={() => setIntroRevealDone(true)} narrow={narrow} sharpOn={sharpOn} sans={sans} startWhite={fenRoot ? fenRoot.turn === "w" : true} visible={boardIntroDone}
+        <ReviewAccuracyRevealAnim result={result} resultDone={resultDone} totalPlies={sans.length} instant={introRevealSeededRef.current} onDone={() => { setIntroRevealDone(true); setBoardIntroDone(true); setCachedIntroDone(true); }} cached={cachedEntry} narrow={narrow} sharpOn={sharpOn} sans={sans} startWhite={fenRoot ? fenRoot.turn === "w" : true} visible={boardIntroDone || cachedEntry}
           progressPct={sans.length ? gradedCount / sans.length : 0} />
       </div>
     </div>

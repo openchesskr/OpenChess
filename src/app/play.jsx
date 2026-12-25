@@ -11,7 +11,8 @@ import { emitPlayEvent } from "../lib/playQuest.js";
 import { ownPriorMoveWasSacrifice, isSacrifice } from "../lib/moveQuality.js";
 import { CHESS_RATING_CATS, TC_CAT_KEY, TC_KEY_CAT, chessRatingGame, isChessRatingGame } from "../lib/chessRating.js";
 import { useMemo, useRef, useEffect, useState, useCallback, useContext, createContext, lazy, Suspense } from "react";
-import { loadLastGameQuality, playSfx, saveLastGameQuality, playMoveSfx } from "../lib/prefs.js";
+import { ensureReview } from "./autoReview.js";
+import { loadLastGameQuality, loadQuickReviewPref, playSfx, saveLastGameQuality, playMoveSfx } from "../lib/prefs.js";
 import { T, MOTION_EASE, BOARD_SKINS, boardSquareBg, BOARD_GLOSS } from "../lib/theme.js";
 import { badgeIcon, PendingDots } from "../components/badges.jsx";
 import { motion, AnimatePresence, useAnimationControls, LayoutGroup } from "framer-motion";
@@ -5810,6 +5811,14 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [mode, pvpGame && pvpGame.rematch_game_id]);
+
+  // (v0.8.9, 사용자 요청 "빠른 리뷰에 더 빨리 진입") 대국이 끝나면 결과 창을 보는 동안 빠른 리뷰를 미리 분석해 둔다 — 리뷰를 열 때 이미 본 포지션은 다시 계산하지 않는다.
+  const endedKey = result && !fenRoot && sans.length > 1 ? sans.join(" ") : "";
+  useEffect(() => {
+    if (!endedKey || !engine || engine.status !== "ready" || !loadQuickReviewPref()) return undefined;
+    const id = setTimeout(() => { ensureReview({ sans, color: activeColor }, { engine, quick: true }); }, 600);
+    return () => clearTimeout(id);
+  }, [endedKey, engine && engine.status]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const flip = activeColor === "b";
   // (사용자 요청) chess.com 대국 화면처럼 상단에 수순 스트립(수 번호 + 백/흑 수, 누르면 그 시점으로

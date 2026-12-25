@@ -18,7 +18,7 @@ if (!/<LessonPath /.test(tab) || !/<PracticePanel /.test(tab)) fails.push("Learn
 if (/<GrowthPanel /.test(learn)) fails.push("learn.jsx: 성장 분석은 분석 탭으로 옮겼음 — 학습 탭에 다시 넣지 말 것");
 if (/<LessonPath /.test(rd("src/app/dex.jsx"))) fails.push("dex.jsx: 레슨은 학습 탭으로 옮겼음 — 도감 첫 화면에 다시 넣지 말 것");
 if (!/key: "lessons"/.test(tab) || !/key: "practice"/.test(tab) || !/useNarrow\(720\)/.test(tab)) fails.push("LearnTab: 모바일(720px 이하)은 레슨·맞춤 학습 2페이지(SwipePager)여야 함");
-if (!/<PracticePanel recent=\{src\.recent\}/.test(tab)) fails.push("LearnTab: 맞춤 학습이 성장 분석과 같은 최근 5판(src.recent)을 쓰지 않음");
+if (!/<PracticePanel [^>]*recent=\{src\.recent\}/.test(tab)) fails.push("LearnTab: 맞춤 학습이 성장 분석과 같은 최근 5판(src.recent)을 쓰지 않음");
 { // (v0.7.4) 모바일 가로 스와이프 2페이지는 공용 SwipePager 하나(학습 탭 · 플레이 탭이 같은 디자인). 탭 줄·점·n/N 표시는 없다.
   const pager = rd("src/components/swipePager.jsx"), play = rd("src/app/play.jsx");
   if (!/export function SwipePager/.test(pager)) fails.push("SwipePager 없음");
@@ -38,7 +38,7 @@ if (!/if \(!focusActive\) pages\.push/.test(home)) fails.push("AnalysisWithGrowt
 //  보였는지(visible)는 보여 주기 연출(다 끝난 뒤 처음 보일 때 약 5초)에 쓴다.
 if (!/active: bgOn \|\| visible/.test(home) || !/onIndexChange=\{setPageIdx\}/.test(home) || !/useSeenOnce\(deskRef\)/.test(home) || !/visible=\{visible\}/.test(home)) fails.push("AnalysisWithGrowth: 자동 리뷰는 백그라운드(bgOn, 접속 뒤 지연) 또는 화면에 보일 때(visible) 돌고, 보였는지를 GrowthPanel에 넘겨야 함");
 if (!/export const GROWTH_BG_DELAY_MS = \d{4,5};/.test(gh0)) fails.push("AnalysisWithGrowth: 백그라운드 자동 리뷰 시작 지연(GROWTH_BG_DELAY_MS)이 없음 — 접속 직후 엔진 부팅과 겹침");
-if (!/<AnalysisWithGrowth focusActive=\{focusActive\} analysisNode=\{<AnalysisTab /.test(app)) fails.push("App: 분석 탭이 성장 분석 영역(AnalysisWithGrowth)으로 감싸져 있지 않음");
+if (!/<AnalysisWithGrowth growthJump=\{growthJump\} focusActive=\{focusActive\} analysisNode=\{<AnalysisTab /.test(app)) fails.push("App: 분석 탭이 성장 분석 영역(AnalysisWithGrowth)으로 감싸져 있지 않음");
 if (/<UserProfilePage embedded/.test(app)) fails.push("App: 학습 탭에 /user 프로필 페이지가 다시 들어옴(프로필 정보는 성장 분석으로 대체됨)");
 { const dqs = rd("src/app/dailyQuest.jsx"), dq = (dqs.match(/export function DailyQuestCard[\s\S]*?\n}\n/) || [""])[0]; if (!dq) fails.push("DailyQuestCard(dailyQuest.jsx)를 찾지 못함"); else if (/gradient\(/.test(dq)) fails.push("DailyQuestCard: 그라데이션(linear/radial-gradient)을 쓰면 안 됨(단색 면 + 얇은 테두리)"); }
 if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 박스(RecentGameBoxes)를 쓰지 않음");
@@ -84,7 +84,7 @@ if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 
   if (!box) fails.push("GameBox를 찾지 못함");
   else {
     if (!/CC_TOAST_LABEL_FONT/.test(box) || !/recordAround\(/.test(box) || !/ccWrColor/.test(box)) fails.push("GameBox: 오프닝 줄이 chess.com 알림과 같은 디자인(CC_TOAST_LABEL_FONT·전적 칩)이 아님");
-    if (!/badgeIcon\("brilliant"/.test(box) || !/badgeIcon\("only"/.test(box)) fails.push("GameBox: 좌하단 탁월한 수·유일한 수 개수가 없음");
+    if (!/GAME_BOX_KINDS\.map/.test(box) || !/badgeIcon\(k, 17\)/.test(box)) fails.push("GameBox: 좌하단 탁월·유일·실수·블런더 개수가 없음");
     if (!/<Search size=/.test(box) || !/<BestMoveJumpButton/.test(box)) fails.push("GameBox: 대국 보기·리뷰하기는 검색 아이콘 버튼 + 연두색 리뷰 아이콘 버튼이어야 함");
     if (/>\{t\("대국 보기"\)\}<\/button>|>\{summary \? t\("리뷰 보기"\) : t\("리뷰하기"\)\}<\/button>/.test(box)) fails.push("GameBox: 글자 버튼으로 되돌아감");
   }
@@ -98,6 +98,12 @@ if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 
   if (!/\[\.\.\.STAGES\]\.reverse\(\)\.map\(\(s\) =>/.test(les) || !/chapters\.map\(\(chId, ci\) => \[chId, ci\]\)\.reverse\(\)/.test(path) || !/ref=\{listToHere\}/.test(les) || !/ref=\{listToHere\}/.test(path)) fails.push("레슨 단계 목록·메인 퍼즐 장 목록: 1이 맨 아래가 아니거나, 열 때 지금 단계로 스크롤하지 않음");
   if (!/<MistakeHead /.test(pr) || !/<MistakeWhy /.test(pr) || !/mistakeBox\(/.test(pr) || !/\.\.\.GROWTH_CARD/.test(pr) || !/\{over && <MistakeWhy/.test(pr) || !/\{over && best\.length/.test(pr)) fails.push("실수 복습: 성장 분석 실수 기록 부품을 쓰지 않거나, 풀기 전에 답(대안 수·이유)을 보여 줌");
   if (!/<PuzzleReel /.test(th) || !/live=\{open\}/.test(th) || !/scrollSnapType: "y mandatory"/.test(th) || !/mode: "study", items: \[\{ lesson, li \}\]/.test(th)) fails.push("추가 학습: 가운데 퍼즐만 펼치는 목록(PuzzleReel) 또는 실시간 등록(mode: study)이 없음");
+}
+// (v0.8.9, 사용자 요청) 레슨 영역과 추가 학습 블록은 같은 길이만큼 함께 늘어나고, "성장 분석 보기"는 분석 탭 2페이지로 간다(BUG-304)
+{
+  const ln = rd("src/app/learn.jsx"), gh = rd("src/app/growthHome.jsx"), ap = rd("src/App.jsx"), th = rd("src/app/themePuzzles.jsx");
+  if (!/\(176 - LEARN_EXTRA_H\)/.test(ln) || !/studyExtra=\{mobile \? 0 : LEARN_EXTRA_H\}/.test(ln) || !/ROW \* 2 \+ extra/.test(th)) fails.push("학습 탭: 레슨 영역과 추가 학습 블록이 같은 길이(LEARN_EXTRA_H)만큼 늘어나지 않음");
+  if (!/onGoAnalysis=\{openGrowthPage\}/.test(ap) || !/switchTab\("analysis"\); setGrowthJump/.test(ap) || !/pagerApi\.current\.go\(1, false\)/.test(gh)) fails.push("성장 분석 보기: 분석 탭 2페이지로 이동하지 않음");
 }
 if (fails.length) { console.error("✗ learn-tab check 실패:\n" + fails.map((x) => "  " + x).join("\n")); process.exit(1); }
 console.log("✓ learn-tab check: 학습 탭(레슨·맞춤 학습)·분석 탭 성장 분석(아래 2열/옆 페이지)·플레이 탭 일일 퀘스트 구성 유지");

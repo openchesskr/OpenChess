@@ -481,8 +481,9 @@ function GrowthCurve({ g, onReview, bare, dark }) {
   const pts = g.curve.filter((c) => c.acc != null);   // 오래된 판 → 최근 판(왼쪽 → 오른쪽, BUG-243)
   const [sel, setSel] = useState(null);
   const wrapRef = useRef(null);
-  const dragRef = useRef(false);
+  const dragRef = useRef(false), markRef = useRef(null), lineRef = useRef(null), trackRef = useRef(null);   // trackRef: 지금 따라가는 x(없으면 고른 판의 자리)
   const idx = sel != null && sel < pts.length ? sel : pts.length - 1;
+  const idxRef = useRef(idx); idxRef.current = idx;
   if (!pts.length) return null;
   // (v0.8.4, 사용자 요청) 가운데 평균 점선·안내 문구 없앰, 최근 판 영역 위에 "최근 n판", 리뷰 평가치 그래프처럼 역삼각형 마커(누르거나 끌어서 판 고르기)
   const W = 320, H = 132, PX = 14, TOP = 34, BOT = 12;
@@ -495,28 +496,40 @@ function GrowthCurve({ g, onReview, bare, dark }) {
   const showRecent = k > 0 && pts.length > k;
   const rx0 = showRecent ? x(recentFrom) - 9 : 0, rx1 = W - PX + 9;
   const ptsAttr = pts.map((p, i) => x(i) + "," + y(p.acc).toFixed(1)).join(" ");
+  const pct = (v) => (v / W) * 100 + "%";
+  // (v0.8.9, 사용자 요청) 마커와 점선은 포인터의 x좌표를 그 순간 그대로 따라간다. 예전엔 가장 가까운 판의 자리로만 옮기면서 left에 0.15초 전환까지 걸려 있어 늘 뒤처졌다.
+  //  움직일 때마다 곡선 전체를 다시 그리지 않도록 두 요소의 위치만 직접 바꾸고, 고른 판(점 강조·아래 정보)은 가장 가까운 판이 바뀔 때만 갱신한다. 손을 떼면 고른 판의 자리에 붙는다.
+  const placeMark = (vx) => {
+    trackRef.current = vx;
+    const at = vx == null ? x(idxRef.current) : vx;
+    if (markRef.current) markRef.current.style.left = pct(at);
+    if (lineRef.current) { lineRef.current.setAttribute("x1", at); lineRef.current.setAttribute("x2", at); }
+  };
+  const release = () => { dragRef.current = false; placeMark(null); };
   const pickAt = (clientX) => {
     const el = wrapRef.current; if (!el) return;
     const r = el.getBoundingClientRect(); if (!r.width) return;
-    const vx = ((clientX - r.left) / r.width) * W;
+    const vx = Math.max(x(0), Math.min(x(pts.length - 1), ((clientX - r.left) / r.width) * W));
+    placeMark(vx);
     let best = 0; for (let i = 1; i < pts.length; i++) if (Math.abs(x(i) - vx) < Math.abs(x(best) - vx)) best = i;
+    idxRef.current = best;
     setSel(best);
   };
-  const pct = (v) => (v / W) * 100 + "%";
+  const markX = trackRef.current == null ? x(idx) : trackRef.current;
   return (
     <div style={dark ? { marginTop: 12 } : wrap(bare)}>
       {/* (v0.7.7 BUG-161) 글자는 SVG 밖 HTML로 — SVG 안 글자는 viewBox 확대 비율을 따라 넓은 화면에서 커진다. 위치만 % 로 맞춘다. */}
       <div ref={wrapRef} style={{ position: "relative", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", cursor: "pointer" }}
-        onPointerDown={(e) => { dragRef.current = true; pickAt(e.clientX); }} onPointerMove={(e) => { if (dragRef.current) pickAt(e.clientX); }}
-        onPointerUp={() => { dragRef.current = false; }} onPointerLeave={() => { dragRef.current = false; }} onPointerCancel={() => { dragRef.current = false; }}>
+        onPointerDown={(e) => { dragRef.current = true; pickAt(e.clientX); }} onPointerMove={(e) => { if (dragRef.current || e.pointerType === "mouse") pickAt(e.clientX); }}
+        onPointerUp={(e) => { if (e.pointerType === "mouse") dragRef.current = false; else release(); }} onPointerLeave={release} onPointerCancel={release}>
         <span aria-hidden="true" style={{ position: "absolute", left: pct(PX), top: (y(hi) / H) * 100 + "%", transform: "translateY(-50%)", fontSize: 10, lineHeight: 1, color: ink, fontVariantNumeric: "tabular-nums", pointerEvents: "none", opacity: 0.8 }}>{hi}</span>
         <span aria-hidden="true" style={{ position: "absolute", left: pct(PX), top: (y(lo) / H) * 100 + "%", transform: "translateY(-50%)", fontSize: 10, lineHeight: 1, color: ink, fontVariantNumeric: "tabular-nums", pointerEvents: "none", opacity: 0.8 }}>{lo}</span>
         {showRecent && <span style={{ position: "absolute", left: pct((rx0 + rx1) / 2), top: 0, transform: "translateX(-50%)", fontSize: 10.5, fontWeight: 800, color: line, whiteSpace: "nowrap", pointerEvents: "none" }}>{t("최근 {0}판", k)}</span>}
         {/* 역삼각형 마커 — 고른 판의 x 위치(리뷰 평가치 그래프와 같은 모양) */}
-        <div aria-hidden="true" style={{ position: "absolute", top: ((TOP - 14) / H) * 100 + "%", left: pct(x(idx)), transform: "translateX(-50%)", width: 0, height: 0, borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: "8px solid " + mark, pointerEvents: "none", zIndex: 2, transition: "left .15s ease-out" }} />
+        <div ref={markRef} data-growth-mark="" aria-hidden="true" style={{ position: "absolute", top: ((TOP - 14) / H) * 100 + "%", left: pct(markX), transform: "translateX(-50%)", width: 0, height: 0, borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: "8px solid " + mark, pointerEvents: "none", zIndex: 2 }} />
         <svg viewBox={"0 0 " + W + " " + H} width="100%" role="img" aria-label={t("성장 곡선")} style={{ display: "block", overflow: "visible" }}>
           {showRecent && <rect x={rx0} y={TOP - 18} width={rx1 - rx0} height={H - TOP + 18 - BOT + 8} rx="8" fill={dark ? "rgba(236,203,134,.1)" : "rgba(196,154,80,.14)"} />}
-          <line x1={x(idx)} x2={x(idx)} y1={TOP - 6} y2={H - BOT + 4} stroke={mark} strokeWidth="1" strokeDasharray="3 3" opacity=".75" />
+          <line ref={lineRef} x1={markX} x2={markX} y1={TOP - 6} y2={H - BOT + 4} stroke={mark} strokeWidth="1" strokeDasharray="3 3" opacity=".75" />
           {/* (v0.7.5, 사용자 요청) 곡선이 화면에 들어올 때 왼쪽부터 그려지고, 그 위를 빛 한 점이 계속 흘러간다. */}
           <motion.polyline points={ptsAttr} fill="none" stroke={line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.1, ease: OC_EASE }} />
           <polyline points={ptsAttr} fill="none" stroke={dark ? "#FFF7DC" : "#FFF1B8"} strokeWidth="3" strokeLinecap="round" pathLength="100" strokeDasharray="6 94" className="gx-flow" style={{ filter: "drop-shadow(0 0 4px rgba(236,203,134,.9))" }} />

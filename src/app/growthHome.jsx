@@ -8,6 +8,7 @@ import { T } from "../lib/theme.js";
 import { useNarrow } from "./common.jsx";
 import { GrowthPanel, useGrowthAutoReview } from "./growth.jsx";
 
+const GROWTH_JUMP_TOP = 96;   // 위쪽 고정 머리말 아래로 성장 분석이 오도록 비우는 높이
 export const GROWTH_BG_DELAY_MS = 6000;   // (v0.7.8) 접속 뒤 백그라운드 자동 리뷰 시작까지(엔진 부팅·첫 평가와 겹치지 않게)
 import { SB_ON } from "../lib/supabaseClient.js";
 import { RecentGameBoxes, GameFilterPills, profileGameRowToGame, fetchProfileGameRows } from "./gameHistory.jsx";
@@ -133,7 +134,8 @@ function GoldDivider() {
 
 /* 분석 탭 전체 — analysisNode(기존 분석 화면)에 성장 분석·최근 대국을 붙인다. focusActive(집중 분석 중)면 성장 분석은 숨긴다(모바일은 1페이지만).
    props: user, uid, openAuth, chesscom, ccName, onOpenGame, onOpenGameAnalyze, growthUid, growthGames, me, onOpenTitle, engine, reviewSpeed, quickReview */
-export function AnalysisWithGrowth({ analysisNode, focusActive, ...p }) {
+let growthJumpDone = 0;   // 이미 처리한 이동 요청 — 탭을 다시 열 때 또 2페이지로 끌려가지 않게 모듈에 둔다
+export function AnalysisWithGrowth({ analysisNode, focusActive, growthJump = 0, ...p }) {
   const mobile = useNarrow(720);
   const src = useRecentSources({ user: p.user, uid: p.uid, chesscom: p.chesscom, ccName: p.ccName });
   const [view, setView] = useTabMemory("growth.view", "oc");
@@ -163,6 +165,23 @@ export function AnalysisWithGrowth({ analysisNode, focusActive, ...p }) {
   }, []);
   const openGameAnalyze = useCallback((...args) => { const f = latestRef.current.onOpenGameAnalyze; return f ? f(...args) : undefined; }, []);
   const openTitle = useCallback((...args) => { const f = latestRef.current.onOpenTitle; return f ? f(...args) : undefined; }, []);
+  // (v0.8.9, 사용자 요청) 학습 탭에서 "성장 분석 보기"로 들어오면 정확히 2페이지에 맞춘다 — 휴대폰은 2번째 페이지로, PC는 성장 분석 영역으로 스크롤.
+  //  탭의 마지막 스크롤 복원(App switchTab)과 늦게 그려지는 보드가 위치를 밀어내므로 잠깐 동안 몇 번 다시 맞추고, 사용자가 직접 움직이면 바로 그만둔다.
+  const gridRef = useRef(null);
+  useEffect(() => {
+    if (!growthJump || growthJump === growthJumpDone || focusActive) return undefined;
+    const align = () => {
+      if (mobile) { window.scrollTo(0, 0); if (pagerApi.current) pagerApi.current.go(1, false); return; }
+      const el = gridRef.current; if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - GROWTH_JUMP_TOP));
+    };
+    const stop = () => { ids.forEach(clearTimeout); evs.forEach((e) => window.removeEventListener(e, stop)); growthJumpDone = growthJump; };
+    const evs = ["wheel", "touchstart", "pointerdown", "keydown"];
+    const ids = [0, 60, 160, 350, 700, 1200].map((ms) => setTimeout(align, ms));
+    ids.push(setTimeout(stop, 1250));
+    evs.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    align();
+    return stop;
+  }, [growthJump, focusActive, mobile]);
   const growthNode = <GrowthPanel uid={p.growthUid || null} games={p.growthGames} me={p.me} onOpenTitle={p.onOpenTitle ? openTitle : undefined} recent={src.recent} pool={src.pool} gamesLoading={src.loading} engineStatus={p.engine ? p.engine.status : "off"} auto={auto} visible={visible} onOpenGameAnalyze={p.onOpenGameAnalyze ? openGameAnalyze : undefined} onOpenGame={p.onOpenGame ? openGameTop : undefined} />;
   const gamesNode = <GrowthGamesColumn view={view} setView={setView} user={p.user} ccName={p.ccName} src={src} onOpenGame={p.onOpenGame ? openGameTop : undefined} onOpenGameAnalyze={p.onOpenGameAnalyze} loginCard={<LoginCard openAuth={p.openAuth} />} />;
   if (mobile) {
@@ -179,6 +198,7 @@ export function AnalysisWithGrowth({ analysisNode, focusActive, ...p }) {
           {/* (v0.7.7, 사용자 요청) 보드 분석과 성장 분석 사이의 금색 구분선 — 가운데 마름모 보석에서 양쪽으로 가늘게 사라지는 선 */}
           <GoldDivider />
           {/* (v0.7.7 렉 수정) 스크롤로 화면 밖에 있을 때는 장식 애니메이션·반복 타이머를 멈춘다 */}
+          <div ref={gridRef} aria-hidden="true" />
           <OffscreenPause style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 20, height: H, minHeight: 520, marginTop: 36 }}>
             {/* (v0.7.8, 사용자 요청) 두 열 모두 다음 수 블록 창과 같은 황동 스크롤바(+ 아래에 더 있음 표시) — components/brassScroll.jsx */}
             <BrassScrollArea className="learn-dash-scroll" style={{ paddingRight: 10 }}>{growthNode}</BrassScrollArea>

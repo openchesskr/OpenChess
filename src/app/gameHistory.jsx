@@ -282,6 +282,7 @@ export function RatingHistoryChart({ games, timeFilter, stillFetching }) {
     </div>
   );
 }
+const GAME_BOX_KINDS = ["brilliant", "only", "mistake", "blunder"];   // 최근 대국 박스에 개수를 보여 주는 등급(순서대로)
 // 알약 모양 필터 버튼 묶음 — options: [[값, 라벨], ...]
 // height를 주면(v0.7.4, 학습 탭 대국 열: 플랫폼 토글과 같은 높이로 한 줄에 맞춤) 바깥 높이를 그 값으로 고정하고 버튼이 안쪽을 채운다.
 export function GameFilterPills({ options, value, onChange, height }) {
@@ -450,13 +451,12 @@ function GameBox({ g, rc, username, allGames, noBoard, onOpenGame, onOpenGameAna
         </div>
       </div>
       <div className="flex items-center" style={{ gap: 8, padding: "8px 14px 12px 18px", borderTop: "1px solid rgba(90,58,34,.14)", marginTop: "auto" }}>
-        {/* 좌하단: 탁월한 수·유일한 수 개수(리뷰한 대국만) */}
-        <div className="flex items-center" style={{ gap: 12, minWidth: 0, flex: 1 }}>
+        {/* 좌하단: 탁월·유일·실수·블런더 개수(리뷰한 대국만). 실수·블런더는 v0.8.9에 추가(사용자 요청) — 요약에는 원래 모든 등급이 저장돼 있어 예전에 리뷰한 대국도 바로 보인다. */}
+        <div className="flex items-center" style={{ gap: "4px 11px", minWidth: 0, flex: 1, flexWrap: "wrap" }}>
           {cnt ? (
             <>
               {/* (v0.8.4, 사용자 요청) 누르면 그 수 아이콘 설명 말풍선(분석 탭 수 블록 배지와 같은 CircleBadge) */}
-              <CircleBadge kind="brilliant"><span className="flex items-center" style={{ gap: 4, fontSize: 13, fontWeight: 900, color: T.ink }}>{badgeIcon("brilliant", 17)}{cnt.brilliant || 0}</span></CircleBadge>
-              <CircleBadge kind="only"><span className="flex items-center" style={{ gap: 4, fontSize: 13, fontWeight: 900, color: T.ink }}>{badgeIcon("only", 17)}{cnt.only || 0}</span></CircleBadge>
+              {GAME_BOX_KINDS.map((k) => <CircleBadge key={k} kind={k}><span className="flex items-center" style={{ gap: 4, fontSize: 13, fontWeight: 900, color: T.ink, fontVariantNumeric: "tabular-nums" }}>{badgeIcon(k, 17)}{cnt[k] || 0}</span></CircleBadge>)}
             </>
           ) : <span style={{ fontSize: 11.5, fontWeight: 700, color: T.inkSoft }}>{t("아직 리뷰하지 않은 대국")}</span>}
         </div>

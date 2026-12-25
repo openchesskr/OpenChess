@@ -2,7 +2,7 @@
 // 로컬(이 기기) 캐시 → chess.com 대국이면 서버 공유 캐시(reviewed_games) → 없으면 분석. 같은 키를 쓰므로 자동으로 한 리뷰를 리뷰 화면에서 열면 바로 보인다.
 import { SB_ON, sbSelect, sbRpc } from "../lib/supabaseClient.js";
 import { REVIEW_RESULT_CACHE_VERSION, reviewStorageKey, reviewPut, recordReviewSummary } from "./common.jsx";
-import { fixForcedOnlyMoves } from "../lib/moveQuality.js";
+import { usableReviewResult } from "../lib/moveQuality.js";
 import { setItemRoomy, pruneReviewCache, REVIEW_CACHE_MAX } from "../lib/storageRoom.js";
 
 // 로컬(이 기기·브라우저) 캐시 — sessionStorage(탭 닫으면 사라짐)가 아니라 localStorage(브라우저를
@@ -26,7 +26,7 @@ export function loadCachedReviewResult(storageKey, expectedLen, depth) {
     if (!parsed || parsed.v !== REVIEW_RESULT_CACHE_VERSION || !parsed.result) return null;
     if (depth != null && parsed.d !== depth) return null;
     if (expectedLen != null && (!parsed.result.moves || parsed.result.moves.length !== expectedLen)) return null;
-    return fixForcedOnlyMoves(parsed.result);   // (v0.7.5) 강제 수를 유일한 수로 매긴 예전 결과 바로잡기
+    return usableReviewResult(parsed.result);   // (v0.7.5) 강제 수를 유일한 수로 매긴 예전 결과 바로잡기
   } catch { return null; }
 }
 // (v0.7.7 BUG-095) 캐시된 결과가 어떤 깊이로 분석됐는지(없으면 null) — 퍼포먼스 레이팅은 곡선을 맞춘 깊이(REVIEW_DEPTH) 이상만 합산한다.
@@ -54,7 +54,7 @@ export async function reviewedAnalysisFetch(ccId, expectedLen, depth) {
     if (!a || a.v !== REVIEW_RESULT_CACHE_VERSION || !a.result) return null;
     if (depth != null && a.d !== depth) return null;
     if (expectedLen != null && (!a.result.moves || a.result.moves.length !== expectedLen)) return null;
-    return fixForcedOnlyMoves(a.result);
+    return usableReviewResult(a.result);
   } catch { return null; }
 }
 export async function reviewedAnalysisShare(ccId, result, depth) {

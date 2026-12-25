@@ -128,14 +128,40 @@ export function sanSrc(board, sanRaw, color) {
   const dc = FILES.indexOf(dest[0]), dr = 8 - parseInt(dest[1], 10);
   let fHint = null, rHint = null;
   for (const ch of s) { if (FILES.includes(ch)) fHint = FILES.indexOf(ch); else if ("12345678".includes(ch)) rHint = 8 - parseInt(ch, 10); }
+  let first = null;
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const p = board[r][c];
     if (!p || p.c !== color || p.t !== piece) continue;
     if (fHint !== null && c !== fHint) continue;
     if (rHint !== null && r !== rHint) continue;
-    if (canMove(board, piece, color, r, c, dr, dc, isCap)) return { from: [r, c], to: [dr, dc], piece, promo, isCap };
+    if (!canMove(board, piece, color, r, c, dr, dc, isCap)) continue;
+    const cand = { from: [r, c], to: [dr, dc], piece, promo, isCap };
+    if (!first) { first = cand; continue; }
+    // (v0.8.9 BUG-303) 갈 수 있는 기물이 둘 이상인데 표기에 구분이 없으면, 핀에 걸려(두면 자기 킹이 공격받아) 못 두는 기물을 뺀다 — PGN 표준은 그런 기물을 구분 표시 없이 적는다(예: Nc3가 핀이면 g1 나이트의 수를 Nge2가 아니라 Ne2로).
+    //  예전엔 보드 위쪽·왼쪽부터 먼저 만난 기물을 그대로 옮겨, 그 뒤 보드·리뷰·평가가 전부 어긋났다. 후보가 하나뿐이면 이 확인을 하지 않으므로 속도는 그대로다.
+    if (!exposesKing(board, first.from[0], first.from[1], dr, dc, color, null)) return first;
+    first = cand;
   }
-  return null;
+  return first;
+}
+/** 이 기보에서 표기만으로는 기물이 둘 이상이라 핀으로 가려낸 첫 수(0부터), 없으면 -1. BUG-303 이전에 저장된 리뷰 결과가 틀린 보드로 분석됐는지 가리는 데 쓴다. */
+export function pinResolvedPly(sans) {
+  let b = startBoard();
+  for (let i = 0; i < sans.length; i++) {
+    const color = i % 2 === 0 ? "w" : "b", info = sanSrc(b, sans[i], color);
+    if (!info) return -1;
+    if (!info.castle && info.piece !== "P" && info.piece !== "K") {
+      const hint = String(sans[i]).replace(/[+#!?x]/g, "").slice(1, -2);
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+        const p = b[r][c];
+        if (!p || p.c !== color || p.t !== info.piece || (r === info.from[0] && c === info.from[1])) continue;
+        if ([...hint].some((h) => (FILES.includes(h) ? FILES.indexOf(h) !== c : 8 - Number(h) !== r))) continue;
+        if (r * 8 + c < info.from[0] * 8 + info.from[1] && canMove(b, info.piece, color, r, c, info.to[0], info.to[1], info.isCap)) return i;
+      }
+    }
+    b = applySan(b, sans[i], color);
+  }
+  return -1;
 }
 export function applySan(board, sanRaw, color) {
   const info = sanSrc(board, sanRaw, color); const b = board.map((row) => row.slice()); if (!info) return b;

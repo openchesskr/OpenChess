@@ -284,7 +284,10 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
   ok(!/t\("주요 실수"\)/.test(growth) && !/<MoveCard /.test(growth) && !/분석 중/.test(rd("src/app/growthMotion.jsx").match(/function ReportStrip\([\s\S]*?\n}\n/)?.[0] || ""), "지금 고칠 한 가지에 주요 실수 블록이 다시 생김(v0.8.5), 또는 리포트 줄의 \"분석 중\" 제거가 빠짐"); }
 // (v0.8.4, 사용자 요청) 대국 기록: 탁월·유일 수 개수를 누르면 수 아이콘 설명 말풍선, 레이팅 변동 0도 +0
 { const gh = rd("src/app/gameHistory.jsx");
-  ok(/<CircleBadge kind="brilliant"[^>]*>/.test(gh) && /<CircleBadge kind="only"[^>]*>/.test(gh), "대국 기록의 탁월·유일 수 개수가 설명 말풍선(CircleBadge)을 열지 않음");
+  ok(/GAME_BOX_KINDS\.map\(\(k\) => <CircleBadge key=\{k\} kind=\{k\}>/.test(gh) && /GAME_BOX_KINDS = \["brilliant", "only", "mistake", "blunder"\]/.test(gh), "대국 기록의 탁월·유일·실수·블런더 개수가 없거나 설명 말풍선(CircleBadge)을 열지 않음");
+  // (v0.8.9, 사용자 요청 BUG-305) 성장 요약 마커는 포인터 x를 전환 없이 그대로 따라간다
+  { const gr = readFileSync(new URL("../src/app/growth.jsx", import.meta.url), "utf8"), mk = gr.slice(gr.indexOf("data-growth-mark"), gr.indexOf("data-growth-mark") + 600).split("/>")[0];
+    ok(mk.length > 20 && !/transition/.test(mk) && /markRef\.current\.style\.left = pct\(at\)/.test(gr) && /e\.pointerType === "mouse"\) pickAt/.test(gr), "성장 요약 역삼각형 마커에 전환이 걸렸거나 포인터를 바로 따라가지 않음"); }
   ok(/export const fmtRatingDelta = \(d\) => \(d >= 0 \? "\+" \+ d : String\(d\)\);/.test(gh), "레이팅 변동 0이 +0으로 표시되지 않음"); }
 // (v0.7.8, 사용자 요청) 스크롤하지 않아도 백그라운드 자동 수집·분석, 다 끝난 상태로 처음 보이면 약 5초 보여 주기 연출 뒤 결과
 { const gh = rd("src/app/growthHome.jsx"), gm = rd("src/app/growthMotion.jsx");

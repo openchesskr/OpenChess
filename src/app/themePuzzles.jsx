@@ -206,7 +206,7 @@ function ThemeChips({ themes, small }) {
     <span key={k} style={{ fontSize: small ? 10.5 : 11, fontWeight: 800, color: c, background: c + "1C", border: "1px solid " + c + "55", borderRadius: 999, padding: small ? "1px 7px" : "2px 9px", whiteSpace: "nowrap" }}>{puzzleThemeLabel(k)}</span>
   ); });
 }
-function PuzzleReel({ rows, reg, registering, solved, title, index, onIndex, onOpen }) {
+function PuzzleReel({ rows, reg, registering, solved, title, index, onIndex, onOpen, extra = 0 }) {   // extra: (v0.8.9) 목록 칸을 더 길게(위아래로 보이는 다른 퍼즐이 늘어난다)
   const boxRef = useRef(null), raf = useRef(0);
   const [w, setW] = useState(0), [pos, setPos] = useState(index), [free, setFree] = useState(false);
   useLayoutEffect(() => {
@@ -218,7 +218,7 @@ function PuzzleReel({ rows, reg, registering, solved, title, index, onIndex, onO
     return () => { ro.disconnect(); io.disconnect(); cancelAnimationFrame(raf.current); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const wide = w >= 430, board = wide ? 208 : 200;
-  const big = wide ? board + 24 : board + 158, H = big + ROW * 2;
+  const big = wide ? board + 24 : board + 158, H = big + ROW * 2 + extra;
   const near = Math.max(0, Math.min(rows.length - 1, Math.round(pos)));
   const onScroll = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => { const el = boxRef.current; if (el) setPos(el.scrollTop / STEP); }); };
   useEffect(() => { onIndex(near); }, [near]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -269,7 +269,7 @@ function PuzzleReel({ rows, reg, registering, solved, title, index, onIndex, onO
 }
 
 /** lessonId가 있으면 그 레슨의 테마만(레슨을 마친 화면) — 없으면 최근에 본 레슨 3개(학습 탭 오른쪽). onPuzzleSolved(id): 등록된 퍼즐을 풀면 퍼즐 탭의 풀이 기록에도 남긴다(App.jsx onSolved). */
-export function ThemePuzzles({ lessonId, onPuzzleSolved } = {}) {
+export function ThemePuzzles({ lessonId, onPuzzleSolved, extra = 0 } = {}) {
   const recent = useRecent();
   const groups = useMemo(() => {
     // (v0.8.1) 오프닝 서브 레슨은 부모 오프닝의 퍼즐 묶음을 쓴다(제외할 포지션은 서브 레슨 것까지)
@@ -299,7 +299,7 @@ export function ThemePuzzles({ lessonId, onPuzzleSolved } = {}) {
         {solving && p && <button type="button" onClick={() => setSolving(false)} className="press" style={{ ...pill(false), marginLeft: "auto", height: 30 }}><ArrowLeft size={14} />{t("목록으로")}</button>}
       </div>
       {!groups.length ? (
-        <div style={{ textAlign: "center", padding: "16px 4px 4px" }}>
+        <div style={{ textAlign: "center", padding: 16 + extra / 2 + "px 4px " + (4 + extra / 2) + "px" }}>
           <div style={{ display: "flex", justifyContent: "center" }}><Mascot name="kokoa" emotion="think" size={64} /></div>
           <p style={{ margin: "8px 0 0", fontSize: 13, color: INK, fontWeight: 700, lineHeight: 1.55 }}>{t("레슨을 보면 그 레슨의 테마에 맞는 퍼즐이 여기에 나타납니다.")}</p>
         </div>
@@ -321,7 +321,7 @@ export function ThemePuzzles({ lessonId, onPuzzleSolved } = {}) {
               </button>
             ); })}
           </div>
-          {rows.length ? <PuzzleReel key={g.lessonId} rows={rows} reg={reg} registering={registering} solved={solved} title={t("추가 학습")} index={Math.min(pi, rows.length - 1)} onIndex={setPi} onOpen={(i) => { setPi(i); setSolving(true); toTop(); }} />
+          {rows.length ? <PuzzleReel key={g.lessonId} extra={extra} rows={rows} reg={reg} registering={registering} solved={solved} title={t("추가 학습")} index={Math.min(pi, rows.length - 1)} onIndex={setPi} onOpen={(i) => { setPi(i); setSolving(true); toTop(); }} />
             : <p style={{ margin: 0, fontSize: 13, color: SOFT }}>{loading ? t("퍼즐을 불러오는 중") : t("이 테마의 퍼즐을 아직 불러오지 못했습니다. 잠시 후 다시 열어 보세요.")}</p>}
         </>
       )}

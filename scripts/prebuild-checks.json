@@ -76,6 +76,8 @@
     "check-no-middot",
     "test-i18n-runtime",
     "check-chess-rating",
+    "check-san-replay",
+    "check-coach-tone",
     "check-board-overlay",
     "check-attack-positions",
     "check-sacrifice-puzzle",

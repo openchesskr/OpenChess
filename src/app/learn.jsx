@@ -33,20 +33,22 @@ function useFriendLessons(friendUids) {
   return rows;
 }
 
+export const LEARN_EXTRA_H = 72;   // (v0.8.9) 레슨 영역·추가 학습 블록을 아래로 함께 늘리는 길이(px)
 export function LearnTab({ user, uid, friendUids, chesscom, ccName, lessonState, onLessonComplete, lessonCoins, onOpenReview, onGoAnalysis, unlockAll, onPuzzleSolved }) {
   const mobile = useNarrow(720);
   const src = useRecentSources({ user, uid, chesscom, ccName });
   const friends = useFriendLessons(friendUids);
   const lessonsNode = (h) => <LessonPath lessonState={lessonState} onComplete={onLessonComplete} coins={lessonCoins} height={h} friends={friends} unlockAll={unlockAll} onPuzzleSolved={onPuzzleSolved} />;
-  const practiceNode = <PracticePanel recent={src.recent} onPuzzleSolved={onPuzzleSolved} onReview={onOpenReview} onGoAnalysis={onGoAnalysis} loggedIn={!!uid} uid={uid} />;
+  const practiceNode = <PracticePanel studyExtra={mobile ? 0 : LEARN_EXTRA_H} recent={src.recent} onPuzzleSolved={onPuzzleSolved} onReview={onOpenReview} onGoAnalysis={onGoAnalysis} loggedIn={!!uid} uid={uid} />;
   if (mobile) {
     return <SwipePager pages={[{ key: "lessons", node: lessonsNode("calc(100dvh - 168px)") }, { key: "practice", node: practiceNode }]} />;
   }
   // (v0.7.8, 사용자 요청) 레슨 블록 영역을 세로로 더 길게 — 화면 아래 탭바 바로 위까지
-  const H = "calc(100dvh - 176px)";
+  // (v0.8.9, 사용자 요청) 아래로 LEARN_EXTRA_H만큼 더 늘리고, 오른쪽 추가 학습 블록도 같은 만큼 늘린다(두 칸의 아래 끝이 함께 내려간다).
+  const H = "calc(100dvh - " + (176 - LEARN_EXTRA_H) + "px)";
   return (
     <FadeIn index={0} layout={false}>
-      <div className="learn-dash" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.05fr) minmax(0, 1fr)", gap: 20, height: H, minHeight: 640 }}>
+      <div className="learn-dash" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.05fr) minmax(0, 1fr)", gap: 20, height: H, minHeight: 640 + LEARN_EXTRA_H }}>
         <div style={{ minHeight: 0, minWidth: 0 }}>{lessonsNode("100%")}</div>
         <div className="learn-dash-scroll" style={{ minHeight: 0, minWidth: 0, overflowY: "auto", paddingRight: 4 }}>{practiceNode}</div>
       </div>
