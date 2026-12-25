@@ -57,12 +57,12 @@ ok(/deletion_scheduled_at is null/.test((sql.match(/function public\.social_lega
   ok(/borderRadius: "50%"/.test(pc.slice(pc.indexOf("export function NewPostButton("), pc.indexOf("export function NewPostButton(") + 1200)) && !/\{t\("새 게시물"\)\}\s*<\/button>/.test(pc), "새 게시물 버튼이 원형 + 버튼이 아님");
   ok(!/StreakAttendAnim/.test(pz), "연속 출석 애니메이션이 되살아남(v0.8.1 사용자 요청으로 삭제)");
   // (v0.8.0, 사용자 요청) 검색창·필터는 일일 퍼즐 캐러셀 아래(데스크톱·모바일 모두)
-  ok(/\{storiesNode\}\s*\{searchRowNode\}/.test(pz) && /node: <div style=\{\{ minWidth: 0 \}\}>\{storiesNode\}\{searchRowNode\}\{feedNode\}/.test(pz) && /const searchRowNode = [^\n]*\{searchBarNode\}/.test(pz), "일일 퍼즐 캐러셀이 맨 위, 그 바로 아래 검색창이 아님");
+  ok(/aboveTabs=\{socialWide \? searchRowNode : null\}/.test(pz) && /node: <div style=\{\{ minWidth: 0 \}\}>\{storiesNode\}\{searchRowNode\}\{feedNode\}/.test(pz) && /const searchRowNode = [^\n]*\{searchBarNode\}/.test(pz), "일일 퍼즐 캐러셀이 맨 위, 그 바로 아래 검색창이 아님");
   ok(pz.indexOf("const filterNode = ") > 0 && pz.indexOf("const filterNode = ") < pz.indexOf("const feedNode = ("), "filterNode가 feedNode보다 늦게 만들어짐(정의 전 참조)");
   ok(/aria-label=\{t\("오프닝\/생성자 검색 또는 퍼즐 번호\/일일 퍼즐 날짜 입력"\)\}/.test(pz)   /* (v0.8.0, BUG-204) 화면 안내(placeholder)는 짧게, 전체 설명은 aria-label */ && !/onChange=\{\(e\) => setNumInput\(e\.target\.value/.test(pz), "번호로 풀기 입력창이 검색창에 통합되지 않음");
   ok(/const numInput = useMemo\(\(\) => \{ const q = searchQuery\.trim\(\)/.test(pz) && /if \(e\.key === "Enter" && numInput\) solveByInput\(\)/.test(pz), "검색어가 번호·날짜면 번호로 풀기로 동작해야 함");
   // (v0.8.8, 사용자 요청) 좌우 여백은 다른 탭과 같게(바깥 main 폭 안), 게시물은 데스크톱에서 한 줄에 2개
-  ok(/className="social-tab" style=\{\{ display: "grid", gridTemplateColumns: "minmax\(0, 1fr\) 41%"/.test(pz) && !/className="social-tab"[^\n]*100vw/.test(pz) && /cols=\{socialWide \? 2 : 1\}/.test(pz) && /"repeat\(" \+ cols \+ ", minmax\(0, 1fr\)\)"/.test(feed), "데스크톱 소셜 탭: 본문 폭 안 배치 또는 게시물 2열이 아님");
+  ok(/className="social-tab" style=\{\{ display: "grid", gridTemplateColumns: "minmax\(0, 1fr\) 41%"/.test(pz) && !/className="social-tab"[^\n]*100vw/.test(pz) && /cols=\{socialWide \? 2 : 1\}/.test(pz) && /cols > 1 \? <StaggerFeed /.test(feed), "데스크톱 소셜 탭: 본문 폭 안 배치 또는 게시물 2열이 아님");
   ok(/const DAILY_ACTIVE_SCALE = 1\.\d+/.test(pz) && /side \* DAILY_SHIFT/.test(pz), "일일 퍼즐 캐러셀: 고른 날짜 카드 확대(여백 유지)가 없음");
   ok(/date=\{createdAt === undefined \? "" : dateOrToday\(createdAt\)\} keywords=\{keywords\}/.test(feed) && /date=\{dateOrToday\(post\.savedAt\)\}/.test(feed) && /flex: 1, minWidth: 0 \}\}>\{\(keywords \|\| \[\]\)[^\n]*<KwBox key=[^\n]*\n\s*<span data-post-date/.test(feed), "게시물 키워드 박스 좌하단·날짜(없으면 오늘, v0.7.9) 우하단(v0.8.6)이 아님");
   ok(!/>#\{labels\[k\] \|\| k\}</.test(feed), "퍼즐 테마를 # 대신 박스로 표기해야 함");
@@ -102,5 +102,25 @@ ok(/deletion_scheduled_at is null/.test((sql.match(/function public\.social_lega
 // (v0.8.8, BUG-284) 옆 영역이 스크롤을 따라오려면(sticky) body가 스크롤 상자가 되면 안 된다. BUG-285: 일일 퍼즐 카드 폭은 테두리·여백을 포함한 값
 ok(/@supports \(overflow-x: clip\) \{ body \{ overflow-x: clip; \} \}/.test(rd("src/index.css")) && /<aside style=\{\{ position: "sticky"/.test(rd("src/app/puzzle.jsx")), "body가 overflow-x: hidden 스크롤 상자라 소셜·도감 옆 영역(sticky)이 스크롤을 따라오지 않음");
 ok(/width: DAILY_CARD_W, boxSizing: "border-box"/.test(rd("src/app/puzzle.jsx")), "일일 퍼즐 카드 폭이 DAILY_CARD_W와 달라 카드 사이 여백이 어긋남");
+// (v0.9.0, 사용자 요청) 데스크톱 피드 신문식 엇갈린 2열 — 오른쪽 게시물 y = 왼쪽 이웃 두 게시물 y의 평균, 같은 줄끼리 겹치지 않음(높이가 제각각이어도)
+{ const { staggerTops } = await import("../src/lib/feedStagger.js");
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const cases = [[], [400], [400, 400], [400, 400, 400, 400, 400], [44, 460, 44, 460, 420, 430, 44], ...Array.from({ length: 60 }, (_, n) => Array.from({ length: 1 + (n % 13) }, () => 40 + Math.round(rnd() * 460)))];
+  for (const H of cases) {
+    const { tops, height } = staggerTops(H, 18);
+    ok(tops.length === H.length && tops.every(Number.isFinite), "엇갈린 피드: 자리가 없는 게시물이 있음 " + H);
+    for (let i = 0; i < H.length; i++) {
+      if (i >= 2) ok(tops[i] >= tops[i - 2] + H[i - 2] + 17.99, "엇갈린 피드: 같은 줄 게시물이 겹침 " + H);
+      if (i % 2 && i + 1 < H.length) ok(Math.abs(tops[i] - (tops[i - 1] + tops[i + 1]) / 2) < 0.01, "엇갈린 피드: 오른쪽 게시물이 왼쪽 두 게시물 y의 평균이 아님 " + H);
+      ok(tops[i] + H[i] <= height + 0.01, "엇갈린 피드: 전체 높이 밖으로 나감 " + H);
+    }
+  }
+  const f = rd("src/app/socialFeed.jsx"), b = rd("src/components/brassScroll.jsx");
+  ok(/data-feed-head="" style=\{\{ position: "sticky", top: 0/.test(f) && /data-feed-fade=""[^\n]*maskImage: fade/.test(f) && /<BrassPageBar targetRef=\{boxRef\}/.test(f) && /export function BrassPageBar/.test(b), "데스크톱 피드 머리(위에 붙음)·위쪽 페이드·황동 스크롤 바가 없음");
+  // 머리 바탕은 실제로 보이는 사이트 바탕(index.html body)과 같아야 이음매가 없다
+  const bg = (/html,body\{margin:0;background:(#[0-9A-F]{6})\}/.exec(rd("index.html")) || [])[1];
+  ok(bg && f.includes('const PAGE_BG = "' + bg + '"'), "피드 머리 바탕(PAGE_BG)이 사이트 바탕색(index.html body)과 다름 — BUG-321을 고쳐 배경이 바뀌면 함께 바꾼다"); }
+// (BUG-322) "관심 없음" 뒤 되돌리기 줄 — 숨긴 키를 목록을 거르기 전(구독 콜백 안)에 적어야 한다
+ok(/onHiddenChange\(\(\) => \{ itemsRef\.current\.forEach\([^\n]*justHid\.current\.add\(it\.key\)[^\n]*setHidTick/.test(rd("src/app/socialFeed.jsx")), "관심 없음으로 막 숨긴 게시물의 되돌리기 줄이 나오지 않음");
 if (fails.length) { console.error("✗ check-social-feed 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✓ check-social-feed: 소셜 탭(/social) 피드 섞기·종류 토글·유산 피드 RPC 유지");

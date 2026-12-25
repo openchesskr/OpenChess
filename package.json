@@ -124,6 +124,7 @@
     "build:puzzle-path": "node scripts/build-puzzle-path.mjs",
     "check:move-keywords": "node scripts/check-move-keywords.mjs",
     "check:practice": "node scripts/check-practice.mjs",
+    "check:dex-record": "node scripts/check-dex-record.mjs",
     "check:social-feed": "node scripts/check-social-feed.mjs",
     "check:master-pages": "node scripts/check-master-pages.mjs",
     "build:master-slugs": "node scripts/build-master-slugs.mjs",

@@ -3685,7 +3685,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   ) : null;
   const feedNode = (
     <SocialFeed puzzles={feed} cardProps={puzzleCardProps} creatorOf={(p) => (creatorUsernames || {})[puzzleNo(p.id)] || null} solved={solved}
-      onOpenPuzzle={(p) => setActive(p)} viewerUid={myUid} viewerName={myUsername} onDeletePuzzle={onDeletePuzzle} onOpenProfile={onOpenProfile} cols={socialWide ? 2 : 1} kind={feedKind} setKind={setFeedKind} tabsRight={filterNode} belowTabs={searchNode} />
+      onOpenPuzzle={(p) => setActive(p)} viewerUid={myUid} viewerName={myUsername} onDeletePuzzle={onDeletePuzzle} onOpenProfile={onOpenProfile} cols={socialWide ? 2 : 1} kind={feedKind} setKind={setFeedKind} tabsRight={filterNode} belowTabs={searchNode} aboveTabs={socialWide ? searchRowNode : null} />
   );
   if (socialWide) {
     return (
@@ -3693,7 +3693,7 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
       <div className="social-tab" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 41%", gap: 28, alignItems: "start" }}>
         <div className="social-left" style={{ minWidth: 0 }}>
           {storiesNode}
-          {searchRowNode}
+          {/* (v0.9.0, 사용자 요청) 검색창·종류 줄은 피드 머리(SocialFeed aboveTabs)로 들어가 스크롤해도 위에 붙는다 */}
           {feedNode}
         </div>
         <aside style={{ position: "sticky", top: 12, minWidth: 0, maxHeight: "calc(100dvh - 120px)", overflowY: "auto", overflowX: "hidden" }}>

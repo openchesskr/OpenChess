@@ -111,6 +111,7 @@ export default {
   "{0} 오프닝을 충분히 연습해서{1}새 칭호 획득": "You practiced the {0} opening enough{1}to earn a new title",
   "현재 장착 중인 칭호": "Currently equipped title",
   "칭호를 눌러 바로 장착": "Tap a title to equip it",
+  "게시물 스크롤": "Scroll posts",
   "최근 대국": "Recent games",
   "다음 {0}판": "Next {0} {0|game|games}",
   "대국 보기": "View game",

@@ -111,6 +111,7 @@ export default {
   "{0} 오프닝을 충분히 연습해서{1}새 칭호 획득": "Practicaste lo suficiente la apertura {0}{1}y obtuviste un nuevo título",
   "현재 장착 중인 칭호": "Título equipado actualmente",
   "칭호를 눌러 바로 장착": "Toca un título para equiparlo",
+  "게시물 스크롤": "Desplazar publicaciones",
   "최근 대국": "Partidas recientes",
   "다음 {0}판": "Siguientes {0} {0|partida|partidas}",
   "대국 보기": "Ver partida",

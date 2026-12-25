@@ -107,6 +107,7 @@ export default {
   "일일 퀘스트 5개 모두 완료{0}완료 보상 획득": "5 ta kunlik topshiriqning barchasi bajarildi{0}Yakuniy mukofot olindi",
   "오늘 완료한 퀘스트": "Bugun bajarilgan topshiriqlar",
   "{0}확인": "{0}OK",
+  "게시물 스크롤": "Postlarni aylantirish",
   "최근 대국": "Soʻnggi oʻyinlar",
   "다음 {0}판": "Keyingi {0} ta oʻyin",
   "대국 보기": "Oʻyinni koʻrish",

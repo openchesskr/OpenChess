@@ -2745,10 +2745,11 @@ function StatsFilterRows({ rows }) {
 }
 // chess.com·OpenChess 대국(내 통계)을 마스터 대국과 같은 모양(winner·year·date)으로 바꾼다 — 요약 계산과 목록이 같은 코드를 쓴다.
 const MY_RESULT_WINNER = (g) => (g.result === "win" ? (g.color === "w" ? "white" : "black") : g.result === "loss" ? (g.color === "w" ? "black" : "white") : null);
-const adaptMyGame = (g) => { const d = g.endTime ? new Date(g.endTime * 1000) : null; return { ...g, _orig: g, winner: MY_RESULT_WINNER(g), year: d ? d.getFullYear() : 0, _month: d ? d.getFullYear() * 12 + d.getMonth() : 0 }; };
+export const adaptMyGame = (g) => { const d = g.endTime ? new Date(g.endTime * 1000) : null; return { ...g, _orig: g, winner: MY_RESULT_WINNER(g), year: d ? d.getFullYear() : 0, _month: d ? d.getFullYear() * 12 + d.getMonth() : 0 }; };
 const MONTH_BUCKET = { keyOf: (g) => g._month, step: 1, label: (k) => Math.floor(k / 12) + "." + String((k % 12) + 1).padStart(2, "0") };   // 2026.07
+// (v0.9.0) 도감 전적 칩의 대국 목록(app/dexRecord.jsx)도 이 줄을 그대로 쓴다.
 // 내 대국 한 줄 — 마스터 통계 대국 줄과 같은 모양(백·흑 줄 + 오른쪽 결과, 아래 줄 날짜, 오른쪽 보기·리뷰 버튼). 결과 글자 색만 내 승패 기준이다.
-function UserGameRow({ g, ratingChange, onOpenMyGame, onOpenMyGameAnalyze }) {
+export function UserGameRow({ g, ratingChange, onOpenMyGame, onOpenMyGameAnalyze }) {
   const won = g.result === "win", lost = g.result === "loss";
   const dateTxt = g.endTime ? (() => { const d = new Date(g.endTime * 1000); return d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0"); })() : "";
   const orig = g._orig || g;
