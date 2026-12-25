@@ -29,6 +29,7 @@ import { Search, Users, MessageCircle, Star, Send, Check } from "./components/oc
 import { AnimatePresence, motion } from "framer-motion";
 import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
+import { clearLearnPlace } from "./lib/learnPlace.js";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
 import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, dropLocalToken, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn, sessionFromCode } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
@@ -1538,6 +1539,7 @@ export default function App() {
     const same = k === tab;
     if (!winPageRef.current) try { rememberTabPlace(tab, window.location.pathname, window.scrollY); } catch { }
     if (same) setNavNonce((n) => n + 1);
+    studyReturnRef.current = false; clearLearnPlace();   // 탭 막대로 직접 옮기면 학습 탭 복귀 예약은 취소
     setTab(k, true);
     urlTabRef.current = k;
     if (!pathOverride && !same) { const lp = tabLastPath(k); if (lp && tabFromPath(lp) === k) pathOverride = lp; }
@@ -1880,6 +1882,15 @@ export default function App() {
     if (!pz) pz = fallback || null;               // 서버에 아직 없으면 방금 만든 것
     if (pz) setPuzzleActive(pz);
   }, []);
+  // (v0.9.0, 사용자 요청) 학습 탭 추가 학습의 "풀기" — 퍼즐 탭에서 풀고, 닫는 순간(✕·뒤로가기 모두) 학습 탭의 같은 자리로 돌아간다.
+  //  주소는 학습 탭 위에 퍼즐 주소가 하나 쌓여 있으므로 PuzzleTab의 closeActive(history.back)가 그대로 /learn으로 되돌린다. 그 전에 탭을 먼저 바꿔 퍼즐 목록이 번쩍이지 않게 한다.
+  const studyReturnRef = useRef(false);
+  const onOpenStudyPuzzle = useCallback((pz) => { studyReturnRef.current = true; setTab("puzzle"); setPuzzleActive(pz); }, [setTab]);
+  useLayoutEffect(() => {
+    if (puzzleActive || !studyReturnRef.current || analysisFocus || savedPuzzleRef.current) return;   // 집중 분석을 다녀오는 동안(savedPuzzleRef)은 퍼즐이 잠시 비어 있을 뿐이다
+    studyReturnRef.current = false;
+    if (tab === "puzzle") { setTab("learn"); urlTabRef.current = "learn"; }
+  }, [puzzleActive, tab, analysisFocus, setTab]);
   // (v0.4.4 기능, 사용자 요청) 집중 분석에서 "퍼즐 만들기"를 누르면 바로 퍼즐 카드로 들어가는 대신
   // 퍼즐 탭의 퍼즐 마법사 화면으로 이동시키고, 그 자리에서 곧장 원하는 수까지 자동으로 채워준다
   // (PuzzleTab이 puzzleWizardSeed를 소비하고 나면 null로 되돌려 재진입 시 중복 실행을 막는다).
@@ -2419,7 +2430,7 @@ export default function App() {
             onOpenLearnFocus가 닫히기 전 puzzleActive를 기억해 뒀다가 집중 분석을 나가면 그 퍼즐을
             같은 라인 그대로 다시 열어준다. */}
         {!winPage && tab === "puzzle" && <PuzzleTab onDailySolved={onSolved} puzzles={puzzles} archivedPuzzles={archivedPuzzles} solved={solved} lineSolves={lineSolves} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} onSavePuzzle={onSavePuzzle} onDeletePuzzle={onDeletePuzzle} onPuzzleRenamed={onPuzzleRenamed} solveCounts={solveCounts} puzzleSolvers={puzzleSolvers} friendUids={friendUids} solverNames={solverNames} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} popularityScores={popularityScores} myUid={uid} myUsername={user} puzzleRating={puzzleRating} chesscom={chesscom} chesscomUsername={profile.chesscom} active={puzzleActive} setActive={setPuzzleActive} engine={engine} liveOn={liveOn && !reviewGame && !playVisible} canEdit={canEdit} bumpContent={bumpContent} totalXp={totalXp} onOpenTierMap={() => setTierMapOpen(true)} targetLineNo={puzzleTargetLineNo} onLineChange={onPuzzleLineChange} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "puzzle")} creatorUsernames={creatorUsernames} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} contentVer={contentVer} createSeed={puzzleWizardSeed} onConsumeCreateSeed={() => setPuzzleWizardSeed(null)} onOpenProfile={openUserProfileByUsername} onOpenAnalysisFen={onOpenAnalysisFen} dailyPuzzleStreak={dailyPuzzleStreak} puzzleMomentum={puzzleMomentum} onPublishPost={saveLegacyFromReview} />}
-        {!winPage && tab === "learn" && <LearnTab unlockAll={devUnlockAll} onPuzzleSolved={onSolved} user={user} uid={uid} friendUids={friendUids} chesscom={chesscom} ccName={profile.chesscom} lessonState={lessonState} onLessonComplete={onLessonComplete} lessonCoins={!!uid} onOpenReview={onOpenGameAnalyze} onGoAnalysis={openGrowthPage} />}
+        {!winPage && tab === "learn" && <LearnTab unlockAll={devUnlockAll} onOpenStudyPuzzle={onOpenStudyPuzzle} solvedIds={solved} user={user} uid={uid} friendUids={friendUids} chesscom={chesscom} ccName={profile.chesscom} lessonState={lessonState} onLessonComplete={onLessonComplete} lessonCoins={!!uid} onOpenReview={onOpenGameAnalyze} onGoAnalysis={openGrowthPage} />}
         {/* (v0.5.0 리디자인, 사용자 요청) 플레이 탭도 다른 탭처럼 상단 헤더·하단 탭바가 보이도록,
             화면을 통째로 덮는 오버레이 대신 <main> 안에서 그려지는 평범한 탭 콘텐츠로 바꿨다. 도감
             탭과 같은 이유(위 CollectionTab 주석 참고)로 언마운트는 하지 않고 display:none으로만

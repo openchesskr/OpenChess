@@ -103,13 +103,16 @@ export function themeOf(lesson) {
   const own = !!lesson.motif || !BY_LESSON[lesson.id] || BROAD.has(angle) && !/mate/i.test(lesson.id);
   return { lessonId: lesson.id, angle, own };
 }
+// (v0.9.0, 사용자 요청) 풀 퍼즐이 없는 레슨 — 기물을 움직이는 법을 배우기 전이라 어떤 퍼즐도 풀 수 없다. 추가 학습 목록·완료 화면 버튼에서 뺀다.
+export const NO_PUZZLE_LESSONS = new Set(["b_board"]);
+export const lessonHasPuzzles = (lesson) => !!lesson && !NO_PUZZLE_LESSONS.has(lesson.id);
 /** 최근 레슨들 → 퍼즐 묶음 목록 [{ lessonId, angle, own }] — (v0.7.9) 레슨마다 하나(모든 레슨이 고유 퍼즐 은행을 가진다), 최대 max개. */
 export function recentThemeGroups(recentIds, lessonOf, max = 3) {
   const out = [], seen = new Set();
   for (const id of recentIds || []) {
     if (seen.has(id)) continue;
-    const l = lessonOf(id); const g = l ? themeOf(l) : null; if (!g) continue;
-    seen.add(id); out.push(g);
+    const l = lessonOf(id); const g = lessonHasPuzzles(l) && !seen.has(l.id) ? themeOf(l) : null; if (!g) continue;
+    seen.add(l.id); out.push(g);
     if (out.length >= max) break;
   }
   return out;

@@ -223,7 +223,7 @@ ok(/pickRecentGames\(/.test(ghome) && /recent=\{src\.recent\}/.test(ghome), "분
   ok(/paused: !active/.test(growth) && /if \(!ready \|\| paused\) return;/.test(growth), "성장 분석: active=false(접속 직후 대기 중)에는 엔진 자동 리뷰를 미뤄야 함(엔진 부팅·분석 탭 첫 평가와 대기열 경쟁)"); }
 { const gh2 = rd("src/app/gameHistory.jsx");
   ok(/noBoard=\{narrow\}/.test(gh2) && /\{!noBoard && \(/.test(gh2), "최근 대국 박스: 모바일에서는 체스보드 미리보기를 없애야 함");
-  ok(/noBoard=\{narrow\}/.test(growth) && /\{!noBoard && !focused && <MiniBoard /.test(growth), "실수 기록: 모바일에서는 체스보드 미리보기를 없애야 함(가운데 블록은 큰 보드가 대신 들어감)");
+  ok(!/noBoard=\{narrow\}|useViewportCenterPick|focused &&/.test(growth), "실수 기록: 일부 블록에만 체스보드가 나옴(v0.9.0 사용자 요청 — 휴대폰 포함 모든 블록에 보드)");
   // (v0.8.4, 사용자 요청: 성장 분석의 부가 설명 줄이기) "왜 생기나"·수치 목록은 뺐다 — 무엇이 문제인가 + 이렇게 고쳐 보기만
   ok(/causeWhat\(f\.cause\)/.test(growth) && /splitSteps\(causeFix\(f\.cause\)\)/.test(growth), "지금 고칠 한 가지: 무엇이 문제인가·이렇게 고쳐 보기를 설명해야 함");
   ok(/const card = \{ padding: "14px 16px", borderTop/.test(growth) && !/borderRadius: 16, padding: 16/.test(growth.slice(growth.indexOf("const card ="), growth.indexOf("const card =") + 200)), "성장 분석 구획은 프로필 크림 블록 안의 얇은 선 구획이어야 함(구획마다 카드를 두지 않음)"); }
@@ -232,7 +232,7 @@ ok(!/GROWTH_MIN_REVIEWS|collectMyReviews|countMyReviewedGames|touchReviewMeta/.t
   ok(/alts\b/.test(common) && /REVIEW_ALTS_KINDS\.includes\(kind\)/.test(common) && /cands: \[p0, p1, p2\]/.test(common), "리뷰 분석이 나쁜 등급의 수에 대안 수(alts)를 저장하지 않음");
   ok(/validAlts\(m\.alts\)/.test(api), "서버가 공유 분석의 alts를 검증하지 않음(남의 분석이 내 화면에 그려짐)");
   const log = (growth.match(/export function MistakeHead[\s\S]*?\nconst PAGE/) || [""])[0];   // (v0.8.8) 머리(MistakeHead)·이유 상자(MistakeWhy)는 학습 탭 실수 복습과 함께 쓰는 부품
-  ok(/<MiniBoard /.test(log) && /<WinDrop /.test(log) && /phaseLabel\(m\.phase\)/.test(log) && /g\.opening/.test(log) && /betterMoves\(m\)/.test(log) && /useWhy\(m\)/.test(log), "실수 블록: 미니 보드·구간·오프닝·승률 변동·승률이 떨어진 이유·대안 수가 모두 있어야 함");
+  ok(/<MistakeReplayBoard /.test(log) && /<WinDrop /.test(log) && /phaseLabel\(m\.phase\)/.test(log) && /g\.opening/.test(log) && /betterMoves\(m\)/.test(log) && /useWhy\(m\)/.test(log), "실수 블록: 체스보드·구간·오프닝·승률 변동·승률이 떨어진 이유·대안 수가 모두 있어야 함");
   ok(/late = m\.phase !== "opening"/.test(log) && /causePill = late && m\.cause/.test(log), "실수 블록: 유형 칩은 미들게임·엔드게임 실수에만 표시");
   ok(/explainMistake\(/.test(growth) && /explainQueue/.test(growth) && !/mecFacts/.test(growth), "실수 기록은 코치(mecFacts)를 재사용하지 않고 승률 하락 원인 설명기(explainMistake)를 한 번에 하나씩 대기열로 계산해야 함"); }
 for (const sec of ["Overview", "GrowthCurve", "FocusCard", "PhaseCard", "CauseCard", "TypeCard", "MistakeLog"]) ok(new RegExp("<" + sec + " ").test(growth), "성장 분석 본문에 " + sec + " 구획이 없음");
@@ -318,7 +318,7 @@ ok(/\[\.\.\.records\]\.sort\(\(a, b\) => \(a\.endTime \|\| 0\) - \(b\.endTime \|
   ok(/<MistakeHead m=\{m\}/.test(mb) && /<MistakeWhy m=\{m\} \/>/.test(mb), "실수 블록: 공용 부품(MistakeHead·MistakeWhy)을 쓰지 않음");
   ok(mb && !/PHASE_TINT/.test(growth) && !/QLABEL\[m\.kind\]/.test(mb) && /style=\{phasePill\}/.test(mb), "실수 블록: 진행도 알약은 사이트 색(phasePill), 수 등급 글자 없음");
   ok(/<div style=\{brassBox\}>[\s\S]{0,400}\{causePill\}/.test(mb), "실수 블록: 실수 유형 알약이 승률이 떨어진 이유 박스 안에 있어야 함");
-  ok(/\{focused && <MistakeReplayBoard /.test(mb) && /useViewportCenterPick\(/.test(growth) && /focused=\{focusKey === keyOf\(m\)\}/.test(growth), "실수 기록: 화면 가운데 블록 하나에만 체스보드를 넣어야 함");
+  ok(/\{near && innerW > 0 && <MistakeReplayBoard [^\n]*live=\{live\}/.test(mb) && /if \(!live\) \{ setFrame/.test(growth) && (mb.match(/\{!?wide && boardNode\}/g) || []).length === 2, "실수 기록: 모든 블록에 체스보드가 있고, 화면 밖 블록의 보드는 멈춰야 함");
   // 보드 위에도 수 등급 아이콘(실수, 블런더 / 최선, 좋은 수) — 수가 도착한 뒤 도착 칸에(Board lastQ)
   ok(/lastQ=\{showQ \? \{ kind: qKind, to: hl\.to \} : null\}/.test(growth) && /kind=\{m\.kind\} altKind=\{altPick \? \(altPick\.best \? "best" : "good"\) : null\}/.test(growth), "실수 기록 보드: 도착 칸에 수 등급 아이콘이 없음");
   ok(/explainAltMove\(/.test(mb) && /onClick=\{\(\) => pickAlt\(b\.san\)\}/.test(mb), "실수 블록: 대신 둘 수 있는 수를 누르면 보드에서 두고 이유를 보여 줘야 함");
