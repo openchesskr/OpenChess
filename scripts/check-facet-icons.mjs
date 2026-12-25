@@ -28,6 +28,7 @@ const ZONES = [
   ["src/app/play.jsx", "function MatchmakingScreen(", "\n}\n"],   // (v0.8.1) 매칭 화면 — 나·VS·상대 자리 기물, 파동(채운 원)
   ["src/components/deckmateAnim.jsx", "export function DeckCardFace(", "\n}\n"],
   ["src/components/deckmateAnim.jsx", "export function DeckCardBack(", "\n}\n"],
+  ["src/components/deckmateAnim.jsx", "export function DeckSpecialFace(", "\n}\n"],   // (v0.8.9) 데크메이트 승진·캐슬링 카드
   ["src/components/deckmateAnim.jsx", "export function DeckBookFace(", "\n}\n"],
   ["src/components/deckmateAnim.jsx", "export function DeckCardSlot(", "\n}\n"],
   ["src/components/deckmateAnim.jsx", "export function DeckBanFace(", "\n}\n"],   // (v0.8.7) 데크메이트 금지 카드   // (v0.8.7) 데크메이트 카드를 놓는 빈칸   // (v0.8.7) 데크메이트 이론 카드(펼친 책)   // (v0.8.6) 데크메이트 카드 뒷면   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)

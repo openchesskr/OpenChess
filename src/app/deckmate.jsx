@@ -1,9 +1,11 @@
 // (v0.8.6, 사용자 요청) 데크메이트 게임 화면 — 플레이 탭 데크메이트 블록 → 로비(미니게임과 같은 형식, play.jsx DeckmateHub) → 이 화면.
 //  규칙·봇·점수는 src/lib/deckmate.js. 화면은 카드게임(하스스톤·발라트로 같은 테이블 배치)을 벤치마킹했다:
-//   · 위: 상대 손패(뒷면 부채꼴)·덱 수, 가운데: 체스판, 그 아래: 기보 슬롯(고른 카드가 순서대로 놓이고 수가 되는지 바로 보여 줌), 맨 아래: 내 손패 부채꼴 + 덱·버린 더미.
-//   · 카드를 누르면 손패에서 솟아 슬롯으로 들어가고, 슬롯 카드를 누르면 돌아온다. 만든 수가 맞으면 보드에 출발·도착 칸이 초록으로 미리 보인다.
+//   (v0.8.9, 사용자 요청) 게임 화면으로 다시 짰다 — DmLayout 하나를 세 모드가 함께 쓴다.
+//   · 휴대폰: 위에서부터 상대 명패(남은 시간 고리)·체스판·상황판·카드 칸·카드 받침대·동작 버튼. 넓은 화면: 왼쪽 체스판, 오른쪽 조작판(수순 포함).
+//   · 손패는 루미큐브 받침대처럼 두 단에 세워 두고, 카드 종류마다 간격을 둔다(DmRack).
+//   · 카드는 눌러서도, 끌어서도 낸다: 카드 칸에 놓으면 그 자리에 들어가고, 체스판에 놓으면 완성된 수를 바로 둔다(useCardDrag).
 //   · 낸 카드는 보드 위로 날아가 금빛 기보로 한 번 번쩍인 뒤 수가 둬진다(상대 봇의 카드도 같은 연출로 앞면을 보여 준다).
-//  카드 그림은 플레이 탭 블록 애니메이션과 같은 파셋 카드(components/deckmateAnim.jsx DeckCardFace·DeckCardBack).
+//  카드 그림은 플레이 탭 블록 애니메이션과 같은 파셋 카드(components/deckmateAnim.jsx).
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Chess } from "chess.js";
@@ -11,13 +13,15 @@ import { T, BOARD_SKINS, boardSquareBg } from "../lib/theme.js";
 import { t, WORD_BREAK } from "../lib/i18n.js";
 import { PieceGlyph, SkinContext } from "../components/pieces.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { DeckCardFace, DeckCardBack, DeckBookFace, DeckCardSlot, DeckBanFace } from "../components/deckmateAnim.jsx";
-import { RefreshCw, Play as PlayIcon, ArrowUpDown, Lightbulb } from "../components/ocIcons.jsx";
+import { DeckCardFace, DeckCardBack, DeckBookFace, DeckCardSlot, DeckBanFace, DeckSpecialFace } from "../components/deckmateAnim.jsx";
+import { FacetPieceAt } from "../components/pieceIcons.jsx";
+import { facetRamp } from "../components/facetIcons.jsx";
+import { RefreshCw, Play as PlayIcon, Lightbulb } from "../components/ocIcons.jsx";
 import { fx, fxSeq, buzz } from "../lib/minigameFx.js";
 import { useRealtimeTable } from "./common.jsx";
 import { sbRpc, sbSelect, deckmateAction } from "../lib/supabaseClient.js";
 import {
-  DM_SWAP_MAX, DM_PLY_LIMIT, DM_WILD, DM_BAN, dmBanFor, dmReadBan, dmBookSan, dmSwapsLeft, DM_SWAPS_PER_TURN, dmPhase, dmPlayable, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial,
+  DM_PLY_LIMIT, DM_BAN, dmBanFor, dmReadBan, dmBookSan, dmSwapsLeft, DM_SWAPS_PER_TURN, dmPhase, dmPlayable, dmCardKind, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial, dmIsSpecial, dmCardText, dmTimeout, dmTurnMs, DM_STUCK_MS,
 } from "../lib/deckmate.js";
 
 const BOT = "b";   // 봇 대전에서 나는 늘 백
@@ -49,6 +53,11 @@ const REASON = {
   ban_count: () => t("금지 카드 1장과 함께 낼 카드: 미들게임 1장, 엔드게임 2장"),
   ban_kind: () => t("금지할 수 있는 카드: 기물, 파일, 랭크 카드"),
   ban_used: () => t("금지 카드는 차례마다 한 번"),
+  castle: () => t("캐슬링 카드는 혼자 내기: + 카드만 함께"),
+  castle_card: () => t("캐슬링은 O-O 카드로"),
+  promo_card: () => t("승진은 승진 카드로"),
+  promo_piece: () => t("승진 카드와 함께 Q, R, B, N 카드 1장"),
+  special_gone: () => t("지금 쓸 수 없는 특수 카드"),
 };
 // 고른 카드 읽기 — 금지 카드가 있으면 금지 조합, 아니면 기보(내게 걸린 금지 글자 반영)
 function dmReadSel(chess, chars, phase, myBan, banUsed) {
@@ -121,36 +130,45 @@ function DmBoard({ pieces, size, flip, last, preview, checkSq, mateSq, sfx }) {
 }
 
 // ── 카드 ──
-// deal: { dx, i } — 덱 더미 쪽(dx px 왼쪽)에서 i번째로 날아오는 새 카드(v0.8.7 연출)
+// 카드 앞면 — 종류에 맞는 그림
+function DmFace({ ch }) {
+  const k = dmCardKind(ch);
+  if (k === "book") return <DeckBookFace san={dmBookSan(ch)} />;
+  if (k === "ban") return <DeckBanFace />;
+  if (k === "promo" || k === "castle") return <DeckSpecialFace kind={k} label={dmCardText(ch)} />;
+  return <DeckCardFace label={ch} {...CARD_STYLE[k]} front={k === "wild"} />;
+}
+function cardLabel(ch) {
+  const k = dmCardKind(ch);
+  return k === "book" ? (dmBookSan(ch) ? t("이론 카드 {0}", dmBookSan(ch)) : t("이론 카드")) : k === "ban" ? t("금지 카드") : k === "promo" ? t("승진 카드 {0}", dmCardText(ch)) : k === "castle" ? t("캐슬링 카드 {0}", ch) : ch;
+}
+// deal: { i } — 덱에서 i번째로 날아오는 새 카드(v0.8.7 연출)
 // rise: 아래에서 솟아 들어오는 카드(한 기기로 둘이 — 화면이 거꾸로 돌면 layoutId 이동이 반대로 날아가 쓰지 않는다)
-function DmCard({ card, w, onClick, selected, disabled, back, deal, rise, layoutId, order, dim }) {
-  const book = !back && dmCardKind(card.ch) === "book", ban = !back && card.ch === DM_BAN;
-  const st = back || book || ban ? null : CARD_STYLE[dmCardKind(card.ch)];
-  const label = back ? "" : book ? (dmBookSan(card.ch) ? t("이론 카드 {0}", dmBookSan(card.ch)) : t("이론 카드")) : ban ? t("금지 카드") : card.ch === DM_WILD ? "?" : card.ch;
+function DmCard({ card, w, onClick, selected, disabled, deal, rise, layoutId, order, dim }) {
+  const special = dmIsSpecial(card.ch);
   return (
-    <motion.button type="button" layoutId={layoutId} onClick={onClick} disabled={disabled || !onClick} aria-label={back ? t("카드 뒷면") : label} aria-pressed={onClick ? !!selected : undefined}
-      initial={deal ? { x: deal.dx, y: -w * 0.2, rotate: -28, opacity: 0, scale: 0.55 } : rise ? { x: 0, y: w * 1.3, rotate: 10, opacity: 0, scale: 1.15 } : false} animate={{ x: 0, y: 0, rotate: 0, opacity: disabled ? 0.55 : 1, scale: 1 }}
-      whileHover={onClick && !disabled ? { y: -8 } : undefined} whileTap={onClick && !disabled ? { scale: 0.94 } : undefined}
+    <motion.button type="button" layoutId={layoutId} onClick={onClick} disabled={disabled || !onClick} aria-label={cardLabel(card.ch)} aria-pressed={onClick ? !!selected : undefined}
+      initial={deal ? { x: -w * 1.4, y: w * 1.5, rotate: -24, opacity: 0, scale: 0.55 } : rise ? { x: 0, y: w * 1.3, rotate: 10, opacity: 0, scale: 1.15 } : false} animate={{ x: 0, y: 0, rotate: 0, opacity: disabled ? 0.6 : 1, scale: 1 }}
+      whileHover={onClick && !disabled ? { y: -6 } : undefined} whileTap={onClick && !disabled ? { scale: 0.95 } : undefined}
       transition={{ type: "spring", stiffness: 420, damping: 30, delay: deal ? 0.08 + deal.i * 0.075 : 0 }}
-      style={{ position: "relative", width: w, aspectRatio: "22 / 31", padding: 0, border: "none", background: "transparent", cursor: onClick && !disabled ? "pointer" : "default", flexShrink: 0, filter: selected ? "drop-shadow(0 0 7px rgba(232,196,106,.95))" : "drop-shadow(0 3px 4px rgba(20,12,6,.45))" }}>
-      {back ? <DeckCardBack /> : book ? <DeckBookFace san={dmBookSan(card.ch)} /> : ban ? <DeckBanFace /> : <DeckCardFace label={label} tone={st.tone} ink={st.ink} accent={st.accent} front={card.ch === DM_WILD} />}
+      style={{ position: "relative", display: "block", width: w, aspectRatio: "22 / 31", padding: 0, border: "none", background: "transparent", cursor: onClick && !disabled ? "grab" : "default", flexShrink: 0, touchAction: "none",
+        filter: selected ? "drop-shadow(0 0 7px rgba(232,196,106,.95))" : special ? "drop-shadow(0 0 6px rgba(248,226,160,.7))" : "drop-shadow(0 3px 3px rgba(20,12,6,.45))" }}>
+      <DmFace ch={card.ch} />
       {dim && <span aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: w * 0.12, background: "rgba(120,30,24,.45)", mixBlendMode: "multiply" }} />}
-      {order != null && <span style={{ position: "absolute", top: -7, left: -5, minWidth: 16, height: 16, borderRadius: 8, background: T.ebony2, border: "1px solid " + T.brassHi, color: T.brassHi, fontSize: 10, fontWeight: 900, lineHeight: "14px", textAlign: "center" }}>{order}</span>}
+      {order != null && <span style={{ position: "absolute", top: -6, left: -4, minWidth: 16, height: 16, borderRadius: 5, background: T.ebony2, border: "1px solid " + T.brassHi, color: T.brassHi, fontSize: 10, fontWeight: 900, lineHeight: "14px", textAlign: "center" }}>{order}</span>}
     </motion.button>
   );
 }
-// 덱·버린 더미(카드 몇 장이 겹친 뭉치 + 장수)
+// 덱·버린 더미(카드 몇 장이 겹친 뭉치 + 장수) — 덱 맨 위 카드에서는 금빛 나이트가 떠오른다
 function DmPile({ count, label, back, w }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, width: w + 10 }}>
-      <div style={{ position: "relative", width: w, aspectRatio: "22 / 31", opacity: count ? 1 : 0.35 }}>
-        {[2, 1, 0].map((i) => (
-          <span key={i} style={{ position: "absolute", inset: 0, transform: "translate(" + i * 1.5 + "px," + -i * 1.5 + "px)" }}>
-            {back ? <DeckCardBack /> : <DeckCardFace label="" tone="ivory" />}
-          </span>
-        ))}
-      </div>
-      <span style={{ fontSize: 10, fontWeight: 800, color: "rgba(250,242,226,.7)", whiteSpace: "nowrap" }}>{label} {count}</span>
+    <div role="img" aria-label={label + " " + count} title={label + " " + count} style={{ position: "relative", width: w, aspectRatio: "22 / 31", flexShrink: 0, margin: "3px 5px 6px 2px" }}>
+      {[2, 1, 0].map((i) => (
+        <span key={i} style={{ position: "absolute", inset: 0, opacity: count ? 1 : 0.35, transform: "translate(" + i * 1.5 + "px," + -i * 1.5 + "px)" }}>
+          {back ? <DeckCardBack live={i === 0} /> : <DeckCardFace label="" tone="ivory" />}
+        </span>
+      ))}
+      <span style={{ position: "absolute", left: "50%", bottom: -7, transform: "translateX(-50%)", padding: "0 5px", borderRadius: 5, background: "#1A0F07", border: "1px solid rgba(232,196,106,.5)", fontSize: 10, lineHeight: "14px", fontWeight: 900, color: "#F8E2A0", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{label} {count}</span>
     </div>
   );
 }
@@ -165,7 +183,7 @@ function DmReveal({ reveal, cardW }) {
             {reveal.cards.map((c, i) => (
               <motion.span key={c.id} initial={{ y: reveal.by === "bot" ? -90 : 90, rotate: (i - reveal.cards.length / 2) * 8, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ delay: i * 0.06, type: "spring", stiffness: 300, damping: 24 }}
                 style={{ width: cardW, display: "inline-flex" }}>
-                {reveal.swap ? <DeckCardBack /> : dmCardKind(c.ch) === "book" ? <DeckBookFace san={dmBookSan(c.ch)} /> : c.ch === DM_BAN ? <DeckBanFace /> : <DeckCardFace label={c.ch === DM_WILD ? "?" : c.ch} {...CARD_STYLE[dmCardKind(c.ch)]} front={c.ch === DM_WILD} />}
+                {reveal.swap ? <DeckCardBack /> : <DmFace ch={c.ch} />}
               </motion.span>
             ))}
           </div>
@@ -182,23 +200,23 @@ function DmReveal({ reveal, cardW }) {
 
 // 화면 크기 — 카드 폭은 테이블 폭·높이로, 보드 한 변은 보드 칸(남는 높이를 다 차지하는 flex 칸)을 직접 재서 정한다(ResizeObserver 알림 안에서만).
 function useBoxSize(init) {
-  const ref = useRef(null);
+  const [el, ref] = useState(null);   // 상태로 들고 있어야 배치가 바뀌어(좁은 화면 ↔ 넓은 화면) 요소가 새로 생겨도 새 요소를 다시 잰다
   const [box, setBox] = useState(init);
   useEffect(() => {
-    const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
     const ro = new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (w && h) setBox((p) => (Math.abs(p.w - w) > 1 || Math.abs(p.h - h) > 1 ? { w, h } : p)); });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [el]);
   return [ref, box];
 }
 function useTableFit() {
   const [ref, box] = useBoxSize({ w: 360, h: 640 });
   const [slotRef, slot] = useBoxSize({ w: 320, h: 320 });
-  const cardW = Math.round(Math.max(38, Math.min(62, (Math.min(box.w, 600) - 24) / 8.2, box.h * 0.075)));
-  const board = Math.floor(Math.max(160, Math.min(slot.w, slot.h, 600) - 6));
-  return { ref, slotRef, board, cardW };
+  const wide = box.w >= 820 && box.w > box.h * 1.1;
+  const cardW = Math.round(wide ? Math.max(44, Math.min(60, box.h * 0.085)) : Math.max(32, Math.min(58, box.h * 0.057)));   // 받침대 카드의 최대 폭(실제 폭은 받침대 폭에 맞춰 더 줄 수 있다)
+  const board = Math.floor(Math.max(120, Math.min(slot.w, slot.h, 860) - 10));
+  return { ref, slotRef, board, cardW, wide };
 }
 
 /* (v0.8.9, 사용자 요청) 가능한 수 보기 — 누를 때마다 지금 손패로 둘 수 있는 수 중 하나를 무작위로 골라(바로 앞에 보여 준 수는 빼고), 그 수를 이루는 카드가
@@ -213,7 +231,7 @@ function useDmHint({ playable, sel, setSel, myTurn }) {
   useEffect(() => { if (!myTurn) stop(); }, [myTurn, stop]);
   const show = () => {
     if (!myTurn || !playable.length) return;
-    const byMove = new Map(); for (const p of playable) { const k = p.move.from + p.move.to; byMove.set(k, [...(byMove.get(k) || []), p]); }   // 같은 수를 이론 카드로도 글자 카드로도 만들 수 있으면 둘 중 하나
+    const byMove = new Map(); for (const p of playable) { const k = p.move.san; byMove.set(k, [...(byMove.get(k) || []), p]); }   // 같은 수를 이론 카드로도 글자 카드로도 만들 수 있으면 둘 중 하나
     let moves = [...byMove.keys()]; if (moves.length > 1) moves = moves.filter((k) => k !== lastRef.current);
     const mk = moves[Math.floor(Math.random() * moves.length)], ways = byMove.get(mk), pick = ways[Math.floor(Math.random() * ways.length)], next = pick.cards.map((c) => c.id);
     lastRef.current = mk;
@@ -224,91 +242,161 @@ function useDmHint({ playable, sel, setSel, myTurn }) {
   const active = !!ids && sel.every((id, i) => ids[i] === id);
   return { show, stop, any: playable.length > 0, active, done: active && sel.length === ids.length, key: ids ? ids.join() : "" };
 }
-// 기보 슬롯 + 손패 + 버튼 — 세 모드(봇·한 기기로 둘이·실시간 대전)가 함께 쓴다. flat: 화면이 돌아가는 모드(카드 이동을 제자리 연출로)
-// 손패 정렬 순서 — 기물 → 열 → 행 → 기호 → 와일드(기보를 읽는 순서). 화면 표시만 바꾼다(카드 id는 그대로라 서버·규칙과 무관).
-const DM_SORT_ORDER = "KQRBNabcdefgh12345678x+";
-const DM_KIND_RANK = { book: 0, piece: 1, file: 2, rank: 3, sym: 4, wild: 5, ban: 6 };
-const dmSortKey = (ch) => DM_KIND_RANK[dmCardKind(ch)] * 100 + Math.max(0, DM_SORT_ORDER.indexOf(ch));
-const HAND_SORT_KEY = "oc.deckmate.handSort";
-function loadHandSort() { try { return window.localStorage.getItem(HAND_SORT_KEY) !== "0"; } catch { return true; } }
-function DmHandArea({ hand: rawHand, sel, setSel, myTurn, cardW, fresh, read, actions, deckCount, discardCount, comboHint, banned, hint, flat }) {
-  const [sorted, setSorted] = useState(loadHandSort);
-  const hand = useMemo(() => (sorted ? [...rawHand].sort((a, b) => dmSortKey(a.ch) - dmSortKey(b.ch)) : rawHand), [rawHand, sorted]);
-  const toggleSort = () => setSorted((v) => { try { window.localStorage.setItem(HAND_SORT_KEY, v ? "0" : "1"); } catch { } return !v; });
+/* (v0.8.9, 사용자 요청) 카드 끌기 — 6px 넘게 움직이면 끌기, 아니면 누르기(click)로 둔다.
+   놓은 자리: 카드 칸 → 가로 위치에 맞는 순서로 들어감(칸 안의 카드는 순서 바꾸기), 체스판 → 맨 뒤에 더하고 수가 완성되면 바로 둠, 그 밖 → 칸에 있던 카드는 손패로 되돌아감.
+   turned: 화면이 180도 돌아 있으면(한 기기로 둘이) 화면 좌표와 요소 좌표의 방향이 반대라 부호를 뒤집는다. */
+function useCardDrag({ sel, setSel, myTurn, turned, trayRef, boardRef, onPlay, onStart }) {
+  const [drag, setDrag] = useState(null);   // { id, dx, dy, over }
+  const st = useRef(null), swallow = useRef(false);
+  const live = useRef({}); live.current = { sel, setSel, myTurn, onPlay, onStart };
+  const sg = turned ? -1 : 1;
+  const hit = (el, x, y, pad = 0) => { if (!el) return false; const b = el.getBoundingClientRect(); return x >= b.left - pad && x <= b.right + pad && y >= b.top - pad && y <= b.bottom + pad; };
+  const zone = (x, y) => (hit(trayRef.current, x, y, 10) ? "tray" : hit(boardRef.current, x, y) ? "board" : null);
+  const end = useCallback(() => { const s = st.current; st.current = null; if (s) s.off(); setDrag(null); }, []);
+  useEffect(() => { if (!myTurn) end(); }, [myTurn, end]);
+  useEffect(() => () => { if (st.current) st.current.off(); }, []);
+  const drop = (id, x, y) => {
+    const { sel: cur, setSel: set, onPlay: play } = live.current, where = zone(x, y), rest = cur.filter((c) => c !== id);
+    if (where === "tray") {
+      const at = rest.filter((c) => { const el = trayRef.current.querySelector('[data-slot-card="' + c + '"]'); if (!el) return true; const b = el.getBoundingClientRect(); return ((b.left + b.right) / 2 - x) * sg < 0; }).length;
+      fx("card"); set([...rest.slice(0, at), id, ...rest.slice(at)]);
+    } else if (where === "board") { const next = cur.includes(id) ? cur : [...cur, id]; if (!play(next)) { fx("card"); set(next); } }
+    else if (cur.includes(id)) { fx("card"); set(rest); }
+  };
+  const down = (id) => (e) => {
+    if (!live.current.myTurn || e.button > 0 || st.current) return;
+    const x0 = e.clientX, y0 = e.clientY, pid = e.pointerId;
+    swallow.current = false;
+    const move = (ev) => {
+      if (ev.pointerId !== pid || !st.current) return;
+      const dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (!st.current.on) { if (Math.hypot(dx, dy) < 6) return; st.current.on = true; swallow.current = true; live.current.onStart && live.current.onStart(); }
+      setDrag({ id, dx: dx * sg, dy: dy * sg, over: zone(ev.clientX, ev.clientY) });
+    };
+    const up = (ev) => { if (ev.pointerId !== pid) return; const on = st.current && st.current.on; end(); if (on && ev.type === "pointerup" && live.current.myTurn) drop(id, ev.clientX, ev.clientY); };
+    const off = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); };
+    st.current = { on: false, off };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  };
+  // 끌기를 마친 뒤 따라오는 click은 누르기로 세지 않는다
+  const tap = (fn) => () => { if (swallow.current) { swallow.current = false; return; } fn(); };
+  const styleOf = (id) => (drag && drag.id === id ? { transform: "translate(" + drag.dx + "px," + drag.dy + "px) scale(1.08)", zIndex: 50, position: "relative", pointerEvents: "none" } : null);
+  return { drag, down, tap, styleOf };
+}
+const bevel = (edge = "rgba(232,196,106,.34)") => ({ border: "1px solid " + edge, boxShadow: "inset 0 1px 0 rgba(255,246,222,.12), inset 0 -2px 0 rgba(0,0,0,.35), 0 6px 14px -8px rgba(0,0,0,.8)" });
+// 카드 칸 — (v0.8.7, 사용자 요청) 카드 모양으로 파인 빈칸들. 고른 카드가 순서대로 들어가고 다음 칸은 금빛으로 빛난다.
+//  칸 수: 고른 카드 + 1(다음 자리), 최소 4칸·최대 7칸(Qh4xe1+처럼 가장 긴 기보)
+function DmTray({ selCards, read, myTurn, slotW: slotMax, hint, flat, toggle, dnd, trayRef }) {
+  const [boxRef, box] = useBoxSize({ w: 360, h: 60 });
+  const nSlots = Math.min(7, Math.max(4, selCards.length + 1)), slotW = Math.min(slotMax, (box.w - 128) / (nSlots * 1.08));
+  const good = !!(read && read.ok), over = dnd.drag && dnd.drag.over === "tray";
+  // (v0.8.7 BUG-272) 아직 만드는 중인 기보(B, Bd처럼 도착 칸 앞까지)는 오류가 아니라 안내로 — 예전엔 "기보 순서가 아님"이 빨갛게 떴다
+  const core = selCards.map((c) => c.ch).filter((ch) => ch !== "x" && ch !== "+").join("");
+  const building = !!(read && read.reason === "form" && /^[KQRBN?]?[a-h?]?[1-8?]?[a-h?]?$/.test(core));
+  const promoting = !!(read && read.reason === "promo_piece" && selCards.length === 1);
+  return (
+    <div ref={boxRef} style={{ position: "relative", width: "100%", zIndex: dnd.drag && selCards.some((c) => c.id === dnd.drag.id) ? 6 : 1 }}>
+      <div ref={trayRef} data-dm-tray="" style={{ position: "relative", borderRadius: 12, padding: "5px 9px", boxSizing: "border-box", display: "flex", alignItems: "center", gap: 9, minHeight: slotMax * 1.41 + 12,
+        ...bevel(over ? T.brassHi : good ? "rgba(140,210,110,.7)" : undefined), background: good ? "linear-gradient(180deg,#2F3D1E,#1B1C0F)" : over ? "linear-gradient(180deg,#4A3218,#2A1A0C)" : "linear-gradient(180deg,#1B1009,#2A1A0E)", transition: "background 200ms, border-color 200ms" }}>
+        {/* 가능한 수가 완성되면 금빛 빛줄기가 칸을 한 번 훑고 지나간다 */}
+        {hint && hint.done && <span aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: 12, overflow: "hidden", pointerEvents: "none", zIndex: 2 }}><motion.span key={"sweep" + hint.key} initial={{ x: "-120%" }} animate={{ x: "420%" }} transition={{ duration: 0.7, delay: 0.12, ease: "easeOut" }}
+          style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "30%", background: "linear-gradient(100deg, rgba(248,226,160,0), rgba(248,226,160,.5), rgba(248,226,160,0))" }} /></span>}
+        <div role="list" aria-label={t("카드를 놓는 칸")} style={{ display: "flex", gap: Math.max(3, slotW * 0.08), alignItems: "center", flexShrink: 0 }}>
+          {Array.from({ length: nSlots }, (_, i) => {
+            const c = selCards[i];
+            return (
+              <div key={i} role="listitem" style={{ position: "relative", width: slotW, aspectRatio: "22 / 31", flexShrink: 0 }}>
+                <div style={{ position: "absolute", inset: 0, opacity: c ? 0.55 : 1 }}><DeckCardSlot active={!c && i === selCards.length && myTurn} /></div>
+                {c && <motion.div style={{ position: "absolute", inset: 0 }} animate={hint && hint.done ? { y: [0, -slotW * 0.16, 0], scale: [1, 1.08, 1] } : { y: 0, scale: 1 }} transition={{ duration: 0.42, delay: hint && hint.done ? 0.12 + i * 0.07 : 0 }}>
+                  <div data-slot-card={c.id} onPointerDown={dnd.down(c.id)} style={dnd.styleOf(c.id)}><DmCard key={c.id} layoutId={flat ? undefined : "dm-" + c.id} rise={flat} card={c} w={slotW} order={i + 1} selected onClick={myTurn ? dnd.tap(() => toggle(c.id)) : null} /></div></motion.div>}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ minWidth: 0, flex: 1, fontSize: 12, fontWeight: 800, lineHeight: 1.35, wordBreak: WORD_BREAK, color: !selCards.length || building || promoting ? "rgba(250,242,226,.6)" : good ? "#BFE6A8" : "#F2B8A8" }}>
+          {hint && myTurn && (!selCards.length || hint.active) ? <DmHintBox hint={hint} read={read} /> : !selCards.length ? t("카드를 누르거나 끌어서 기보 만들기") : promoting ? t("승진할 기물 카드를 더하세요 (Q, R, B, N)") : building ? t("이어서 도착 칸 카드를 고르세요") : good && read.ban ? t("상대 다음 수에 {0} 금지", read.banned.join(" ")) : good ? <><span style={{ fontSize: 18, fontWeight: 900 }}>{read.move.san}</span>{read.bonus ? <span style={{ color: "#F8E2A0" }}> {t("+{0}장 보너스", read.bonus)}</span> : null}</> : read ? REASON[read.reason]() : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+// (v0.8.9, 사용자 요청) 카드 받침대 — 루미큐브처럼 나무 받침대 두 단에 카드를 세워 두고, 종류마다 간격을 띄운다. 앞턱이 카드 밑단을 살짝 가리고 종류 이름이 새겨져 있다.
+const DM_GROUPS = [
+  { key: "special", has: (k) => k === "castle" || k === "promo", label: () => t("특수") },
+  { key: "book", has: (k) => k === "book", label: () => t("이론") },
+  { key: "piece", has: (k) => k === "piece", label: () => t("기물") },
+  { key: "file", has: (k) => k === "file", label: () => t("파일") },
+  { key: "rank", has: (k) => k === "rank", label: () => t("랭크") },
+  { key: "sym", has: (k) => k === "sym" || k === "wild" || k === "ban", label: () => t("기호") },
+];
+const DM_SORT_ORDER = "KQRBNabcdefgh12345678x+?!";
+const GROUP_GAP = 0.34, CARD_GAP = 0.07;   // 카드 폭에 대한 비율
+/** 손패를 종류별 묶음으로 나눠 두 단에 — 묶음은 쪼개지 않고, 두 단의 폭이 가장 비슷해지는 곳에서 나눈다 */
+export function dmRackRows(hand) {
+  const groups = DM_GROUPS.map((g) => ({ ...g, cards: hand.filter((c) => g.has(dmCardKind(c.ch))).sort((a, b) => DM_SORT_ORDER.indexOf(a.ch) - DM_SORT_ORDER.indexOf(b.ch)) })).filter((g) => g.cards.length);
+  const units = (gs) => gs.reduce((a, g) => a + g.cards.length * (1 + CARD_GAP), 0) + Math.max(0, gs.length - 1) * GROUP_GAP;
+  let best = [groups, []], bestW = units(groups);
+  for (let i = 1; i < groups.length; i++) { const w = Math.max(units(groups.slice(0, i)), units(groups.slice(i))); if (w < bestW) { bestW = w; best = [groups.slice(0, i), groups.slice(i)]; } }
+  return { rows: best, units: bestW };
+}
+const LIP = 13;
+function DmRack({ hand, sel, myTurn, cardW: maxW, dealing, banned, flat, toggle, dnd }) {
+  const [rackRef, box] = useBoxSize({ w: 360, h: 150 });
+  const { rows, units } = useMemo(() => dmRackRows(hand), [hand]);
+  // (v0.8.7 BUG-264) 카드 폭은 받침대의 실제 폭으로 — 좁은 휴대폰에서도 화면 밖으로 넘치지 않는다
+  const w = Math.max(20, Math.min(maxW, (box.w - 26) / Math.max(units, 4.6)));
+  return (
+    <div ref={rackRef} data-dm-rack="" style={{ position: "relative", zIndex: dnd.drag && !sel.includes(dnd.drag.id) ? 6 : 1, width: "100%", boxSizing: "border-box", padding: "5px 6px 6px", borderRadius: 14, border: "1px solid #2A1508",
+      background: "linear-gradient(180deg,#8A5A32 0%,#6E4325 46%,#4A2A15 100%)", boxShadow: "inset 0 2px 0 rgba(255,226,170,.35), inset 0 -3px 0 rgba(0,0,0,.4), 0 14px 22px -12px rgba(0,0,0,.9)" }}>
+      {rows.map((groups, ri) => (
+        <div key={ri} style={{ position: "relative", height: maxW * 1.41 + LIP + 3, marginTop: ri ? 4 : 0, borderRadius: 8, background: "linear-gradient(180deg,#2B170B 0%,#4A2C17 70%,#5B381E 100%)", boxShadow: "inset 0 5px 9px rgba(0,0,0,.6)" }}>
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: LIP - 4, display: "flex", justifyContent: "center", alignItems: "flex-end", gap: w * GROUP_GAP }}>
+            {groups.map((g) => (
+              <div key={g.key} data-dm-group={g.key} style={{ display: "flex", gap: w * CARD_GAP }}>
+                {g.cards.map((c) => (
+                  <div key={c.id} onPointerDown={myTurn ? dnd.down(c.id) : undefined} style={{ width: w, aspectRatio: "22 / 31", ...dnd.styleOf(c.id) }}>
+                    {!sel.includes(c.id) && <DmCard layoutId={flat ? undefined : "dm-" + c.id} card={c} w={w} deal={dealing.includes(c.id) ? { i: dealing.indexOf(c.id) } : null} onClick={myTurn ? dnd.tap(() => toggle(c.id)) : null} disabled={!myTurn} dim={!!(banned && banned.includes(c.ch))} />}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          {/* 앞턱 — 카드 밑단을 가리는 나무 턱, 묶음 이름을 새긴다 */}
+          <div aria-hidden="true" style={{ position: "absolute", left: -2, right: -2, bottom: 0, height: LIP, borderRadius: 5, background: "linear-gradient(180deg,#B98552 0%,#94643A 35%,#714625 100%)", boxShadow: "0 -2px 4px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,232,190,.6)", display: "flex", justifyContent: "center", gap: w * GROUP_GAP, pointerEvents: "none" }}>
+            {groups.map((g) => <span key={g.key} style={{ width: g.cards.length * w * (1 + CARD_GAP) - w * CARD_GAP, textAlign: "center", fontSize: 10, lineHeight: LIP + "px", fontWeight: 900, color: "#2E1808", textShadow: "0 1px 0 rgba(255,232,190,.45)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "clip" }}>{g.label()}</span>)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+// 카드 칸 + 받침대 + 버튼 — 세 모드(봇·한 기기로 둘이·실시간 대전)가 함께 쓴다. flat: 화면이 돌아가는 모드(카드 이동을 제자리 연출로), turned: 지금 180도 돌아 있음
+function DmHandArea({ hand, sel, setSel, myTurn, cardW, fresh, read, onPlay, onSwap, swapsLeft, deckCount, discardCount, banned, hint, flat, turned, boardRef }) {
+  const trayRef = useRef(null);
   const selCards = sel.map((id) => hand.find((c) => c.id === id)).filter(Boolean);
   const toggle = (id) => { fx("card"); if (hint) hint.stop(); setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
-  // (v0.8.7 BUG-264) 카드 간격은 손패 칸의 실제 폭으로 — 예전엔 520px 고정 기준이라 좁은 휴대폰에서 끝 카드가 버린 더미·화면 밖으로 넘쳤다
-  const [fanRef, fan] = useBoxSize({ w: 520, h: 100 });
-  const n = hand.length, fanDrop = ((n - 1) / 2) ** 2 * 1.6, spread = n > 1 ? Math.max(cardW * 0.3, Math.min(cardW * 0.92, (fan.w - cardW * 1.1) / (n - 1))) : 0;
-  // 새로 받은 카드는 한 번만 덱에서 날아온다(선택했다 되돌린 카드가 다시 날아오지 않게) + 장수만큼 카드 소리
+  const dnd = useCardDrag({ sel, setSel, myTurn, turned, trayRef, boardRef, onPlay, onStart: () => { fx("card"); if (hint) hint.stop(); } });
+  // 새로 받은 카드는 한 번만 덱에서 날아온다(선택했다 되돌린 카드가 다시 날아오지 않게) + 장수만큼 카드 소리. 특수 카드는 상대 수 뒤에도 들어온다
   const dealtRef = useRef(new Set());
-  const dealing = hand.filter((c) => fresh.has(c.id) && !dealtRef.current.has(c.id)).map((c) => c.id);
+  const dealing = hand.filter((c) => (fresh.has(c.id) || dmIsSpecial(c.ch)) && !dealtRef.current.has(c.id)).map((c) => c.id);
   const dealKey = dealing.join(",");
   useEffect(() => {
     if (!dealing.length) return;
     dealing.forEach((id) => dealtRef.current.add(id));
     fxSeq("deal", dealing.length, 75);
   }, [dealKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const canSwap = myTurn && swapsLeft > 0 && selCards.some((c) => !dmIsSpecial(c.ch));
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-      {/* 기보 슬롯 — (v0.8.7, 사용자 요청) 카드 모양으로 파인 빈칸들. 고른 카드가 순서대로 들어가고, 다음 칸은 금빛으로 빛난다.
-           칸 수: 고른 카드 + 1(다음 자리), 최소 4칸·최대 7칸(Qh4xe1+처럼 가장 긴 기보) */}
-      {(() => {
-        const slotW = cardW * 0.72, nSlots = Math.min(7, Math.max(4, selCards.length + 1));
-        const good = !!(read && read.ok);
-        // (v0.8.7 BUG-272) 아직 만드는 중인 기보(B, Bd처럼 도착 칸 앞까지)는 오류가 아니라 안내로 — 예전엔 "기보 순서가 아님"이 빨갛게 떴다
-        const core = selCards.map((c) => c.ch).filter((ch) => ch !== "x" && ch !== "+").join("");
-        const building = !!(read && read.reason === "form" && /^[KQRBN?]?[a-h?]?[1-8?]?[a-h?]?$/.test(core));
-        return (
-          <div style={{ position: "relative", overflow: "hidden", width: "100%", maxWidth: 560, borderRadius: 14, padding: "8px 10px", boxSizing: "border-box", display: "flex", alignItems: "center", gap: 10,
-            background: good ? "linear-gradient(180deg, rgba(60,92,40,.38), rgba(20,12,6,.5))" : "linear-gradient(180deg, rgba(10,6,3,.55), rgba(36,21,11,.35))",
-            boxShadow: "inset 0 2px 6px rgba(0,0,0,.55), inset 0 -1px 0 rgba(255,246,222,.06)" + (good ? ", 0 0 0 1px rgba(140,210,110,.55)" : ""), transition: "background 200ms, box-shadow 200ms" }}>
-            {/* 가능한 수가 완성되면 금빛 빛줄기가 칸을 한 번 훑고 지나간다 */}
-            {hint && hint.done && <motion.span key={"sweep" + hint.key} aria-hidden="true" initial={{ x: "-120%" }} animate={{ x: "420%" }} transition={{ duration: 0.7, delay: 0.12, ease: "easeOut" }}
-              style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "30%", background: "linear-gradient(100deg, rgba(248,226,160,0), rgba(248,226,160,.5), rgba(248,226,160,0))", pointerEvents: "none", zIndex: 2 }} />}
-            <div role="list" aria-label={t("카드를 놓는 칸")} style={{ display: "flex", gap: Math.max(3, slotW * 0.08), alignItems: "center", flexShrink: 0 }}>
-              {Array.from({ length: nSlots }, (_, i) => {
-                const c = selCards[i];
-                return (
-                  <div key={i} role="listitem" style={{ position: "relative", width: slotW, aspectRatio: "22 / 31", flexShrink: 0 }}>
-                    <div style={{ position: "absolute", inset: 0, opacity: c ? 0.55 : 1 }}><DeckCardSlot active={!c && i === selCards.length && myTurn} /></div>
-                    {c && <motion.div style={{ position: "absolute", inset: 0 }} animate={hint && hint.done ? { y: [0, -slotW * 0.16, 0], scale: [1, 1.08, 1] } : { y: 0, scale: 1 }} transition={{ duration: 0.42, delay: hint && hint.done ? 0.12 + i * 0.07 : 0 }}><DmCard key={c.id} layoutId={flat ? undefined : "dm-" + c.id} rise={flat} card={c} w={slotW} order={i + 1} selected onClick={myTurn ? () => toggle(c.id) : null} /></motion.div>}
-                  </div>
-                );
-              })}
-            </div>
-            <div style={{ minWidth: 0, flex: 1, fontSize: 12, fontWeight: 800, lineHeight: 1.35, wordBreak: WORD_BREAK, color: !selCards.length || building ? "rgba(250,242,226,.55)" : good ? "#BFE6A8" : "#F2B8A8" }}>
-              {hint && myTurn && (!selCards.length || hint.active) ? <DmHintBox hint={hint} read={read} /> : !selCards.length ? comboHint : building ? t("이어서 도착 칸 카드를 고르세요") : good && read.ban ? t("상대 다음 수에 {0} 금지", read.banned.join(" ")) : good ? <>{read.move.san}{read.bonus ? <span style={{ color: "#F8E2A0" }}> {t("+{0}장 보너스", read.bonus)}</span> : null}</> : read ? REASON[read.reason]() : null}
-            </div>
-            {rawHand.length > 1 && (
-              <button type="button" onClick={toggleSort} aria-pressed={sorted} aria-label={t("카드 정렬")} title={t("카드 정렬")} className="press"
-                style={{ alignSelf: "flex-start", flexShrink: 0, width: 28, height: 28, borderRadius: 8, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
-                  border: "1px solid " + (sorted ? T.brassHi : "rgba(232,196,106,.35)"), background: sorted ? "rgba(232,196,106,.18)" : "rgba(20,12,6,.55)", color: sorted ? T.brassHi : "rgba(250,242,226,.6)" }}>
-                <ArrowUpDown size={14} />
-              </button>
-            )}
-          </div>
-        );
-      })()}
-      {/* 손패 + 덱·버린 더미 */}
-      <div style={{ width: "100%", maxWidth: 600, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 8 }}>
-        {deckCount != null && <DmPile count={deckCount} label={t("덱")} back w={cardW * 0.62} />}
-        <div ref={fanRef} style={{ position: "relative", flex: 1, minWidth: 0, height: cardW * 1.41 + fanDrop + 10, display: "flex", justifyContent: "center" }}>
-          <div style={{ position: "relative", width: spread * (n - 1) + cardW, height: "100%" }}>
-            {hand.map((c, i) => {
-              const picked = sel.includes(c.id);
-              const mid = (n - 1) / 2, rot = (i - mid) * 4, dy = Math.abs(i - mid) * Math.abs(i - mid) * 1.6;
-              return (
-                <div key={c.id} style={{ position: "absolute", left: i * spread, bottom: 0, transition: "left 260ms cubic-bezier(.4,.1,.3,1)", transform: "translateY(" + (dy - fanDrop) + "px) rotate(" + rot + "deg)", transformOrigin: "50% 120%", zIndex: i, visibility: picked ? "hidden" : "visible" }}>
-                  {!picked && <DmCard layoutId={flat ? undefined : "dm-" + c.id} card={c} w={cardW} deal={dealing.includes(c.id) ? { dx: -(i * spread + cardW * 0.9), i: dealing.indexOf(c.id) } : null} onClick={myTurn ? () => toggle(c.id) : null} disabled={!myTurn} dim={!!(banned && banned.includes(c.ch))} />}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        {discardCount != null && <DmPile count={discardCount} label={t("버림")} w={cardW * 0.62} />}
+    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 7 }}>
+      <DmTray selCards={selCards} read={read} myTurn={myTurn} slotW={cardW * 0.8} hint={hint} flat={flat} toggle={toggle} dnd={dnd} trayRef={trayRef} />
+      <DmRack hand={hand} sel={sel} myTurn={myTurn} cardW={cardW} dealing={dealing} banned={banned} flat={flat} toggle={toggle} dnd={dnd} />
+      <div style={{ display: "flex", alignItems: "center", gap: 9, width: "100%" }}>
+        {deckCount != null && <DmPile count={deckCount} label={t("덱")} back w={30} />}
+        <DmButton Icon={RefreshCw} onClick={onSwap} disabled={!canSwap} label={t("교체") + " " + swapsLeft + "/" + DM_SWAPS_PER_TURN}
+          foot={<span aria-hidden="true" style={{ display: "flex", gap: 4 }}>{Array.from({ length: DM_SWAPS_PER_TURN }, (_, i) => <span key={i} style={{ width: 14, height: 4, borderRadius: 2, background: i < swapsLeft ? T.brassHi : "rgba(255,246,222,.16)" }} />)}</span>}>{t("교체")}</DmButton>
+        <DmButton Icon={PlayIcon} primary onClick={() => onPlay(sel)} disabled={!myTurn || !read || !read.ok}>{read && read.ban ? t("금지하기") : t("내기")}</DmButton>
+        {discardCount != null && <DmPile count={discardCount} label={t("버림")} w={30} />}
       </div>
-      <div style={{ display: "flex", gap: 8, width: "100%", maxWidth: 560 }}>{actions}</div>
     </div>
   );
 }
@@ -328,22 +416,133 @@ function DmHintBox({ hint, read }) {
     </span>
   );
 }
-function DmButton({ children, onClick, disabled, primary, Icon }) {
+function DmButton({ children, onClick, disabled, primary, Icon, foot, label }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="press"
-      style={{ flex: primary ? 1.6 : 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 10px", borderRadius: 12, fontSize: 13.5, fontWeight: 900, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.45 : 1,
-        border: primary ? "1px solid " + T.brassHi : "1px solid rgba(232,196,106,.45)", color: primary ? "#241509" : T.brassHi,
-        background: primary ? "linear-gradient(180deg,#E3C27A,#B48E3C)" : "rgba(255,246,222,.06)", boxShadow: primary && !disabled ? "0 8px 18px -10px rgba(232,196,106,.8)" : "none" }}>
-      {Icon && <Icon size={15} />}{children}
+    <button type="button" onClick={onClick} disabled={disabled} className="press" aria-label={label}
+      style={{ flex: primary ? 1.7 : 1, minWidth: 0, minHeight: 46, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, padding: "6px 8px", borderRadius: 12, fontFamily: SITE_FONT, fontSize: primary ? 17 : 14, fontWeight: 900, cursor: disabled ? "default" : "pointer",
+        filter: disabled ? "saturate(.35) brightness(.72)" : "none", transition: "filter .2s",
+        border: "1px solid " + (primary ? "#5E4212" : "#1C0F06"), color: primary ? "#2B1906" : "#F6E7C6",
+        background: primary ? "linear-gradient(180deg,#F8E2A0 0%,#E3BC5E 48%,#C6963A 52%,#B58632 100%)" : "linear-gradient(180deg,#6B4526 0%,#54341B 48%,#452914 52%,#3A2110 100%)",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255," + (primary ? ".65" : ".22") + "), inset 0 -4px 0 " + (primary ? "#8A6322" : "#24140A") + ", 0 6px 12px -6px rgba(0,0,0,.85)" }}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>{Icon && <Icon size={primary ? 18 : 15} />}{children}</span>
+      {foot}
     </button>
   );
 }
-// 테이블(어두운 펠트 판) — 카드게임 화면의 바탕
-function DmTable({ children, tableRef }) {
+/* ───── 제한 시간(v0.8.9, 사용자 요청) — 한 차례 30초, 둘 수 있는 수가 없으면 15초 ─────
+   봇 대전·한 기기로 둘이: 이 화면이 잰다. turnKey(차례)가 바뀌면 새로 시작하고, 같은 차례에 없던 수가 생기면(교체) 15초를 새로 준다.
+   실시간 대전은 서버 시계를 쓴다(DeckmatePvpGame). */
+function useTurnClock({ turnKey, can, running, onExpire }) {
+  const st = useRef({ key: null, endAt: 0, ms: 0, can: false, fired: 0 });
+  const [now, setNow] = useState(() => Date.now());
+  const cb = useRef(onExpire); cb.current = onExpire;
+  useEffect(() => {
+    if (!running) return undefined;
+    const s = st.current, start = Date.now();
+    if (s.key !== turnKey) Object.assign(s, { key: turnKey, ms: dmTurnMs(can), endAt: start + dmTurnMs(can) });
+    else if (can && !s.can) Object.assign(s, { ms: DM_STUCK_MS, endAt: start + DM_STUCK_MS });
+    s.can = can; setNow(start);
+    const iv = setInterval(() => { const n = Date.now(); setNow(n); if (n >= s.endAt && s.fired !== s.endAt) { s.fired = s.endAt; cb.current(); } }, 200);
+    return () => clearInterval(iv);
+  }, [turnKey, can, running]);
+  const s = st.current;
+  return s.key === turnKey ? { left: Math.max(0, s.endAt - now), ms: s.ms } : null;
+}
+// 남은 시간이 5초 아래로 내려가면 1초마다 째깍(내 차례에만)
+function useTickSound(clock, on) {
+  const sec = clock ? Math.ceil(clock.left / 1000) : null;
+  useEffect(() => { if (on && sec != null && sec > 0 && sec <= 5) fx("tick"); }, [sec, on]);
+}
+const PLATE_IVORY = facetRamp("#E9D8B4"), PLATE_EBONY = facetRamp("#5A3A20");
+// 명패 — 남은 시간이 줄어드는 고리 안의 킹(또는 프로필 사진) + 이름. active: 이 사람 차례
+function DmPlate({ name, color, photo, active, clock, size = 46, sub }) {
+  const f = active && clock ? Math.max(0, Math.min(1, clock.left / clock.ms)) : 0, sec = clock ? Math.ceil(clock.left / 1000) : 0, low = active && clock && sec <= 5;
+  const ring = low ? "#E8604C" : T.brassHi;
   return (
-    <div ref={tableRef} style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: "10px 10px 12px", borderRadius: 18, overflow: "hidden",
-      background: "radial-gradient(120% 80% at 50% 40%, #3A2414 0%, #24150B 60%, #160D06 100%)", boxShadow: "inset 0 0 0 1px rgba(232,196,106,.28), inset 0 1px 0 rgba(255,246,222,.06), 0 14px 30px -16px rgba(36,21,9,.8)", fontFamily: SITE_FONT, color: T.ivoryHi }}>
-      {children}
+    <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+      <motion.div animate={low ? { scale: [1, 1.07, 1] } : { scale: 1 }} transition={low ? { duration: 0.6, repeat: Infinity } : { duration: 0.2 }} role={active && clock ? "timer" : undefined} aria-label={active && clock ? t("남은 시간 {0}초", sec) : undefined}
+        style={{ position: "relative", width: size, height: size, borderRadius: "50%", flexShrink: 0, background: active && clock ? "conic-gradient(" + ring + " " + f * 360 + "deg, rgba(255,246,222,.12) 0)" : active ? T.brass : "rgba(255,246,222,.12)", boxShadow: active ? "0 0 14px -2px " + ring : "none" }}>
+        <span style={{ position: "absolute", inset: 4, borderRadius: "50%", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: color === "w" ? "linear-gradient(135deg,#6B4A2C,#3A2212)" : "linear-gradient(135deg,#F3E6CB,#CDB68A)" }}>
+          {photo ? <img src={photo} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <svg viewBox="0 0 24 24" width="78%" height="78%" aria-hidden="true"><FacetPieceAt type="K" cx={12} cy={12} h={19} R={color === "w" ? PLATE_IVORY : PLATE_EBONY} /></svg>}
+        </span>
+        {active && clock && <span data-dm-clock="" style={{ position: "absolute", right: -7, bottom: -4, minWidth: 24, height: 19, padding: "0 4px", boxSizing: "border-box", borderRadius: 6, background: low ? "#B93A2A" : "#1A0F07", border: "1px solid " + ring, color: low ? "#fff" : "#F8E2A0", fontSize: 12, fontWeight: 900, lineHeight: "17px", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{sec}</span>}
+      </motion.div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 900, color: active ? "#F8E2A0" : "rgba(250,242,226,.75)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
+        {sub && <div style={{ fontSize: 11, fontWeight: 800, color: "rgba(250,242,226,.6)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{sub}</div>}
+      </div>
+    </div>
+  );
+}
+// 단계 표시 — 세 칸 가운데 지금 단계만 켜진다
+function DmPhaseTrack({ phase }) {
+  const p = DM_PHASE_STYLE[phase], at = Object.keys(DM_PHASE_STYLE).indexOf(phase);
+  return (
+    <span title={p.tip()} aria-label={p.label() + ": " + p.tip()} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+      <span style={{ display: "inline-flex", gap: 3 }}>{Object.values(DM_PHASE_STYLE).map((x, i) => <span key={i} style={{ width: i === at ? 16 : 7, height: 7, borderRadius: 2, background: i <= at ? x.c : "rgba(255,246,222,.16)", transition: "width .4s, background .4s" }} />)}</span>
+      <span style={{ fontSize: 12, fontWeight: 900, color: p.c, whiteSpace: "nowrap" }}>{p.label()}</span>
+    </span>
+  );
+}
+// 수순 판(넓은 화면)
+function DmLog({ log }) {
+  const ref = useRef(null);
+  useEffect(() => { const el = ref.current; if (el) el.scrollTop = el.scrollHeight; }, [log.length]);
+  const rows = []; for (let i = 0; i < log.length; i += 2) rows.push([log[i], log[i + 1]]);
+  return (
+    <div ref={ref} aria-label={t("수순")} style={{ flex: 1, minHeight: 0, overflowY: "auto", borderRadius: 12, padding: "8px 12px", ...bevel("rgba(232,196,106,.2)"), background: "rgba(14,8,4,.55)", fontSize: 13, fontWeight: 800 }}>
+      {rows.length ? rows.map((r, i) => <div key={i} style={{ display: "grid", gridTemplateColumns: "30px 1fr 1fr", padding: "3px 0", color: i === rows.length - 1 ? "#F8E2A0" : "rgba(250,242,226,.72)" }}><span style={{ color: "rgba(250,242,226,.4)" }}>{i + 1}</span><span>{r[0]}</span><span>{r[1] || ""}</span></div>)
+        : <div style={{ color: "rgba(250,242,226,.45)" }}>{t("아직 둔 수 없음")}</div>}
+    </div>
+  );
+}
+/* 게임 화면 틀 — 세 모드가 함께 쓴다.
+   opp·me: { name, color, photo, clock, active }, opp.count(손패 장수)·opp.deck, info: { phase, moveNo, msg, warn }, banner: 차례가 바뀔 때 보드 위로 지나가는 띠의 글자(key로 다시 재생) */
+function DmLayout({ fit, opp, me, info, log, board, hand, banner }) {
+  const oppRow = (
+    <div style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: fit.wide ? "6px 10px 6px 7px" : "3px 10px 3px 6px", boxSizing: "border-box", borderRadius: 14, ...bevel(opp.active ? "rgba(232,196,106,.7)" : "rgba(232,196,106,.24)"), background: "linear-gradient(180deg,#3B2413,#26150A)" }}>
+      <div style={{ minWidth: 0, flex: "0 1 auto" }}><DmPlate {...opp} size={fit.wide ? 46 : 38} sub={t("덱") + " " + opp.deck} /></div>
+      <div aria-label={t("상대 손패 {0}장", opp.count)} style={{ position: "relative", flex: 1, minWidth: 90, height: 40 }}>
+        {Array.from({ length: opp.count }, (_, i) => { const d = i - (opp.count - 1) / 2; return <span key={i} style={{ position: "absolute", top: 1 + d * d * 0.35, right: (opp.count - 1 - i) * Math.min(14, 90 / opp.count), width: 26, transform: "rotate(" + d * 3 + "deg)" }}><DeckCardBack /></span>; })}
+      </div>
+    </div>
+  );
+  const status = (
+    <div style={{ width: "100%", display: "flex", alignItems: "center", gap: 9, minHeight: 26 }}>
+      {!fit.wide && <DmPlate {...me} name="" size={36} />}
+      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <DmPhaseTrack phase={info.phase} />
+          <span style={{ marginLeft: "auto", fontSize: 11.5, fontWeight: 900, color: "rgba(250,242,226,.7)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{t("{0}수", info.moveNo)} / {DM_PLY_LIMIT / 2}</span>
+        </span>
+        <span aria-live="polite" style={{ fontSize: 12, fontWeight: 800, lineHeight: 1.35, minHeight: 16, wordBreak: WORD_BREAK, color: info.warn ? "#F2B8A8" : "rgba(250,242,226,.78)" }}>{info.msg}</span>
+      </span>
+    </div>
+  );
+  const low = me.active && me.clock && me.clock.left <= 5000;
+  const boardBox = (
+    <div ref={fit.slotRef} style={{ flex: 1, minHeight: 0, minWidth: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div style={{ position: "relative" }}>
+        {board}
+        {low && <motion.span aria-hidden="true" animate={{ opacity: [0.2, 0.9, 0.2] }} transition={{ duration: 1, repeat: Infinity }} style={{ position: "absolute", inset: 0, borderRadius: 6, boxShadow: "inset 0 0 34px 6px rgba(214,60,40,.75)", pointerEvents: "none", zIndex: 4 }} />}
+        {banner && <motion.div key={banner.key} initial={{ opacity: 0, scaleX: 0.3 }} animate={{ opacity: [0, 1, 1, 0], scaleX: [0.3, 1, 1, 1] }} transition={{ duration: 1.15, times: [0, 0.18, 0.72, 1] }} aria-hidden="true"
+          style={{ position: "absolute", left: 0, right: 0, top: "50%", marginTop: -24, height: 48, zIndex: 4, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", fontSize: 22, fontWeight: 900, color: "#F8E2A0",
+            background: "linear-gradient(90deg,rgba(20,12,6,0),rgba(20,12,6,.88) 22%,rgba(20,12,6,.88) 78%,rgba(20,12,6,0))" }}>{banner.text}</motion.div>}
+      </div>
+    </div>
+  );
+  return (
+    <div ref={fit.ref} data-dm-layout={fit.wide ? "wide" : "narrow"} style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: fit.wide ? "row" : "column", alignItems: "stretch", gap: fit.wide ? 18 : 6, padding: fit.wide ? 16 : "7px 8px 8px", borderRadius: 18, overflow: "hidden", userSelect: "none", WebkitUserSelect: "none",
+      background: "radial-gradient(90% 70% at " + (fit.wide ? "32% 45%" : "50% 34%") + ", #5A3820 0%, #331E10 52%, #170D06 100%)", boxShadow: "inset 0 0 0 1px rgba(232,196,106,.32), inset 0 0 60px rgba(0,0,0,.55), 0 14px 30px -16px rgba(36,21,9,.8)", fontFamily: SITE_FONT, color: T.ivoryHi }}>
+      {fit.wide ? <>
+        {boardBox}
+        <div style={{ position: "relative", zIndex: 2, width: 440, flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, minHeight: 0 }}>
+          {oppRow}<DmLog log={log} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 9, padding: 11, borderRadius: 16, ...bevel(me.active ? "rgba(232,196,106,.7)" : "rgba(232,196,106,.24)"), background: "linear-gradient(180deg,#3B2413,#26150A)" }}>
+            <DmPlate {...me} sub={null} />{status}{hand}
+          </div>
+        </div>
+      </> : <>{oppRow}{boardBox}<div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 600, margin: "0 auto", display: "flex", flexDirection: "column", gap: 6 }}>{status}{hand}</div></>}
     </div>
   );
 }
@@ -368,10 +567,10 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
   const turn = chess.turn();
   const myTurn = turn === me && !g.outcome && !busy && !turning;
   const hand = g.piles[me].hand;
-  const selChars = sel.map((id) => (hand.find((c) => c.id === id) || {}).ch).filter(Boolean);
   const phase = dmPhase(g.fen, g.plies), bans = g.piles.bans || {};
   const myBan = dmBanFor({ fen: g.fen, piles: g.piles }, me), banUsed = !!(bans[foe] && bans[foe].length && turn === me);
-  const read = dmReadSel(chess, selChars, phase, myBan, banUsed);
+  const readOf = (ids) => dmReadSel(chess, ids.map((id) => (hand.find((c) => c.id === id) || {}).ch).filter(Boolean), phase, myBan, banUsed);
+  const read = readOf(sel);
   const playable = useMemo(() => (myTurn ? dmPlayable(chess, hand, myBan) : []), [myTurn, chess, hand, (myBan || []).join()]);   // eslint-disable-line react-hooks/exhaustive-deps
   const hint = useDmHint({ playable, sel, setSel, myTurn });
   useEffect(() => { onStatusChange && onStatusChange(g.outcome ? "finished" : "active"); }, [g.outcome, onStatusChange]);
@@ -379,37 +578,56 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (ms, fn) => timers.current.push(setTimeout(fn, ms));
 
-  // 한 차례 적용 — side가 cards로 move를 두거나(play) cards를 교체(swap). (v0.8.7) 규칙은 실시간 대전 서버와 같은 dmStep 하나로.
-  const applyTurn = useCallback((side, kind, cards) => {
+  // 한 차례 적용 — r: dmStep·dmTimeout의 결과. 규칙은 실시간 대전 서버와 같은 함수 하나로.
+  const applyResult = useCallback((side, r) => {
+    if (!r.ok) return;
+    const mine = local || side !== BOT;
+    if (mine) setFresh(new Set(r.drawn));
     setG((prev) => {
-      const r = dmStep({ fen: prev.fen, piles: prev.piles, swaps: prev.swapsThisTurn }, prev.plies, side, kind, cards.map((c) => c.id));
-      if (!r.ok) return prev;
       let { pieces, last, log } = prev;
       if (r.move) { pieces = applyMove(pieces, r.move); last = [r.move.from, r.move.to]; log = [...log, r.move.san]; }
-      else if (r.turn) log = [...log, "…"];
-      const mine = local || side !== BOT;
-      if (mine) setFresh(new Set(r.drawn));
-      const stats = mine ? { bonus: prev.stats.bonus + r.bonus, swaps: prev.stats.swaps + (kind === "swap" ? 1 : 0) } : prev.stats;
+      const stats = mine ? { bonus: prev.stats.bonus + r.bonus, swaps: prev.stats.swaps + Math.max(0, r.state.swaps - prev.swapsThisTurn) } : prev.stats;
       return { ...prev, fen: r.state.fen, plies: prev.plies + (r.turn ? 1 : 0), pieces, last, log, piles: r.state.piles, outcome: r.outcome, stats, swapsThisTurn: r.state.swaps, acts: (prev.acts || 0) + 1 };
     });
   }, [local]);
+  const stepOf = (side, kind, cards) => dmStep({ fen: g.fen, piles: g.piles, swaps: g.swapsThisTurn }, g.plies, side, kind, cards.map((c) => c.id));
+  const [note, setNote] = useState(null);   // 시간 초과 안내
 
-  const playMine = () => {
-    if (!myTurn || !read || !read.ok) return;
-    const cards = sel.map((id) => hand.find((c) => c.id === id));
-    setBusy(true); setSel([]);
-    setReveal(read.ban ? { key: "m" + g.plies + "ban", by: "me", cards, text: t("{0} 금지", read.banned.join(" ")), sub: t("상대 다음 수") }
-      : { key: "m" + g.plies, by: "me", cards, text: read.move.san, sub: read.bonus ? t("+{0}장 보너스", read.bonus) : null });
+  // 내기 — ids(고른 카드)로 수가 되면 두고 true, 아니면 false(체스판에 끌어다 놓은 카드가 아직 수가 안 되면 칸에 들어간다)
+  const playMine = (ids) => {
+    const rd = myTurn && ids.length ? readOf(ids) : null;
+    if (!rd || !rd.ok) return false;
+    const cards = ids.map((id) => hand.find((c) => c.id === id)), r = stepOf(me, rd.ban ? "ban" : "play", cards);
+    if (!r.ok) return false;
+    setBusy(true); setSel([]); setNote(null);
+    setReveal(rd.ban ? { key: "m" + g.plies + "ban", by: "me", cards, text: t("{0} 금지", rd.banned.join(" ")), sub: t("상대 다음 수") }
+      : { key: "m" + g.plies, by: "me", cards, text: rd.move.san, sub: rd.bonus ? t("+{0}장 보너스", rd.bonus) : null });
     fx("whoosh");
-    later(REVEAL_MS * 0.6, () => applyTurn(me, read.ban ? "ban" : "play", cards));
+    later(REVEAL_MS * 0.6, () => applyResult(me, r));
     later(REVEAL_MS, () => { setReveal(null); setBusy(false); });
+    return true;
   };
   const swapMine = () => {
-    if (!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !dmSwapsLeft(g.swapsThisTurn)) return;
-    const cards = sel.map((id) => hand.find((c) => c.id === id));
-    setSel([]);
-    applyTurn(me, "swap", cards);
+    const cards = sel.map((id) => hand.find((c) => c.id === id)).filter((c) => c && !dmIsSpecial(c.ch));
+    if (!myTurn || !cards.length || !dmSwapsLeft(g.swapsThisTurn)) return;
+    setSel([]); setNote(null);
+    applyResult(me, stepOf(me, "swap", cards));
   };
+  // (v0.8.9, 사용자 요청) 시간 초과 — 둘 수 있는 수 중 하나를 무작위로 두거나, 없으면 손패를 자동으로 전부 교체하고 15초를 더 준다
+  const onExpire = () => {
+    if (!myTurn) return;
+    const r = dmTimeout({ fen: g.fen, piles: g.piles, swaps: g.swapsThisTurn }, g.plies, me);
+    if (!r.ok) return;
+    setSel([]); fx("warn");
+    if (r.auto === "swap") { setNote(t("시간 초과: 손패를 자동으로 교체함")); applyResult(me, r); return; }
+    setBusy(true); setNote(null);
+    setReveal({ key: "m" + g.plies + "auto", by: "me", cards: r.cards, text: r.move.san, sub: t("시간 초과: 무작위 수") });
+    later(REVEAL_MS * 0.6, () => applyResult(me, r));
+    later(REVEAL_MS, () => { setReveal(null); setBusy(false); });
+  };
+  const clock = useTurnClock({ turnKey: g.plies + me, can: playable.length > 0, running: myTurn, onExpire });
+  useTickSound(clock, myTurn);
+  useEffect(() => { setNote(null); }, [g.plies]);
   // 한 기기로 둘이 — 수가 놓이면 화면을 다음 사람 쪽으로 돌린다(흐려지며 반의 반 바퀴 → 내용을 바꾸고 → 마저 반의 반 바퀴)
   useEffect(() => {
     if (!local || turn === me || reveal || g.outcome) return undefined;
@@ -424,17 +642,18 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
     const id = setTimeout(() => {
       const bb = g.piles.bans || {};
       const bt = dmBotTurn(g.fen, g.piles.b.hand, level, Math.random, { plies: g.plies, banned: dmBanFor({ fen: g.fen, piles: g.piles }, BOT), banUsed: !!(bb.w && bb.w.length) });
+      const r = stepOf(BOT, bt.kind, bt.cards);
       setBusy(true);
       if (bt.kind === "ban") {
         const chars = bt.cards.filter((c) => c.ch !== DM_BAN).map((c) => c.ch);
         setReveal({ key: "b" + g.plies + "ban", by: "bot", cards: bt.cards, text: t("{0} 금지", chars.join(" ")), sub: t("내 다음 수") });
-        timers.current.push(setTimeout(() => applyTurn(BOT, "ban", bt.cards), REVEAL_MS * 0.6));
+        timers.current.push(setTimeout(() => applyResult(BOT, r), REVEAL_MS * 0.6));
       } else if (bt.kind === "play") {
         setReveal({ key: "b" + g.plies, by: "bot", cards: bt.cards, text: bt.move.san });
-        timers.current.push(setTimeout(() => applyTurn(BOT, "play", bt.cards), REVEAL_MS * 0.6));
+        timers.current.push(setTimeout(() => applyResult(BOT, r), REVEAL_MS * 0.6));
       } else {
         setReveal({ key: "b" + g.plies + "s" + g.swapsThisTurn, by: "bot", cards: bt.cards, swap: true, text: t("교체 {0}장", bt.cards.length), sub: null });
-        timers.current.push(setTimeout(() => applyTurn(BOT, "swap", bt.cards), REVEAL_MS * 0.6));
+        timers.current.push(setTimeout(() => applyResult(BOT, r), REVEAL_MS * 0.6));
       }
       timers.current.push(setTimeout(() => { setReveal(null); setBusy(false); }, REVEAL_MS));
     }, BOT_THINK_MS);
@@ -448,6 +667,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
     if (onResult) onResult(g.outcome.winner === "w" ? "win" : g.outcome.winner === BOT ? "lose" : "draw");
   }, [g.outcome]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  const boardRef = useRef(null);
   const fit = useTableFit();
   if (g.outcome && !reveal) {
     const o = g.outcome, res = local ? (o.winner ? "win" : "draw") : o.winner === "w" ? "win" : o.winner === BOT ? "lose" : "draw";
@@ -457,41 +677,18 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
   }
   const inCheck = chess.inCheck();
   const kingSq = inCheck ? (chess.board().flat().find((p) => p && p.type === "k" && p.color === turn) || {}).square : null;
-  const other = g.piles[foe];
+  const other = g.piles[foe], canPlay = !myTurn || playable.length > 0;
+  const sideName = (c) => (c === "w" ? t("백") : t("흑"));
   const table = (
-    <DmTable tableRef={fit.ref}>
-      {/* 상대 줄 */}
-      <div style={{ width: "100%", maxWidth: 560, display: "flex", alignItems: "center", gap: 10, minHeight: 38 }}>
-        <span style={{ fontSize: 12.5, fontWeight: 900, color: T.brassHi, whiteSpace: "nowrap" }}>{local ? (foe === "w" ? t("백") : t("흑")) : t("봇") + (levelLabel ? " " + levelLabel : "")}</span>
-        <div style={{ position: "relative", flex: 1, height: 36 }}>
-          {other.hand.map((c, i) => <span key={c.id} style={{ position: "absolute", top: 0, left: "calc(50% + " + (i - (other.hand.length - 1) / 2) * 15 + "px - 12px)", width: 25, transform: "rotate(" + (i - (other.hand.length - 1) / 2) * 5 + "deg)" }}><DeckCardBack /></span>)}
-        </div>
-        <span style={{ fontSize: 11, fontWeight: 800, color: "rgba(250,242,226,.65)", whiteSpace: "nowrap" }}>{t("덱")} {other.deck.length}</span>
-        <span style={{ fontSize: 11, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: "rgba(232,196,106,.14)", border: "1px solid rgba(232,196,106,.4)", color: T.brassHi, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{t("{0}수", Math.floor(g.plies / 2) + 1)} / {DM_PLY_LIMIT / 2}</span>
-      </div>
-      {/* 보드 — 남는 높이를 다 차지하는 칸 가운데 */}
-      <div ref={fit.slotRef} style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ position: "relative" }}>
-        <DmBoard sfx pieces={g.pieces} size={fit.board} flip={me === "b"} last={g.last} checkSq={kingSq} preview={previewOf(read, hint.done)} />
-        <DmReveal reveal={reveal} cardW={fit.cardW * 0.8} />
-        <AnimatePresence>{!local && turn === BOT && !reveal && !g.outcome && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: "absolute", left: "50%", top: 10, transform: "translateX(-50%)", zIndex: 4, padding: "4px 12px", borderRadius: 999, background: "rgba(20,12,6,.8)", border: "1px solid rgba(232,196,106,.45)", fontSize: 12, fontWeight: 800, color: T.brassHi }}>{t("봇이 카드를 고르는 중")}</motion.div>
-        )}</AnimatePresence>
-      </div>
-      </div>
-      {/* 차례 안내 */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, flexWrap: "wrap", fontSize: 12, fontWeight: 800, color: inCheck && turn === me ? "#F2B8A8" : "rgba(250,242,226,.75)", minHeight: 16 }}>
-        <DmPhaseBadge phase={dmPhase(g.fen, g.plies)} />
-        {local && <span style={{ fontWeight: 900, color: T.brassHi, whiteSpace: "nowrap" }}>{me === "w" ? t("백") : t("흑")}</span>}
-        {turn === me && !g.outcome ? dmTurnHint({ inCheck, sel, swapsLeft: dmSwapsLeft(g.swapsThisTurn), canPlay: !myTurn || playable.length > 0, myBan, oppBan: bans[foe] }) : ""}
-      </div>
-      <DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} deckCount={g.piles[me].deck.length} discardCount={g.piles[me].discard.length} banned={turn === me ? myBan : null} hint={hint} flat={local}
-        comboHint={t("카드를 눌러 기보 만들기 (예: N f 3, 폰은 e 4)")}
-        actions={<>
-          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !dmSwapsLeft(g.swapsThisTurn)}>{t("교체({0}/{1})", dmSwapsLeft(g.swapsThisTurn), DM_SWAPS_PER_TURN)}</DmButton>
-          <DmButton Icon={PlayIcon} primary onClick={playMine} disabled={!myTurn || !read || !read.ok}>{read && read.ban ? t("금지하기") : t("내기")}</DmButton>
-        </>} />
-    </DmTable>
+    <DmLayout fit={fit} log={g.log}
+      opp={{ name: local ? sideName(foe) : t("봇") + (levelLabel ? " " + levelLabel : ""), color: foe, active: turn === foe && !g.outcome, count: other.hand.length, deck: other.deck.length }}
+      me={{ name: local ? sideName(me) : t("나"), color: me, active: turn === me && !g.outcome, clock: turn === me ? clock : null }}
+      info={{ phase, moveNo: Math.floor(g.plies / 2) + 1, warn: !!note || (inCheck && turn === me) || !canPlay,
+        msg: note || (turn === me && !g.outcome ? dmTurnHint({ inCheck, swapsLeft: dmSwapsLeft(g.swapsThisTurn), canPlay, myBan, oppBan: bans[foe] }) : local ? "" : t("봇이 카드를 고르는 중")) }}
+      banner={turn === me && !reveal && !g.outcome ? { key: "t" + g.plies, text: local ? t("{0} 차례", sideName(me)) : t("내 차례") } : null}
+      board={<div ref={boardRef}><DmBoard sfx pieces={g.pieces} size={fit.board} flip={me === "b"} last={g.last} checkSq={kingSq} preview={previewOf(read, hint.done)} /><DmReveal reveal={reveal} cardW={fit.cardW} /></div>}
+      hand={<DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} onPlay={playMine} onSwap={swapMine} swapsLeft={dmSwapsLeft(g.swapsThisTurn)}
+        deckCount={g.piles[me].deck.length} discardCount={g.piles[me].discard.length} banned={turn === me ? myBan : null} hint={hint} flat={local} turned={me === "b"} boardRef={boardRef} />} />
   );
   if (!local) return table;
   return (
@@ -506,21 +703,16 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
 const DM_PHASE_STYLE = {
   opening: { c: "#E9C49B", bg: "rgba(213,164,125,.16)", bd: "rgba(213,164,125,.55)", label: () => t("오프닝"), tip: () => t("이론 카드를 쓸 수 있는 단계: x, + 카드는 아직 나오지 않음") },
   middlegame: { c: "#9FD0E6", bg: "rgba(110,170,200,.14)", bd: "rgba(110,170,200,.5)", label: () => t("미들게임"), tip: () => t("x, + 카드와 금지 카드가 나오는 단계: 이론 카드는 사라짐") },
-  endgame: { c: "#E6A3A3", bg: "rgba(200,110,110,.14)", bd: "rgba(200,110,110,.5)", label: () => t("엔드게임"), tip: () => t("마지막 단계: 승진 줄 카드, K 카드, 만능 카드가 잘 나옴") },
+  endgame: { c: "#E6A3A3", bg: "rgba(200,110,110,.14)", bd: "rgba(200,110,110,.5)", label: () => t("엔드게임"), tip: () => t("마지막 단계: 통과한 폰을 미는 카드, K 카드, 만능 카드가 잘 나옴") },
 };
-function DmPhaseBadge({ phase }) {
-  const p = DM_PHASE_STYLE[phase];
-  return <span title={p.tip()} aria-label={p.label() + ": " + p.tip()} style={{ fontSize: 11, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: p.bg, border: "1px solid " + p.bd, color: p.c, whiteSpace: "nowrap", transition: "color .4s, background .4s, border-color .4s" }}>{p.label()}</span>;
-}
-
 // (v0.8.7) 차례 안내 — 패스가 없어 교체 횟수·마지막 교체 경고를 알려 준다
-function dmTurnHint({ inCheck, sel, swapsLeft, canPlay, myBan, oppBan }) {
-  if (sel.length > DM_SWAP_MAX) return t("교체는 한 번에 {0}장까지", DM_SWAP_MAX);
+function dmTurnHint({ inCheck, swapsLeft, canPlay, myBan, oppBan }) {
   if (myBan && myBan.length && canPlay && !inCheck) return t("상대가 {0} 금지: 이번 수의 기보에 쓸 수 없음", myBan.join(" "));
   if (oppBan && oppBan.length && canPlay && !inCheck) return t("{0} 금지를 걸었음: 이어서 수를 두세요", oppBan.join(" "));
   if (!canPlay && swapsLeft === 1) return inCheck ? t("마지막 교체: 그래도 체크를 막지 못하면 패배") : t("마지막 교체: 그래도 둘 수 있는 수가 없으면 무승부");
   if (!swapsLeft) return t("교체를 모두 씀: 손패로 수를 두세요");
   if (inCheck) return t("체크! 막는 수를 만들거나 교체하세요");
+  if (!canPlay) return t("둘 수 있는 수 없음: 시간이 지나면 손패 자동 교체");
   return t("내 차례: 카드로 기보를 만들어 두세요");
 }
 
@@ -530,7 +722,6 @@ function dmTurnHint({ inCheck, sel, swapsLeft, canPlay, myBan, oppBan }) {
 //  · 카드를 내거나 교체하면 서버(deckmateAction → api/pvp-finish.js dm_*)가 dmStep으로 검증해 반영한다. 화면은 낸 카드 연출만 먼저 보여 준다.
 //  · 보드 기물은 새로 읽은 FEN과 맞춰 본다: 방금 공개 기록에 올라온 수를 적용해 맞으면 미끄러지게, 아니면(재접속 등) 그 FEN으로 다시 그린다.
 const sigOf = (pieces) => pieces.map((p) => p.color + p.t + p.r + p.c).sort().join(",");
-function fmtClock(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 const PVP_REASON = {
   dm_nomove: () => t("교체를 다 써도 둘 수 있는 수가 없음"), dm_nomove_check: () => t("교체를 다 써도 체크를 막지 못함"),
   dm_mate: () => t("체크메이트"), dm_stalemate: () => t("스테일메이트"), dm_material: () => t("무승부 규칙"), dm_draw: () => t("무승부 규칙"),
@@ -560,7 +751,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
   }, [id]), true, 4000);
   const viewSeq = useRef(-1);
   const loadView = useCallback(async () => {
-    try { const v = await sbRpc("deckmate_view", { p_game_id: id }); if (v && v.seq >= viewSeq.current) { if (viewSeq.current < 0 && Array.isArray(v.hand)) setFresh(new Set(v.hand.map((c) => c.id))); viewSeq.current = v.seq; setView(v); } } catch { }
+    try { const v = await sbRpc("deckmate_view", { p_game_id: id }); if (v && v.seq >= viewSeq.current) { if (viewSeq.current < 0 && Array.isArray(v.hand)) setFresh(new Set(v.hand.map((c) => c.id))); viewSeq.current = v.seq; setView({ ...v, endAt: v.clock ? Date.now() + (v.clock.at + v.clock.ms - Number(v.now)) : null }); } } catch { }
   }, [id]);
   // 처음: 서버에 상태가 없으면 만들게 한 뒤(dm_sync) 읽는다. 상태가 늦게 생기면 몇 번 더 읽는다.
   useEffect(() => { deckmateAction("dm_sync", id).then(loadView); }, [id, loadView]);
@@ -575,8 +766,8 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
     if (sans.length <= seenRef.current) { seenRef.current = sans.length; return; }
     const e = sans[sans.length - 1];
     seenRef.current = sans.length;
-    if (!e || e.c === myColor) return;
-    if (e.k === "play") { setReveal({ key: "o" + sans.length, by: "bot", cards: e.cards.map((ch, i) => ({ id: "o" + sans.length + "-" + i, ch })), text: e.san, sub: e.bonus ? t("+{0}장 보너스", e.bonus) : null }); fx("whoosh"); }
+    if (!e || (e.c === myColor && !e.auto)) return;   // 내 수는 낼 때 이미 보여 줬다 — 시간 초과로 서버가 대신 둔 수(auto)만
+    if (e.k === "play") { setReveal({ key: "o" + sans.length, by: e.c === myColor ? "me" : "bot", cards: e.cards.map((ch, i) => ({ id: "o" + sans.length + "-" + i, ch })), text: e.san, sub: e.auto ? t("시간 초과: 무작위 수") : e.bonus ? t("+{0}장 보너스", e.bonus) : null }); fx("whoosh"); }
     else setReveal({ key: "o" + sans.length, by: "bot", cards: Array.from({ length: e.n || 1 }, (_, i) => ({ id: "o" + sans.length + "-" + i, ch: "?" })), swap: true, text: t("교체 {0}장", e.n || 1), sub: t("차례 넘김") });
     later(REVEAL_MS, () => setReveal(null));
   }, [sans.length]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -606,26 +797,33 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
   const turn = chess.turn();
   const hand = view ? view.hand || [] : [];
   const myTurn = !!view && turn === myColor && !finished && !busy;
-  const selChars = sel.map((cid) => (hand.find((c) => c.id === cid) || {}).ch).filter(Boolean);
   const oppColor = myColor === "w" ? "b" : "w", vBans = (view && view.bans) || {};
   const myBan = view ? dmBanFor({ fen: view.fen, piles: { bans: vBans } }, myColor) : null, banUsed = !!(vBans[oppColor] && vBans[oppColor].length);
-  const read = view ? dmReadSel(chess, selChars, dmPhase(view.fen, sans.length), myBan, banUsed) : null;
+  const readOf = (ids) => (view ? dmReadSel(chess, ids.map((cid) => (hand.find((c) => c.id === cid) || {}).ch).filter(Boolean), dmPhase(view.fen, sans.length), myBan, banUsed) : null);
+  const read = readOf(sel);
   useEffect(() => { setSel((s) => s.filter((cid) => hand.some((c) => c.id === cid))); }, [view && view.seq]);   // eslint-disable-line react-hooks/exhaustive-deps
   const playable = useMemo(() => (myTurn ? dmPlayable(chess, hand, myBan) : []), [myTurn, chess, view && view.seq, (myBan || []).join()]);   // eslint-disable-line react-hooks/exhaustive-deps
   const hint = useDmHint({ playable, sel, setSel, myTurn });
 
-  // 시계 — 서버 시계(white_ms·black_ms·clock_synced_at)와 차례(공개 기록 길이의 홀짝). 둘 쪽이 0에 닿으면 서버에 확인(pvp_check_flag).
+  // (v0.8.9, 사용자 요청) 차례 시계 — 서버가 정한 { at, ms }(비공개 상태 piles.clock)를 서버 시각과의 차이로 옮겨 센다. 0이 되면 서버에 자동 진행(dm_timeout)을 청한다:
+  //  내 차례면 바로, 상대 차례면 2초 뒤(상대가 화면을 닫았거나 연결이 끊겼을 때 대신). 시간이 정말 지났는지는 서버가 판정한다.
   useEffect(() => { if (finished) return undefined; const iv = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(iv); }, [finished]);
-  const moverW = sans.length % 2 === 0;
-  const elapsed = finished ? 0 : Math.max(0, now - new Date(game.clock_synced_at).getTime());
-  const clock = { w: game.white_ms == null ? null : game.white_ms - (moverW ? elapsed : 0), b: game.black_ms == null ? null : game.black_ms - (moverW ? 0 : elapsed) };
-  const moverLeft = clock[moverW ? "w" : "b"];
-  const flagAt = useRef(0);
+  const endAt = view && view.endAt, clock = endAt && !finished ? { left: Math.max(0, endAt - now), ms: view.clock.ms } : null;
+  useTickSound(clock, myTurn);
+  const askedAt = useRef(0);
+  const expired = !!endAt && !finished && !busy && now > endAt + (turn === myColor ? 250 : 2000);
   useEffect(() => {
-    if (finished || moverLeft == null || moverLeft > 0 || now - flagAt.current < 2000) return;
-    flagAt.current = now;
-    sbRpc("pvp_check_flag", { p_game_id: id }).then((g) => { if (g && g.id) setGame(g); }).catch(() => { });
-  }, [moverLeft != null && moverLeft <= 0, now]);   // eslint-disable-line react-hooks/exhaustive-deps
+    if (!expired || now - askedAt.current < 3000) return;
+    askedAt.current = now;
+    const mine = turn === myColor;
+    deckmateAction("dm_timeout", id).then((r) => {
+      if (r.ok && r.body && r.body.game) {
+        setGame(r.body.game);
+        if (mine) { setSel([]); setFresh(new Set(r.body.drawn || [])); if (r.body.auto === "swap") { setMsg(t("시간 초과: 손패를 자동으로 교체함")); later(2600, () => setMsg(null)); } }
+      }
+      loadView();
+    });
+  }, [expired, now]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = async (action, cards, revealSpec) => {
     setBusy(true); setSel([]); setMsg(null);
@@ -642,17 +840,21 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
     await loadView();
     later(Math.max(0, REVEAL_MS - (Date.now() - t0)), () => { setReveal(null); setBusy(false); });
   };
-  const playMine = () => {
-    if (!myTurn || !read || !read.ok) return;
-    const cards = sel.map((cid) => hand.find((c) => c.id === cid));
-    if (read.ban) act("dm_ban", cards, { key: "m" + sans.length + "ban", by: "me", cards, text: t("{0} 금지", read.banned.join(" ")), sub: t("상대 다음 수") });
-    else act("dm_play", cards, { key: "m" + sans.length, by: "me", cards, text: read.move.san, sub: read.bonus ? t("+{0}장 보너스", read.bonus) : null });
+  const playMine = (ids) => {
+    const rd = myTurn && ids.length ? readOf(ids) : null;
+    if (!rd || !rd.ok) return false;
+    const cards = ids.map((cid) => hand.find((c) => c.id === cid));
+    if (rd.ban) act("dm_ban", cards, { key: "m" + sans.length + "ban", by: "me", cards, text: t("{0} 금지", rd.banned.join(" ")), sub: t("상대 다음 수") });
+    else act("dm_play", cards, { key: "m" + sans.length, by: "me", cards, text: rd.move.san, sub: rd.bonus ? t("+{0}장 보너스", rd.bonus) : null });
+    return true;
   };
   const swapMine = () => {
-    if (!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !view || !dmSwapsLeft(view.swaps)) return;
-    act("dm_swap", sel.map((cid) => hand.find((c) => c.id === cid)), null);
+    const cards = sel.map((cid) => hand.find((c) => c.id === cid)).filter((c) => c && !dmIsSpecial(c.ch));
+    if (!myTurn || !cards.length || !view || !dmSwapsLeft(view.swaps)) return;
+    act("dm_swap", cards, null);
   };
 
+  const boardRef = useRef(null);
   const fit = useTableFit();
   if (finished && !reveal) {
     const iWon = (game.status === "white_won" && myColor === "w") || (game.status === "black_won" && myColor === "b");
@@ -667,52 +869,20 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
   const inCheck = chess.inCheck();
   const kingSq = inCheck ? (chess.board().flat().find((p) => p && p.type === "k" && p.color === turn) || {}).square : null;
 
-  const clockChip = (c) => {
-    const v = clock[c]; if (v == null) return null;
-    const live = !finished && (moverW ? "w" : "b") === c, low = v < 30000;
-    return <span style={{ fontSize: 12, fontWeight: 900, padding: "3px 9px", borderRadius: 999, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap",
-      background: live ? (low ? "rgba(226,107,90,.3)" : "rgba(232,196,106,.24)") : "rgba(255,246,222,.06)", border: "1px solid " + (live ? (low ? "#E26B5A" : T.brassHi) : "rgba(232,196,106,.3)"), color: live ? (low ? "#F2B8A8" : "#F8E2A0") : "rgba(250,242,226,.55)" }}>{fmtClock(v)}</span>;
-  };
-  const oppHand = view ? view.opp_hand : 8;
+  const canPlay = !myTurn || playable.length > 0, mineNow = turn === myColor && !finished && !!view;
   return (
-    <DmTable tableRef={fit.ref}>
-      {/* 상대 줄 */}
-      <div style={{ width: "100%", maxWidth: 560, display: "flex", alignItems: "center", gap: 10, minHeight: 38 }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, maxWidth: "34%" }}>
-          {opp && opp.photo ? <img src={opp.photo} alt="" style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1px solid rgba(232,196,106,.5)" }} /> : null}
-          <span style={{ fontSize: 12.5, fontWeight: 900, color: T.brassHi, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{(opp && opp.name) || t("상대")}</span>
-        </span>
-        <div style={{ position: "relative", flex: 1, height: 36 }}>
-          {Array.from({ length: oppHand }, (_, i) => <span key={i} style={{ position: "absolute", top: 0, left: "calc(50% + " + (i - (oppHand - 1) / 2) * 13 + "px - 12px)", width: 25, transform: "rotate(" + (i - (oppHand - 1) / 2) * 5 + "deg)" }}><DeckCardBack /></span>)}
-        </div>
-        <span style={{ fontSize: 11, fontWeight: 800, color: "rgba(250,242,226,.65)", whiteSpace: "nowrap" }}>{t("덱")} {view ? view.opp_deck : "-"}</span>
-        {clockChip(oppColor)}
-      </div>
-      <div ref={fit.slotRef} style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ position: "relative" }}>
-          {pieces ? <DmBoard sfx pieces={pieces} size={fit.board} flip={myColor === "b"} last={last} checkSq={kingSq} preview={previewOf(read, hint.done)} />
-            : <div style={{ width: fit.board, height: fit.board, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(250,242,226,.7)", fontWeight: 800, fontSize: 13 }}>{t("카드를 섞는 중…")}</div>}
-          <DmReveal reveal={reveal} cardW={fit.cardW * 0.8} />
-          <AnimatePresence>{view && turn !== myColor && !reveal && !finished && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: "absolute", left: "50%", top: 10, transform: "translateX(-50%)", zIndex: 4, padding: "4px 12px", borderRadius: 999, background: "rgba(20,12,6,.8)", border: "1px solid rgba(232,196,106,.45)", fontSize: 12, fontWeight: 800, color: T.brassHi, whiteSpace: "nowrap" }}>{t("상대 차례")}</motion.div>
-          )}</AnimatePresence>
-        </div>
-      </div>
-      <div style={{ width: "100%", maxWidth: 560, display: "flex", alignItems: "center", gap: 8, minHeight: 22 }}>
-        {view && <DmPhaseBadge phase={dmPhase(view.fen, sans.length)} />}
-        <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, color: msg || (inCheck && turn === myColor) ? "#F2B8A8" : "rgba(250,242,226,.75)" }}>
-          {msg || (turn === myColor && !finished && view ? dmTurnHint({ inCheck, sel, swapsLeft: dmSwapsLeft(view.swaps), canPlay: !myTurn || playable.length > 0, myBan, oppBan: vBans[oppColor] }) : "")}
-        </span>
-        <span style={{ fontSize: 11, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: "rgba(232,196,106,.14)", border: "1px solid rgba(232,196,106,.4)", color: T.brassHi, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{t("{0}수", Math.floor(sans.length / 2) + 1)} / {DM_PLY_LIMIT / 2}</span>
-        {clockChip(myColor)}
-      </div>
-      <DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} deckCount={view ? view.deck : null} discardCount={view ? view.discard : null} banned={turn === myColor ? myBan : null} hint={hint}
-        comboHint={t("카드를 눌러 기보 만들기 (예: N f 3, 폰은 e 4)")}
-        actions={<>
-          <DmButton Icon={RefreshCw} onClick={swapMine} disabled={!myTurn || !sel.length || sel.length > DM_SWAP_MAX || !view || !dmSwapsLeft(view.swaps)}>{t("교체({0}/{1})", view ? dmSwapsLeft(view.swaps) : 0, DM_SWAPS_PER_TURN)}</DmButton>
-          <DmButton Icon={PlayIcon} primary onClick={playMine} disabled={!myTurn || !read || !read.ok}>{read && read.ban ? t("금지하기") : t("내기")}</DmButton>
-        </>} />
-    </DmTable>
+    <DmLayout fit={fit} log={sans.map((e) => (e.k === "play" ? e.san : "…"))}
+      opp={{ name: (opp && opp.name) || t("상대"), photo: opp && opp.photo, color: oppColor, active: !!view && !mineNow && !finished, clock: mineNow ? null : clock, count: view ? view.opp_hand : 8, deck: view ? view.opp_deck : "-" }}
+      me={{ name: t("나"), color: myColor, active: mineNow, clock: mineNow ? clock : null }}
+      info={{ phase: view ? dmPhase(view.fen, sans.length) : "opening", moveNo: Math.floor(sans.length / 2) + 1, warn: !!msg || (inCheck && mineNow) || !canPlay,
+        msg: msg || (mineNow ? dmTurnHint({ inCheck, swapsLeft: dmSwapsLeft(view.swaps), canPlay, myBan, oppBan: vBans[oppColor] }) : view && !finished ? t("상대 차례") : "") }}
+      banner={mineNow && !reveal ? { key: "t" + sans.length, text: t("내 차례") } : null}
+      board={<div ref={boardRef}>
+        {pieces ? <DmBoard sfx pieces={pieces} size={fit.board} flip={myColor === "b"} last={last} checkSq={kingSq} preview={previewOf(read, hint.done)} />
+          : <div style={{ width: fit.board, height: fit.board, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(250,242,226,.7)", fontWeight: 800, fontSize: 13 }}>{t("카드를 섞는 중…")}</div>}
+        <DmReveal reveal={reveal} cardW={fit.cardW} /></div>}
+      hand={<DmHandArea hand={hand} sel={sel} setSel={setSel} myTurn={myTurn} cardW={fit.cardW} fresh={fresh} read={read} onPlay={playMine} onSwap={swapMine} swapsLeft={view ? dmSwapsLeft(view.swaps) : 0}
+        deckCount={view ? view.deck : null} discardCount={view ? view.discard : null} banned={turn === myColor ? myBan : null} hint={hint} boardRef={boardRef} />} />
   );
 }
 

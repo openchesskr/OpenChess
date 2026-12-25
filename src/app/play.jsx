@@ -638,8 +638,8 @@ function PlayResultModal({ result, activeColor, mode, botTier, opponentPub, myPh
 // 있어 그대로 두고, 이 훅은 미니게임 두 개(좌표 인지 게임·나이트 경주)가 함께 쓴다 — p_game_type만
 // 다르게 넘기면 pvp_invite_friend/pvp_invite_respond/pvp_invite_cancel이 기존 체스 대국과 똑같이
 // 동작한다(둘 다 애초에 game_type을 몰라도 되게 일반화돼 있다).
-// (v0.8.7) 미니게임 실시간 대전의 시계 — 대부분 라운드제라 시계가 없고("0-0"), 데크메이트는 한 사람 5분 + 한 수 5초(서버 pvp_games 시계·시간 초과 그대로).
-const MG_TIME_CONTROL = { deckmate: "300-5" };
+// (v0.8.7) 미니게임 실시간 대전의 시계 — 대부분 라운드제라 시계가 없고("0-0"), 데크메이트는 한 차례 30초(v0.8.9 — 대국 전체 시계 없음, 서버 dm_timeout이 판정). 값은 규칙이 바뀐 판과 옛 화면이 서로 짝지어지지 않게 구분하는 역할도 한다.
+const MG_TIME_CONTROL = { deckmate: "0-30" };
 const mgTimeControl = (gameType) => MG_TIME_CONTROL[gameType] || "0-0";
 function useFriendPvpInvite({ myUid, gameType, onMatched }) {
   const [friendList, setFriendList] = useState([]);
@@ -5127,10 +5127,11 @@ function DeckmateStats({ tick }) {
 function DeckmateRules() {
   return <>
     <div>{t("체스 기보를 한 글자씩 자른 카드 덱으로 두는 체스입니다. 손패 8장에서 카드를 골라 기물, 출발 칸, 도착 칸 순서로 기보를 만들면 그 수를 둡니다. 폰은 기물 카드 없이 좌표 카드만으로 둡니다(e 4, 잡을 때는 d 5 또는 e d 5)")}</div>
-    <div>{t("같은 칸으로 갈 수 있는 기물이 둘 이상이면 출발 파일이나 랭크 카드를 더합니다. 캐슬링은 킹과 도착 칸(Kg1), 승진은 자동으로 퀸입니다")}</div>
+    <div>{t("같은 칸으로 갈 수 있는 기물이 둘 이상이면 출발 파일이나 랭크 카드를 더합니다. 캐슬링은 할 수 있을 때 자동으로 들어오는 O-O, O-O-O 카드로 둡니다. 승진은 자동으로 들어오는 승진 카드(f8=)에 Q, R, B, N 카드 중 하나를 더합니다")}</div>
     <div>{t("x 카드는 잡는 수, + 카드는 체크하는 수에만 넣을 수 있고, 맞게 넣으면 카드를 1장 더 뽑습니다. ? 카드는 아무 글자 하나를 대신합니다")}</div>
     <div>{t("오프닝 손패는 늘 이론 카드 2장, 기물 2장, 파일 2장, 랭크 2장입니다. 이론 카드는 한 장이 수 하나입니다. x, +, ?, 금지 카드는 미들게임부터 나옵니다")}</div>
     <div>{t("카드 교체는 차례마다 3번까지, 한 번에 원하는 만큼 할 수 있고 차례가 넘어가지 않습니다. 금지 카드는 다른 카드와 함께 내면 상대가 다음 수에 그 글자를 쓸 수 없습니다")}</div>
+    <div>{t("한 차례는 30초입니다. 시간이 지나면 둘 수 있는 수 중 하나를 무작위로 둡니다. 둘 수 있는 수가 없으면 15초 뒤 손패가 자동으로 교체되고 15초가 더 주어집니다")}</div>
     <div>{t("체크메이트로 승리합니다. 40수가 지나면 남은 기물 점수가 높은 쪽이 이깁니다. 한 기기로 둘이 둘 때는 차례가 바뀔 때마다 화면이 다음 사람 쪽으로 돌아갑니다")}</div>
   </>;
 }

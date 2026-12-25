@@ -6,6 +6,7 @@
     "check-mec-facts",
     "check-mec-tactics",
     "check-deckmate",
+    "check-deckmate-special",
     "check-tournament-data",
     "check-mec-strategy",
     "check-session-sync",

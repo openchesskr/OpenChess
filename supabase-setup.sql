@@ -5483,7 +5483,9 @@ begin
     'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']), 'opp_deck', jsonb_array_length(v_st.piles #> array[v_op, 'deck']),
     'opp_discard', jsonb_array_length(v_st.piles #> array[v_op, 'discard']),
     -- (v0.8.7 금지 카드) 양쪽에 걸린 금지 글자 — 공개 정보(상대가 무엇을 막았는지 둘 다 본다)
-    'bans', coalesce(v_st.piles -> 'bans', '{}'::jsonb));
+    'bans', coalesce(v_st.piles -> 'bans', '{}'::jsonb),
+    -- (v0.8.9) 차례 시계 { at, ms }와 서버 시각(ms) — 브라우저 시계가 틀려도 남은 시간이 맞게
+    'clock', v_st.piles -> 'clock', 'now', floor(extract(epoch from clock_timestamp()) * 1000));
 end; $$;
 
 -- 처음 상태 — 이미 있으면 그대로(두 참가자가 동시에 열어도 한 번만).
@@ -5492,6 +5494,8 @@ returns void language plpgsql security definer set search_path = public as $$
 begin
   if not exists (select 1 from public.pvp_games where id = p_game_id and game_type = 'deckmate') then raise exception 'wrong game type'; end if;
   insert into public.deckmate_games(game_id, fen, piles) values (p_game_id, p_fen, p_piles) on conflict (game_id) do nothing;
+  -- (v0.8.9, 사용자 요청) 데크메이트는 한 차례 30초(api/_lib/deckmate.js dm_timeout) — 대국 전체 시계는 쓰지 않는다
+  update public.pvp_games set white_ms = null, black_ms = null where id = p_game_id and white_ms is not null;
 end; $$;
 
 -- 검증된 한 동작 반영 — p_turn이 있으면 차례가 끝난 것(sans에 한 칸 + 시계), 없으면 무료 교체. p_status가 있으면 대국 종료.

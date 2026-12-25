@@ -12,7 +12,7 @@ import { buildDeckmateBook } from "./build-deckmate-book.mjs";
 import {
   DM_DECK_SPEC, DM_DECK_SIZE, DM_HAND, DM_HAND_MAX, DM_WILD, dmSwapsLeft, DM_SWAPS_PER_TURN, dmShuffle, dmNewDeck, dmDraw, dmReadCombo, dmPlayable, dmPickCards, dmPassFen, dmOutcome,
   DM_BOOK, DM_OPENING_PLIES, DM_BOOK_HOLD, dmPhase, DM_BAN, dmBanFor, dmReadBan, dmBanSize, dmPassedFiles, DM_END_WILD_P, dmDecentMoves, dmAssistPick, DM_ASSIST_P, dmBookSan, dmBookMoves, dmRefreshBooks, dmCardKind,
-  dmBotTurn, DM_BOT_LEVELS, dmRng, dmInitState, dmStep, DM_OPENING_MIX,
+  dmBotTurn, DM_BOT_LEVELS, dmRng, dmInitState, dmStep, DM_OPENING_MIX, dmIsSpecial,
 } from "../src/lib/deckmate.js";
 
 const fails = [];
@@ -34,12 +34,12 @@ ok(rd(START, "4e").ok && rd(START, "4e").move.san === "e4" && rd(START, "f4N").r
   const P = (fen, s, san) => { const r = rd(fen, s); ok(r.ok && r.move.san === san && r.move.piece === "p", "좌표만으로 폰 수 " + san + "(" + s + ")를 못 둠"); };
   P("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "d5", "exd5"); P("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "ed5", "exd5"); P("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "e5", "e5");
   P("4k3/8/8/3p4/2P1P3/8/8/4K3 w - - 0 1", "cd5", "cxd5"); ok(rd("4k3/8/8/3p4/2P1P3/8/8/4K3 w - - 0 1", "d5").reason === "ambiguous", "두 폰이 잡을 수 있는 d5가 모호함이 아님");
-  P("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "d6", "exd6"); P("3rk3/4P3/8/8/8/8/8/4K3 w - - 0 1", "d8", "exd8=Q+");
+  P("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "d6", "exd6"); 
   // 모든 폰 수는 기물 카드 없이 좌표 카드(많아야 4장)만으로 만들 수 있다
   const rng = dmRng(21);
   for (let g = 0; g < 6; g++) { const c = new Chess(); for (let i = 0; i < 40 && !c.isGameOver(); i++) {
     const all = c.moves({ verbose: true });
-    if (i % 5 === 4) for (const m of all) if (m.piece === "p" && (!m.promotion || m.promotion === "q")) { const r = dmReadCombo(c, [...m.from, ...m.to]); if (!r.ok || r.move.from !== m.from || r.move.to !== m.to) fails.push("좌표 카드만으로 둘 수 없는 폰 수 " + m.san + ": " + c.fen()); }
+    if (i % 5 === 4) for (const m of all) if (m.piece === "p" && !m.promotion) { const r = dmReadCombo(c, [...m.from, ...m.to]); if (!r.ok || r.move.from !== m.from || r.move.to !== m.to) fails.push("좌표 카드만으로 둘 수 없는 폰 수 " + m.san + ": " + c.fen()); }
     c.move(all[Math.floor(rng() * all.length)]);
   } }
 }
@@ -48,11 +48,8 @@ ok(rd(START, "xe4").reason === "x", "잡지 않는 수에 x 카드가 허용됨"
 const AMB = "4k3/8/8/8/8/8/4K3/R6R w - - 0 1";   // 룩 둘 다 d1로 갈 수 있음
 ok(rd(AMB, "Rd1").reason === "ambiguous", "두 룩이 갈 수 있는 Rd1이 모호함으로 판정되지 않음");
 ok(rd(AMB, "Rad1").ok && rd(AMB, "Rad1").move.from === "a1", "출발 파일 카드(Rad1)로 모호함이 풀리지 않음");
-ok(rd("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1", "Kg1").ok && rd("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1", "Kg1").move.flags.includes("k"), "킹 + g1이 캐슬링으로 읽히지 않음");
 ok(rd(START, DM_WILD + "f3").ok === false && rd(START, DM_WILD + "f3").reason === "ambiguous", "만능 카드 ?f3(Nf3·f3)가 모호함으로 판정되지 않음");
 ok(rd(START, "N" + DM_WILD + "3").reason === "ambiguous" && rd(START, "Ng" + DM_WILD).ok === false, "만능 카드 해석 오류");
-const PROMO = "8/4P3/8/8/8/8/k7/4K3 w - - 0 1";
-ok(rd(PROMO, "e8").ok && rd(PROMO, "e8").move.promotion === "q", "승진이 자동 퀸이 아님");
 const CAP = "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1";
 { const r = rd(CAP, "xd5"); ok(r.ok && r.bonus === 1 && r.move.captured === "p", "x 카드를 맞게 넣은 잡는 수에 보너스가 없음"); }
 ok(rd(CAP, "xxd5").reason === "dup", "x 카드 두 장이 허용됨");
@@ -102,7 +99,7 @@ for (const [li, seed] of [[0, 1], [1, 2], [2, 3], [1, 4]]) {
     if (r.turn && r.turn.k !== "play") { fails.push("패스 차례가 생김(v0.8.7: 교체는 차례를 넘기지 않음)"); break; }
     if (turn.kind === "swap" && !r.outcome && r.state.swaps >= DM_SWAPS_PER_TURN && dmStep(r.state, plies, side, "swap", [r.state.piles[side].hand[0].id], rng).ok) { fails.push("한 차례에 교체를 3번 할 수 있음"); break; }
     st = r.state; out = r.outcome;
-    const total = (s) => st.piles[s].hand.length + st.piles[s].deck.length + st.piles[s].discard.length;
+    const total = (s) => st.piles[s].hand.filter((c) => !dmIsSpecial(c.ch)).length + st.piles[s].deck.length + st.piles[s].discard.length;
     if (total("w") !== DM_DECK_SIZE || total("b") !== DM_DECK_SIZE) { fails.push("카드 수가 덱 장수에서 바뀜(손패+덱+버린 더미)"); break; }
   }
   ok(!!out, `봇끼리 대국(난이도 ${li}, 시드 ${seed})이 500번 동작 안에 끝나지 않음`);
@@ -139,14 +136,14 @@ ok(banCount > 0, "봇끼리 4판에서 금지 카드를 한 번도 쓰지 않음
 
 // ④-3 (사용자 요청) 엔드게임 카드 규칙 + 금지 카드
 {
-  // 엔드게임 ① 통과한 폰: 백 e폰(앞·옆 파일에 흑 폰 없음) → e·8 카드가 잘 나온다
+  // 엔드게임 ① 통과한 폰: 백 e폰(앞·옆 파일에 흑 폰 없음) → e·5 카드가 잘 나온다(폰을 미는 칸. 승진 줄 숫자 대신, v0.8.9)
   const EG = "4k3/8/8/8/4P3/8/6p1/R3K3 w - - 0 40";
   ok(dmPhase(EG, 40) === "endgame" && [...dmPassedFiles(EG, "w")].join() === "e" && [...dmPassedFiles(EG, "b")].join() === "g", "통과한 폰 판정 오류");
   let promo = 0, promoBase = 0, kings = 0, wilds = 0, wildsMid = 0, N = 60;
   for (let i = 0; i < N; i++) {
     const rng = dmRng(1500 + i);
     const d = dmDraw({ hand: [], deck: dmNewDeck("E" + i, rng), discard: [] }, 8, rng, { fen: EG, color: "w", plies: 40 });
-    promo += d.hand.filter((c) => c.ch === "e" || c.ch === "8").length;
+    promo += d.hand.filter((c) => c.ch === "e" || c.ch === "5").length;
     if (d.hand.some((c) => c.ch === "K")) kings++;
     const big = dmDraw({ hand: [], deck: dmNewDeck("W" + i, rng), discard: [] }, 30, rng, { fen: EG, color: "w", plies: 40 });
     wilds += big.hand.filter((c) => c.ch === DM_WILD).length;
@@ -154,10 +151,10 @@ ok(banCount > 0, "봇끼리 4판에서 금지 카드를 한 번도 쓰지 않음
     const mid = dmDraw({ hand: [], deck: dmNewDeck("W" + i, rng), discard: [] }, 30, rng, { fen: MG, color: "w", plies: 40 });
     wildsMid += mid.hand.filter((c) => c.ch === DM_WILD).length;
     const base = dmDraw({ hand: [], deck: dmNewDeck("E" + i, rng), discard: [] }, 8, rng, { fen: MG, color: "w", plies: 40 });
-    promoBase += base.hand.filter((c) => c.ch === "e" || c.ch === "8").length;
+    promoBase += base.hand.filter((c) => c.ch === "e" || c.ch === "5").length;
   }
   ok(kings === N, `엔드게임 손패에 K 카드가 늘 들어오지 않음(${kings}/${N})`);
-  ok(promo > promoBase * 1.3, `엔드게임에 통과한 폰의 파일·승진 줄 카드가 더 잘 나오지 않음(${promo} 대 미들게임 ${promoBase})`);
+  ok(promo > promoBase * 1.3, `엔드게임에 통과한 폰을 미는 카드가 더 잘 나오지 않음(${promo} 대 미들게임 ${promoBase})`);
   ok(wilds >= wildsMid, `엔드게임 만능 카드가 미들게임보다 적음(${wilds} 대 ${wildsMid})`);
 
   // 금지 카드 조합 규칙
@@ -188,7 +185,7 @@ ok(banCount > 0, "봇끼리 4판에서 금지 카드를 한 번도 쓰지 않음
 
 // ⑤ (v0.8.9, 사용자 요청) 오프닝 손패 구성은 늘 같다 — 이론 2·기물 2·파일 2·랭크 2. 처음 손패, 수를 둔 뒤, 손패 전부 교체를 세 번 거듭해도, 몇 장만 바꿔도.
 {
-  const mix = (hand) => { const m = {}; for (const c of hand) { const k = dmCardKind(c.ch); m[k] = (m[k] || 0) + 1; } return Object.keys(m).sort().map((k) => k + m[k]).join(" "); };
+  const mix = (hand) => { const m = {}; for (const c of hand.filter((c) => !dmIsSpecial(c.ch))) { const k = dmCardKind(c.ch); m[k] = (m[k] || 0) + 1; } return Object.keys(m).sort().map((k) => k + m[k]).join(" "); };
   const WANT = Object.keys(DM_OPENING_MIX).sort().map((k) => k + DM_OPENING_MIX[k]).join(" ");
   ok(Object.values(DM_OPENING_MIX).reduce((a, b) => a + b, 0) === DM_HAND && DM_OPENING_MIX.book === 2, "오프닝 구성 합이 손패 장수와 다르거나 이론 카드가 2장이 아님");
   let turns = 0, stuck = 0;
@@ -203,7 +200,7 @@ ok(banCount > 0, "봇끼리 4판에서 금지 카드를 한 번도 쓰지 않음
       const swaps = (i + plies) % 4;   // 0~3번: 전부 교체 또는 일부 교체
       let end = false;
       for (let k = 0; k < swaps; k++) {
-        const h = st.piles[side].hand, ids = (i % 2 ? h : h.slice(0, 1 + (k + plies) % 7)).map((c) => c.id);
+        const h = st.piles[side].hand.filter((c) => !dmIsSpecial(c.ch)), ids = (i % 2 ? h : h.slice(0, 1 + (k + plies) % 7)).map((c) => c.id);
         const r = dmStep(st, plies, side, "swap", ids, rng);
         if (!r.ok || r.outcome) { fails.push("오프닝 교체 실패: " + (r.error || r.outcome.reason)); end = true; break; }
         st = r.state;
@@ -363,19 +360,19 @@ ok(banCount > 0, "봇끼리 4판에서 금지 카드를 한 번도 쓰지 않음
 
 // ⑥ 화면 연결
 {
-  // (v0.8.7 BUG-264) 손패 부채꼴 간격은 실제 손패 칸 폭(fanRef)으로 — 고정 폭 기준이면 좁은 화면에서 카드가 넘친다
+  // (v0.8.7 BUG-264) 카드 폭은 받침대의 실제 폭(rackRef)으로 — 고정 폭 기준이면 좁은 화면에서 카드가 넘친다
   const dm = readFileSync(new URL("../src/app/deckmate.jsx", import.meta.url), "utf8");
   const area = dm.slice(dm.indexOf("function DmHandArea("), dm.indexOf("function DmButton("));
-  ok(/useBoxSize\(/.test(area) && /ref=\{fanRef\}/.test(area) && /fan\.w/.test(area), "손패 카드 간격이 손패 칸의 실제 폭을 재지 않음(BUG-264: 좁은 화면에서 넘침)");
-  ok(!/\b520 \/ Math\.max/.test(area), "손패 카드 간격이 고정 폭(520px) 기준으로 돌아감(BUG-264)");
+  const area0 = dm.slice(dm.indexOf("function DmTray("), dm.indexOf("function DmHandArea("));
+  ok(/\[rackRef, box\] = useBoxSize\(/.test(area0) && /ref=\{rackRef\}/.test(area0) && /\(box\.w - \d+\) \/ Math\.max\(units/.test(area0), "카드 폭이 받침대의 실제 폭을 재지 않음(BUG-264: 좁은 화면에서 넘침)");
   // (v0.8.7) 카드를 놓는 빈칸(DeckCardSlot)이 보이고, 만드는 중인 기보는 오류 대신 안내(BUG-272)
-  ok(/<DeckCardSlot active=/.test(area) && /aria-label=\{t\("카드를 놓는 칸"\)\}/.test(area), "기보 슬롯이 카드 모양 빈칸(DeckCardSlot)으로 그려지지 않음");
+  ok(/<DeckCardSlot active=/.test(area0) && /aria-label=\{t\("카드를 놓는 칸"\)\}/.test(area0), "기보 슬롯이 카드 모양 빈칸(DeckCardSlot)으로 그려지지 않음");
   // (BUG-299) 금지 카드 조합은 ok여도 수(move)가 없다 — 보드 미리보기는 previewOf 하나로만(move를 바로 읽으면 화면이 멈춘다)
   ok(/const previewOf = [^\n]*read\.ok && read\.move \?/.test(dm) && (dm.match(/<DmBoard [^\n]*preview=\{previewOf\(/g) || []).length === (dm.match(/<DmBoard /g) || []).length, "(BUG-299) 보드 미리보기가 previewOf를 거치지 않음 — 금지 카드를 고르면 화면이 멈춘다");
   // (v0.8.9) 가능한 수 보기·한 기기로 둘이
   ok(/data-dm-hint=/.test(dm) && (dm.match(/hint=\{hint\}/g) || []).length >= 2, "가능한 수 보기 버튼이 봇 대전·실시간 대전에 연결되지 않음");
   ok(/local=\{mode === "local"\}/.test(dm) && /rotate: flips \* 180/.test(dm) && !/PUZZLE_PATH|dmRushHand/.test(dm), "한 기기로 둘이 두는 모드(화면 회전)가 없거나 메이트 러시가 남음");
-  ok(/const building = [^;]*read\.reason === "form"/.test(area) && /building \? t\("이어서 도착 칸 카드를 고르세요"\)/.test(area), "(BUG-272) 만드는 중인 기보(B, Bd)에 빨간 오류가 뜸");
+  ok(/const building = [^;]*read\.reason === "form"/.test(area0) && /building \? t\("이어서 도착 칸 카드를 고르세요"\)/.test(area0), "(BUG-272) 만드는 중인 기보(B, Bd)에 빨간 오류가 뜸");
 }
 {
   const play = readFileSync(new URL("../src/app/play.jsx", import.meta.url), "utf8");
@@ -385,7 +382,7 @@ ok(banCount > 0, "봇끼리 4판에서 금지 카드를 한 번도 쓰지 않음
   const hub = play.slice(play.indexOf("function DeckmateHub("), play.indexOf("function DeckmateHub(") + 2500);
   ok(!/pvpSoon/.test(hub), "데크메이트 로비가 실시간 대전을 아직 준비 중으로 막음");
   ok(/mode="pvp"/.test(play) && /forfeitRpc="deckmate_forfeit"/.test(hub) && /initialGame=\{initialGame\}/.test(hub), "데크메이트 로비에 실시간 대전 화면·기권·재접속(initialGame)이 연결되지 않음");
-  ok(/MG_TIME_CONTROL = \{ deckmate: "300-5" \}/.test(play), "데크메이트 대전 시계(300-5)가 매칭·도전장에 쓰이지 않음");
+  ok(/MG_TIME_CONTROL = \{ deckmate: "0-30" \}/.test(play), "데크메이트 대전 시간(0-30: 대국 전체 시계 없음, 한 차례 30초)이 매칭·도전장에 쓰이지 않음");
   const sql = readFileSync(new URL("../supabase-setup.sql", import.meta.url), "utf8");
   ok(/revoke all on public\.deckmate_games from anon, authenticated;/.test(sql), "deckmate_games(덱·손패)가 브라우저 역할에 막혀 있지 않음");
   ok(/'deckmate_view', 'deckmate_forfeit',/.test(sql) && !/'deckmate_commit'|'deckmate_init'/.test(sql.slice(sql.indexOf("do $acl$"))), "deckmate_view·forfeit만 로그인 허용 목록에 있어야 함(commit·init은 서버 전용)");
