@@ -3,7 +3,8 @@
 //  · 해설: 유산 수로 옮겨 멈추고, 주인 진영의 마스코트(백 MILKU, 흑 KOKOA)가 그 수를 설명한다(legacyCommentary.jsx, 누를 때 불러온다).
 //  · 키보드 ←/→, 스페이스, Esc.
 // 수순 → 기물 위치 계산은 lib/legacyFrames.js(순수 함수), 재생 박자는 scripts/check-legacy-player.mjs가 지킨다.
-import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, useContext, lazy, Suspense } from "react";
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, useContext } from "react";
+import { LazyBoundary, lazy } from "../lib/lazyView.jsx";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Play, Pause, SkipBack, SkipForward, RotateCcw, MessageCircle } from "./ocIcons.jsx";
@@ -147,7 +148,7 @@ function LegacyMovePlayer({ kind, entry, autoPlay = true, onKey }) {
       </LegacyStage>
       <CaptionLine title={step > startCount ? nameOf(step - 1) : t("시작 위치")} sub={landed ? QLABEL[kind] || kind : null} subColor={legacyColor(kind)}
         right={<button type="button" onClick={toggleTalk} aria-expanded={talk} className="press" style={{ ...legacyBtn(false, false), width: "auto", height: 34, padding: "0 12px", flexShrink: 0, ...(talk ? { background: "#EFE0BC", borderColor: T.brass } : null) }}><MessageCircle size={15} />{t("해설")}</button>} />
-      {talk && <Suspense fallback={<div style={{ height: 96 }} />}><LegacyCommentary entry={entry} kind={kind} root={root} /></Suspense>}
+      {talk && <LazyBoundary fallback={<div style={{ height: 96 }} />}><LegacyCommentary entry={entry} kind={kind} root={root} /></LazyBoundary>}
       <div>
         <LegacyTrack steps={steps} step={step} hero={moveIndex + 1} kind={kind} onGo={go} labelOf={(s) => nameOf(s - 1)} />
         <div style={{ height: 8 }} />

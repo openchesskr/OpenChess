@@ -9,7 +9,7 @@
  *   5. 오프닝 스냅샷(SNAP)이 src/data/snapTree.js 한 곳에, refresh-data가 고쳐 쓰는 한 줄 형식으로 있고 별도 청크(data-snap)로 나간다(BUG-191).
  *  빌드 결과 크기 예산은 check-bundle-size(postbuild)가 본다. 실행: node scripts/check-bundle-split.mjs
  */
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -62,6 +62,12 @@ for (const [, key, name] of screens) {
   if (!new RegExp("export (?:function|const|class) " + name + "\\b|export \\{[^}]*\\b" + name + "\\b").test(src)) fails.push(file + "가 " + name + "을 export하지 않음(lazyScreen \"" + key + "\")");
 }
 const app = rd("src/App.jsx");
+// 4. (BUG-313) App 안에서 React의 lazy·Suspense를 쓰지 않는다. 엔진이 평가치를 계속 보내는 동안 다시 그리기가 끝없이 밀려 창이 열리지 않는다. src/lib/lazyView.jsx를 쓴다.
+for (const f of readdirSync(new URL("../src", import.meta.url), { recursive: true }).map((x) => "src/" + String(x).replace(/\\/g, "/"))) {
+  if (!/\.jsx?$/.test(f) || f === "src/main.jsx" || f === "src/lib/lazyView.jsx") continue;   // main.jsx는 App과 따로 뜨는 소개·약관 페이지라 엔진이 돌지 않는다
+  const code = rd(f);
+  if (/\bSuspense\b[^;]*\} from "react"|\blazy\b[^;]*\} from "react"|React\.(lazy|Suspense)\b/.test(code)) fails.push(f + ": React의 lazy·Suspense 대신 src/lib/lazyView.jsx를 쓸 것(BUG-313)");
+}
 for (const m of app.matchAll(/^import[^;]*?from\s+"\.\/app\/(\w+)\.jsx"/gm)) if (LAZY_ONLY.includes("src/app/" + m[1] + ".jsx")) fails.push("App.jsx가 app/" + m[1] + ".jsx를 정적으로 import함 — lazyScreens.jsx를 거칠 것");
 if (!/prefetchScreens\(/.test(app)) fails.push("App.jsx: prefetchScreens 호출이 없음(탭을 처음 누를 때 기다림이 생긴다)");
 

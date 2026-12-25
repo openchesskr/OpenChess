@@ -383,5 +383,23 @@
     "win",
     "delta",
     "created_at"
+  ],
+  "push_devices": [
+    "token",
+    "uid",
+    "platform",
+    "locale",
+    "chat",
+    "friend",
+    "invite",
+    "updated_at"
+  ],
+  "push_outbox": [
+    "id",
+    "from_uid",
+    "to_uid",
+    "kind",
+    "ref",
+    "created_at"
   ]
 }

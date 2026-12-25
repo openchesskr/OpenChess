@@ -8,7 +8,7 @@
  *  Supabase 접속 정보(VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY)가 없으면 로그인이 안 되는 앱이 만들어지므로 멈춘다.
  *  화면만 확인할 때는 --no-backend를 붙인다. --web-only는 ④까지만 하고 끝낸다. */
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 import { appCsp } from "./lib/appCsp.mjs";
@@ -24,6 +24,9 @@ if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
   if (!has("--no-backend")) { console.error("✖ build-app: " + msg + ". .env.local에 넣거나, 화면만 확인하려면 --no-backend를 붙일 것"); process.exit(1); }
   console.warn("⚠ build-app: " + msg);
 }
+// 푸시 알림은 Firebase 설정 파일이 있을 때만 켠다. 없는 채로 켜면 로그인한 순간 앱이 종료된다.
+env.VITE_PUSH = existsSync(root + "android/app/google-services.json") ? "android" : "";
+if (!env.VITE_PUSH) console.warn("⚠ build-app: android/app/google-services.json이 없어 채팅·친구·대국 알림이 없는 앱이 만들어진다(APP_BUILD.md)");
 const run = (args) => { const r = spawnSync(process.execPath, args, { cwd: root, env, stdio: "inherit" }); if (r.status !== 0) process.exit(r.status || 1); };
 
 run(has("--skip-checks") ? ["scripts/build-master-shards.mjs"] : ["scripts/run-checks.mjs"]);

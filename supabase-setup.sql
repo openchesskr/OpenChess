@@ -2582,6 +2582,138 @@ end; $$;
 grant execute on function public.pvp_invite_cancel(bigint) to authenticated;
 
 -- ============================================================================
+-- N+3.2) 앱 푸시 알림 (v0.9.0, 사용자 요청) — 채팅, 친구 요청·수락, 대국 신청·수락
+-- ============================================================================
+-- 흐름: ① 메시지·친구·도전장이 저장되면 트리거가 push_outbox에 "보낼 알림"을 적는다(받는 사람이 앱을 쓰는 기기를 등록했을 때만).
+--       ② 행동한 사람의 브라우저·앱이 서버(api/pvp-finish.js의 push_flush → api/_lib/push.js)를 깨운다. 서버가 그 사람이 만든 것만 꺼내 Firebase로 보낸다.
+-- 알림의 종류·받는 사람·보낸 사람은 모두 트리거가 실제 행에서 정하므로 클라이언트가 내용을 꾸밀 수 없다. 채팅 본문은 담지 않는다(보낸 사람 아이디만).
+create table if not exists public.push_devices (
+  token text primary key,
+  uid uuid not null references auth.users(id) on delete cascade,
+  platform text not null check (platform in ('android', 'ios')),
+  locale text not null default 'ko',
+  chat boolean not null default true,
+  friend boolean not null default true,
+  invite boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_push_devices_uid on public.push_devices(uid, updated_at desc);
+alter table public.push_devices enable row level security;
+revoke all on public.push_devices from public, anon, authenticated;
+grant all on public.push_devices to service_role;
+
+create table if not exists public.push_outbox (
+  id bigint generated always as identity primary key,
+  from_uid uuid not null references auth.users(id) on delete cascade,
+  to_uid uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('chat', 'invite', 'invite_accepted', 'friend_request', 'friend_accepted')),
+  ref bigint,   -- chat: 메시지 id, invite: 도전장 id, invite_accepted: 대국 id
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_push_outbox_from on public.push_outbox(from_uid, created_at);
+create index if not exists idx_push_outbox_time on public.push_outbox(created_at);
+alter table public.push_outbox enable row level security;
+revoke all on public.push_outbox from public, anon, authenticated;
+grant all on public.push_outbox to service_role;
+
+-- 이 기기를 지금 로그인한 계정의 알림 기기로 등록한다. 같은 기기에서 계정을 바꾸면 주인도 바뀐다. 한 계정에 최근 10대까지.
+drop function if exists public.push_register(text, text, text, boolean, boolean, boolean) cascade;
+create or replace function public.push_register(p_token text, p_platform text, p_locale text, p_chat boolean, p_friend boolean, p_invite boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_me uuid := auth.uid();
+begin
+  if v_me is null then raise exception 'auth required'; end if;
+  if p_token is null or length(p_token) < 20 or length(p_token) > 4096 or p_platform not in ('android', 'ios') then raise exception 'invalid args'; end if;
+  insert into public.push_devices as d (token, uid, platform, locale, chat, friend, invite, updated_at)
+    values (p_token, v_me, p_platform, left(coalesce(p_locale, 'ko'), 5), coalesce(p_chat, true), coalesce(p_friend, true), coalesce(p_invite, true), now())
+  on conflict (token) do update set uid = excluded.uid, platform = excluded.platform, locale = excluded.locale,
+    chat = excluded.chat, friend = excluded.friend, invite = excluded.invite, updated_at = now();
+  delete from public.push_devices where uid = v_me and token not in (
+    select token from public.push_devices where uid = v_me order by updated_at desc, token limit 10);
+end; $$;
+grant execute on function public.push_register(text, text, text, boolean, boolean, boolean) to authenticated;
+
+-- 보낼 알림 적기(내부 전용). 알림 때문에 채팅·친구·대국 자체가 실패하면 안 되므로 오류는 경고만 남긴다.
+create or replace function public._push_enqueue(p_from uuid, p_to uuid, p_kind text, p_ref bigint)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_from is null or p_to is null or p_from = p_to then return; end if;
+  if not exists (select 1 from public.push_devices where uid = p_to) then return; end if;
+  insert into public.push_outbox(from_uid, to_uid, kind, ref) values (p_from, p_to, p_kind, p_ref);
+exception when others then raise warning 'push enqueue failed: %', sqlerrm;
+end; $$;
+
+-- 채팅. 대국 신청은 pvp_invite_friend가 채팅 카드를 함께 남기므로 여기서 도전장 알림으로 보낸다(재신청도 매번 카드가 남는다).
+-- 알림을 꺼 둔 대화는 보내지 않는다. 대국 신청은 앱 안에서도 대화 알림 끄기와 상관없이 뜨므로 그대로 보낸다.
+create or replace function public._push_on_chat()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.share_reward is not null then return new; end if;
+  if new.pvp_invite_id is not null then
+    perform public._push_enqueue(new.from_uid, new.to_uid, 'invite', new.pvp_invite_id);
+  elsif not exists (select 1 from public.chat_conv_prefs where uid = new.to_uid and other_uid = new.from_uid and muted) then
+    perform public._push_enqueue(new.from_uid, new.to_uid, 'chat', new.id);
+  end if;
+  return new;
+end; $$;
+drop trigger if exists push_on_chat on public.chat_messages;
+create trigger push_on_chat after insert on public.chat_messages for each row execute function public._push_on_chat();
+
+create or replace function public._push_on_friend()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.status = 'pending' then perform public._push_enqueue(new.from_uid, new.to_uid, 'friend_request', null); end if;
+  elsif old.status = 'pending' and new.status = 'accepted' then
+    perform public._push_enqueue(new.to_uid, new.from_uid, 'friend_accepted', null);
+  end if;
+  return new;
+end; $$;
+drop trigger if exists push_on_friend on public.friend_edges;
+create trigger push_on_friend after insert or update of status on public.friend_edges for each row execute function public._push_on_friend();
+
+-- 신청한 사람이 앱을 떠나 있어도 수락되는 순간 시계가 흐르므로 바로 알린다.
+create or replace function public._push_on_invite()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.status = 'pending' and new.status = 'accepted' then perform public._push_enqueue(new.to_uid, new.from_uid, 'invite_accepted', new.game_id); end if;
+  return new;
+end; $$;
+drop trigger if exists push_on_invite on public.pvp_invites;
+create trigger push_on_invite after update of status on public.pvp_invites for each row execute function public._push_on_invite();
+
+-- p_from이 만든 알림을 꺼내면서 지우고, 보낼 기기와 함께 돌려준다(service_role 전용). 지우면서 꺼내므로 동시에 불려도 두 번 가지 않는다.
+-- 10분이 지났거나, 그사이 읽은 메시지·취소된 신청·이미 처리된 요청은 보내지 않는다.
+drop function if exists public.push_claim(uuid) cascade;
+create or replace function public.push_claim(p_from uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_out jsonb;
+begin
+  delete from public.push_outbox where created_at < now() - interval '1 day';
+  with taken as (
+    delete from public.push_outbox where from_uid = p_from returning *
+  ), live as (
+    select distinct on (t.to_uid, t.kind) t.* from taken t
+    where t.created_at > now() - interval '10 minutes'
+      and case t.kind
+        when 'chat' then exists (select 1 from public.chat_messages m where m.id = t.ref and not m.read)
+        when 'invite' then exists (select 1 from public.pvp_invites i where i.id = t.ref and i.status = 'pending')
+        when 'invite_accepted' then exists (select 1 from public.pvp_games g where g.id = t.ref and g.status = 'active')
+        when 'friend_request' then exists (select 1 from public.friend_edges e where e.from_uid = t.from_uid and e.to_uid = t.to_uid and e.status = 'pending')
+        else exists (select 1 from public.friend_edges e where e.from_uid = t.to_uid and e.to_uid = t.from_uid and e.status = 'accepted') end
+    order by t.to_uid, t.kind, t.id desc
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('kind', l.kind, 'to', l.to_uid, 'ref', l.ref, 'sender', p.username, 'token', d.token, 'locale', d.locale)), '[]'::jsonb) into v_out
+  from live l
+  join public.profiles p on p.id = l.from_uid
+  join public.push_devices d on d.uid = l.to_uid
+    and case when l.kind = 'chat' then d.chat when l.kind in ('invite', 'invite_accepted') then d.invite else d.friend end;
+  return v_out;
+end; $$;
+revoke all on function public.push_claim(uuid) from public, anon, authenticated;
+grant execute on function public.push_claim(uuid) to service_role;
+
+-- ============================================================================
 -- N+3.5) 좌표 인지 게임(coord) — 플레이 페이지 "스페셜" 미니게임 PvP #1 (v0.5.0, 사용자 설계)
 -- ============================================================================
 -- 규칙: 무작위 좌표(칸)가 나타나면 두 참가자 중 먼저 그 칸을 클릭한 쪽이 그 라운드를 가져간다.
@@ -5586,7 +5718,7 @@ declare
     'economy_claim_chapter', 'economy_claim_titles', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
     'pvp_finish', 'pvp_invite_cancel', 'pvp_invite_friend', 'pvp_invite_respond',
     'pvp_move', 'pvp_queue_join', 'pvp_queue_leave', 'pvp_rematch_decline',
-    'pvp_rematch_offer', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
+    'pvp_rematch_offer', 'push_register', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
     'deckmate_view', 'deckmate_forfeit',
     'touch_presence', 'user_report'

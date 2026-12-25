@@ -8,7 +8,7 @@ Capacitor 9는 Node 24와 Xcode 27이 필요해 8 계열로 맞췄다. `@capacit
 | `capacitor.config.json` | 앱 이름·식별자·웹뷰 설정 |
 | `android/`, `ios/` | 네이티브 프로젝트(아이콘, 시작 화면, 권한 설명, 딥링크) |
 | `scripts/build-app.mjs` | 앱용 웹 빌드 → 큰 엔진 제외 → 보안 정책 삽입 → 두 프로젝트에 복사 |
-| `src/lib/nativeApp.js`, `haptics.js`, `dailyReminder.js` | 앱에서만 쓰는 기능(로그인, 딥링크, 뒤로가기, 진동, 일일 퍼즐 알림) |
+| `src/lib/nativeApp.js`, `haptics.js`, `dailyReminder.js`, `pushNotify.js` | 앱에서만 쓰는 기능(로그인, 딥링크, 뒤로가기, 진동, 일일 퍼즐 알림, 채팅·친구·대국 알림) |
 | `api/_lib/cors.js` | 앱에서 오는 요청 허용 |
 
 ## 폰에 설치해 보기
@@ -38,6 +38,17 @@ Android Studio에서 폰을 연결하고 실행 버튼을 누른다. 웹 코드�
 
 Supabase → Authentication → URL Configuration → Redirect URLs에 `kr.openchess.app://**`를 추가한다. 앱 로그인은 PKCE 방식이라 복귀 주소에 토큰이 실리지 않는다.
 이번 버전의 `api/`가 openchess.kr에 배포돼 있어야 아이디 로그인, 대국 결과 확정, 번역, 보드 인식이 앱에서 동작한다.
+
+## 채팅, 친구, 대국 알림 켜기 (안드로이드, 무료)
+
+일일 퍼즐 알림은 폰이 스스로 울리지만, 다른 사람이 보내는 알림은 Google의 Firebase를 거쳐야 한다. 아래를 하기 전에는 이 알림만 꺼진 앱이 만들어진다.
+
+1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트를 만든다. Google 애널리틱스는 끈다.
+2. 프로젝트에 Android 앱을 추가한다. 패키지 이름은 `kr.openchess.app`. 받은 `google-services.json`의 내용 전체를 GitHub 저장소 Settings → Secrets and variables → Actions → **Variables**에 `GOOGLE_SERVICES_JSON`으로 넣는다. PC에서 직접 빌드할 때는 파일을 `android/app/`에 둔다.
+3. 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성. 받은 JSON 내용 전체를 Vercel 환경변수 `FIREBASE_SERVICE_ACCOUNT`에 넣는다. **이 파일은 비밀키다.** GitHub, 채팅 등 다른 곳에 올리지 않는다.
+4. `supabase-setup.sql`(v0.9.0)이 운영 DB에 반영되고 이번 버전의 `api/`가 배포돼 있어야 알림이 나간다.
+
+iOS는 Apple 개발자 계정이 있어야 켤 수 있다.
 
 ## 개발자 계정이 생기면
 

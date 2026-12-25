@@ -4,7 +4,7 @@
 // 나머지는 화면별 파일로 나눠 처음 열 때 받는다. 첫 화면이 그려진 뒤 쉬는 시간(requestIdleCallback)에 미리 받아 두므로
 // 보통은 탭을 누를 때 기다림이 없다(데이터 절약 모드·느린 회선이면 미리 받기를 건너뛴다).
 // 새 화면을 App에 붙일 때: 탭·창 파일을 App.jsx에서 정적으로 import하지 말고 여기에 lazyScreen으로 추가한다(check-bundle-split이 검사).
-import { lazy, Suspense } from "react";
+import { LazyBoundary, lazy } from "../lib/lazyView.jsx";   // (v0.9.0, BUG-313) React의 lazy·Suspense는 엔진이 도는 동안 창이 안 열릴 수 있다
 import { afterFullCatalog } from "../lib/i18n.js";   // (v0.7.9) 화면 파일보다 그 화면 번역(나머지 번역)을 먼저 받는다
 
 const LOADERS = {
@@ -30,7 +30,7 @@ const load = (key) => (pending[key] ||= LOADERS[key]().catch((e) => { delete pen
 function lazyScreen(key, name, fallback = null) {
   const Lazy = lazy(() => load(key).then((m) => ({ default: m[name] })));
   function Screen(props) {
-    return <Suspense fallback={fallback}><Lazy {...props} /></Suspense>;
+    return <LazyBoundary fallback={fallback}><Lazy {...props} /></LazyBoundary>;
   }
   Screen.displayName = "Lazy(" + name + ")";
   return Screen;

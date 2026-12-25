@@ -49,6 +49,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- 푸시 알림(채팅, 친구, 대국). 로그인하고 허용하기 전에는 Firebase가 폰 주소를 만들지 않게 자동 시작을 끈다 -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_openchess" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification" />
     </application>
 
     <!-- Permissions -->

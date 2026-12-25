@@ -2419,7 +2419,7 @@ function PeerInfoPane({ pane, peer, pub, onProfile }) {
   );
 }
 // (18차 UX7) 채팅 모아보기 모달 — 대화가 있었던 상대를 최근 메시지와 함께 나열, 클릭하면 해당 채팅으로.
-export function ChatsModal({ docked, onOpenChat, page, peer, onPeer, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, myLegacies, myIsGM, myChesscomGames, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
+export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, myLegacies, myIsGM, myChesscomGames, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   const [rows, setRows] = useState(null);
   // (버그 수정, 사용자 요청) 프로필 사진의 Discord식 접속 표시(OnlineDot)를 채팅 목록에도.
   const chatPresence = usePresenceMap(useMemo(() => (rows || []).map((r) => r.uid), [rows]));
@@ -2481,6 +2481,13 @@ export function ChatsModal({ docked, onOpenChat, page, peer, onPeer, me, myUid, 
     });
     return () => { off = true; };
   }, [page, peer, myUid]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // (v0.9.0) 알림을 눌러 연 경우 그 사람과의 대화부터 보인다.
+  useEffect(() => {
+    if (!startWith) return undefined;
+    let off = false;
+    userProfile(startWith).then((r) => { if (!off && r && r.id !== myUid) setChatWith({ uid: r.id, username: r.username, photo: (r.pub && r.pub.photo) || null }); }).catch(() => { });
+    return () => { off = true; };
+  }, [startWith, myUid]);
   const openRow = (c) => {
     if (docked && onOpenChat) { onOpenChat(c); return; }
     setChatWith(c);
@@ -2803,9 +2810,9 @@ function PvpSpectateModal({ gameId, onClose }) {
     </div>
   );
 }
-export function FriendsModal({ docked, onOpenChat, page, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenOpening, onOpenGame, onOpenGameAnalyze, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenPuzzle, onOpenUserProfile, mySolved, myLineSolves, myLegacies, myIsGM, myChesscomGames, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
+export function FriendsModal({ docked, onOpenChat, startTab, page, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenOpening, onOpenGame, onOpenGameAnalyze, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenPuzzle, onOpenUserProfile, mySolved, myLineSolves, myLegacies, myIsGM, myChesscomGames, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   const meId = myUid || "";
-  const [tab, setTab] = useState("friends");
+  const [tab, setTab] = useState(startTab || "friends");
   const [edges, setEdges] = useState([]);
   const [profiles, setProfiles] = useState({}); // uid -> { username, pub }
   const [loading, setLoading] = useState(true);

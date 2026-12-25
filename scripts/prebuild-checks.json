@@ -11,6 +11,7 @@
     "check-mec-strategy",
     "check-session-sync",
     "check-app-shell",
+    "check-push",
     "check-puzzle-edit",
     "check-puzzle-intent",
     "check-puzzle-solve",

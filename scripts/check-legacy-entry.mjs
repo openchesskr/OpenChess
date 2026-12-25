@@ -39,7 +39,7 @@ const social = readFileSync(new URL("../src/app/social.jsx", import.meta.url), "
   const posts = readFileSync(new URL("../src/lib/legacyPosts.js", import.meta.url), "utf8");
   ok("유산 피드·공유 링크 페이지가 검증한 항목만 그림", /normalizeLegacyEntry\(x\.entry\)/.test(feed) && /normalizeLegacyEntry\(pub\.legacies && pub\.legacies\[id\]\)/.test(page));
   ok("listPosts·normalizeSaved가 normalizeLegacyEntry로 검증", (posts.match(/normalizeLegacyEntry\(/g) || []).length >= 3);
-  ok("(v0.7.6) /user 유산은 소셜 섹션(ProfileSocial: 게시물·리포스트)으로 보인다", /ProfileSocialLazy = React\.lazy/.test(profile) && /\{showLegacy && <React\.Suspense fallback=\{null\}><ProfileSocialLazy /.test(profile));
+  ok("(v0.7.6) /user 유산은 소셜 섹션(ProfileSocial: 게시물·리포스트)으로 보인다", /ProfileSocialLazy = lazy\(/.test(profile) && /\{showLegacy && <LazyBoundary><ProfileSocialLazy /.test(profile));
 }
 ok("채팅 유산 공유 미리보기가 검증", /normalizeLegacyEntry\(pub\.legacies && pub\.legacies\[slot\]\)/.test(social));
 

@@ -21,6 +21,7 @@
 // 호출할 수 있다)로 확정한다.
 import { Chess } from "chess.js";
 import { handleDeckmate } from "./_lib/deckmate.js";   // (v0.8.7) 데크메이트 실시간 대전 — body.action "dm_*"
+import { handlePushFlush } from "./_lib/push.js";   // (v0.9.0) 앱 푸시 보내기 — body.action "push_flush"
 import { supabaseEnv } from "./_lib/server.js";
 import { withCors } from "./_lib/cors.js";
 
@@ -47,6 +48,14 @@ async function handler(req, res) {
     const env = supabaseEnv();
     if (!env) { res.status(500).json({ error: "서버에 아직 설정되지 않았어요." }); return; }
     try { await handleDeckmate(req, res, env); } catch (e) { res.status(502).json({ error: "deckmate failed" }); }
+    return;
+  }
+
+  // (v0.9.0) 방금 한 일(채팅·친구 요청·대국 신청)의 앱 푸시를 보낸다. 함수 개수 한도 때문에 여기 둔다.
+  if (req.body && req.body.action === "push_flush") {
+    const env = supabaseEnv();
+    if (!env) { res.status(500).json({ error: "서버에 아직 설정되지 않았어요." }); return; }
+    try { await handlePushFlush(req, res, env); } catch (e) { console.warn("push flush failed:", String(e)); res.status(502).json({ error: "push failed" }); }
     return;
   }
 

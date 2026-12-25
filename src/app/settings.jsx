@@ -6,10 +6,11 @@ import { SB_ON, sbSelect, sbRpc, sbInsert, sbUpsert, SB_TOKEN, SB_URL, sbHeaders
 import { isNativeApp, oauthRedirectUrl, openMailto, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
 import { loadHapticPref, saveHapticPref, vibrate } from "../lib/haptics.js";
 import { loadReminderPref, reminderAvailable, reminderHourLabel, reminderPermission, saveReminderPref } from "../lib/dailyReminder.js";
+import { PUSH_KINDS, loadPushPref, pushAvailable, pushPermission, savePushPref } from "../lib/pushNotify.js";
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
 import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
@@ -735,6 +736,41 @@ function DailyReminderRow() {
     </>
   );
 }
+/* (v0.9.0, 앱) 채팅·친구·대국 알림. 권한이 없으면 모두 꺼진 것으로 보이고, 켜는 순간 폰의 권한 창을 띄운다. */
+function PushRows() {
+  const [pref, setPref] = useState(loadPushPref);
+  const [ok, setOk] = useState(false), [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    let off = false;
+    const check = () => { if (document.visibilityState !== "hidden") pushPermission(false).then((v) => { if (!off) { setOk(v); if (v) setBlocked(false); } }); };
+    check(); document.addEventListener("visibilitychange", check);
+    return () => { off = true; document.removeEventListener("visibilitychange", check); };
+  }, []);
+  const toggle = (k) => async (on) => {
+    // 권한을 처음 켤 때는 누른 것만 켠다(다른 줄이 함께 켜지지 않게).
+    const patch = ok ? { [k]: on } : Object.fromEntries(PUSH_KINDS.map((x) => [x, x === k]));
+    if (!ok && !(await pushPermission(true))) { setBlocked(true); return; }
+    setOk(true); setBlocked(false); savePushPref(patch); setPref(loadPushPref());
+  };
+  const rows = [["chat", t("채팅"), t("친구가 보낸 메시지. 대화방에서 끈 알림은 오지 않음")], ["friend", t("친구 요청"), t("받은 요청, 상대의 수락")], ["invite", t("대국 신청"), t("받은 신청, 상대의 수락")]];
+  return (
+    <>
+      {rows.map(([k, label, desc], i) => (
+        <React.Fragment key={k}>
+          {i > 0 && <div style={{ height: 1, background: "#E4D5B6", margin: "14px 0" }} />}
+          <div className="flex items-center justify-between" style={{ gap: 16 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{label}</div>
+              <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{desc}</div>
+            </div>
+            <ToggleSwitch on={ok && pref[k]} onChange={toggle(k)} label={label} />
+          </div>
+        </React.Fragment>
+      ))}
+      {blocked && <div role="status" style={{ fontSize: 11.5, fontWeight: 700, color: "#9C3B2E", marginTop: 10 }}>{t("알림 권한 필요. 기기 설정에서 OpenChess 알림 허용")}</div>}
+    </>
+  );
+}
 export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setProfile, engine, engineStatus, liveOn, setLiveOn, enginePref, setEnginePref, reviewSpeed, setReviewSpeed, quickReview, setQuickReview, sharpOn, setSharpOn, user, isDev, isCodev, devOn, setDevOn, codevOn, setCodevOn, canManageCodev, canEdit, bumpContent, contentVer, openAuth, totalXp, setTotalXp, ocCoins, setOcCoins, bgmOn, bgmVolume, onToggleBgm, onBgmVolumeChange, sfxOn, sfxVolume, onToggleSfx, onSfxVolumeChange, lineClearOn, setLineClearOn, puzzleClearOn, setPuzzleClearOn, coachBubbleOn, setCoachBubbleOn, mgDangerOn, setMgDangerOn, moveFxMode, setMoveFxMode,
   myUid, currentTitle, earnedTitles, onEquipTitle, onOpenOpening, onOpenGame, onOpenGameAnalyze, puzzleRating, solvedCount, lessonState, puzzles, solved, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle, reviewUnlocked, chesscomStatus, chesscom, onOpenAccountCenter, loginShakeTick, onOpenUserProfile }) {
   // (v0.6.3, 앱) 엔진 내려받기 진행·완료 상태가 바뀌면 이 탭을 다시 그린다(웹에서는 상태가 안 바뀌어 아무 일도 안 함).
@@ -980,6 +1016,8 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
         ))}
         {reminderAvailable() && <DailyReminderRow />}
       </div>
+
+      {pushAvailable() && user && <div style={card}>{cardTitle(Bell, t("알림"))}<PushRows /></div>}
 
       {/* (v0.1.4 기능) 사운드 — 배경음악·효과음 켜기/끄기와 세부 음량을 이 카드 하나로 모은다.
           (헤더에는 따로 두지 않는다 — 조절은 항상 설정 탭에서만.) */}

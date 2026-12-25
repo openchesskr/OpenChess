@@ -10,7 +10,8 @@ import { SwipePager } from "../components/swipePager.jsx";
 import { emitPlayEvent } from "../lib/playQuest.js";
 import { ownPriorMoveWasSacrifice, isSacrifice } from "../lib/moveQuality.js";
 import { CHESS_RATING_CATS, TC_CAT_KEY, TC_KEY_CAT, chessRatingGame, isChessRatingGame } from "../lib/chessRating.js";
-import { useMemo, useRef, useEffect, useState, useCallback, useContext, createContext, lazy, Suspense } from "react";
+import { useMemo, useRef, useEffect, useState, useCallback, useContext, createContext } from "react";
+import { LazyBoundary, lazy } from "../lib/lazyView.jsx";
 import { ensureReview } from "./autoReview.js";
 import { loadLastGameQuality, loadQuickReviewPref, playSfx, saveLastGameQuality, playMoveSfx } from "../lib/prefs.js";
 import { T, MOTION_EASE, BOARD_SKINS, boardSquareBg, BOARD_GLOSS } from "../lib/theme.js";
@@ -5140,10 +5141,10 @@ function DeckmateRules() {
 function DeckmatePvpMount({ p, myUid, fallback, onDone }) {
   const opp = useContext(MgOppContext);
   return (
-    <Suspense fallback={fallback}>
+    <LazyBoundary fallback={fallback}>
       <DeckmateScreen key={p.runKey} mode="pvp" game={p.game} myUid={myUid} opp={opp} onExit={() => { onDone(); p.onExit(); }} onStatusChange={p.onStatusChange}
         Result={MinigameResult} ratingOf={(g) => minigameRatingOf(g, myUid)} />
-    </Suspense>
+    </LazyBoundary>
   );
 }
 function DeckmateHub({ myUid, onExit, onOpenProfile, initialGame }) {
@@ -5155,16 +5156,16 @@ function DeckmateHub({ myUid, onExit, onOpenProfile, initialGame }) {
       soloLabel={t("한 기기로 둘이 플레이하기")} SoloIcon={Users} soloSub={t("차례마다 화면이 상대 쪽으로 회전")} botSub={t("카드 체스 한 판")} botOptions={DM_BOT_OPTIONS}
       renderPvp={(p) => <DeckmatePvpMount p={p} myUid={myUid} fallback={fallback} onDone={() => setTick((k) => k + 1)} />}
       renderBot={(p) => (
-        <Suspense fallback={fallback}>
+        <LazyBoundary fallback={fallback}>
           <DeckmateScreen key={p.runKey} mode="bot" level={DM_BOT_LEVELS_BY_KEY[p.opt ? p.opt.key : "normal"]} levelLabel={p.opt ? p.opt.label : null}
             onResult={(res) => { addDmBotRecord(res); setTick((k) => k + 1); }}
             onExit={() => { setTick((k) => k + 1); p.onExit(); }} onStatusChange={p.onStatusChange} onRematch={p.onRematch} Result={MinigameResult} />
-        </Suspense>
+        </LazyBoundary>
       )}
       renderSolo={(p) => (
-        <Suspense fallback={fallback}>
+        <LazyBoundary fallback={fallback}>
           <DeckmateScreen key={p.runKey} mode="local" onExit={p.onExit} onStatusChange={p.onStatusChange} onRematch={p.onRematch} Result={MinigameResult} />
-        </Suspense>
+        </LazyBoundary>
       )} />
   );
 }
@@ -5988,9 +5989,9 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
             {deckmateOpen && <DeckmateHub key={deckmateResume ? "resume-" + deckmateResume.id : "lobby"} myUid={myUid} initialGame={deckmateResume} onExit={() => { setDeckmateOpen(false); setDeckmateResume(null); }} onOpenProfile={onOpenProfile} />}
             {puzzleOpen && (
               <MinigameScreen title={t("퍼즐")} onBack={() => setPuzzleOpen(false)}>
-                <Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: T.ivory, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>}>
+                <LazyBoundary fallback={<div style={{ padding: 40, textAlign: "center", color: T.ivory, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>}>
                   <PuzzleHub puzzles={puzzles} solved={puzzleSolved} ctx={puzzleCtx} myUid={myUid} onOpenPuzzle={(id) => { setPuzzleOpen(false); if (onOpenPuzzle) onOpenPuzzle(id); }} />
-                </Suspense>
+                </LazyBoundary>
               </MinigameScreen>
             )}
             {setupOpen && (

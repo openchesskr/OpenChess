@@ -17,6 +17,7 @@ import { engineNeedsDownload, initDownloadedEngines } from "./lib/engineDownload
 import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink, takePkceVerifier } from "./lib/nativeApp.js";
 import { REMINDER_EVENT, listenReminderTap, syncReminders } from "./lib/dailyReminder.js";
 import { loadBgmVolume, loadBgmPref, saveBgmPref, saveBgmVolume, loadSfxPref, loadSfxVolume, saveSfxPref, saveSfxVolume, playSfx, loadReviewSpeedPref, saveReviewSpeedPref, loadReviewVolatilityPref, saveReviewVolatilityPref, loadQuickReviewPref, saveQuickReviewPref, QUICK_REVIEW_ENGINE } from "./lib/prefs.js";
+import { PUSH_PREF_EVENT, askPushOnce, clearDeliveredPush, listenPushTap, syncPush } from "./lib/pushNotify.js";
 import { parseFenFull, sansToFen, stripSuffix } from "./lib/chessRules.js";
 import { loadCcSeen, saveCcSeen, latestEndTime, pendingCcGames, ccGameKey, recordAround, ratingDeltaOf } from "./lib/ccGameToast.js";
 import { BOARD_SKINS, PIECE_SKINS, T, MOTION_EASE } from "./lib/theme.js";
@@ -280,6 +281,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [chatsOpen, setChatsOpen] = useState(false); // (18차 UX7) 채팅 모아보기
+  const [chatStart, setChatStart] = useState({ name: null, n: 0 }), [friendsStart, setFriendsStart] = useState({ tab: null, n: 0 });   // (v0.9.0) 알림을 눌러 열 때 처음 보일 대화·탭
   const dock = useDockWindows();   // (v0.6.5) 데스크톱 도킹 창 — 채팅·검색·친구를 여러 개 동시에(좁은 화면은 enabled=false라 기존 모달)
   // (v0.8.0, BUG-192) 도킹 창 영역(DockHost)은 로그인했을 때만 그려진다 — 창을 도킹으로 열지는 이 값 하나로만 판단한다.
   //  예전엔 dock.enabled만 보고 도킹 창에 넣어, 로그아웃 상태 데스크톱에서 검색·프로필 창이 목록에만 추가되고 화면엔 아무것도 뜨지 않았다.
@@ -388,6 +390,9 @@ export default function App() {
     const e = await friendEdges();
     setPendingFriendCount(e.filter((x) => x.status !== "accepted" && x.to_uid === uid).length);
   }, [uid]);
+  // (v0.9.0) 알림으로 연 창을 닫으면 다음에는 보통 첫 화면으로 열린다.
+  useEffect(() => { if (!chatsOpen) setChatStart((s) => (s.name ? { ...s, name: null } : s)); }, [chatsOpen]);
+  useEffect(() => { if (!friendsOpen) setFriendsStart((s) => (s.tab ? { ...s, tab: null } : s)); }, [friendsOpen]);
   useEffect(() => { checkPending(); }, [checkPending, friendsOpen, dockKey]);
   // (v0.0.5 성능) 30초 폴링 대신 나에게 온 친구 요청(friend_edges.to_uid=나) 변경을 Realtime으로 즉시
   // 반영하고, 소켓이 끊겼을 때를 대비해 2분 간격의 느슨한 안전망만 남긴다.
@@ -1943,6 +1948,31 @@ export default function App() {
     if (switchTabRef.current) switchTabRef.current("puzzle", "/social");
     openDailyPuzzle(); closePuzzleNotice(false);
   }, [reminderTapped, loaded, todayPuzzle, openDailyPuzzle, closePuzzleNotice]);
+  // (v0.9.0, 앱) 채팅·친구·대국 알림 — 로그인한 계정으로 이 폰을 등록하고 로그아웃하면 지운다. 앱으로 돌아오면(폰 설정에서 권한을 켜고 왔을 수 있다) 다시 맞춘다.
+  useEffect(() => {
+    if (!loaded || !isNativeApp()) return;
+    const sync = () => { if (document.visibilityState !== "hidden") { clearDeliveredPush(); if (uid || !loadRefresh()) syncPush(uid); } };   // 저장된 로그인이 남아 있으면(연결이 없어 아직 못 되살림) 지우지 않는다
+    sync();
+    window.addEventListener(PUSH_PREF_EVENT, sync); document.addEventListener("visibilitychange", sync);
+    return () => { window.removeEventListener(PUSH_PREF_EVENT, sync); document.removeEventListener("visibilitychange", sync); };
+  }, [loaded, uid]);
+  useEffect(() => { if (uid && (friendsOpen || chatsOpen)) askPushOnce(); }, [uid, friendsOpen, chatsOpen]);
+  // 알림을 누르면 그 대화·친구 요청·대국으로 간다. 앱이 꺼져 있었으면 로그인이 되살아날 때까지 기다린다. 대국 중이거나 다른 계정에 온 알림이면 옮기지 않는다.
+  const [pushTapped, setPushTapped] = useState(null);
+  useEffect(() => listenPushTap((x) => { if (!pvpPlayActiveRef.current) setPushTapped(x); }), []);
+  useEffect(() => {
+    if (!pushTapped || !loaded || !uid) return;
+    const { kind, uid: to, sender, ref } = pushTapped;
+    setPushTapped(null);
+    if (to !== uid) return;
+    if (kind === "chat" || kind === "invite") {
+      if (!dockOn) { setFriendsOpen(false); setChatStart((s) => ({ name: sender, n: s.n + 1 })); setChatsOpen(true); pushScreen("chats"); return; }
+      userProfile(sender).then((r) => { if (r) dock.open({ id: "chat:" + r.id, type: "chat", uid: r.id, username: r.username, photo: (r.pub && r.pub.photo) || null }); }).catch(() => { });
+    } else if (kind === "invite_accepted") {
+      if (ref) sbSelect("pvp_games?id=eq." + ref + "&status=eq.active&select=*").then((rows) => { if (rows && rows[0]) enterPvpGame(rows[0]); }).catch(() => { });
+    } else if (dockOn) dock.open({ id: "friends", type: "friends" });
+    else { setChatsOpen(false); setFriendsStart((s) => ({ tab: kind === "friend_request" ? "requests" : "friends", n: s.n + 1 })); setFriendsOpen(true); pushScreen("friends"); }
+  }, [pushTapped, loaded, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  (v0.8.4) 로그인했으면 서버(attend_check_in)가 출석한 날을 기록하고 연속 일수를 세며, 7일째마다 OC 나이트 코인을 지급한다(금액·날짜를 클라이언트가 정하지 않음).
   //  서버를 못 쓰면(오프라인·SQL 반영 전) 이 기기 기록으로 센다(보상 없음). 게스트는 늘 이 기기 기록.
   const attendInflightRef = useRef("");
@@ -2227,9 +2257,9 @@ export default function App() {
         puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze}
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
       {searchOpen && <UserSearchModal me={user} myUid={uid} onClose={() => { setSearchOpen(false); popScreen("search"); }} onOpenUserProfile={openUserProfileByUsername} puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onPicked={() => setSearchOpen(false)} />}
-      {friendsOpen && <FriendsModal me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setFriendsOpen(false); popScreen("friends"); }} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenPuzzle={onOpenPuzzle} onOpenUserProfile={openUserProfileByUsername} mySolved={solved} myLineSolves={lineSolves} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
+      {friendsOpen && <FriendsModal key={"friends" + friendsStart.n} startTab={friendsStart.tab} me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setFriendsOpen(false); popScreen("friends"); }} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenPuzzle={onOpenPuzzle} onOpenUserProfile={openUserProfileByUsername} mySolved={solved} myLineSolves={lineSolves} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
         solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
-      <AnimatePresence>{chatsOpen && <ChatsModal key="chatsModal" me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setChatsOpen(false); popScreen("chats"); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
+      <AnimatePresence>{chatsOpen && <ChatsModal key={"chatsModal" + chatStart.n} startWith={chatStart.name} me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setChatsOpen(false); popScreen("chats"); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}</AnimatePresence>
       {shareSheetPuzzle && <PuzzleShareSheet puzzle={shareSheetPuzzle} myUid={uid} onClose={() => setShareSheetPuzzle(null)} onShared={() => setShareCounts((m) => ({ ...m, [puzzleNo(shareSheetPuzzle.id)]: (m[puzzleNo(shareSheetPuzzle.id)] || 0) + 1 }))} />}
       {tierMapOpen && <TierJourneyMap totalXp={totalXp} onClose={() => { setTierMapOpen(false); popScreen("tiermap"); }} />}

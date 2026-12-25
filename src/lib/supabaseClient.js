@@ -15,6 +15,21 @@ export const sbClient = SB_ON ? createClient(SB_URL, SB_KEY, { auth: { persistSe
 // RLS가 auth.uid() 기준이라 Realtime 소켓도 같은 access_token으로 인증해야 내 알림/채팅만 필터링되어 온다 —
 // 로그인·로그아웃·토큰 갱신이 일어나는 모든 지점에서 SB_TOKEN을 직접 대입하지 않고 이 함수를 거치게 한다.
 export function setSbToken(token) { SB_TOKEN = token || null; if (sbClient) sbClient.realtime.setAuth(SB_TOKEN || SB_KEY); }
+// (v0.9.0) 상대 폰으로 가는 알림 — 상대에게 알릴 일을 저장한 뒤 서버를 깨운다. 무엇을 보낼지는 DB 트리거가 정하므로 내용은 싣지 않는다(api/_lib/push.js).
+//  연달아 보낸 메시지는 한 번으로 묶는다. keepalive라 보내자마자 창을 닫아도 전달된다. 서버에 Firebase 설정이 없으면 이번 접속 동안 더 부르지 않는다.
+const PUSH_RPCS = new Set(["friend_request", "friend_request_by_mid", "friend_accept", "pvp_invite_friend", "pvp_invite_respond"]);
+let pushTimer = 0, pushOff = false;
+function pokePush() {
+  if (pushOff || pushTimer || !SB_TOKEN) return;
+  const token = SB_TOKEN;
+  pushTimer = setTimeout(async () => {
+    pushTimer = 0;
+    try {
+      const r = await fetch(apiUrl("/api/pvp-finish"), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "push_flush" }) });
+      if (r.ok && (await r.json()).configured === false) pushOff = true;
+    } catch { /* 알림은 못 가도 메시지는 이미 저장됐다 */ }
+  }, 300);
+}
 // (버그 수정, 사용자 제보) "퍼즐 삭제·FEN 퍼즐 이름 변경이 안 된다" — puzzle_delete/puzzle_set_name은
 // SQL에서 `returns void`로 선언돼 있어, PostgREST가 이 RPC 호출에 본문 없는 204 No Content로
 // 응답한다(공식 동작 — void 반환 함수는 204). 그런데 이 함수는 응답이 ok(204도 포함)이기만 하면
@@ -33,6 +48,7 @@ export async function sbRpc(fn, args) {
     e.status = r.status; e.code = info && info.code; e.serverMessage = (info && info.message) || ""; e.hint = info && info.hint;
     throw e;
   }
+  if (PUSH_RPCS.has(fn)) pokePush();
   if (r.status === 204) return null;
   const text = await r.text();
   return text ? JSON.parse(text) : null;
@@ -53,7 +69,7 @@ export async function sbRpcRow(fn, args) {
 // 여지가 있었다. 이 클라이언트가 하는 모든 읽기는 항상 최신 상태를 봐야 하므로 캐시를 끈다.
 export async function sbSelect(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: sbHeaders(), cache: "no-store" }); if (!r.ok) throw new Error("sel " + r.status); return await r.json(); }
 export async function sbUpsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) }); if (!r.ok) throw new Error("up " + r.status); }
-export async function sbInsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: sbHeaders(), body: JSON.stringify(row) }); if (!r.ok) throw new Error("ins " + r.status); }
+export async function sbInsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: sbHeaders(), body: JSON.stringify(row) }); if (!r.ok) throw new Error("ins " + r.status); if (table === "chat_messages") pokePush(); }
 // (18차 보충 UX4) id가 GENERATED ALWAYS AS IDENTITY 인 테이블(notifications/chat_messages)은 sbUpsert(POST +
 // merge-duplicates)로 갱신하면 id 명시 삽입이 거부되어 read 플래그가 서버에 반영되지 않았다(새로고침 시 배지 부활).
 // PATCH(부분 업데이트)로 특정 행만 갱신한다.
