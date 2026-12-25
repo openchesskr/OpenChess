@@ -4955,13 +4955,15 @@ export function ReviewAvatar({ src, side, size = 22 }) {
 // 넘기면, 이 오버레이를 그 그리드 엘리먼트 안으로 포털(createPortal)해 그 엘리먼트의 inset:0(=보드
 // 자체의 정중앙)에 정확히 뜨도록 한다. 아직 그리드 참조를 못 받았으면(예: 최초 렌더 극초반) 기존처럼
 // 제자리에서 렌더해 안전하게 폴백한다.
+// (v0.8.9, 사용자 요청) 한 줄(1×4)은 좁은 화면에서 보드 밖으로 넘쳐 2×2로 — 버튼 한 변은 보드 높이(cqh)에 맞춰 줄어들어 어떤 보드 크기에서도 안에 들어온다.
 export function ReviewPromoPrompt({ onPick, onCancel, color = "b", portalTo }) {
+  const side = "min(68px, calc((100cqh - 112px) / 2))";
   const content = (
-    <div style={{ position: "absolute", inset: 0, background: "rgba(20,12,6,.7)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, borderRadius: 4, zIndex: 30 }}>
+    <div style={{ containerType: "size", position: "absolute", inset: 0, background: "rgba(20,12,6,.7)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, borderRadius: 4, zIndex: 30 }}>
       <div style={{ fontSize: 14, fontWeight: 800, color: T.ivoryHi }}>{t("승격할 기물 선택")}</div>
-      <div className="flex gap-3">
+      <div data-promo-grid="" style={{ display: "grid", gridTemplateColumns: "repeat(2, auto)", gap: 12 }}>
         {["Q", "R", "B", "N"].map((t_) => (
-          <button key={t_} onClick={() => onPick(t_)} className="press" style={{ width: 68, height: 68, borderRadius: 12, background: "linear-gradient(180deg,#FBF4E6,#E7D7BC)", border: "1px solid " + T.brass, boxShadow: "0 4px 0 #B59A6E", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2 }}>
+          <button key={t_} onClick={() => onPick(t_)} className="press" style={{ width: side, height: side, borderRadius: 12, background: "linear-gradient(180deg,#FBF4E6,#E7D7BC)", border: "1px solid " + T.brass, boxShadow: "0 4px 0 #B59A6E", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2 }}>
             <PieceGlyph type={t_} color={color} size={34} />
             <span style={{ fontSize: 10, fontWeight: 800, color: T.brass }}>{t_ === "Q" ? t("퀸") : t_ === "R" ? t("룩") : t_ === "B" ? t("비숍") : t("나이트")}</span>
           </button>
@@ -5086,7 +5088,6 @@ export function minigameBestLabel(game, v) {
   if (game === "coord") return t("{0}점", (v)); // (v0.5.7) 맞힌 개수 × 난이도 배율
   if (game === "rush") return "★" + v;
   if (game === "attack") return t("{0}회 메이트", (v));
-  if (game === "deckmate") return t("{0}점", (v));   // (v0.8.6) 데크메이트 메이트 러시 점수
   return String(v);
 }
 export async function fetchMinigameStats(uid) {

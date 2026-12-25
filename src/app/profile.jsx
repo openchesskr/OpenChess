@@ -132,7 +132,7 @@ function AchievementDashboard({ hideRecentGames, pub, uid, mq, onOpenGame, onOpe
             const GIcon = g.Icon || Lock;
             const has = !!(r && (r.games > 0 || r.best_score != null));
             const placed = isPlacedStat(r);
-            const best = r ? minigameBestFromServer(g.gameType, r.best_score, r.best_detail) : null;
+            const best = r && g.gameType !== "deckmate" ? minigameBestFromServer(g.gameType, r.best_score, r.best_detail) : null;
             return (
               <div key={g.key} style={{ display: "flex", alignItems: "center", gap: 9, padding: "8px 10px", borderRadius: 10, background: "rgba(255,255,255,.55)", border: "1px solid rgba(150,112,58,.2)", opacity: has ? 1 : 0.55, minWidth: 0 }}>
                 <span style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(180deg," + g.accent + ",#241509)" }}><GIcon size={14} color="#fff" /></span>

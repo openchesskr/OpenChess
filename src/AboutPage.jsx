@@ -7,7 +7,6 @@ import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
-import { LegacyFrame, FRAME as LEGACY_FRAME, BoardLayer, CornerWedges, MoveTrail, LandingBurst } from "./components/legacyKit.jsx";
 import { QCOLOR } from "./lib/moveKinds.js";
 import { PieceIcon, PIECE_TYPES, FacetPieceShape } from "./components/pieceIcons.jsx";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
@@ -563,24 +562,17 @@ function DexCircuitDemo() {
     </div>
   );
 }
-// 유산 — 실제 재생 화면의 액자·주목 쐐기·자취·조각 부품을 그대로 쓴다. 0: 주목, 1: 이동, 2~3: 도착
+// 유산 — 실제 재생 화면처럼 나무 테두리 보드에서 유산 수의 두 칸만 등급 색으로(v0.8.9에 단순해진 모습). 0: 주목, 1: 이동, 2~3: 도착
 const LG_FROM = [6, 3], LG_TO = [6, 6], LG_PIECES = [["P", "w", 5, 6], ["P", "w", 7, 6], ["K", "w", 4, 7], ["R", "w", 7, 7], ["N", "b", 3, 4], ["P", "w", 4, 4]];
 function LegacyFrameDemo() {
   const [k, cycRef] = useAutoCycle(4, 950), R = facetRamp(QCOLOR.brilliant), moved = k >= 1, at = moved ? LG_TO : LG_FROM;
   return (
-    <div ref={cycRef} aria-hidden="true" style={{ position: "relative", margin: "18px auto 0", width: "100%", maxWidth: 210, aspectRatio: "1 / 1" }}>
-      <div style={{ position: "absolute", inset: LEGACY_FRAME + "%", overflow: "hidden", backgroundImage: "conic-gradient(#EAD6AE 25%, #7A4B2A 0 50%, #EAD6AE 0 75%, #7A4B2A 0)", backgroundSize: "25% 25%" }}>
-        <motion.div animate={{ opacity: k === 0 ? 0.55 : 0 }} transition={{ duration: 0.3 }} style={{ position: "absolute", inset: 0, background: "#1B1009" }} />
-        <BoardLayer z={1}>
-          {k === 0 && <CornerWedges x={LG_TO[0]} y={LG_TO[1]} R={R} />}
-          {k >= 2 && <rect x={LG_TO[0]} y={LG_TO[1]} width={1} height={1} fill={R.l2} opacity={0.8} />}
-          {k === 2 && <MoveTrail from={[LG_FROM[0] + 0.5, LG_FROM[1] + 0.5]} to={[LG_TO[0] + 0.5, LG_TO[1] + 0.5]} R={R} />}
-          {k === 2 && <LandingBurst x={LG_TO[0] + 0.5} y={LG_TO[1] + 0.5} R={R} />}
-        </BoardLayer>
+    <div ref={cycRef} aria-hidden="true" style={{ position: "relative", margin: "18px auto 0", width: "100%", maxWidth: 210, aspectRatio: "1 / 1", borderRadius: 10, background: "linear-gradient(160deg,#3A2516,#241509)", border: "1px solid #000" }}>
+      <div style={{ position: "absolute", inset: 8, overflow: "hidden", borderRadius: 3, backgroundImage: "conic-gradient(#EAD6AE 25%, #7A4B2A 0 50%, #EAD6AE 0 75%, #7A4B2A 0)", backgroundSize: "25% 25%" }}>
+        {[LG_FROM, LG_TO].map(([x, y], i) => <span key={"s" + i} style={{ position: "absolute", left: x * 12.5 + "%", top: y * 12.5 + "%", width: "12.5%", height: "12.5%", background: R.l2, opacity: 0.6 }} />)}
         {LG_PIECES.map(([p, c, x, y], i) => <span key={i} style={{ position: "absolute", left: x * 12.5 + "%", top: y * 12.5 + "%", width: "12.5%", height: "12.5%", zIndex: 2 }}><PieceIcon type={p} color={c} size="100%" /></span>)}
         <motion.span initial={false} animate={{ left: at[0] * 12.5 + "%", top: at[1] * 12.5 + "%", scale: k === 0 ? 1.15 : 1 }} transition={{ duration: moved && k === 1 ? 0.85 : 0, ease: [0.5, 0, 0.3, 1] }} style={{ position: "absolute", width: "12.5%", height: "12.5%", zIndex: 3 }}><PieceIcon type="Q" color="b" size="100%" /></motion.span>
       </div>
-      <LegacyFrame kind="brilliant" />
     </div>
   );
 }

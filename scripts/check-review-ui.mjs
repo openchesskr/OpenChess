@@ -13,7 +13,7 @@ const fails = [];
 const review = rd("src/app/review.jsx");
 for (const m of review.matchAll(/setExploreMove\((\{[^}]*\})\)/g)) if (!/\bply\b/.test(m[1])) fails.push("review.jsx: setExploreMove에 ply 없음 → " + m[1].slice(0, 70));
 if (!/setExploreMove\(\{[^}]*\bply\b/.test(review)) fails.push("review.jsx: ply를 담은 setExploreMove 호출을 찾지 못함");
-if (!/Number\.isFinite\(m\.ply\)/.test(review)) fails.push("review.jsx: reviewCoachCopy가 ply 없는 수를 방어하지 않음");
+if (!/Number\.isFinite\(m\.ply\)/.test(fs.readFileSync(new URL("../src/app/reviewCoachCopy.js", import.meta.url), "utf8"))) fails.push("reviewCoachCopy.js: reviewCoachCopy가 ply 없는 수를 방어하지 않음");
 if (!/!\(quick && !quickIntroDone\)/.test(review)) fails.push("review.jsx: 빠른 리뷰 연출 중 헤더의 '분석 중 n%' 배지를 숨기지 않음");
 
 const qr = rd("src/components/QuickReviewIntro.jsx");

@@ -32,8 +32,6 @@ const ZONES = [
   ["src/components/deckmateAnim.jsx", "export function DeckCardSlot(", "\n}\n"],
   ["src/components/deckmateAnim.jsx", "export function DeckBanFace(", "\n}\n"],   // (v0.8.7) 데크메이트 금지 카드   // (v0.8.7) 데크메이트 카드를 놓는 빈칸   // (v0.8.7) 데크메이트 이론 카드(펼친 책)   // (v0.8.6) 데크메이트 카드 뒷면   // (v0.8.0) 데크메이트 카드(play.jsx DeckmateCard에서 옮김)
   ["src/app/dexMasters.jsx", "function Laurel(", "\n}\n"],
-  ["src/components/legacyKit.jsx", null, null],   // (v0.8.8) 유산 액자·명판·월계수·진행 보석·보드 연출
-  ["src/components/legacyPlayer.jsx", null, null],
   ["src/app/common.jsx", "export function SeriesGlyph(", "</svg>"],   // 뒤따르는 lucide 아이콘은 예외
   ["src/app/common.jsx", "{/* 양옆 끝 마름모", "</div>\n      )}"],
   ["src/app/lessons.jsx", "{/* 노리는 칸:", "</svg>"],
@@ -46,7 +44,6 @@ const ZONES = [
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패
   ["src/AboutPage.jsx", "function Diamond(", "\n}\n"],
   ["src/AboutPage.jsx", "function DexCircuitDemo(", "\n}\n"],   // (v0.8.8) /about 새 소식: 도감 회로(칩·전류), 유산 액자, 탭 동기화
-  ["src/AboutPage.jsx", "function LegacyFrameDemo(", "\n}\n"],
   ["src/AboutPage.jsx", "function TabSyncDemo(", "\n}\n"],
 ];
 let n = 0;

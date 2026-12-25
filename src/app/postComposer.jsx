@@ -168,13 +168,13 @@ function CodeInputStep({ title, value, setValue, onParsed, chesscom, chesscomUse
   );
 }
 
-/* 재생 미리보기 — 재생 화면과 같은 액자(LegacyStage) */
+/* 재생 미리보기 — 재생 화면과 같은 나무 테두리 보드(LegacyStage) */
 function PostPreview({ entry, kind }) {
   const [ref, w] = useWidth();
   const before = useMemo(() => entry.sans.slice(0, entry.moveIndex), [entry]);
   return (
-    <div style={{ borderRadius: 12, overflow: "hidden", maxWidth: 340, margin: "0 auto" }}>
-      <LegacyStage kind={kind}>
+    <div style={{ maxWidth: 340, margin: "0 auto" }}>
+      <LegacyStage>
         <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", overflow: "hidden" }}>
           {w > 0 && <AnimatedMove bare sans={before} san={entry.sans[entry.moveIndex]} size={w} loopMs={2400} flip={entry.side === "b"} badge={kind === "game" ? null : kind} fenRoot={entry.root || null} />}
         </div>

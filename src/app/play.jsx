@@ -16,7 +16,7 @@ import { T, MOTION_EASE, BOARD_SKINS, boardSquareBg, BOARD_GLOSS } from "../lib/
 import { badgeIcon, PendingDots } from "../components/badges.jsx";
 import { motion, AnimatePresence, useAnimationControls, LayoutGroup } from "framer-motion";
 import { PieceGlyph, SkinContext } from "../components/pieces.jsx";
-import { X, Clock, Cpu, Star, User, Route, Swords, ArrowLeft, Crown, Play, Check, RotateCcw, Trophy, ChevronRight, ChevronLeft, TrendingUp, TrendingDown, Shuffle, Undo2, Eye, Wrench, ChevronUp, ChevronDown, Trash2, Settings, Handshake, Repeat2 } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { X, Clock, Cpu, Star, User, Users, Route, Swords, ArrowLeft, Crown, Play, Check, RotateCcw, Trophy, ChevronRight, ChevronLeft, TrendingUp, TrendingDown, Shuffle, Undo2, Eye, Wrench, ChevronUp, ChevronDown, Trash2, Settings, Handshake, Repeat2 } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { tierFromXp, tierGradientCss } from "../lib/tierSystem.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { sbRpc, sbSelect, SB_ON, SB_TOKEN, sbRpcRow, sbInsert, sbDelete, pvpFinishVerified } from "../lib/supabaseClient.js";
@@ -44,7 +44,7 @@ import { DeckmateAnim } from "../components/deckmateAnim.jsx";   // (v0.8.0) 데
 import { OffscreenPause } from "../components/offscreenPause.jsx";
 // (v0.8.3, 사용자 요청) 플레이 탭 "퍼즐" — 메인 퍼즐 트리 + 사용자 퍼즐(처음 열 때만 불러온다)
 const PuzzleHub = lazy(() => import("./puzzlePath.jsx"));
-// (v0.8.6, 사용자 요청) 데크메이트 게임 화면(카드·봇·메이트 러시) — 블록을 눌러 로비에서 시작할 때만 받는다.
+// (v0.8.6, 사용자 요청) 데크메이트 게임 화면(카드·봇·한 기기로 둘이) — 블록을 눌러 로비에서 시작할 때만 받는다.
 const DeckmateScreen = lazy(() => import("./deckmate.jsx"));
 // (v0.5.5, 사용자 요청) 무한 체크메이트 게임의 수 등급 이펙트용 — 분석 탭 자유 탐색 채점(아래 AnalysisTab/리뷰의 grade)과 같은
 // 규칙으로 탁월·유일·최선까지 가린다(MultiPV 2로 2순위와의 차이를 봐야 "유일한 수"를 알 수 있다). 빠른 게임이라 movetime을
@@ -1046,8 +1046,9 @@ const MG_LABELS = [
   { gameType: "attack", lines: [t("무한"), t("체크메이트 게임")], bottom: MG_LABEL_DN, chip: 0, small: 1 },
   { gameType: "rush", lines: [t("백랭크"), t("러시아워")], bottom: MG_LABEL_DN, right: true, chip: "left" },
 ];
-// 어두운 막 없이 밝은 보드 위에 놓이므로, 글자 둘레를 짙은 갈색으로 또렷하게 두른다(번지는 그림자 아님).
-const MG_LABEL_EDGE = [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]].map(([x, y]) => x * 0.085 + "em " + y * 0.085 + "em 0 #2A1708").join(",") + ",0 .13em .1em rgba(30,16,6,.75)";
+// (v0.8.9, 사용자 요청) 이름이 놓이는 아래 세 줄(1~3랭크)은 보드 대신 다른 플레이 블록과 같은 크림색 바탕, 글자도 같은 갈색(T.ink).
+//  무대(기물이 서고 움직이는 칸)는 위 다섯 줄(lib/hubStage.js STAGE_ROWS)이라 바탕이 장면을 가리지 않는다.
+const MG_STRIP_TOP = STAGE_ROWS / 8 * 100 + "%";
 // 레이팅 — 완전히 불투명한 금색 상자에 크림색 글자
 const MG_CHIP_STYLE = { background: "#9C6D1C", color: "#FFF6E2", borderRadius: "0.45em", border: "1px solid #E2B45A", boxShadow: "0 1px 0 #4A2F0A", textShadow: "none", lineHeight: 1.2 };
 // 앱 체스보드 조각 — 장착한 보드 스킨·기물 스킨을 그대로 쓴다. rows×cols와 전역 좌표 오프셋(rowOffset·colOffset,
@@ -1693,11 +1694,16 @@ function MinigameHubBoard({ stats, onPick, maxWidth = PLAY_HUB_MAX_W }) {
                 {k === "attack" && <MgScenePlayer scenes={HUB_SCENES.mate} cellPx={boardCell} />}
                 {k === "rush" && <MgScenePlayer scenes={HUB_SCENES.rush} cellPx={boardCell} />}
               </MgBoardPiece>
-              {hover === k && <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 5, background: "rgba(255,246,222,.16)" }} />}
+              <div aria-hidden="true" data-mg-strip="" style={{ position: "absolute", left: 0, right: 0, top: MG_STRIP_TOP, bottom: 0, zIndex: 4, background: hover === k ? "#F7EEDC" : T.paper, borderTop: "1px solid " + (hover === k ? T.brass : "#DCCBA8"), transition: "background .15s ease" }} />
+              {hover === k && <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, height: MG_STRIP_TOP, zIndex: 5, background: "rgba(255,246,222,.16)" }} />}
             </div>
           );
         })}
       </div>
+      {/* 버튼 테두리 — 보드·크림색 바탕이 테두리를 덮으므로 맨 위에 한 번 더(다른 플레이 블록과 같은 선) */}
+      <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" style={{ position: "absolute", inset: 0, display: "block", overflow: "visible", pointerEvents: "none" }}>
+        {MG_KEYS.map((k) => <path key={k} d={paths[k]} fill="none" stroke={hover === k ? T.brass : "#DCCBA8"} strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+      </svg>
       {/* 글자 레이어 — 가운데 엠블럼과 네 버튼 이름. */}
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: SITE_FONT }}>
         <div style={{ ...box(50 - MG_HEX_S, MG_HEX_CY - MG_HEX_A, 2 * MG_HEX_S, 2 * MG_HEX_A), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "0.9cqw", lineHeight: 1, letterSpacing: "-.02em", textAlign: "center", fontWeight: 900 }}>
@@ -1709,7 +1715,7 @@ function MinigameHubBoard({ stats, onPick, maxWidth = PLAY_HUB_MAX_W }) {
           const rated = st && st.rated_games >= MINIGAME_PLACEMENT;
           const chip = rated ? <MgRatingChip style={MG_CHIP_STYLE}>{st.rating}</MgRatingChip> : null;
           return (
-            <div key={lb.gameType} data-mg-label={lb.gameType} style={{ position: "absolute", [lb.right ? "right" : "left"]: MG_PAD + 1 + "%", bottom: lb.bottom + "%", display: "flex", flexDirection: "row", alignItems: "center", gap: "1.6cqw", color: T.ivoryHi, textShadow: MG_LABEL_EDGE }}>
+            <div key={lb.gameType} data-mg-label={lb.gameType} style={{ position: "absolute", [lb.right ? "right" : "left"]: MG_PAD + 1 + "%", bottom: lb.bottom + "%", display: "flex", flexDirection: "row", alignItems: "center", gap: "1.6cqw", color: T.ink }}>
               {lb.chip === "left" && chip}
               <span style={{ display: "flex", flexDirection: "column", alignItems: lb.right ? "flex-end" : "flex-start", textAlign: lb.right ? "right" : "left", fontSize: labelFont, fontWeight: 900, lineHeight: 1.12, letterSpacing: "-.03em", whiteSpace: "nowrap" }}>
                 {lb.lines.map((l, i) => (
@@ -2507,7 +2513,7 @@ function MinigameStatsBar({ myUid, game, row, onOpenRanking }) {
         <div style={{ display: "flex" }}>
           {cell(t("레이팅"), row ? row.rating : 1200, placed ? t("최고 {0}", row.peak_rating) : t("배치 {0}/{1}", Math.min(row ? row.rated_games : 0, MINIGAME_PLACEMENT), MINIGAME_PLACEMENT), true)}
           {cell(t("전적"), minigameRecordText(row), row && row.streak >= 2 ? t("{0}연승 중", (row.streak)) : row && row.best_streak >= 2 ? t("최다 {0}연승", row.best_streak) : null)}
-          {isChessRatingGame(game) ? cell(t("최고 레이팅"), row ? row.peak_rating : 1200) : cell(t("혼자 최고"), best == null ? "-" : minigameBestLabel(game, best))}
+          {isChessRatingGame(game) || game === "deckmate" ? cell(t("최고 레이팅"), row ? row.peak_rating : 1200) : cell(t("혼자 최고"), best == null ? "-" : minigameBestLabel(game, best))}
         </div>
       ) : (
         <div style={{ fontSize: 11.5, color: "rgba(90,58,34,.72)", lineHeight: 1.55 }}>{t("로그인하면 전적, 레이팅, 기록이 랭킹에 반영")}</div>
@@ -2662,7 +2668,7 @@ function MinigameModeRow({ Icon, label, sub, onClick, disabled, primary, open, e
 }
 // 로비 섹션이 위에서부터 차례로 살짝 올라오며 나타난다(transform 문자열만 — 합성기에서 처리).
 const mgRise = (i) => ({ initial: { opacity: 0, transform: "translateY(10px)" }, animate: { opacity: 1, transform: "translateY(0px)" }, transition: { duration: 0.34, delay: i * 0.06, ease: [0.22, 0.8, 0.3, 1] } });
-function MinigameLobby({ myUid, soloSub, botSub, botOptions, onSolo, onBot, onRandom, err, roster, footer, statsBar, spec, pvpSoon }) {
+function MinigameLobby({ myUid, soloLabel, SoloIcon = User, soloSub, botSub, botOptions, onSolo, onBot, onRandom, err, roster, footer, statsBar, spec, pvpSoon }) {
   const [pickBot, setPickBot] = useState(false);
   const botOpen = pickBot && !!botOptions;
   const accent = spec ? spec.accent : null;
@@ -2679,7 +2685,7 @@ function MinigameLobby({ myUid, soloSub, botSub, botOptions, onSolo, onBot, onRa
         <MgLobbyLabel>{t("플레이 모드")}</MgLobbyLabel>
         {err && <p style={{ fontSize: 11.5, color: T.blunder, margin: "0 2px 8px" }}>{err}</p>}
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <MinigameModeRow Icon={User} label={t("혼자 플레이하기")} sub={soloSub} onClick={onSolo} accent={accent} />
+          <MinigameModeRow Icon={SoloIcon} label={soloLabel || t("혼자 플레이하기")} sub={soloSub} onClick={onSolo} accent={accent} />
           <div>
             <MinigameModeRow Icon={Cpu} label={t("봇과 플레이하기")} sub={botSub} expandable={!!botOptions} open={botOpen} onClick={() => (botOptions ? setPickBot((v) => !v) : onBot(null))} accent={accent} />
             <AnimatePresence initial={false}>
@@ -2831,7 +2837,7 @@ function MgPvpRematch({ pvp }) {
 }
 // (v0.8.6) pvpSoon: 실시간 대전(랜덤 매칭·친구 도전)이 아직 없는 게임(데크메이트) — 랜덤 매칭 줄은 "준비 중"으로 막고 친구 목록은 숨긴다.
 //  spec: PLAY_SPECIAL_GAMES에 없는 게임의 이름표(소개 박스용). soloStats: 내 기록 카드를 서버 전적 대신 로컬 기록(혼자 최고·봇 전적)으로. noQuest: 플레이 퀘스트 미니게임 판수에 넣지 않음.
-function MinigameHub({ title, gameType, myUid, onExit, onOpenProfile, initialGame, rules, lobbyExtra, footer, soloSub, botSub, botOptions, forfeitRpc, renderPvp, renderBot, renderSolo, soloScroll, pvpSoon, spec: specOverride, soloStats, noQuest }) {
+function MinigameHub({ title, gameType, myUid, onExit, onOpenProfile, initialGame, rules, lobbyExtra, footer, soloLabel, SoloIcon, soloSub, botSub, botOptions, forfeitRpc, renderPvp, renderBot, renderSolo, soloScroll, pvpSoon, spec: specOverride, soloStats, noQuest }) {
   const m = useMinigameMatch({ myUid, gameType, initialGame });
   const [mode, setMode] = useState(null); // null | { kind: "bot", opt } | { kind: "solo" }
   const [runKey, setRunKey] = useState(0);
@@ -2883,7 +2889,7 @@ function MinigameHub({ title, gameType, myUid, onExit, onOpenProfile, initialGam
   );
   const inLobby = !m.game && !mode && !m.waiting && !m.myInvite;
   if (inLobby) body = (
-    <MinigameLobby footer={footer} myUid={myUid} soloSub={soloSub} botSub={botSub} botOptions={botOptions} pvpSoon={pvpSoon}
+    <MinigameLobby footer={footer} myUid={myUid} soloLabel={soloLabel} SoloIcon={SoloIcon} soloSub={soloSub} botSub={botSub} botOptions={botOptions} pvpSoon={pvpSoon}
       statsBar={soloStats || <MinigameStatsBar myUid={myUid} game={gameType} row={myStats} onOpenRanking={() => openLeaderboardFromPlay(gameType)} />}
       spec={specOverride || PLAY_SPECIAL_GAMES.find((g) => g.gameType === gameType)}
       onSolo={() => start({ kind: "solo" })} onBot={(opt) => start({ kind: "bot", opt })} onRandom={pvpSoon ? () => { } : m.join} err={m.err || m.inviteErr}
@@ -5092,15 +5098,14 @@ function AttackModeGame({ myUid, onExit, onOpenProfile, initialGame, myRating, c
   );
 }
 // ════════ 데크메이트(v0.8.6, 사용자 요청) — 로비는 미니게임과 같은 형식(MinigameHub), 게임 화면은 deckmate.jsx ════════
-//  혼자 플레이: 메이트 러시(2분 동안 카드로 한 수 메이트), 봇과 플레이: 카드 체스 한 판(쉬움·보통·어려움). 실시간 대전은 서버 대전 규칙이 생길 때까지 "준비 중".
-//  기록은 이 기기에만(혼자 최고 = minigame best "deckmate", 봇 전적 = DM_BOT_RECORD_KEY) — 서버 랭킹·레이팅은 실시간 대전과 함께 연다.
+//  (v0.8.9, 사용자 요청) 혼자 플레이(메이트 러시)를 없애고 그 자리에 "한 기기로 둘이 플레이하기" — 화면을 위아래로 돌려 가며 두 사람이 번갈아 둔다.
+//  봇과 플레이: 카드 체스 한 판(쉬움·보통·어려움). 봇 전적은 이 기기에만(DM_BOT_RECORD_KEY), 레이팅·랭킹은 실시간 대전.
 const DECKMATE_SPEC = { key: "deckmate", gameType: "deckmate", name: t("데크메이트"), accent: "#C49A50" };
 const DM_BOT_RECORD_KEY = "oc_deckmate_bot_v1";
 const loadDmBotRecord = () => { try { return { w: 0, d: 0, l: 0, ...(JSON.parse(window.localStorage.getItem(DM_BOT_RECORD_KEY) || "{}") || {}) }; } catch { return { w: 0, d: 0, l: 0 }; } };
 const addDmBotRecord = (res) => { try { const r = loadDmBotRecord(); r[res === "win" ? "w" : res === "lose" ? "l" : "d"]++; window.localStorage.setItem(DM_BOT_RECORD_KEY, JSON.stringify(r)); } catch { } };
 const DM_BOT_OPTIONS = [{ key: "easy", label: t("쉬움") }, { key: "normal", label: t("보통") }, { key: "hard", label: t("어려움") }];
 function DeckmateStats({ tick }) {
-  const best = useMemo(() => loadMinigameBest("deckmate"), [tick]);   // eslint-disable-line react-hooks/exhaustive-deps
   const rec = useMemo(() => loadDmBotRecord(), [tick]);   // eslint-disable-line react-hooks/exhaustive-deps
   const cell = (label, value, sub, first) => (
     <div style={{ minWidth: 0, flex: 1, padding: "2px 6px", textAlign: "center", borderLeft: first ? "none" : "1px solid " + MG_LOBBY_LINE }}>
@@ -5113,8 +5118,7 @@ function DeckmateStats({ tick }) {
     <div style={{ ...MG_LOBBY_CARD_STYLE, padding: "12px 14px 14px" }}>
       <div style={{ fontSize: 12, fontWeight: 800, color: T.ink, marginBottom: 12 }}>{t("내 기록")}</div>
       <div style={{ display: "flex" }}>
-        {cell(t("혼자 최고"), best == null ? "-" : t("{0}점", best), t("메이트 러시"), true)}
-        {cell(t("봇 전적"), t("{0}승 {1}패", rec.w, rec.l), rec.d ? t("무승부 {0}", rec.d) : null)}
+        {cell(t("봇 전적"), t("{0}승 {1}패", rec.w, rec.l), rec.d ? t("무승부 {0}", rec.d) : null, true)}
       </div>
       <div style={{ fontSize: 11, color: "rgba(90,58,34,.6)", marginTop: 10, lineHeight: 1.5 }}>{t("로그인하면 실시간 대전, 레이팅, 랭킹")}</div>
     </div>
@@ -5122,11 +5126,12 @@ function DeckmateStats({ tick }) {
 }
 function DeckmateRules() {
   return <>
-    <div>{t("체스 기보를 한 글자씩 자른 카드 덱으로 두는 체스입니다. 손패 8장에서 카드를 골라 기물, 출발 칸, 도착 칸 순서로 기보를 만들면 그 수를 둡니다(폰은 기물 카드 없이 도착 칸만)")}</div>
+    <div>{t("체스 기보를 한 글자씩 자른 카드 덱으로 두는 체스입니다. 손패 8장에서 카드를 골라 기물, 출발 칸, 도착 칸 순서로 기보를 만들면 그 수를 둡니다. 폰은 기물 카드 없이 좌표 카드만으로 둡니다(e 4, 잡을 때는 d 5 또는 e d 5)")}</div>
     <div>{t("같은 칸으로 갈 수 있는 기물이 둘 이상이면 출발 파일이나 랭크 카드를 더합니다. 캐슬링은 킹과 도착 칸(Kg1), 승진은 자동으로 퀸입니다")}</div>
     <div>{t("x 카드는 잡는 수, + 카드는 체크하는 수에만 넣을 수 있고, 맞게 넣으면 카드를 1장 더 뽑습니다. ? 카드는 아무 글자 하나를 대신합니다")}</div>
-    <div>{t("카드는 한 번에 1~3장 교체할 수 있습니다. 차례마다 첫 교체는 무료이고, 두 번째 교체부터는 차례를 넘깁니다. 체크를 받고 있을 때의 교체는 차례가 넘어가지 않습니다")}</div>
-    <div>{t("체크메이트로 승리합니다. 40수가 지나면 남은 기물 점수가 높은 쪽이 이깁니다. 혼자 플레이(메이트 러시)는 2분 동안 카드로 한 수 메이트를 최대한 많이 만듭니다")}</div>
+    <div>{t("오프닝 손패는 늘 이론 카드 2장, 기물 2장, 파일 2장, 랭크 2장입니다. 이론 카드는 한 장이 수 하나입니다. x, +, ?, 금지 카드는 미들게임부터 나옵니다")}</div>
+    <div>{t("카드 교체는 차례마다 3번까지, 한 번에 원하는 만큼 할 수 있고 차례가 넘어가지 않습니다. 금지 카드는 다른 카드와 함께 내면 상대가 다음 수에 그 글자를 쓸 수 없습니다")}</div>
+    <div>{t("체크메이트로 승리합니다. 40수가 지나면 남은 기물 점수가 높은 쪽이 이깁니다. 한 기기로 둘이 둘 때는 차례가 바뀔 때마다 화면이 다음 사람 쪽으로 돌아갑니다")}</div>
   </>;
 }
 // (v0.8.7) 실시간 대전 화면 — 상대 프로필(MgOppContext)을 읽어 지연 로딩한 데크메이트 화면에 넘긴다.
@@ -5142,11 +5147,10 @@ function DeckmatePvpMount({ p, myUid, fallback, onDone }) {
 function DeckmateHub({ myUid, onExit, onOpenProfile, initialGame }) {
   const [tick, setTick] = useState(0);
   const fallback = <div style={{ padding: 40, textAlign: "center", color: T.ink, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>;
-  const best = loadMinigameBest("deckmate");
   return (
     <MinigameHub title={t("데크메이트")} gameType="deckmate" myUid={myUid} onExit={onExit} onOpenProfile={onOpenProfile} initialGame={initialGame} forfeitRpc="deckmate_forfeit" noQuest spec={DECKMATE_SPEC}
       soloStats={myUid ? null : <DeckmateStats tick={tick} />} rules={<DeckmateRules />}
-      soloSub={best == null ? t("메이트 러시, 2분 기록 도전") : t("메이트 러시, 최고 {0}점", best)} botSub={t("카드 체스 한 판")} botOptions={DM_BOT_OPTIONS}
+      soloLabel={t("한 기기로 둘이 플레이하기")} SoloIcon={Users} soloSub={t("차례마다 화면이 상대 쪽으로 회전")} botSub={t("카드 체스 한 판")} botOptions={DM_BOT_OPTIONS}
       renderPvp={(p) => <DeckmatePvpMount p={p} myUid={myUid} fallback={fallback} onDone={() => setTick((k) => k + 1)} />}
       renderBot={(p) => (
         <Suspense fallback={fallback}>
@@ -5157,8 +5161,7 @@ function DeckmateHub({ myUid, onExit, onOpenProfile, initialGame }) {
       )}
       renderSolo={(p) => (
         <Suspense fallback={fallback}>
-          <DeckmateScreen key={p.runKey} mode="rush" onExit={() => { setTick((k) => k + 1); p.onExit(); }} onStatusChange={p.onStatusChange} onRematch={p.onRematch} Result={MinigameResult}
-            loadBest={() => loadMinigameBest("deckmate")} saveBest={(v) => saveMinigameBest("deckmate", v)} bestLabel={(v) => t("{0}점", v)} />
+          <DeckmateScreen key={p.runKey} mode="local" onExit={p.onExit} onStatusChange={p.onStatusChange} onRematch={p.onRematch} Result={MinigameResult} />
         </Suspense>
       )} />
   );

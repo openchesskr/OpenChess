@@ -22,7 +22,10 @@ function persist() {
   }, 120);
 }
 export function readTabMemory(key, fallback) { const m = load(); return m.has(key) ? m.get(key) : fallback; }
-export function writeTabMemory(key, value) { const m = load(); if (value === undefined) m.delete(key); else m.set(key, value); persist(); }
+// (v0.8.9) 이번에 페이지를 연 뒤 쓴 값만 — 새로고침·다시 열기로 이어받은 값은 없는 것으로 친다.
+const wroteNow = new Set();
+export function readTabMemoryThisLoad(key, fallback) { return wroteNow.has(key) ? readTabMemory(key, fallback) : fallback; }
+export function writeTabMemory(key, value) { wroteNow.add(key); const m = load(); if (value === undefined) m.delete(key); else m.set(key, value); persist(); }
 /** useState와 같은 모양. 탭이 언마운트됐다 다시 마운트돼도 마지막 값으로 시작한다. */
 export function useTabMemory(key, init) {
   const [v, setV] = useState(() => { const m = load(); return m.has(key) ? m.get(key) : (typeof init === "function" ? init() : init); });

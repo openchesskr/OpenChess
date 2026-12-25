@@ -1,5 +1,5 @@
 // (v0.8.0, 사용자 요청) 플레이 탭 모드 화면의 소개 박스(갈색 박스) — 설명 문구 대신 모드 이름을 크게 보이고, 모드마다 고유한 장면을 담는다.
-//  · 일반 대국: 마주 선 두 킹 사이의 체스 시계(바늘이 돈다)
+//  · 일반 대국: 마주 선 두 킹 사이의 체스 시계(버튼이 눌린 쪽은 멈추고 반대쪽 바늘만 돈다)
 //  · 좌표 인지 게임: 좌표가 적힌 보드 위로 조준경이 칸을 옮겨 다니며 좌표 이름표가 뜬다
 //  · 나이트 레이스: 점으로 이어진 L자 길을 따라 나이트가 별(목표 칸)까지 뛴다
 //  · 무한 체크메이트 게임: ∞ 모양으로 늘어선 보석을 빛이 끝없이 돌고, 가운데에 쓰러진 킹과 3:00
@@ -41,20 +41,23 @@ function Plinth({ cx, y, w, h = 8, R = GOLD }) {
     <path d={P([[x0 + 2, y + h], [x1 - 2, y + h], [x1 - 4, y + h + 3], [x0 + 4, y + h + 3]])} fill={R.base} />
   </g>;
 }
-// 일반 대국 — 단상 위에 마주 선 두 킹, 그 사이의 체스 시계(바늘이 돈다)
+// 일반 대국 — 단상 위에 마주 선 두 킹, 그 사이의 체스 시계.
+//  (v0.8.9, 사용자 요청) 실제 체스 시계처럼: 버튼이 눌린(내려간) 쪽 바늘은 멈춰 있고 반대쪽 바늘만 돈다. 돌던 쪽 버튼이 눌리면 그 바늘이 멈추고,
+//  눌려 있던 버튼이 올라오면서 그쪽 바늘이 돌기 시작한다. 네 동작이 같은 8초 주기 하나(HERO_CSS의 mhBtn*·mhHand*)를 쓴다.
 function StandardScene() {
   return <g>
     <Plinth cx={100} y={92} w={176} />
     <g className="mh-float-a"><FacetPieceAt type="K" cx={38} cy={62} h={54} R={IVORY} /></g>
     <g className="mh-float-b"><FacetPieceAt type="K" cx={162} cy={62} h={54} R={EBONY} /></g>
     <g transform="translate(100 66)">
+      <g className="mh-btn-l"><path d={P([[-21, -23], [-16, -23], [-16, -14], [-21, -14]])} fill={GOLD.l1} /><path d={P([[-16, -23], [-11, -23], [-11, -14], [-16, -14]])} fill={GOLD.l3} /></g>
+      <g className="mh-btn-r"><path d={P([[11, -23], [16, -23], [16, -14], [11, -14]])} fill={GOLD.l1} /><path d={P([[16, -23], [21, -23], [21, -14], [16, -14]])} fill={GOLD.l3} /></g>
       <path d={P([[-30, -16], [0, -16], [0, 20], [-27, 20]])} fill={GOLD.l2} /><path d={P([[0, -16], [30, -16], [27, 20], [0, 20]])} fill={GOLD.l4} />
       <path d={P([[-27, 20], [27, 20], [29, 25], [-29, 25]])} fill={GOLD.base} />
-      <path d={P([[-21, -23], [-11, -23], [-11, -16], [-21, -16]])} fill={GOLD.l1} /><path d={P([[11, -20], [21, -20], [21, -16], [11, -16]])} fill={GOLD.l3} />
       {[-14, 14].map((cx, i) => (
         <g key={i} transform={`translate(${cx} 2)`}>
           <circle r={10.5} fill={i ? "#2C2016" : "#FFF9EC"} /><path d="M-10.5 0 A10.5 10.5 0 0 1 10.5 0Z" fill={i ? "#3E2E1F" : "#FFFFFF"} />
-          <g className={i ? "mh-hand-slow" : "mh-hand"}><path d={P([[-0.9, 0], [0, -9], [0.9, 0]])} fill={i ? GOLD.l2 : "#8C3B2A"} /></g>
+          <g className={i ? "mh-hand-r" : "mh-hand-l"}><path d={P([[-1.1, 0], [0, -9], [1.1, 0]])} fill={i ? GOLD.l2 : "#8C3B2A"} /></g>
           <circle r={1.6} fill={GOLD.base} />
         </g>
       ))}
@@ -147,6 +150,10 @@ const HERO_CSS = `
 .mode-hero .mh-deal{animation:mhDeal 4.2s cubic-bezier(.22,1,.36,1) infinite}.mode-hero .mh-pop{animation:mhPop 4.2s ease infinite}
 @keyframes mhFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes mhSpin{to{transform:rotate(360deg)}}
+@keyframes mhBtnL{0%,48%{transform:translateY(5px)}50%,98%{transform:none}100%{transform:translateY(5px)}}
+@keyframes mhBtnR{0%,48%{transform:none}50%,98%{transform:translateY(5px)}100%{transform:none}}
+@keyframes mhHandR{0%,2%{transform:rotate(0)}49%,100%{transform:rotate(360deg)}}
+@keyframes mhHandL{0%,52%{transform:rotate(0)}99%,100%{transform:rotate(360deg)}}
 @keyframes mhHit{0%,100%{opacity:0;transform:scale(.6)}6%,22%{opacity:1;transform:scale(1)}28%{opacity:0;transform:scale(1.15)}}
 @keyframes mhTrail{0%,100%{opacity:.25}20%{opacity:1}}
 @keyframes mhGoal{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
@@ -169,7 +176,7 @@ const HERO_CSS = `
 @keyframes mhStreakX{0%,100%{opacity:.35;transform:translateX(1.2px)}50%{opacity:1;transform:translateX(-1.2px)}}
 @keyframes mhFlash{0%,50%{opacity:1}60%,85%{opacity:.35}100%{opacity:1}}
 .mh-float-a{animation:mhFloat 3.2s ease-in-out infinite}.mh-float-b{animation:mhFloat 3.2s ease-in-out 1.6s infinite}
-.mh-hand{transform-box:fill-box;transform-origin:50% 100%;animation:mhSpin 3s linear infinite}.mh-hand-slow{transform-box:fill-box;transform-origin:50% 100%;animation:mhSpin 12s linear infinite}
+.mh-btn-l{animation:mhBtnL 8s linear infinite}.mh-btn-r{animation:mhBtnR 8s linear infinite}.mh-hand-l,.mh-hand-r{transform-box:fill-box;transform-origin:50% 100%;animation:mhHandL 8s linear infinite}.mh-hand-r{animation-name:mhHandR}
 .mh-hit{opacity:0;animation:mhHit 4.4s ease-in-out infinite}
 .mh-trail{animation:mhTrail 2.4s ease-in-out infinite}.mh-goal{animation:mhGoal 1.6s ease-in-out infinite}
 .mh-knight{animation:mhKnight 3.6s cubic-bezier(.5,0,.3,1.2) infinite}

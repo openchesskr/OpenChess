@@ -93,14 +93,14 @@ for (const g of games) {
 // (v0.7.2) 소스의 코치 문구 전체(MEC 문장·말풍선 본문·탁월한 수 설명·체크메이트 수순 안내)를 직접 읽어 문어체·무기호 규칙을 검사한다 — 위 표본에 안 걸리는 나쁜 수·전략 문장까지 막는다.
 {
   const rd = (f) => readFileSync(join(ROOT, f), "utf8");
-  const common = rd("src/app/common.jsx"), review = rd("src/app/review.jsx");
+  const common = rd("src/app/common.jsx"), review = rd("src/app/review.jsx"), coachCopy = rd("src/app/reviewCoachCopy.js");
   const lit = /t\("((?:[^"\\]|\\.)*)"/g;
   const region = (src, from, to) => { const i = src.indexOf(from); const j = src.indexOf(to, i); return src.slice(i, j); };
   const regions = [
     common.slice(common.indexOf("function developmentNote"), common.indexOf("\n};", common.indexOf("const MEC_PHRASES = {"))),   // 전개 문장·MEC_PHRASES 등
-    region(review, "const REVIEW_COACH_COPY", "\n};"),                  // 말풍선 본문
+    region(coachCopy, "const REVIEW_COACH_COPY", "\n};"),                  // 말풍선 본문
     region(review, "async function brilliantExplain", "\n}\n"),        // 탁월한 수 설명
-    region(review, "function reviewCoachCopy", "\n}\n"),               // 응징 수순 등
+    region(coachCopy, "function reviewCoachCopy", "\n}\n"),               // 응징 수순 등
     // (v0.7.5) 오프닝 레파토리 설명·계획(이름 라벨 제외)과 폰 구조 문장
     (() => { const w = rd("src/lib/mecOpenings.js"); return w.slice(w.indexOf("const FAMILY = {")).replace(/name: \(\) => t\("[^"]*"\)/g, ""); })(),
     region(rd("src/lib/mecStructureText.js"), "export function structurePhrase", "\n}\n"),
