@@ -134,6 +134,8 @@ export async function closeExternalBrowser() {
   try { if (b && typeof b.close === "function") await b.close(); } catch { }
 }
 
+/* 앱 안 경로만 남긴다. 슬래시가 겹친 경로("//evil.com")를 그대로 열면 브라우저가 다른 사이트 주소로 읽는다. */
+const appPath = (p) => "/" + p.replace(/^[\\/]+/, "");
 /* 딥링크 주소 분석. 지원: 앱 스킴(kr.openchess.app://auth/callback#…) · 유니버설/앱 링크(https://openchess.kr/경로?…).
    반환: { kind: "auth", hash } | { kind: "route", path } | null. 순수 함수(테스트 대상). */
 export function parseDeepLink(rawUrl, siteHost = "openchess.kr") {
@@ -142,14 +144,15 @@ export function parseDeepLink(rawUrl, siteHost = "openchess.kr") {
   const frag = u.hash ? u.hash.slice(1) : "";
   if (u.protocol === APP_SCHEME + ":") {
     // 스킴 주소는 host가 곧 첫 경로 조각이다(kr.openchess.app://auth/callback → host=auth).
-    if (u.host === "auth") return { kind: "auth", hash: frag, query: u.search ? u.search.slice(1) : "" };
+    // 아무 앱이나 웹페이지가 이 스킴으로 링크를 걸 수 있으므로 토큰(조각)은 버리고 일회용 코드·오류가 오는 질의만 받는다.
+    if (u.host === "auth") return { kind: "auth", hash: "", query: u.search ? u.search.slice(1) : "" };
     const path = "/" + u.host + u.pathname.replace(/^\/+/, "/").replace(/\/$/, "");
-    return { kind: "route", path: path + u.search };
+    return { kind: "route", path: appPath(path + u.search) };
   }
   if (u.protocol === "https:" && (u.hostname === siteHost || u.hostname === "www." + siteHost)) {
     // 비밀번호 재설정 메일의 링크(https://openchess.kr/#access_token=…&type=recovery)가 앱으로 열린 경우. 경로로 다루면 조각이 사라져 재설정 창이 뜨지 않는다.
     if (u.pathname === "/auth/callback" || /(^|&)type=recovery(&|$)/.test(frag)) return { kind: "auth", hash: frag, query: u.search ? u.search.slice(1) : "" };
-    return { kind: "route", path: u.pathname + u.search };
+    return { kind: "route", path: appPath(u.pathname + u.search) };
   }
   return null;
 }

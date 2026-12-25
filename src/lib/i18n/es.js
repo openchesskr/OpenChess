@@ -197,6 +197,7 @@ export default {
   "이미 계정이 있나요? ": "¿Ya tienes cuenta? ",
   "이메일, 비밀번호로 가입. 아이디는 친구 검색, 프로필에 공개 표시, 진도(도감, 해결한 퍼즐)는 계정에 저장": "Regístrate con correo y contraseña. Tu nombre de usuario se muestra públicamente en la búsqueda de amigos y en tu perfil; tu progreso (aperturas, puzles resueltos) se guarda en tu cuenta",
   "재설정 실패. 링크가 만료되었을 수 있음": "Error al restablecer. Es posible que el enlace haya caducado",
+  "{0} 계정의 비밀번호 변경. 내 계정이 아니면 창 닫기": "Vas a cambiar la contraseña de {0}. Cierra esta ventana si no es tu cuenta",
   "새 비밀번호 설정": "Establecer una nueva contraseña",
   "새 비밀번호 (6자 이상)": "Nueva contraseña (mínimo 6 caracteres)",
   "새 비밀번호 확인": "Confirmar nueva contraseña",

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["claude/**"]
-    paths: ["android/**", "ios/**", "capacitor.config.json", "scripts/build-app.mjs", "scripts/prune-app-engines.mjs", "scripts/lib/app*.mjs", ".github/workflows/app-build.yml"]
+    paths: ["android/**", "ios/**", "capacitor.config.json", "scripts/build-app.mjs", "scripts/prune-app-engines.mjs", "scripts/lib/app*.mjs", "src/lib/nativeApp.js", "src/lib/haptics.js", "src/lib/dailyReminder.js", ".github/workflows/app-build.yml"]
 permissions:
   contents: read
 concurrency:

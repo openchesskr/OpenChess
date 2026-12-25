@@ -60,6 +60,7 @@ N.listenDeepLinks((u) => opened.push(u)); await new Promise((r) => setTimeout(r)
 eq(opened, [launch.url], "앱을 켠 링크는 새로고침해도 한 번만 처리");
 const App = rd("src/App.jsx"), shell = rd("src/app/shell.jsx"), settings = rd("src/app/settings.jsx");
 ok(/if \(r\.kind !== "code"\) return;\s*const verifier = takePkceVerifier\(\); if \(!verifier\) return;/.test(App), "App.jsx: 앱 로그인 복귀가 코드·확인 값 없이도 받아들여짐");
+ok(/if \(!owner\) return;/.test(shell) && /disabled=\{busy \|\| !owner\}/.test(shell), "shell.jsx: 재설정 창이 계정 확인 없이 비밀번호를 바꿈(BUG-310)");
 ok(/const pkce = await pkceAuthorizeParams\(\);/.test(shell) && /encodeURIComponent\(redirect\) \+ pkce\)/.test(shell), "shell.jsx: 로그인 시작이 PKCE를 쓰지 않음");
 ok(/identities\/authorize\?.*await pkceAuthorizeParams\(\)/.test(settings), "settings.jsx: 계정 연결이 PKCE를 쓰지 않음");
 

@@ -12,7 +12,9 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) fails.pus
 
 // ① 딥링크
 const { parseDeepLink, parseAuthFragment, APP_SCHEME, NATIVE_AUTH_REDIRECT, isNativeApp, oauthRedirectUrl } = await import("../src/lib/nativeApp.js");
-eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&refresh_token=r"), { kind: "auth", hash: "access_token=a&refresh_token=r", query: "" }, "앱 스킴 로그인 복귀");
+eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&refresh_token=r"), { kind: "auth", hash: "", query: "" }, "앱 스킴 주소의 토큰은 버림");
+eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&type=recovery"), { kind: "auth", hash: "", query: "" }, "앱 스킴으로는 비밀번호 재설정을 열 수 없음(BUG-310)");
+for (const u of ["https://openchess.kr//evil.example/x", "https://openchess.kr/\\\\evil.example/x", "kr.openchess.app:////evil.example/x", "https://openchess.kr///evil.example/x"]) eq(new URL(parseDeepLink(u).path, "https://localhost/").host, "localhost", "링크가 앱 밖 사이트로 나감(BUG-311): " + u);
 eq(parseDeepLink("https://openchess.kr/auth/callback#access_token=a")?.kind, "auth", "앱 링크 로그인 복귀");
 eq(parseDeepLink("https://openchess.kr/user/ABCDE1234?x=1"), { kind: "route", path: "/user/ABCDE1234?x=1" }, "앱 링크 경로");
 eq(parseDeepLink("kr.openchess.app://puzzle/abcdef-12"), { kind: "route", path: "/puzzle/abcdef-12" }, "앱 스킴 경로");

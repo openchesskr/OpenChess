@@ -191,6 +191,7 @@ export default {
   "이미 계정이 있나요? ": "Hisobingiz bormi?",
   "이메일, 비밀번호로 가입. 아이디는 친구 검색, 프로필에 공개 표시, 진도(도감, 해결한 퍼즐)는 계정에 저장": "Email va parol bilan roʻyxatdan oʻting. Foydalanuvchi nomingiz doʻst qidiruvi va profilingizda hammaga koʻrinadi; natijalaringiz (debyutlar, yechilgan masalalar) hisobingizga saqlanadi",
   "재설정 실패. 링크가 만료되었을 수 있음": "Tiklash amalga oshmadi. Havola muddati oʻtgan boʻlishi mumkin",
+  "{0} 계정의 비밀번호 변경. 내 계정이 아니면 창 닫기": "{0} hisobining paroli o‘zgartirilmoqda. Bu sizning hisobingiz bo‘lmasa, oynani yoping",
   "새 비밀번호 설정": "Yangi parol oʻrnatish",
   "새 비밀번호 (6자 이상)": "Yangi parol (kamida 6 ta belgi)",
   "새 비밀번호 확인": "Yangi parolni tasdiqlash",

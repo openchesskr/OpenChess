@@ -28,7 +28,7 @@ import { PublicProfileStats } from "./profile.jsx";
 import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { useOAuthProviders } from "../lib/authProviders.js";
 
-import { t, tx, afterFullCatalog } from "../lib/i18n.js";
+import { t, tx, WORD_BREAK, afterFullCatalog } from "../lib/i18n.js";
 import { lichessForegroundBusy, whenLichessIdle } from "../lib/lichessApi.js";
 // (17차) 배경 장식의 기하학적 밀도 강화 — 저폴리곤 기물 아이콘과 어울리도록 와이어프레임 큐브·정팔면체·
 // 육각형 등을 페이지 전반(상단뿐 아니라 하단까지)에 흩뿌려 첨부 레퍼런스 이미지의 "떠있는 도형들" 느낌을 낸다.
@@ -1377,6 +1377,17 @@ export function parseRecoveryHash() {
   } catch { return null; }
 }
 /* 새 비밀번호 설정(복구 세션 사용) → 성공 시 자동 로그인 account 반환 */
+/* (v0.9.0, BUG-310) 재설정 링크가 어느 계정 것인지 확인한다. 이름을 보여 주지 않으면 남이 보낸 자기 계정 링크를 내 것으로 알고 비밀번호를 넣을 수 있다. */
+async function recoveryAccountName(recovery) {
+  if (!SB_ON) return null;
+  const headers = { ...sbHeaders(), Authorization: "Bearer " + recovery.access_token };
+  try {
+    const r = await fetch(SB_URL + "/auth/v1/user", { headers }); const u = r.ok ? await r.json() : null;
+    if (!u || !u.id) return null;
+    const p = await fetch(SB_URL + "/rest/v1/profiles?id=eq." + u.id + "&select=username&limit=1", { headers }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    return (p && p[0] && p[0].username) || u.email || null;
+  } catch { return null; }
+}
 async function authSetPassword(recovery, password) {
   if (!SB_ON) return { ok: false, error: "offline" };
   setSbToken(recovery.access_token);
@@ -2102,7 +2113,14 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
 export function NewPasswordModal({ recovery, onDone, onClose }) {
   const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [owner, setOwner] = useState(null);   // 확인된 계정 이름. 확인되기 전에는 비밀번호를 바꿀 수 없다
+  useEffect(() => {
+    let off = false;
+    recoveryAccountName(recovery).then((n) => { if (off) return; setOwner(n); if (!n) setErr(t("재설정 실패. 링크가 만료되었을 수 있음")); });
+    return () => { off = true; };
+  }, [recovery]);
   const submit = async () => {
+    if (!owner) return;
     setErr("");
     if (pw.length < 6) { setErr(t("비밀번호는 6자 이상")); return; }
     if (pw !== pw2) { setErr(t("비밀번호 불일치")); return; }
@@ -2120,10 +2138,11 @@ export function NewPasswordModal({ recovery, onDone, onClose }) {
           <div style={{ fontSize: 17, fontWeight: 800, color: T.ink }}>{t("새 비밀번호 설정")}</div>
           <button onClick={onClose} className="press" style={{ width: 28, height: 28, borderRadius: 8, border: "none", background: "#0002", color: T.ink, cursor: "pointer" }}>✕</button>
         </div>
+        <div style={{ fontSize: 12.5, color: T.ink, marginBottom: 10, lineHeight: 1.5, wordBreak: WORD_BREAK, overflowWrap: "anywhere" }}>{owner ? tx("{0} 계정의 비밀번호 변경. 내 계정이 아니면 창 닫기", <b>{owner}</b>) : err ? null : t("확인 중…")}</div>
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t("새 비밀번호 (6자 이상)")} autoComplete="new-password" style={inputStyle} />
         <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder={t("새 비밀번호 확인")} autoComplete="new-password" onKeyDown={(e) => e.key === "Enter" && submit()} style={inputStyle} />
         {err && <div style={{ fontSize: 12, color: T.blunder, marginBottom: 8 }}>{err}</div>}
-        <button onClick={submit} disabled={busy} className="press" style={{ width: "100%", padding: "11px 0", borderRadius: 10, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer" }}>{busy ? t("설정 중…") : t("비밀번호 변경하고 로그인")}</button>
+        <button onClick={submit} disabled={busy || !owner} className="press" style={{ width: "100%", padding: "11px 0", borderRadius: 10, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer" }}>{busy ? t("설정 중…") : t("비밀번호 변경하고 로그인")}</button>
       </div>
     </div>
   );
