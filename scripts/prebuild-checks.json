@@ -10,6 +10,7 @@
     "check-deckmate-engine",
     "check-tournament-data",
     "check-live-data",
+    "check-chat-rooms",
     "check-mec-strategy",
     "check-session-sync",
     "check-app-shell",

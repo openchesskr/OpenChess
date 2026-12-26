@@ -13,6 +13,9 @@ import { chatBlocksFetch, chatBlockSet, userReport, chatFetchPage, CHAT_PAGE, ch
 import { AnimatePresence, motion } from "framer-motion";
 import { QuizCard, QuizComposeSheet, RouletteCard, RouletteComposeSheet } from "../components/chatCards.jsx";
 import { ReportSheet, ChatHeaderActions, ChatSearchPanel, CHAT_MENU_W, ChatMsgMenu, PollCard, CoboCard, ReactionChips, ReplyQuote, chessSnippetOf, ChessSnippetCard, ChatCommandPalette, ChatHelpCard, ReplyBar, AttachButton, ChatAttachMenu, chatSnippet, CoBoardScreen } from "../components/chatPlus.jsx";
+import { FriendPicker, ListEmpty, ListSearch, listTime, NewChatButton, PeerAvatar, peerName, RoomPreview } from "../components/chatRooms.jsx";   // (v0.9.1) 대화 목록 부품
+import { nameMatches } from "../lib/chatRoomView.js";
+import { LoadingRows } from "../components/motionKit.jsx";
 import { PieceGlyph } from "../components/pieces.jsx";
 import { ShareRewardCard } from "../components/shareRewardCard.jsx";
 import { deriveBlindGame, parseChatCommand, blindMoveToken, chatCommandSuggestions, CHAT_COMMANDS as CHAT_CMD_LIST, chatCommandAvailable } from "../lib/chatCommands.js";
@@ -1844,9 +1847,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
             누르면 popstate 핸들러가 이 채팅창 위의 프로필 오버레이만 닫고 채팅창으로 자연스럽게
             돌아온다 — 별도 배선 불필요). */}
         <button onClick={() => setViewProfile(otherUsername)} aria-label={t("{0} 프로필 보기", (otherUsername))} className="press" style={{ position: "relative", display: "inline-flex", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer" }}>
-          {otherPhoto ? <img src={otherPhoto} alt="" style={{ width: 42, height: 42, borderRadius: 11, objectFit: "cover", border: "1px solid #C9B58C", flexShrink: 0 }} />
-            : <span style={{ width: 42, height: 42, borderRadius: 11, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 17, flexShrink: 0 }}>{(otherUsername || "?")[0].toUpperCase()}</span>}
-          <OnlineDot lastSeenMs={otherPresence[otherUid]} overlay size={13} />
+          <PeerAvatar id={otherUid} name={otherUsername} photo={otherPhoto} size={42} lastSeenMs={otherPresence[otherUid]} dot={13} />
         </button>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
           <button onClick={() => setViewProfile(otherUsername)} className="press" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", minWidth: 0, textAlign: "left" }}>
@@ -2320,11 +2321,7 @@ function PeerInfoPane({ pane, peer, pub, onProfile }) {
   const presence = usePresenceMap(useMemo(() => [peer.uid], [peer.uid]));
   return (
     <aside aria-label={t("프로필")} style={{ ...pane, overflowY: "auto", padding: "28px 20px", alignItems: "center", textAlign: "center", boxSizing: "border-box" }}>
-      <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
-        {peer.photo ? <img src={peer.photo} alt="" style={{ width: 96, height: 96, borderRadius: 24, objectFit: "cover", border: "1px solid #C9B58C" }} />
-          : <span style={{ width: 96, height: 96, borderRadius: 24, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 38 }}>{(pub.nickname || peer.username || "?")[0].toUpperCase()}</span>}
-        <OnlineDot lastSeenMs={presence[peer.uid]} overlay size={16} />
-      </span>
+      <PeerAvatar id={peer.uid} name={pub.nickname || peer.username} photo={peer.photo} size={96} lastSeenMs={presence[peer.uid]} dot={16} />
       <div style={{ fontSize: 19, fontWeight: 900, color: T.ink, marginTop: 14, overflowWrap: "anywhere" }}>{pub.nickname || peer.username}</div>
       <div style={{ fontSize: 12.5, fontWeight: 700, color: T.inkSoft, fontFamily: SITE_FONT, marginTop: 2 }}>@{peer.username}</div>
       {pub.bio && <div style={{ fontSize: 13, color: T.ink, lineHeight: 1.55, marginTop: 12, overflowWrap: "anywhere" }}><UgcText text={pub.bio} kind="bio" authorUid={peer.uid} inline render={(shown, tg) => <>{tg}{shown}</>} /></div>}
@@ -2340,11 +2337,15 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
   const chatPresence = usePresenceMap(useMemo(() => (rows || []).map((r) => r.uid), [rows]));
   const [profiles, setProfiles] = useState({});
   const [chatWith, setChatWith] = useState(null);
+  const [q, setQ] = useState("");              // (v0.9.1) 이름 검색 — 새 대화 화면에서는 친구를 거른다
+  const [compose, setCompose] = useState(false);   // 새 대화(친구 고르기) 화면
+  const loadSeq = useRef(0);
   // (사용자 요청) 모바일에서는 이 채팅 창을 카드가 아니라 전체 화면으로 띄운다.
   const narrow = useNarrow(640);
   // (v0.3.4 기능) 대화방별 설정(고정/알림 끄기)을 목록과 함께 불러와, 내가 지운 시점(clearedBefore)
   // 이전 메시지는 애초에 목록 계산에서 제외하고(=대화가 사라짐), 고정한 대화는 항상 맨 위로 올린다.
   const loadRows = useCallback(async () => {
+    const seq = ++loadSeq.current;   // 겹쳐 부르면 마지막 것만 쓴다(늦게 온 옛 결과가 덮지 않게)
     // (v0.5.7 버그 수정 BUG-019) 대화방 목록을 서버 요약(chat_rooms RPC — 방마다 마지막 메시지·안 읽은 수, 워터마크 반영)으로 받는다.
     // 예전 방식(최근 메시지 200개로 추정)은 오래된 방이 빠지고 안 읽은 수가 모자랐다. RPC가 아직 없으면(SQL 미반영) 예전 방식으로.
     const [rooms, prefs, blocked] = await Promise.all([chatRoomsFetch(), chatConvPrefsFetch(myUid), chatBlocksFetch(myUid)]);
@@ -2367,6 +2368,7 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
     const list = base.filter((r) => !blockedSet.has(r.uid)).map((r) => ({ ...r, pinned: !!(prefs[r.uid] && prefs[r.uid].pinned), muted: !!(prefs[r.uid] && prefs[r.uid].muted) }));
     // 안정 정렬(stable sort)이라, 같은 고정 여부 안에서는 chatFetchAll이 이미 준 최근 메시지 순서가 그대로 유지된다.
     list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    if (seq !== loadSeq.current) return;
     setRows(list);
     if (list.length) { const pm = await usersProfiles(list.map((x) => x.uid)); setProfiles((prev) => ({ ...prev, ...pm })); }
   }, [myUid]);
@@ -2376,8 +2378,12 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
   // 이미 다 읽은 상대에게 계속 빨간 배지가 떠 있던 원인. 대화창을 나갈 때(뒤로가기) 목록을 다시
   // 불러와 실제 읽음 상태를 반영한다.
   const closeChatWith = useCallback(() => { setChatWith(null); loadRows(); }, [loadRows]);
-  // 도킹 창 모드: 대화는 별도 창에서 읽히므로, 이 목록은 주기적으로 다시 불러와 안 읽은 수·마지막 메시지를 최신으로 둔다.
-  useEffect(() => { if (!docked && !page) return undefined; const id = setInterval(loadRows, 15000); return () => clearInterval(id); }, [docked, page, loadRows]);
+  // (v0.9.1, 사용자 확정) 목록이 보이는 동안 새 메시지·읽음이 생기면 바로 다시 불러온다(잇따른 변경은 한 번으로 모은다). 연결이 끊겼을 때를 위해 30초마다도 확인.
+  const liveOn = !!myUid && (!!docked || !!page || !chatWith), liveTimer = useRef(null);
+  const onLive = useCallback(() => { clearTimeout(liveTimer.current); liveTimer.current = setTimeout(loadRows, 400); }, [loadRows]);
+  useEffect(() => () => clearTimeout(liveTimer.current), []);
+  useRealtimeTable("chat_messages", myUid ? "to_uid=eq." + myUid : null, onLive, liveOn, 30000);
+  useRealtimeTable("chat_messages", myUid ? "from_uid=eq." + myUid : null, onLive, liveOn, 0);
   // (v0.8.8) 전용 페이지(/chat) — 주소의 상대(?with=아이디)를 열고, 목록에서 고르면 주소도 바꾼다.
   const pageNarrow = useNarrow(880), showInfo = !useNarrow(1200);
   const [peerMissing, setPeerMissing] = useState(false);
@@ -2404,6 +2410,7 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
     return () => { off = true; };
   }, [startWith, myUid]);
   const openRow = (c) => {
+    setCompose(false); setQ("");
     if (docked && onOpenChat) { onOpenChat(c); return; }
     setChatWith(c);
     if (page) { setRows((prev) => (prev || []).map((r) => (r.uid === c.uid ? { ...r, unread: 0 } : r))); if (onPeer) onPeer(c.username); }
@@ -2424,7 +2431,7 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
     const bounds = rowsRef.current ? rowsRef.current.getBoundingClientRect() : undefined;
     const rect = anchorEl.getBoundingClientRect();
     const top = bounds ? bounds.top : 0, bottom = bounds ? bounds.bottom : window.innerHeight;
-    setCtxDx(safeAreaDx(rect, CTX_MENU_W, "right", 8, bounds));
+    setCtxDx(safeAreaDx({ left: rect.left, right: rect.right - 12, width: rect.width }, CTX_MENU_W, "right", 8, bounds));
     setCtxDown(rect.bottom - top < (bottom - top) * 0.7);
   };
   useEffect(() => {
@@ -2476,42 +2483,62 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
     await chatClearConversation(uid);
   };
   const ctxItemStyle = { display: "flex", alignItems: "center", gap: 7, padding: "7px 9px", borderRadius: 6, background: "transparent", border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, color: T.ivory, textAlign: "left", width: "100%" };
+  const toggleCompose = (on) => { setCompose(on); setQ(""); setCtxFor(null); };
+  const shownRows = (rows || []).filter(({ uid }) => { const pr = profiles[uid] || {}, pub = pr.pub || {}; return nameMatches(q, [pub.nickname, pub.displayId, pr.username]); });
+  const listBack = <button onClick={() => toggleCompose(false)} aria-label={t("뒤로")} className="press" style={{ width: 34, height: 34, borderRadius: 10, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ArrowLeft size={15} /></button>;
+  const listHead = (
+    <div className="flex items-center gap-2" style={{ padding: "14px 16px 12px", flexShrink: 0 }}>
+      {compose && listBack}
+      <span style={{ flex: 1, minWidth: 0, fontSize: 19, fontWeight: 900, color: T.ink }}>{compose ? t("새 대화") : t("채팅")}</span>
+      {!compose && <NewChatButton onClick={() => toggleCompose(true)} size={34} />}
+      {!page && <button onClick={onClose} aria-label={t("닫기")} className="press" style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(196,154,80,.2)", color: T.ink, border: "1px solid #DCCBA8", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><X size={15} /></button>}
+    </div>
+  );
+  // 검색 칸 줄. 창 제목이 따로 있는 창 모드에서는 새 대화 버튼이 이 줄에 온다.
+  const searchRow = (
+    <div className="flex items-center gap-2" style={{ padding: docked ? "12px 16px 8px" : "0 16px 10px", flexShrink: 0 }}>
+      {docked && compose && listBack}
+      <ListSearch key={compose ? "f" : "r"} value={q} onChange={setQ} placeholder={compose ? t("친구 검색") : t("이름 검색")} autoFocus={compose && !narrow} />
+      {docked && !compose && <NewChatButton onClick={() => toggleCompose(true)} />}
+    </div>
+  );
   const list = (
-  <div ref={rowsRef} style={{ padding: 12, minHeight: 140, maxHeight: narrow || page ? undefined : 440, flex: narrow || page ? "1 1 auto" : undefined, overflowY: "auto" }}>
-    {rows == null ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("불러오는 중…")}</div>
-      : rows.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("채팅 없음. 친구 목록에서 시작")}</div>
-      : rows.map(({ uid, m, unread, pinned, muted }, i) => {
-        const pr = profiles[uid] || {}; const pub = pr.pub || {};
+  <>
+  {searchRow}
+  <div ref={rowsRef} style={{ padding: "0 0 12px", minHeight: 140, maxHeight: narrow || page || docked ? undefined : 480, flex: narrow || page || docked ? "1 1 0" : undefined, overflowY: "auto" }}>
+    {compose ? <FriendPicker myUid={myUid} q={q} onPick={openRow} />
+      : rows == null ? <div style={{ padding: "4px 16px" }}><LoadingRows lines={5} label={t("불러오는 중…")} height={50} gap={10} /></div>
+      : rows.length === 0 ? <ListEmpty>{t("아직 대화 없음")}<br /><button onClick={() => toggleCompose(true)} className="press" style={{ marginTop: 12, padding: "9px 18px", borderRadius: 10, border: "1px solid #000", background: T.ebony2, color: T.ivoryHi, fontSize: 13, fontWeight: 800, cursor: "pointer" }}>{t("새 대화")}</button></ListEmpty>
+      : shownRows.length === 0 ? <ListEmpty>{t("검색 결과 없음")}</ListEmpty>
+      : shownRows.map(({ uid, m, unread, pinned, muted }, i) => {
+        const pr = profiles[uid] || {}, pub = pr.pub || {}, name = peerName(pub, pr.username), open = page && chatWith && chatWith.uid === uid;
         return (
           <FadeIn key={uid} index={i}>
           <div style={{ position: "relative" }}>
           <button
             onClick={() => { if (pressFiredRef.current) { pressFiredRef.current = false; return; } const c = { uid, username: pub.displayId || pr.username || "", photo: pub.photo || null }; openRow(c); }}
             onMouseDown={onRowDown(uid)} onMouseUp={onRowUp} onMouseLeave={onRowUp}
-            onTouchStart={onRowDown(uid)} onTouchEnd={onRowUp}
+            onTouchStart={onRowDown(uid)} onTouchEnd={onRowUp} onTouchMove={onRowUp}
             onContextMenu={onRowContext(uid)}
-            className="press text-left" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "9px 10px", borderRadius: 10, border: "none", background: page && chatWith && chatWith.uid === uid ? "linear-gradient(90deg,rgba(196,154,80,.34),rgba(196,154,80,.14))" : ctxFor === uid ? "rgba(196,154,80,.14)" : "transparent", cursor: "pointer" }}>
-            <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
-              {pub.photo ? <img src={pub.photo} alt="" style={{ width: 40, height: 40, borderRadius: 11, objectFit: "cover", border: "1px solid #C9B58C", flexShrink: 0 }} />
-                : <span style={{ width: 40, height: 40, borderRadius: 11, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 16, flexShrink: 0 }}>{(pub.nickname || pr.username || "?")[0].toUpperCase()}</span>}
-              <OnlineDot lastSeenMs={chatPresence[uid]} overlay size={12} />
-            </span>
+            className="press text-left" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "10px 16px", border: "none", background: open ? "linear-gradient(90deg,rgba(196,154,80,.38),rgba(196,154,80,.18))" : ctxFor === uid ? "rgba(196,154,80,.2)" : pinned ? "rgba(196,154,80,.13)" : "transparent", cursor: "pointer" }}>
+            <PeerAvatar id={uid} name={name} photo={pub.photo} size={48} lastSeenMs={chatPresence[uid]} />
             <span style={{ minWidth: 0, flex: 1 }}>
-              <span className="flex items-center gap-1">
-                {/* (v0.3.4 기능) 고정한 대화는 이름 옆에 핀 아이콘. */}
-                {pinned && <Pin size={10} style={{ color: T.brass, flexShrink: 0 }} fill={T.brass} />}
-                {/* (v0.3.5 기능) 사용자 요청 — 알림을 꺼 둔 상대는 이름 옆에 알림 해제 아이콘(BellOff, 종 + /)을 함께 보여준다. */}
-                {muted && <BellOff size={10} style={{ color: T.inkSoft, flexShrink: 0 }} />}
-                <span style={{ display: "block", fontSize: 13, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pub.nickname || pub.displayId || pr.username}</span>
+              <span className="flex items-center" style={{ gap: 5 }}>
+                <span style={{ minWidth: 0, fontSize: 15, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                {pinned && <Pin size={12} aria-label={t("고정")} style={{ color: "#A8842F", flexShrink: 0 }} />}
+                {/* (v0.3.5 기능) 사용자 요청 — 알림을 꺼 둔 상대는 이름 옆에 알림 해제 아이콘을 함께 보여준다. */}
+                {muted && <BellOff size={12} aria-label={t("알림 끄기")} style={{ color: T.inkSoft, flexShrink: 0 }} />}
+                <span style={{ marginLeft: "auto", paddingLeft: 6, fontSize: 11.5, whiteSpace: "nowrap", flexShrink: 0, color: unread > 0 ? "#A33A28" : T.inkSoft, fontWeight: unread > 0 ? 800 : 500 }}>{listTime(m.created_at)}</span>
               </span>
-              <span style={{ display: "block", fontSize: 11, color: unread > 0 ? T.ink : T.inkSoft, fontWeight: unread > 0 ? 800 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.share_reward ? t("함께 해결, 공유 보상 XP +{0}", (m.from_uid === myUid && m.share_reward.solver) || m.share_reward.amount) : m.puzzle_no != null ? t("🧩 퍼즐 공유") : m.legacy_slot != null ? t("💎 유산 공유") : m.review_id != null ? t("📊 리뷰 공유") : m.pvp_invite_id != null ? t("⚔️ 실시간 대국 신청") : m.poll ? t("📊 \"여기서 뭐 둘래?\" 투표") : m.cobo ? t("👥 같이 보기 보드 초대") : m.quiz ? t("🧠 최선의 수 퀴즈") : m.roulette ? t("🎰 오프닝 룰렛") : m.emoji ? t("(이모티콘)") : (m.body || "")}</span>
+              <span className="flex items-center" style={{ gap: 8, marginTop: 3, minHeight: 20 }}>
+                <RoomPreview m={m} myUid={myUid} unread={unread > 0} />
+                {/* (18차 보충 UX7) 상대별 안읽은 메시지 수 — 읽으면 사라진다. 알림을 꺼 둔 대화는 차분한 색. */}
+                {unread > 0 && <span style={{ minWidth: 20, height: 20, padding: "0 6px", boxSizing: "border-box", borderRadius: 999, background: muted ? "#8A7556" : "#B8432F", color: "#fff", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{unread > 99 ? "99+" : unread}</span>}
+              </span>
             </span>
-            <span style={{ fontSize: 9.5, color: T.inkSoft, flexShrink: 0 }}>{relTime(m.created_at)}</span>
-            {/* (18차 보충 UX7) 상대별 안읽은 메시지 수를 빨간 원+흰 숫자로 표시 — 읽으면 사라진다 */}
-            {unread > 0 && <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 999, background: T.blunder, color: "#fff", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{unread > 99 ? "99+" : unread}</span>}
           </button>
           {ctxFor === uid && (
-            <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} style={{ position: "absolute", right: 0, ...(ctxDown ? { top: "calc(100% + 2px)" } : { bottom: "calc(100% + 2px)" }), transform: ctxDx ? "translateX(" + ctxDx + "px)" : undefined, zIndex: 30, width: CTX_MENU_W, background: T.ebony2, borderRadius: 10, border: "1px solid #000", padding: 4, display: "flex", flexDirection: "column", gap: 1, boxShadow: "0 10px 24px -8px rgba(0,0,0,.6)" }}>
+            <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} style={{ position: "absolute", right: 12, ...(ctxDown ? { top: "calc(100% + 2px)" } : { bottom: "calc(100% + 2px)" }), transform: ctxDx ? "translateX(" + ctxDx + "px)" : undefined, zIndex: 30, width: CTX_MENU_W, background: T.ebony2, borderRadius: 10, border: "1px solid #000", padding: 4, display: "flex", flexDirection: "column", gap: 1, boxShadow: "0 10px 24px -8px rgba(0,0,0,.6)" }}>
               <button onClick={() => togglePin(uid, pinned)} className="press" style={ctxItemStyle}>{pinned ? <PinOff size={13} /> : <Pin size={13} />}{pinned ? t("고정 해제") : t("고정")}</button>
               <button onClick={() => toggleMute(uid, muted)} className="press" style={ctxItemStyle}>{muted ? <Bell size={13} /> : <BellOff size={13} />}{muted ? t("알림 받기") : t("알림 끄기")}</button>
               <button onClick={() => { setCtxFor(null); setConfirmClear({ uid, username: pub.nickname || pub.displayId || pr.username }); }} className="press" style={{ ...ctxItemStyle, color: "#F4A0A0" }}>{tx("{0}삭제", <Trash2 size={13} />)}</button>
@@ -2522,6 +2549,7 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
         );
       })}
   </div>
+  </>
   );
   const panel = chatWith && (
     <ChatPanel key={chatWith.uid} hideBack={!!page && !pageNarrow} onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={myUid} myUsername={me} otherUid={chatWith.uid} otherUsername={chatWith.username} otherPhoto={chatWith.photo} onBack={() => { closeChatWith(); if (page && onPeer) onPeer(null); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow={narrow || !!page} engine={engine}
@@ -2546,7 +2574,7 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
       <div style={{ flex: 1, minHeight: 0, width: "100%", maxWidth: 1440, margin: "0 auto", boxSizing: "border-box", padding: pageNarrow ? 0 : "20px 24px 24px", display: "grid", gap: 16, gridTemplateColumns: pageNarrow ? "minmax(0,1fr)" : showInfo && chatWith ? "340px minmax(0,1fr) 290px" : "320px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr)" }}>
         {(!pageNarrow || !chatWith) && (
           <section aria-label={t("채팅")} style={pane}>
-            <div style={{ padding: "16px 20px 12px", borderBottom: "1px solid #E4D5B6", fontSize: 18, fontWeight: 900, color: T.ink, flexShrink: 0 }}>{t("채팅")}</div>
+            {listHead}
             {list}
           </section>
         )}
@@ -2574,12 +2602,7 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
             ChatPanel이 이미 자기 헤더(←·상대 프로필 사진·아이디)를 갖고 있어, 두 헤더가 겹겹이
             쌓여 보이던 것을 없앤다. 대화 목록으로 돌아오면(← 버튼) 이 헤더가 다시 나타나고, 모달
             전체를 닫으려면(X) 먼저 그 ←로 목록에 돌아와야 한다. */}
-        {!chatWith && !docked && (
-          <div className="flex items-center justify-between" style={{ padding: "14px 16px", borderBottom: "1px solid #E4D5B6", flexShrink: 0 }}>
-            <span style={{ fontSize: 15, fontWeight: 800, color: T.ink }}>{t("채팅")}</span>
-            <button onClick={onClose} aria-label={t("닫기")} className="press" style={{ width: 28, height: 28, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><X size={15} /></button>
-          </div>
-        )}
+        {!chatWith && !docked && listHead}
         {chatWith ? (
           <div style={{ flex: narrow ? "1 1 auto" : undefined, minHeight: narrow ? 0 : undefined, display: narrow ? "flex" : undefined, flexDirection: narrow ? "column" : undefined }}>
             {panel}
