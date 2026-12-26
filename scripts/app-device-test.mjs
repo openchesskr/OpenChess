@@ -8,7 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { localEngineUrl } from "../src/lib/engineDownload.js";
-import { SERVER_URL } from "../src/lib/siteConfig.js";
+import { SERVER_URL, SITE_URL } from "../src/lib/siteConfig.js";
 const args = process.argv.slice(2), [debugApk, updateApk] = args.filter((a) => !a.startsWith("--"));
 const APP = "kr.openchess.app", PORT = 9333, SHOTS = "device-shots";
 if (!debugApk) { console.error("✖ app-device-test: APK 경로가 필요하다"); process.exit(1); }
@@ -78,6 +78,10 @@ try {
   const best = eng.best;
   if (!/^bestmove [a-h][1-8][a-h][1-8]/.test(best)) throw new Error("엔진이 수를 답하지 않음: " + best);
   console.log("✔ 내려받은 엔진이 답함: " + best);
+  // 공유 링크를 앱으로 보내면 그 화면으로 간다(BUG-330). 폰이 이 주소를 앱에 맡기는지(verified)는 assetlinks.json이 배포된 뒤에 정해지므로 상태만 남긴다
+  step("앱 링크"); adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE", "-d", SITE_URL + "/privacy", APP);
+  await until("링크 화면", () => w.js("location.pathname==='/privacy'").catch(async () => { w.close(); w = await connect(); return false; }), 40);
+  console.log("✔ 공유 링크가 앱 화면으로 열림. 주소 확인 상태: " + (sh("pm", "get-app-links", APP).split("\n").filter((l) => /openchess\.kr:/.test(l)).join(" ").trim() || "없음"));
   // 앱이 스스로 닫히지 않았는지
   if (!pid()) throw new Error("앱이 종료됨");
   await w.js("1"); w.close();

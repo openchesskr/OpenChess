@@ -82,8 +82,8 @@ iOS는 Apple 개발자 계정이 있어야 켤 수 있다.
 ## 개발자 계정이 생기면
 
 1. **Play 업로드**: Play Console에서 앱을 만들고 Play App Signing을 켠 채로 `OpenChess-play-store`의 AAB를 올린다.
-2. **앱 링크**: `public/.well-known/assetlinks.json`에 Play Console의 앱 서명 키 지문(업로드 키 지문이 아님)을, `apple-app-site-association`에 Apple 팀 ID를 넣는다.
-3. **iOS**: Xcode에서 팀을 고르고 Signing & Capabilities에 Associated Domains(`applinks:openchess.kr`)를 추가한다. 무료 계정은 이 기능을 쓸 수 없어 지금은 넣지 않았다.
+2. **앱 링크**: `public/.well-known/assetlinks.json`에 Play Console의 앱 서명 키 지문을 **추가**하고(업로드 키 지문은 v0.9.1에 넣었다. 둘 다 있어야 한다), `apple-app-site-association`에 Apple 팀 ID를 넣는다.
+3. **iOS**: Xcode에서 팀을 고르고 Signing & Capabilities에 Associated Domains(`applinks:www.openchess.kr`)를 추가한다. 무료 계정은 이 기능을 쓸 수 없어 지금은 넣지 않았다.
 4. `npm run check:release`가 통과하는지 확인한다.
 
 앱 버전은 `package.json`에서 자동으로 정해진다. 안드로이드 버전 번호는 뒤에 Actions 실행 번호가 붙어(0.9.1의 12번째 실행 → 9010012) 같은 버전을 스토어에 여러 번 올릴 수 있다.

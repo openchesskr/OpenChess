@@ -12,14 +12,14 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 import { appCsp } from "./lib/appCsp.mjs";
-import { SERVER_URL, SITE_URL } from "../src/lib/siteConfig.js";
+import { SERVER_URL } from "../src/lib/siteConfig.js";
 import { iosVersion } from "./lib/appVersion.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const has = (f) => process.argv.includes(f);
 const env = { ...loadEnv("production", root, "VITE_"), ...process.env };
 if (!env.VITE_API_BASE) env.VITE_API_BASE = SERVER_URL;
-if (new URL(env.VITE_API_BASE).host === new URL(SITE_URL).host) { console.error("✖ build-app: VITE_API_BASE가 " + SITE_URL + "이면 앱의 모든 서버 호출이 막힌다(BUG-328). " + SERVER_URL + "을 쓸 것"); process.exit(1); }
+if (new URL(env.VITE_API_BASE).host === "openchess.kr") { console.error("✖ build-app: VITE_API_BASE가 www 없는 openchess.kr이면 앱의 모든 서버 호출이 막힌다(BUG-328). " + SERVER_URL + "을 쓸 것"); process.exit(1); }
 if (!/^https:\/\//.test(env.VITE_API_BASE)) { console.error("✖ build-app: VITE_API_BASE는 https 주소여야 한다: " + env.VITE_API_BASE); process.exit(1); }
 if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
   const msg = "VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY가 없어 로그인·저장이 안 되는 앱이 만들어진다";

@@ -16,7 +16,7 @@ eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&refresh_token=
 eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&type=recovery"), { kind: "auth", hash: "", query: "" }, "앱 스킴으로는 비밀번호 재설정을 열 수 없음(BUG-310)");
 for (const u of ["https://openchess.kr//evil.example/x", "https://openchess.kr/\\\\evil.example/x", "kr.openchess.app:////evil.example/x", "https://openchess.kr///evil.example/x"]) eq(new URL(parseDeepLink(u).path, "https://localhost/").host, "localhost", "링크가 앱 밖 사이트로 나감(BUG-311): " + u);
 eq(parseDeepLink("https://openchess.kr/auth/callback#access_token=a")?.kind, "auth", "앱 링크 로그인 복귀");
-eq(parseDeepLink("https://openchess.kr/user/ABCDE1234?x=1"), { kind: "route", path: "/user/ABCDE1234?x=1" }, "앱 링크 경로");
+for (const h of ["www.openchess.kr", "openchess.kr"]) eq(parseDeepLink("https://" + h + "/user/ABCDE1234?x=1"), { kind: "route", path: "/user/ABCDE1234?x=1" }, "앱 링크 경로 " + h);
 eq(parseDeepLink("kr.openchess.app://puzzle/abcdef-12"), { kind: "route", path: "/puzzle/abcdef-12" }, "앱 스킴 경로");
 eq(parseDeepLink("https://evil.example/auth/callback#access_token=a"), null, "다른 도메인은 거부");
 eq(parseDeepLink("https://openchess.kr.evil.example/x"), null, "접두 일치 도메인은 거부");
@@ -113,7 +113,7 @@ if (!/listenDeepLinks\(/.test(app) || !/initDownloadedEngines\(ENGINE_PROFILES\)
   const O = "capacitor://localhost";
   eq(classifyLinkClick("https://www.chess.com/register?x=1", null, O), { action: "external", url: "https://www.chess.com/register?x=1" }, "다른 출처 링크는 시스템 브라우저");
   eq(classifyLinkClick("https://openchess.kr/terms", "_blank", O), { action: "external", url: "https://openchess.kr/terms" }, "대표 사이트 주소도 앱 입장에서는 다른 출처");
-  eq(classifyLinkClick("/terms", "_blank", O), { action: "site", url: "https://openchess.kr/terms" }, "같은 출처 새 탭 링크는 대표 사이트 주소로");
+  eq(classifyLinkClick("/terms", "_blank", O), { action: "site", url: "https://www.openchess.kr/terms" }, "같은 출처 새 탭 링크는 대표 사이트 주소로");
   eq(classifyLinkClick("/faq", null, O), { action: "none" }, "같은 출처 일반 이동은 건드리지 않음");
   eq(classifyLinkClick("mailto:a@b.c?subject=x", null, O).action, "mail", "mailto는 메일 앱");
   eq(classifyLinkClick("tel:+8210", null, O).action, "mail", "tel은 전화 앱");

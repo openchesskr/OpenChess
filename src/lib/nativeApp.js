@@ -2,6 +2,7 @@
 //  · 웹에서는 모든 함수가 기존 동작(같은 창 이동·window.open)으로 폴백한다 — 웹 동작은 바뀌지 않는다.
 //  · Capacitor 패키지를 번들에 넣지 않고 앱이 주입하는 전역 `window.Capacitor.Plugins`만 읽는다
 //    (v0.9.0에서 붙인 앱 틀의 플러그인이 그대로 연결된다, android/·ios/·capacitor.config.json).
+import { SITE_URL } from "./siteConfig.js";
 export const APP_SCHEME = "kr.openchess.app";
 // OAuth 복귀 주소: 앱에서는 커스텀 스킴으로 돌아온다(앱 링크 검증과 무관하게 항상 앱이 열림).
 // Supabase 대시보드 Redirect URLs에 `kr.openchess.app://**`를 등록해야 한다(SETUP_OAUTH.md 참고).
@@ -45,7 +46,7 @@ export async function openMailto(url) {
   , 다른 출처 http(s) → "external"(시스템 브라우저로. 그대로 두면 웹뷰가 남의 사이트로 넘어가 앱 화면이 사라진다)
   , 같은 출처 + target=_blank → "site"(앱 안이 아니라 대표 사이트 주소로 브라우저에서 열기 — 열려 있던 모달·입력 상태를 지키려고)
   , 그 밖(같은 출처 일반 이동·#앵커·javascript: 등) → "none"(건드리지 않음) */
-export function classifyLinkClick(href, target, appOrigin, siteOrigin = "https://openchess.kr") {
+export function classifyLinkClick(href, target, appOrigin, siteOrigin = SITE_URL) {
   let u, base;
   try { base = new URL(appOrigin); u = new URL(String(href || ""), base); } catch { return { action: "none" }; }
   if (u.protocol === "mailto:" || u.protocol === "tel:") return { action: "mail", url: u.href };
@@ -136,7 +137,7 @@ export async function closeExternalBrowser() {
 
 /* 앱 안 경로만 남긴다. 슬래시가 겹친 경로("//evil.com")를 그대로 열면 브라우저가 다른 사이트 주소로 읽는다. */
 const appPath = (p) => "/" + p.replace(/^[\\/]+/, "");
-/* 딥링크 주소 분석. 지원: 앱 스킴(kr.openchess.app://auth/callback#…) · 유니버설/앱 링크(https://openchess.kr/경로?…).
+/* 딥링크 주소 분석. 지원: 앱 스킴(kr.openchess.app://auth/callback#…) · 유니버설/앱 링크(https://www.openchess.kr/경로?…, www 없는 옛 링크 포함).
    반환: { kind: "auth", hash } | { kind: "route", path } | null. 순수 함수(테스트 대상). */
 export function parseDeepLink(rawUrl, siteHost = "openchess.kr") {
   let u;

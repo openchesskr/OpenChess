@@ -1,3 +1,4 @@
+import { SITE_URL } from "./lib/siteConfig.js";
 import { decideSession, loadRefresh, loadSessUid, watchSession } from "./lib/sessionSync.js";
 import { onTabMessage, rememberSynced, shareIfChanged } from "./lib/tabSync.js";
 import { chatPath, parseWindowPath, popoutPath, WINDOW_PATH } from "./lib/windowPages.js";
@@ -2184,7 +2185,7 @@ export default function App() {
             (버그 수정) 로고와 버전 텍스트 사이가 붕 떠 보여 음수 marginTop으로 로고 바로 아래에
             바짝 붙였다. 눌러서 소개 페이지(/about)로 바로 이동할 수 있는 링크로 바꿨다. */}
         <div className="flex flex-col items-end" style={{ flexShrink: 0, gap: 0 }}>
-          <a href={isNativeApp() ? "/" : "https://openchess.kr"} style={{ display: "block" }}>
+          <a href={isNativeApp() ? "/" : SITE_URL} style={{ display: "block" }}>
             <img src="/OpenChessLogo.webp" alt="OpenChess" style={{ display: "block", height: tinyHeader ? 24 : narrowHeader ? 30 : 46, width: "auto", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.5))", cursor: "pointer" }} />
           </a>
           <a href="/about" className="hit" style={{ "--hy": "-6px", "--hx": "-12px", fontSize: 9.5, fontWeight: 700, color: T.brassHi, opacity: .85, letterSpacing: ".02em", textAlign: "right", textDecoration: "none", marginTop: -3, cursor: "pointer" }}>v{APP_VERSION}</a>

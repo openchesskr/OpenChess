@@ -91,7 +91,7 @@ const { HEAVY_ENGINE_IDS } = await import("../src/lib/engineDownload.js"), copy 
 for (const id of HEAVY_ENGINE_IDS) ok(copy.includes('["' + id + '", "'), "copy-engine.mjs의 내려받기 목록에 " + id + "가 없음");
 const { SERVER_URL, SITE_URL } = await import("../src/lib/siteConfig.js");
 // (v0.9.1, BUG-328) 앱은 www로 넘기는 대표 주소가 아니라 최종 주소를 부른다
-ok(SERVER_URL !== SITE_URL && /VITE_API_BASE = SERVER_URL;/.test(rd("scripts/build-app.mjs")) && /VITE_ENGINE_REMOTE_BASE\) \|\| SERVER_URL\)/.test(rd("src/lib/engineDownload.js")), "앱의 서버 주소가 SERVER_URL이 아님 — 넘기는 주소를 부르면 모든 요청이 막힌다");
+ok([SERVER_URL, SITE_URL].every((u) => u === "https://www.openchess.kr") && /VITE_API_BASE = SERVER_URL;/.test(rd("scripts/build-app.mjs")) && /VITE_ENGINE_REMOTE_BASE\) \|\| SERVER_URL\)/.test(rd("src/lib/engineDownload.js")), "앱의 서버 주소가 SERVER_URL이 아님 — 넘기는 주소를 부르면 모든 요청이 막힌다");
 for (const f of ["src/app/shell.jsx", "src/app/common.jsx"]) ok(/engineBootTimeoutMs/.test(rd(f)) && !/bootTimeoutMs[ \t]*[=:][^=;\n]*\b4000\b/.test(rd(f)), f + ": 엔진 대기 시간은 engineBootTimeoutMs로 정할 것(BUG-329)");
 const { appCsp } = await import("./lib/appCsp.mjs"), csp = appCsp(JSON.parse(rd("vercel.json")), SERVER_URL);
 ok(!/frame-ancestors|report-uri/.test(csp) && /connect-src[^;]* https:\/\/www\.openchess\.kr/.test(csp) && /script-src[^;]*capacitor:\/\/localhost/.test(csp) && !/script-src[^;]*'unsafe-inline'/.test(csp), "앱 CSP 내용: " + csp);
@@ -100,7 +100,7 @@ ok(!/frame-ancestors|report-uri/.test(csp) && /connect-src[^;]* https:\/\/www\.o
 const cfg = JSON.parse(rd("capacitor.config.json")), manifestXml = rd("android/app/src/main/AndroidManifest.xml"), plist = rd("ios/App/App/Info.plist"), gradle = rd("android/app/build.gradle"), pbx = rd("ios/App/App.xcodeproj/project.pbxproj"), pkg = JSON.parse(rd("package.json"));
 eq([cfg.appId, cfg.webDir, cfg.server.hostname, cfg.server.androidScheme, cfg.server.url, cfg.server.cleartext], [N.APP_SCHEME, "dist", "localhost", "https", undefined, undefined], "capacitor.config.json(출처가 바뀌면 허용 출처와 어긋나고, server.url이 남으면 개발용 앱이 배포된다)");
 ok(gradle.includes('applicationId "' + N.APP_SCHEME + '"') && rd("android/app/src/main/res/values/strings.xml").includes('"custom_url_scheme">' + N.APP_SCHEME + "<"), "안드로이드 앱 식별자·스킴");
-ok(/android:scheme="@string\/custom_url_scheme"/.test(manifestXml) && /autoVerify="true"[\s\S]*android:host="openchess\.kr"/.test(manifestXml), "안드로이드 딥링크 등록");
+ok(/android:scheme="@string\/custom_url_scheme"/.test(manifestXml) && /autoVerify="true"[\s\S]*android:host="www\.openchess\.kr"/.test(manifestXml) && !/host="openchess\.kr"/.test(manifestXml), "안드로이드 딥링크 등록");
 ok(/allowBackup="false"/.test(manifestXml), "로그인 정보가 기기 백업에 들어감(allowBackup)");
 eq([...new Set([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]))], [N.APP_SCHEME], "iOS 앱 식별자");
 ok(new RegExp("CFBundleURLSchemes</key>\\s*<array>\\s*<string>" + N.APP_SCHEME.replace(/\./g, "\\.")).test(plist), "iOS 스킴 등록");
