@@ -53,14 +53,15 @@ async function fetchManifestEntry(id) {
   if (!e || !Array.isArray(e.files) || !e.files.length) throw new Error("manifest entry missing");
   return e;
 }
-/* 프로필의 진입 파일 주소(원래 상대 주소 `…/engine/<dir>/boot-single.js#…`)를 내려받은 폴더의 주소로 바꾼다. */
+/* 내려받은 엔진의 워커 주소. 저장소의 파일로 바로 워커를 만들면 엔진이 켜지지 않는다(BUG-331, public/app-engine-boot.js). */
+export function localEngineUrl(dirUrl, hash) { return "/app-engine-boot.js?dir=" + encodeURIComponent(dirUrl.replace(/\/*$/, "/")) + (hash ? "#" + hash : ""); }
+/* 프로필의 진입 파일 주소(원래 상대 주소 `…/engine/<dir>/boot-single.js#…`)를 내려받은 폴더를 읽는 주소로 바꾼다. */
 async function applyLocal(id, entry) {
   const p = profilesRef && profilesRef[id]; if (!p) return;
   const orig = (p.urls && p.urls[0]) || "";
-  const tail = orig.slice(orig.indexOf("engine/" + entry.dir + "/") + ("engine/" + entry.dir + "/").length);   // "boot-single.js#…"
-  if (!tail || tail === orig) return;
+  if (!orig.includes("engine/" + entry.dir + "/boot-single.js")) return;
   const base = await localUri(STORE_DIR + "/" + entry.dir);
-  p.urls = [toWebUrl(base + "/" + tail)];
+  p.urls = [localEngineUrl(toWebUrl(base), orig.split("#")[1])];
   delete p.mtUrl;                                   // 앱 웹뷰는 멀티스레드를 못 쓴다
 }
 

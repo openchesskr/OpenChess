@@ -7,6 +7,7 @@
  *  PC에서 폰으로 해 볼 때는 앱의 기록이 지워지므로 --allow-uninstall을 붙여야 한다. */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { localEngineUrl } from "../src/lib/engineDownload.js";
 import { SERVER_URL } from "../src/lib/siteConfig.js";
 const args = process.argv.slice(2), [debugApk, updateApk] = args.filter((a) => !a.startsWith("--"));
 const APP = "kr.openchess.app", PORT = 9333, SHOTS = "device-shots";
@@ -68,16 +69,11 @@ try {
   await until("큰 엔진 내려받기", async () => { if (await w.js("/내려받기 실패/.test(document.body.innerText)")) { downloadFailed = true; return true; } return w.js("!!(JSON.parse(localStorage.getItem('occ_engine_dl_v1')||'{}').full18)"); }, 300, 3000);
   if (downloadFailed) throw new Error("화면에 내려받기 실패가 표시됨");
   console.log("✔ Stockfish 18 내려받기 " + Math.round((Date.now() - t0) / 1000) + "초"); shot("3-engine-ready");
-  // 앱이 쓰는 방식 그대로 켠다. 앱의 대기 시간(bootTimeoutMs 240초)까지 기다리고, 늦으면 어디서 늦는지 보이게 시각을 남긴다
+  // 앱이 쓰는 방식 그대로(localEngineUrl) 켠다. 앱의 대기 시간(bootTimeoutMs 240초)까지 기다린다
   step("내려받은 엔진으로 계산");
-  await w.js(`(async()=>{const E=window.__eng={t0:performance.now(),log:[],best:null,err:null};const at=()=>Math.round((performance.now()-E.t0)/1000)+'초 ';const{uri}=await Capacitor.Plugins.Filesystem.getUri({path:'engine/18/boot-single.js',directory:'DATA'});
-    // 워커 안의 처리되지 않은 거절은 onerror로 나오지 않아 "조용히 멈춘 것"처럼 보인다. 앞에 붙인 파일로 그 오류와 읽기, 컴파일 단계를 밖으로 알린다
-    const diag="const T=performance.now(),P=(s)=>postMessage('## '+Math.round(performance.now()-T)+'ms '+s);self.addEventListener('unhandledrejection',e=>P('거절 '+(e.reason&&e.reason.message||e.reason)));const f0=self.fetch.bind(self);self.fetch=async(u,o)=>{try{const r=await f0(u,o);P('읽기 '+r.status+' '+r.headers.get('content-type')+' '+String(u).split('/').pop());return r}catch(e){P('읽기 실패 '+e.message+' '+u);throw e}};for(const k of ['compile','instantiate','instantiateStreaming','compileStreaming']){const g=WebAssembly[k];WebAssembly[k]=function(...a){P(k+' 시작');const p=g.apply(WebAssembly,a);p.then(()=>P(k+' 끝'),e=>P(k+' 실패 '+e.message));return p}}for(const k of ['log','warn','error']){const g=console[k];console[k]=(...a)=>{P(k+' '+a.join(' ').slice(0,200));g.apply(console,a)}}importScripts('boot-single.js');P('스크립트 읽음');";
-    await Capacitor.Plugins.Filesystem.writeFile({path:'engine/18/device-test.js',directory:'DATA',data:diag,encoding:'utf8'});
-    const url=Capacitor.convertFileSrc(uri).replace('boot-single.js','device-test.js');
-    const r=await fetch(url.replace('device-test.js','stockfish-18-single-part-0.wasm'));const n=(await r.arrayBuffer()).byteLength;E.log.push(at()+'조각 읽기 '+r.status+' '+n);
-    const k=new Worker(url);k.onerror=e=>{E.err=String(e.message)};k.onmessage=e=>{const s=String(e.data);if(E.log.length<30)E.log.push(at()+s.slice(0,240));if(s==='uciok'){E.log.push(at()+'uciok');k.postMessage('position startpos');k.postMessage('go depth 6')}if(s.startsWith('bestmove')){E.best=s;E.log.push(at()+s);k.terminate()}};k.postMessage('uci');return 1})()`);
-  let eng; try { await until("큰 엔진의 답", async () => { eng = await w.js("window.__eng"); return eng.best || eng.err; }, 240, 3000); } finally { console.log("  " + (eng ? eng.log.join("\n  ") : "기록 없음") + "\n  " + sh("cat", "/proc/meminfo").split("\n").slice(0, 3).join(" ")); }
+  const dir = await w.js("Capacitor.Plugins.Filesystem.getUri({path:'engine/18',directory:'DATA'}).then(r=>Capacitor.convertFileSrc(r.uri))");
+  await w.js(`(()=>{const E=window.__eng={log:[],best:null,err:null},t0=performance.now(),k=new Worker(${JSON.stringify(localEngineUrl(dir))});k.onerror=e=>{E.err=String(e.message)};k.onmessage=e=>{const s=String(e.data);if(E.log.length<30)E.log.push(Math.round(performance.now()-t0)+'ms '+s.slice(0,120));if(s==='uciok'){k.postMessage('position startpos');k.postMessage('go depth 6')}if(s.startsWith('bestmove')){E.best=s;E.log.push(Math.round(performance.now()-t0)+'ms '+s);k.terminate()}};k.postMessage('uci');return 1})()`);
+  let eng; try { await until("큰 엔진의 답", async () => { eng = await w.js("window.__eng"); return eng.best || eng.err; }, 240, 3000); } finally { console.log("  " + (eng ? eng.log.filter((l, i, a) => i === 0 || i === a.length - 1).join("\n  ") : "기록 없음") + "\n  " + sh("cat", "/proc/meminfo").split("\n").slice(0, 3).join(" ")); }
   if (eng.err) throw new Error("엔진 오류: " + eng.err);
   const best = eng.best;
   if (!/^bestmove [a-h][1-8][a-h][1-8]/.test(best)) throw new Error("엔진이 수를 답하지 않음: " + best);

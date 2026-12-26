@@ -61,7 +61,14 @@ eq(ed.engineDownloadState("full18").status, "error", "실패 상태"); eq(ed.eng
 eq(JSON.parse(ls.get("occ_engine_dl_v1") || "{}").full18, undefined, "실패는 완료로 기록되지 않음");
 corrupt = false; eq(await ed.downloadEngine("full18"), true, "정상 내려받기");
 eq(ed.engineUsable("full18"), true, "내려받은 뒤 사용 가능");
-eq(profiles.full18.urls, ["http://localhost/_capacitor_file_/data/engine/18/boot-single.js"], "워커 주소가 기기 저장소 파일로 바뀜");
+eq(profiles.full18.urls, ["/app-engine-boot.js?dir=" + encodeURIComponent("http://localhost/_capacitor_file_/data/engine/18/")], "워커는 앱 안의 시작 파일로 만들고 저장소 폴더를 넘김(BUG-331)");
+// (v0.9.1, BUG-331) 시작 파일: 엔진이 찾는 모든 파일을 저장소 폴더에서 읽고, 저장소가 아닌 폴더는 거절한다
+{
+  const { runInNewContext } = await import("node:vm"), src = read("public/app-engine-boot.js");
+  const boot = (dir) => { const got = [], self = { location: new URL(ed.localEngineUrl(dir, "sf.wasm"), "http://localhost"), fetch: (u) => got.push("f " + u), importScripts: (...u) => got.push(...u.map((x) => "i " + x)), addEventListener: () => { } }; runInNewContext(src, { self, URL, URLSearchParams, setTimeout, Error }); self.fetch("http://localhost/sf-part-0.wasm"); self.importScripts("./sf.js"); return got; };
+  const D = "http://localhost/_capacitor_file_/data/engine/17"; eq(boot(D), ["i " + D + "/boot-single.js", "f " + D + "/sf-part-0.wasm", "i " + D + "/sf.js"], "시작 파일이 저장소 폴더에서 읽음");
+  for (const bad of ["https://evil.example/_capacitor_file_/x", "http://localhost/other"]) { let threw = false; try { boot(bad); } catch { threw = true; } eq(threw, true, "저장소가 아닌 폴더 거절 " + bad); }
+}
 eq(profiles.full18.mtUrl, undefined, "앱은 멀티스레드 주소를 지움");
 eq(await ed.deleteDownloadedEngine("full18"), true, "삭제"); eq(ed.engineUsable("full18"), false, "삭제하면 다시 내려받기 필요");
 delete window.Capacitor; eq(ed.engineUsable("full18"), true, "웹은 항상 사용 가능(기존 동작)");
