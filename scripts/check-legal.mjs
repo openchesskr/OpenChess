@@ -48,6 +48,21 @@ const SERVICES = [[/supabase\.co$/, "Supabase"], [/(^|\.)lichess\.(org|ovh)$/, "
 const LINK_ONLY = new Set(["openchess.kr", "www.openchess.kr", "localhost", "www.w3.org", "x.com", "www.instagram.com", "www.facebook.com", "story.kakao.com", "play.google.com", "apps.apple.com", "discord.gg", "www.youtube.com", "en.wikipedia.org"]);
 const privacy = legal.slice(legal.indexOf("const PRIVACY"), legal.indexOf("const TERMS ="));
 const files = (d) => readdirSync(new URL("../" + d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "i18n" || e.name === "lessons" ? [] : files(d + "/" + e.name)) : /\.jsx?$/.test(e.name) ? [d + "/" + e.name] : []));
+// (BUG-344) Gemini를 쓰는 기능은 스위치(aiFeatures.js) 하나로 켜고 끈다. 화면과 서버가 모두 그 값을 거쳐야 하고, 미성년자가 가입할 수 있는 동안은 Gemini로 켤 수 없다.
+const AI = await import("../src/lib/aiFeatures.js");
+for (const [f, flag] of [["api/scan-board.js", "BOARD_SCAN_ON"], ["api/translate.js", "UGC_TRANSLATE_ON"]]) {
+  const src = rd(f);
+  ok(!(AI[flag] && src.includes("generativelanguage.googleapis.com")), f + ": Gemini API는 18세 미만이 쓸 수 있는 앱에서 켤 수 없음(BUG-344). 다른 서비스로 바꾼 뒤 켤 것");
+  const mod = await import("../" + f); let code = 0, called = 0; const prev = globalThis.fetch; globalThis.fetch = async () => { called++; throw new Error("호출됨"); };
+  const res = { status(c) { code = c; return this; }, json() { }, setHeader() { }, end() { } };
+  await mod.default({ method: "POST", headers: { authorization: "Bearer t" }, get body() { called++; return {}; } }, res); globalThis.fetch = prev;
+  ok(AI[flag] || (code === 410 && called === 0), f + ": 꺼져 있는데 본문을 읽거나 외부를 부름(code " + code + ", " + called + "회)");
+}
+for (const f of files("src/app")) rd(f).split("\n").forEach((line, n, all) => {
+  const tag = line.includes("<ImageSourceMenu ") ? "BOARD_SCAN_ON && " : line.includes("<UgcTranslateToggle ") ? "UGC_TRANSLATE_ON && " : null;
+  if (tag) ok(((all[n - 1] || "") + line).includes(tag), f + ":" + (n + 1) + " 버튼이 스위치(aiFeatures.js)를 거치지 않음");
+});
+ok(/BOARD_SCAN_ON\) throw/.test(rd("src/app/common.jsx")) && /return UGC_TRANSLATE_ON && /.test(rd("src/lib/ugcTranslate.js")), "사진이나 글을 보내는 함수가 스위치를 확인하지 않음");
 const hosts = new Map();
 for (const f of [...files("api"), "src/App.jsx", ...files("src/app"), ...files("src/lib"), ...files("src/components")]) for (const m of rd(f).replace(/^\s*(\/\/|\*).*$/gm, "").matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]+)/g)) if (!hosts.has(m[1])) hosts.set(m[1], f);
 for (const m of rd("vercel.json").matchAll(/connect-src ([^;]+)/g)) for (const h of m[1].matchAll(/(?:https|wss):\/\/(?:\*\.)?([a-z0-9.-]+)/g)) if (!hosts.has(h[1])) hosts.set(h[1], "vercel.json");
@@ -56,6 +71,7 @@ for (const [h, f] of hosts) {
   if (LINK_ONLY.has(h)) continue;
   const s = SERVICES.find(([re]) => re.test(h));
   if (!s) fails.push(f + ": " + h + "가 개인정보처리방침과 대조되지 않음. 이용자 정보가 가는 곳이면 LegalPage 4항에 적고 check-legal의 SERVICES에 추가할 것");
+  else if (s[1] === "Gemini" && !AI.BOARD_SCAN_ON && !AI.UGC_TRANSLATE_ON) ok(!privacy.includes("Gemini"), "Gemini 기능이 꺼져 있는데 개인정보처리방침에 남아 있음");
   else ok(privacy.includes(s[1]), "개인정보처리방침에 " + s[1] + "이 없음(" + f + "가 " + h + "에 접속)");
 }
 

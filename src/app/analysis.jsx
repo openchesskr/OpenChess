@@ -24,6 +24,7 @@ import { parsePgnMoves, sansToPgnText, parsePgnSans, autoResultFromPgn, splitPgn
 import { mateWhiteWins, SITE_FONT, dedupeEngineLines, SEQ_FONT, EngineLines } from "../components/engineLines.jsx";
 import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, startTransition } from "react";
 import { T, BOARD_GLOSS } from "../lib/theme.js";
+import { BOARD_SCAN_ON } from "../lib/aiFeatures.js";
 import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { ListChecks, Check, Copy, ClipboardPaste, RefreshCw, Eraser, Trash2, Save, ChevronsLeft, RotateCcw, RotateCw, ChevronsRight, Play, X, ChevronLeft, ChevronRight, ThumbsUp, ThumbsDown, BookOpen, MessageSquare, ChevronUp, ChevronDown, ArrowLeft, Book, Pencil, Crown, Sparkles, Search, ArrowUpDown, Cpu, Plus, MoreVertical } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { PieceGlyph } from "../components/pieces.jsx";
@@ -655,10 +656,10 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
         <button onClick={pasteClipboard} className="press" style={{ ...edBtn(false), flex: "1 1 120px" }}><ClipboardPaste size={13} />{t("클립보드에서 붙여넣기")}</button>
         <button onClick={() => loadImport()} className="press" style={{ ...edBtn(false), flex: "1 1 80px", background: T.ebony2, color: T.brassHi, borderColor: "#000" }}>{t("불러오기")}</button>
       </div>
-      <div style={{ marginTop: 8 }}>
+      {BOARD_SCAN_ON && <div style={{ marginTop: 8 }}>
         <ImageSourceMenu onFile={onScanFile} disabled={scanning} busy={scanning} label={t("이미지 스캔")} busyLabel={t("인식하는 중... {0}%", scanProgress)}
           buttonStyle={{ ...edBtn(scanning), width: "100%" }} />
-      </div>
+      </div>}
       <p style={{ fontSize: 11.5, color: "rgba(244,238,226,.5)", margin: "8px 0 0", lineHeight: 1.5 }}>{t("PGN은 검증 후 그 수순 그대로 분석 탭에서 이어 둘 수 있음. FEN은 그 포지션(차례, 캐슬링 권리, 앙파상 포함)부터 이어 두는 FEN 모드로 전환됨.")}</p>
     </div>
   );

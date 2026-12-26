@@ -14,6 +14,7 @@ import { MOVE_FX_MODES, DEFAULT_MOVE_FX_MODE, normalizeMoveFxMode, moveFxModeFro
 import { canWebShare, copyText, shareTargets, webShare } from "../lib/share.js";
 import { motion } from "framer-motion";
 import { MOTION_EASE, FILES, BOARD_SKINS, PIECE_SKINS, BOARD_GLOSS, boardSquareBg, T } from "../lib/theme.js";
+import { BOARD_SCAN_ON } from "../lib/aiFeatures.js";
 import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { sbClient, SB_ON, SB_TOKEN, sbSelect, sbRpc, sbUpsert, sbInsert, sbPatch } from "../lib/supabaseClient.js";
 import { apiUrl, SITE_URL } from "../lib/siteConfig.js";
@@ -236,6 +237,7 @@ async function downscaleImageFile(file, maxSide = 768, quality = 0.72) {
 export async function scanImageFile(file, onProgress) {
   // (v0.7.7 BUG-072) 이미지 인식은 로그인 사용자 전용(서버가 401로 거절) — 보내기 전에 안내한다.
   if (!SB_TOKEN) throw new Error(t("이미지 인식은 로그인 후 사용 가능"));
+  if (!BOARD_SCAN_ON) throw new Error(t("이미지 인식 실패"));   // (v0.9.2, BUG-344) 꺼져 있으면 사진을 보내지 않는다
   const report = (p) => onProgress && onProgress(Math.max(0, Math.min(100, Math.round(p))));
   report(2);
   const shrunk = await downscaleImageFile(file);

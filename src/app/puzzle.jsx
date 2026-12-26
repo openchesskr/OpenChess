@@ -5,6 +5,7 @@ import { pvUciToSans, fenOfRoot, plyIsWhite, uciToSan, boardOfRoot, stripSuffix,
 import { ownPriorMoveWasSacrifice, materialDiff, posEvalToWhite, isSacrifice, fmtEvalCp } from "../lib/moveQuality.js";
 import { useRef, useMemo, useState, useEffect, useContext, useLayoutEffect } from "react";
 import { DRAG_SCROLL_MULT, T, BOARD_SKINS, BOARD_GLOSS, boardSquareBg } from "../lib/theme.js";
+import { BOARD_SCAN_ON } from "../lib/aiFeatures.js";
 import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { SEQ_FONT, SITE_FONT, EvalBar } from "../components/engineLines.jsx";
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
@@ -3447,8 +3448,8 @@ export function PuzzleTab({ onFriendShared, puzzles, archivedPuzzles, solved, li
                 체스판 사진이나 PGN/FEN 텍스트 사진을 스캔하면 입력 박스가 채워지고, 그대로 "확인"을
                 눌러 검증한다. */}
             <div className="flex justify-end items-center" style={{ marginTop: 8, gap: 8 }}>
-              <ImageSourceMenu onFile={onPcScanFile} disabled={pcScanning} busy={pcScanning} label={t("이미지 스캔")} busyLabel={t("인식하는 중... {0}%", pcScanProgress)}
-                buttonStyle={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 9, background: pcScanning ? "rgba(0,0,0,.06)" : "transparent", color: pcScanning ? T.inkSoft : T.ink, fontWeight: 700, fontSize: 12, border: "1px solid " + (pcScanning ? "#DCCBA8" : T.brass), cursor: pcScanning ? "default" : "pointer" }} />
+              {BOARD_SCAN_ON && <ImageSourceMenu onFile={onPcScanFile} disabled={pcScanning} busy={pcScanning} label={t("이미지 스캔")} busyLabel={t("인식하는 중... {0}%", pcScanProgress)}
+                buttonStyle={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 9, background: pcScanning ? "rgba(0,0,0,.06)" : "transparent", color: pcScanning ? T.inkSoft : T.ink, fontWeight: 700, fontSize: 12, border: "1px solid " + (pcScanning ? "#DCCBA8" : T.brass), cursor: pcScanning ? "default" : "pointer" }} />}
               <button onClick={() => parsePcInput()} className="press" style={{ padding: "7px 14px", borderRadius: 9, background: T.ebony2, color: T.brassHi, fontWeight: 800, fontSize: 12, border: "1px solid #000", cursor: "pointer" }}>{t("확인")}</button>
             </div>
             {/* (사용자 요청) "chess.com 대국에서 선택" 토글 버튼을 없애고, 연동돼 있으면 입력 박스 아래에

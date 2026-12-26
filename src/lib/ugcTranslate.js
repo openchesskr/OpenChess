@@ -7,6 +7,7 @@ import { SB_ON, SB_TOKEN } from "./supabaseClient.js";
 import { apiUrl } from "./siteConfig.js";
 import { lang } from "./i18n.js";
 import { loadUgcTranslatePref } from "./prefs.js";
+import { UGC_TRANSLATE_ON } from "./aiFeatures.js";
 
 import { UGC_KINDS, UGC_MAX_CHARS, protectTokens, restoreTokens, needsTranslation } from "./ugcText.js";
 export { UGC_KINDS, UGC_MAX_CHARS, protectTokens, restoreTokens, needsTranslation };
@@ -60,11 +61,11 @@ async function flush() {
 }
 
 /** 지금 번역을 쓸 수 있는 상태인지(설정 켬 + 로그인). */
-export function ugcTranslateAvailable() { return !!(SB_ON && SB_TOKEN) && loadUgcTranslatePref(); }
+export function ugcTranslateAvailable() { return UGC_TRANSLATE_ON && !!(SB_ON && SB_TOKEN) && loadUgcTranslatePref(); }
 
 /** 저장돼 있으면 바로(동기) 돌려준다. { text, same } 또는 null. */
 export function peekTranslation(text, kind) {
-  if (!UGC_KINDS.includes(kind) || !needsTranslation(text, lang)) return null;
+  if (!UGC_TRANSLATE_ON || !UGC_KINDS.includes(kind) || !needsTranslation(text, lang)) return null;
   loadCache();
   const { text: p, saved } = protectTokens(text.trim());
   const v = mem.get(ck(lang, p));

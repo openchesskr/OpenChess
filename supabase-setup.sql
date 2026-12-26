@@ -4622,6 +4622,8 @@ alter table public.text_translations drop constraint if exists text_translations
 alter table public.text_translations add constraint text_translations_target_check check (target in ('ko','en','es','hi','ja','zh','uz'));
 alter table public.text_translations enable row level security;
 revoke all on public.text_translations from anon, authenticated;
+-- (v0.9.2 BUG-347) 자동 번역을 껐다(BUG-344). 30일 지난 번역문은 번역을 요청할 때만 지워지므로, 끈 뒤에는 남은 번역문이 계속 남는다. 원문에서 다시 만들 수 있는 저장본이라 비운다.
+delete from public.text_translations where true;
 
 -- ============================================================================
 -- N+8) game_analyses, OpenChess 대국(실시간·봇)의 리뷰 분석 저장 (v0.6.7, 프로필 "최근 N판 퍼포먼스 레이팅")
