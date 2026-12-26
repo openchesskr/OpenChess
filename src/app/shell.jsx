@@ -6,7 +6,7 @@ import { setItemRoomy } from "../lib/storageRoom.js";
 import { CC_TOAST_LABEL_FONT, ccWrColor } from "../lib/ccToastStyle.js";
 import React, { useRef, useState, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
 import { SB_ON, sbUpsert, sbRpc, sbSelect, sbInsert, SB_URL, SB_KEY, setSbToken, SB_TOKEN, sbHeaders, sbPatch } from "../lib/supabaseClient.js";
-import { oauthRedirectUrl, startOAuthNavigation } from "../lib/nativeApp.js";
+import { oauthRedirectUrl, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { engineUsable, isSameOriginUrl } from "../lib/engineDownload.js";
 import { K, KIT_CSS, Sys, Tag, AmbientLayer, Brackets } from "../components/AboutKit.jsx";
@@ -28,72 +28,8 @@ import { PublicProfileStats } from "./profile.jsx";
 import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { useOAuthProviders } from "../lib/authProviders.js";
 
-import { t, tx, afterFullCatalog } from "../lib/i18n.js";
+import { t, tx, WORD_BREAK, afterFullCatalog } from "../lib/i18n.js";
 import { lichessForegroundBusy, whenLichessIdle } from "../lib/lichessApi.js";
-// (17차) 배경 장식의 기하학적 밀도 강화 — 저폴리곤 기물 아이콘과 어울리도록 와이어프레임 큐브·정팔면체·
-// 육각형 등을 페이지 전반(상단뿐 아니라 하단까지)에 흩뿌려 첨부 레퍼런스 이미지의 "떠있는 도형들" 느낌을 낸다.
-// (v0.0.5 성능) props 없는 순수 장식 SVG인데도 memo가 없으면 App이 리렌더될 때마다(3~30초 폴링 등)
-// 매번 다시 그려졌다 — React.memo로 최초 한 번만 계산하도록 고정.
-// (v0.8.2) 고정 배경 레이어(App.jsx의 z-index -2 상자) 안에 그린다 — 따로 고정 배치하면 합성 레이어가 줄줄이 늘어난다.
-export const GeoBackdrop = React.memo(function GeoBackdrop() {
-  const g = "#C49A50";
-  const dia = (x, y, sz, o) => <rect x={x} y={y} width={sz} height={sz} transform={"rotate(45 " + (x + sz / 2) + " " + (y + sz / 2) + ")"} fill="none" stroke={g} strokeWidth="1.2" opacity={o} />;
-  const tri = (x, y, sz, o, filled) => <path d={"M" + x + " " + (y - sz) + " L" + (x + sz * 0.87) + " " + (y + sz * 0.5) + " L" + (x - sz * 0.87) + " " + (y + sz * 0.5) + " Z"} fill={filled ? g : "none"} stroke={g} strokeWidth="1" opacity={o} />;
-  // 와이어프레임 큐브(등각투상 육각형 실루엣 + 내부 3면 경계선)
-  const cube = (x, y, sz, o) => (
-    <g opacity={o} fill="none" stroke={g} strokeWidth="1">
-      <path d={"M" + x + "," + (y - sz * 0.5) + " L" + (x + sz * 0.87) + "," + (y - sz) + " L" + (x + sz * 1.74) + "," + (y - sz * 0.5) + " L" + (x + sz * 1.74) + "," + (y + sz * 0.5) + " L" + (x + sz * 0.87) + "," + (y + sz) + " L" + x + "," + (y + sz * 0.5) + " Z"} />
-      <path d={"M" + x + "," + (y - sz * 0.5) + " L" + (x + sz * 0.87) + "," + y + " L" + (x + sz * 1.74) + "," + (y - sz * 0.5)} />
-      <line x1={x + sz * 0.87} y1={y} x2={x + sz * 0.87} y2={y + sz} />
-    </g>
-  );
-  // 정팔면체(가로선으로 나뉜 마름모) 실루엣
-  const octa = (x, y, w, h, o) => (
-    <g opacity={o} fill="none" stroke={g} strokeWidth="1">
-      <path d={"M" + x + "," + (y - h) + " L" + (x + w) + "," + y + " L" + x + "," + (y + h) + " L" + (x - w) + "," + y + " Z"} />
-      <line x1={x - w} y1={y} x2={x + w} y2={y} />
-    </g>
-  );
-  const hexOutline = (x, y, sz, o) => { const pts = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i - Math.PI / 6; return (x + sz * Math.cos(a)) + "," + (y + sz * Math.sin(a)); }).join(" "); return <polygon points={pts} fill="none" stroke={g} strokeWidth="1" opacity={o} />; };
-  return (
-    <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 1200 1600" preserveAspectRatio="xMidYMin slice" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-      <g fill="none" stroke={g}>
-        <circle cx="600" cy="230" r="360" strokeWidth="1.2" opacity="0.10" />
-        <circle cx="600" cy="230" r="250" strokeWidth="1" opacity="0.07" strokeDasharray="2 9" />
-        <circle cx="120" cy="980" r="220" strokeWidth="1" opacity="0.06" strokeDasharray="2 9" />
-        <circle cx="1100" cy="1300" r="300" strokeWidth="1.1" opacity="0.07" />
-        <line x1="0" y1="230" x2="1200" y2="230" strokeWidth="1" opacity="0.05" />
-        <line x1="600" y1="-120" x2="600" y2="600" strokeWidth="1" opacity="0.05" />
-        <line x1="110" y1="-60" x2="540" y2="370" strokeWidth="1" opacity="0.06" />
-        <line x1="1090" y1="-60" x2="660" y2="370" strokeWidth="1" opacity="0.06" />
-        <line x1="80" y1="1480" x2="420" y2="1120" strokeWidth="1" opacity="0.05" />
-        <line x1="1150" y1="1500" x2="820" y2="1080" strokeWidth="1" opacity="0.05" />
-      </g>
-      {dia(150, 350, 28, 0.12)}{dia(1006, 286, 32, 0.12)}{dia(978, 520, 16, 0.09)}{dia(214, 560, 16, 0.08)}
-      {dia(90, 1180, 20, 0.09)}{dia(1120, 940, 24, 0.1)}{dia(760, 1460, 18, 0.08)}
-      <path d="M120 940 L140 902 L160 940 Z" fill={g} opacity="0.08" />
-      <path d="M1058 1010 L1078 972 L1098 1010 Z" fill={g} opacity="0.08" />
-      {tri(340, 1240, 16, 0.1, true)}{tri(980, 1180, 12, 0.08, false)}{tri(1140, 640, 14, 0.09, false)}
-      {cube(60, 500, 26, 0.09)}{cube(1000, 760, 22, 0.08)}{cube(300, 1360, 20, 0.07)}{cube(880, 1440, 24, 0.08)}
-      {octa(1080, 200, 22, 30, 0.09)}{octa(180, 800, 18, 26, 0.08)}{octa(620, 1000, 16, 22, 0.07)}{octa(1000, 1240, 20, 28, 0.08)}
-      {hexOutline(500, 880, 34, 0.06)}{hexOutline(1140, 480, 26, 0.07)}{hexOutline(220, 1480, 30, 0.06)}
-      {/* (17차) 버튼/카드 개별 장식(geo-cut, geo-card)을 제거하는 대신, 배경(갈색 여백)의 기하학 밀도를
-          더 높여 첨부 레퍼런스의 "떠있는 도형들" 느낌을 UI 블록이 아닌 배경 쪽에서만 낸다. */}
-      {dia(430, 140, 14, 0.08)}{dia(690, 660, 18, 0.07)}{dia(60, 760, 12, 0.08)}{dia(1150, 1120, 16, 0.07)}
-      {dia(360, 1560, 20, 0.07)}{dia(940, 60, 14, 0.08)}
-      <path d="M540 480 L556 448 L572 480 Z" fill={g} opacity="0.07" />
-      <path d="M800 1300 L818 1266 L836 1300 Z" fill={g} opacity="0.07" />
-      {tri(60, 1040, 12, 0.08, false)}{tri(1180, 320, 10, 0.09, true)}{tri(460, 1500, 14, 0.07, false)}
-      {cube(500, 60, 16, 0.07)}{cube(1150, 560, 18, 0.07)}{cube(40, 1440, 20, 0.07)}
-      {octa(360, 240, 14, 20, 0.07)}{octa(860, 900, 18, 24, 0.06)}
-      {hexOutline(60, 260, 20, 0.06)}{hexOutline(700, 1560, 24, 0.06)}{hexOutline(1180, 900, 18, 0.06)}
-      <circle cx="500" cy="1140" r="3" fill={g} opacity="0.15" />
-      <circle cx="1080" cy="700" r="2.4" fill={g} opacity="0.14" />
-      <circle cx="240" cy="440" r="2.6" fill={g} opacity="0.13" />
-      <circle cx="900" cy="1440" r="3" fill={g} opacity="0.14" />
-    </svg>
-  );
-});
 // (성능) SharedArrayBuffer 기반 멀티스레드 Stockfish는 교차 출처 격리(Cross-Origin-Opener/Embedder
 // Policy)가 걸린 페이지에서만 쓸 수 있다 — vite.config.js(개발)·vercel.json(배포)에서 헤더를 설정해
 // 뒀을 때만 true가 된다. 격리가 안 된 환경(구형 브라우저, 헤더 미지원 배포지 등)에서는 이 값이
@@ -1377,6 +1313,17 @@ export function parseRecoveryHash() {
   } catch { return null; }
 }
 /* 새 비밀번호 설정(복구 세션 사용) → 성공 시 자동 로그인 account 반환 */
+/* (v0.9.0, BUG-310) 재설정 링크가 어느 계정 것인지 확인한다. 이름을 보여 주지 않으면 남이 보낸 자기 계정 링크를 내 것으로 알고 비밀번호를 넣을 수 있다. */
+async function recoveryAccountName(recovery) {
+  if (!SB_ON) return null;
+  const headers = { ...sbHeaders(), Authorization: "Bearer " + recovery.access_token };
+  try {
+    const r = await fetch(SB_URL + "/auth/v1/user", { headers }); const u = r.ok ? await r.json() : null;
+    if (!u || !u.id) return null;
+    const p = await fetch(SB_URL + "/rest/v1/profiles?id=eq." + u.id + "&select=username&limit=1", { headers }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    return (p && p[0] && p[0].username) || u.email || null;
+  } catch { return null; }
+}
 async function authSetPassword(recovery, password) {
   if (!SB_ON) return { ok: false, error: "offline" };
   setSbToken(recovery.access_token);
@@ -1859,10 +1806,21 @@ export function TierUpOverlay({ fromTierKey, fromDivision, toTierKey, toDivision
 // (v0.4.3 기능) OAuth 시작 — Google 전용이던 것을 provider 인자로 일반화(구글/애플/페이스북 공통).
 // GoTrue authorize 로 리다이렉트. 복귀 시 URL 해시에 세션 토큰이 담겨 돌아온다.
 // (v0.6.3) 앱에서는 시스템 브라우저로 열고(구글은 웹뷰 로그인을 막음) 커스텀 스킴 딥링크로 돌아온다(src/lib/nativeApp.js).
-function authOAuthStart(provider) {
+async function authOAuthStart(provider) {
   if (!SB_ON) return;
   const redirect = oauthRedirectUrl();
-  startOAuthNavigation(SB_URL + "/auth/v1/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirect));
+  const pkce = await pkceAuthorizeParams();   // 웹은 빈 문자열
+  startOAuthNavigation(SB_URL + "/auth/v1/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirect) + pkce);
+}
+/* (v0.9.0) 앱 로그인 복귀 — 일회용 코드를 세션으로 바꾼다. 실패하면 null. */
+export async function sessionFromCode(code, verifier) {
+  if (!SB_ON || !code || !verifier) return null;
+  try {
+    const r = await fetch(SB_URL + "/auth/v1/token?grant_type=pkce", { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.access_token ? { access_token: j.access_token, refresh_token: j.refresh_token || null } : null;
+  } catch { return null; }
 }
 const OAUTH_PROVIDER_LABELS = { google: "Google", apple: "Apple", facebook: "Facebook" };
 /* OAuth 복귀 해시(access_token 있고 recovery 아님) 파싱 */
@@ -2091,7 +2049,14 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
 export function NewPasswordModal({ recovery, onDone, onClose }) {
   const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [owner, setOwner] = useState(null);   // 확인된 계정 이름. 확인되기 전에는 비밀번호를 바꿀 수 없다
+  useEffect(() => {
+    let off = false;
+    recoveryAccountName(recovery).then((n) => { if (off) return; setOwner(n); if (!n) setErr(t("재설정 실패. 링크가 만료되었을 수 있음")); });
+    return () => { off = true; };
+  }, [recovery]);
   const submit = async () => {
+    if (!owner) return;
     setErr("");
     if (pw.length < 6) { setErr(t("비밀번호는 6자 이상")); return; }
     if (pw !== pw2) { setErr(t("비밀번호 불일치")); return; }
@@ -2109,10 +2074,11 @@ export function NewPasswordModal({ recovery, onDone, onClose }) {
           <div style={{ fontSize: 17, fontWeight: 800, color: T.ink }}>{t("새 비밀번호 설정")}</div>
           <button onClick={onClose} className="press" style={{ width: 28, height: 28, borderRadius: 8, border: "none", background: "#0002", color: T.ink, cursor: "pointer" }}>✕</button>
         </div>
+        <div style={{ fontSize: 12.5, color: T.ink, marginBottom: 10, lineHeight: 1.5, wordBreak: WORD_BREAK, overflowWrap: "anywhere" }}>{owner ? tx("{0} 계정의 비밀번호 변경. 내 계정이 아니면 창 닫기", <b>{owner}</b>) : err ? null : t("확인 중…")}</div>
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t("새 비밀번호 (6자 이상)")} autoComplete="new-password" style={inputStyle} />
         <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder={t("새 비밀번호 확인")} autoComplete="new-password" onKeyDown={(e) => e.key === "Enter" && submit()} style={inputStyle} />
         {err && <div style={{ fontSize: 12, color: T.blunder, marginBottom: 8 }}>{err}</div>}
-        <button onClick={submit} disabled={busy} className="press" style={{ width: "100%", padding: "11px 0", borderRadius: 10, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer" }}>{busy ? t("설정 중…") : t("비밀번호 변경하고 로그인")}</button>
+        <button onClick={submit} disabled={busy || !owner} className="press" style={{ width: "100%", padding: "11px 0", borderRadius: 10, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer" }}>{busy ? t("설정 중…") : t("비밀번호 변경하고 로그인")}</button>
       </div>
     </div>
   );

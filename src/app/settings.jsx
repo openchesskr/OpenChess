@@ -3,11 +3,14 @@
 import { parseFenFull, startBoard, plyIsWhite, sanSrc, applySan } from "../lib/chessRules.js";
 import { useOAuthProviders } from "../lib/authProviders.js";
 import { SB_ON, sbSelect, sbRpc, sbInsert, sbUpsert, SB_TOKEN, SB_URL, sbHeaders } from "../lib/supabaseClient.js";
-import { isNativeApp, oauthRedirectUrl, openMailto, startOAuthNavigation } from "../lib/nativeApp.js";
+import { isNativeApp, oauthRedirectUrl, openMailto, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
+import { loadHapticPref, saveHapticPref, vibrate } from "../lib/haptics.js";
+import { loadReminderPref, reminderAvailable, reminderHourLabel, reminderPermission, saveReminderPref } from "../lib/dailyReminder.js";
+import { PUSH_KINDS, loadPushPref, pushAvailable, pushPermission, savePushPref } from "../lib/pushNotify.js";
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
 import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
@@ -696,10 +699,83 @@ function DevRow({ name, role, onOpen, right }) {
     </div>
   );
 }
+// (v0.9.0) 일일 퍼즐 알림 켜기와 시각 — 앱에서만 보인다. 켤 때 폰의 알림 권한을 묻고, 거부하면 켜지지 않는다.
+function DailyReminderRow() {
+  const [pref, setPref] = useState(loadReminderPref);
+  const [blocked, setBlocked] = useState(false);
+  const update = (p) => { setPref(p); saveReminderPref(p); };
+  // 켜 둔 뒤 폰 설정에서 권한을 끈 경우도 알려 준다(폰 설정에 다녀오면 다시 확인).
+  useEffect(() => {
+    let off = false;
+    const check = () => { if (document.visibilityState !== "hidden") reminderPermission(false).then((ok) => { if (!off) setBlocked((b) => !ok && (b || loadReminderPref().on)); }); };
+    check(); document.addEventListener("visibilitychange", check);
+    return () => { off = true; document.removeEventListener("visibilitychange", check); };
+  }, []);
+  const toggle = async (on) => {
+    if (on && !(await reminderPermission(true))) { setBlocked(true); return; }
+    setBlocked(false); update({ ...pref, on });
+  };
+  return (
+    <>
+      <div style={{ height: 1, background: "#E4D5B6", margin: "14px 0" }} />
+      <div className="flex items-center justify-between" style={{ gap: 16 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("일일 퍼즐 알림")}</div>
+          <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("오늘의 퍼즐을 아직 풀지 않은 날에만 알림")}</div>
+        </div>
+        <ToggleSwitch on={pref.on} onChange={toggle} label={t("일일 퍼즐 알림")} />
+      </div>
+      {blocked && <div role="status" style={{ fontSize: 11.5, fontWeight: 700, color: "#9C3B2E", marginTop: 8 }}>{t("알림 권한 필요. 기기 설정에서 OpenChess 알림 허용")}</div>}
+      {pref.on && (
+        <div style={{ marginTop: 10 }}>
+          <label htmlFor="daily-reminder-hour" style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.inkSoft, marginBottom: 6 }}>{t("알림 시간")}</label>
+          <Dropdown id="daily-reminder-hour" ariaLabel={t("알림 시간")} value={pref.hour} onChange={(hour) => update({ ...pref, hour })}
+            options={Array.from({ length: 24 }, (_, h) => ({ value: h, label: reminderHourLabel(h) }))} />
+        </div>
+      )}
+    </>
+  );
+}
+/* (v0.9.0, 앱) 채팅·친구·대국 알림. 권한이 없으면 모두 꺼진 것으로 보이고, 켜는 순간 폰의 권한 창을 띄운다. */
+function PushRows() {
+  const [pref, setPref] = useState(loadPushPref);
+  const [ok, setOk] = useState(false), [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    let off = false;
+    const check = () => { if (document.visibilityState !== "hidden") pushPermission(false).then((v) => { if (!off) { setOk(v); if (v) setBlocked(false); } }); };
+    check(); document.addEventListener("visibilitychange", check);
+    return () => { off = true; document.removeEventListener("visibilitychange", check); };
+  }, []);
+  const toggle = (k) => async (on) => {
+    // 권한을 처음 켤 때는 누른 것만 켠다(다른 줄이 함께 켜지지 않게).
+    const patch = ok ? { [k]: on } : Object.fromEntries(PUSH_KINDS.map((x) => [x, x === k]));
+    if (!ok && !(await pushPermission(true))) { setBlocked(true); return; }
+    setOk(true); setBlocked(false); savePushPref(patch); setPref(loadPushPref());
+  };
+  const rows = [["chat", t("채팅"), t("친구가 보낸 메시지. 대화방에서 끈 알림은 오지 않음")], ["friend", t("친구 요청"), t("받은 요청, 상대의 수락")], ["invite", t("대국 신청"), t("받은 신청, 상대의 수락")]];
+  return (
+    <>
+      {rows.map(([k, label, desc], i) => (
+        <React.Fragment key={k}>
+          {i > 0 && <div style={{ height: 1, background: "#E4D5B6", margin: "14px 0" }} />}
+          <div className="flex items-center justify-between" style={{ gap: 16 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{label}</div>
+              <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{desc}</div>
+            </div>
+            <ToggleSwitch on={ok && pref[k]} onChange={toggle(k)} label={label} />
+          </div>
+        </React.Fragment>
+      ))}
+      {blocked && <div role="status" style={{ fontSize: 11.5, fontWeight: 700, color: "#9C3B2E", marginTop: 10 }}>{t("알림 권한 필요. 기기 설정에서 OpenChess 알림 허용")}</div>}
+    </>
+  );
+}
 export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setProfile, engine, engineStatus, liveOn, setLiveOn, enginePref, setEnginePref, reviewSpeed, setReviewSpeed, quickReview, setQuickReview, sharpOn, setSharpOn, user, isDev, isCodev, devOn, setDevOn, codevOn, setCodevOn, canManageCodev, canEdit, bumpContent, contentVer, openAuth, totalXp, setTotalXp, ocCoins, setOcCoins, bgmOn, bgmVolume, onToggleBgm, onBgmVolumeChange, sfxOn, sfxVolume, onToggleSfx, onSfxVolumeChange, lineClearOn, setLineClearOn, puzzleClearOn, setPuzzleClearOn, coachBubbleOn, setCoachBubbleOn, mgDangerOn, setMgDangerOn, moveFxMode, setMoveFxMode,
   myUid, currentTitle, earnedTitles, onEquipTitle, onOpenOpening, onOpenGame, onOpenGameAnalyze, puzzleRating, solvedCount, lessonState, puzzles, solved, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle, reviewUnlocked, chesscomStatus, chesscom, onOpenAccountCenter, loginShakeTick, onOpenUserProfile }) {
   // (v0.6.3, 앱) 엔진 내려받기 진행·완료 상태가 바뀌면 이 탭을 다시 그린다(웹에서는 상태가 안 바뀌어 아무 일도 안 함).
   const [, setEngineUiTick] = useState(0);
+  const [hapticOn, setHapticOn] = useState(loadHapticPref);
   const bumpEngineUi = useCallback(() => setEngineUiTick((n) => n + 1), []);
   useEffect(() => subscribeEngineDownloads(bumpEngineUi), [bumpEngineUi]);
   const [codevId, setCodevId] = useState("");
@@ -938,7 +1014,10 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             </div>
           </React.Fragment>
         ))}
+        {reminderAvailable() && <DailyReminderRow />}
       </div>
+
+      {pushAvailable() && user && <div style={card}>{cardTitle(Bell, t("알림"))}<PushRows /></div>}
 
       {/* (v0.1.4 기능) 사운드 — 배경음악·효과음 켜기/끄기와 세부 음량을 이 카드 하나로 모은다.
           (헤더에는 따로 두지 않는다 — 조절은 항상 설정 탭에서만.) */}
@@ -963,6 +1042,16 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
           <ToggleSwitch on={sfxOn} onChange={() => onToggleSfx()} label={t("효과음")} />
         </div>
         <input type="range" min={0} max={1} step={0.05} value={sfxVolume} onChange={(e) => onSfxVolumeChange(parseFloat(e.target.value))} disabled={!sfxOn} aria-label={t("효과음 음량")} style={{ width: "100%", marginTop: 8, accentColor: T.brass, opacity: sfxOn ? 1 : 0.4, cursor: sfxOn ? "pointer" : "default" }} />
+        {/* (v0.9.0) 진동 — 앱에서만 보인다(웹의 진동은 효과음 설정을 따른다). */}
+        {isNativeApp() && (
+          <div className="flex items-center justify-between" style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #E4D5B6" }}>
+            <div className="flex items-center gap-2">
+              <Vibrate size={15} style={{ color: hapticOn ? T.brass : T.inkSoft }} />
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("진동")}</span>
+            </div>
+            <ToggleSwitch on={hapticOn} onChange={() => { const v = !hapticOn; saveHapticPref(v); setHapticOn(v); if (v) vibrate(40); }} label={t("진동")} />
+          </div>
+        )}
       </div>
 
       {/* (v0.5.5, 사용자 요청) 시각 효과 — 수 등급 이펙트(분석·학습·퍼즐 탭, 리뷰 페이지, 무한 체크메이트 게임). v0.6.3부터 모든 등급을
@@ -1121,7 +1210,7 @@ async function getUserIdentities() {
 async function linkIdentityRedirect(provider) {
   if (!SB_ON || !SB_TOKEN) throw new Error("no session");
   const redirect = oauthRedirectUrl();
-  const url = SB_URL + "/auth/v1/user/identities/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirect);
+  const url = SB_URL + "/auth/v1/user/identities/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirect) + await pkceAuthorizeParams();
   const r = await fetch(url, { headers: sbHeaders() });
   const j = await r.json().catch(() => null);
   if (!r.ok || !j || !j.url) throw new Error("link_failed");
@@ -1154,6 +1243,8 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
   const [deletionAt, setDeletionAt] = useState(null); // 탈퇴 요청이 접수되면 삭제 예정 시각(ISO)
   const load = useCallback(async () => { setIdentities(await getUserIdentities()); }, []);
   useEffect(() => { load(); }, [load]);
+  // (v0.9.0) 앱에서는 시스템 브라우저에서 연결을 마치고 이 화면으로 돌아온다(웹은 페이지가 새로 열린다). 돌아온 뒤 목록을 다시 읽는다.
+  useEffect(() => { window.addEventListener("oc:identities", load); return () => window.removeEventListener("oc:identities", load); }, [load]);
   // (v0.4.3 기능, 사용자 요청) 계정마다 하나씩 부여되는 9자리 회원 번호(MID, v0.4.4부터 앞 영문
   // 대문자 5자리 + 뒤 숫자 4자리로 형식 고정 — 예: ABCDE1234) — profiles.mid는 가입 시(또는 이
   // 컬럼이 새로 생긴 기존 계정은 최초 조회 시) 서버가 자동으로 채워 두므로, 여기서는 조회만 한다.
@@ -1171,7 +1262,7 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
   const linkCount = (identities || []).length;
   const doLink = async (provider) => {
     setErr(""); setBusy(true);
-    try { await linkIdentityRedirect(provider); } catch { setErr(t("연결 시작 실패. Supabase 프로젝트에서 이 로그인 방식과 계정 연결(manual linking) 활성화 확인 필요")); setBusy(false); }
+    try { await linkIdentityRedirect(provider); if (isNativeApp()) setBusy(false); } catch { setErr(t("연결 시작 실패. Supabase 프로젝트에서 이 로그인 방식과 계정 연결(manual linking) 활성화 확인 필요")); setBusy(false); }
   };
   const doUnlink = async (identity) => {
     if (linkCount <= 1) { setErr(t("마지막 로그인 수단은 연결 해제 불가")); return; }

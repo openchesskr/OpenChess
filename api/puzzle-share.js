@@ -7,6 +7,7 @@
 // 남는 한계: 합법적이지만 엔진으로 검증되지 않은 라인, 일부러 같은 번호로 충돌하는 다른 id는 서버가 판별할 수 없다(같은 번호에 이미 다른 id가 있으면 거부 — BUGS.md BUG-121).
 import { Chess } from "chess.js";
 import { supabaseEnv, rateLimited, authUser, clientIp } from "./_lib/server.js";
+import { withCors } from "./_lib/cors.js";
 
 export function puzzleNoOf(id) {
   if (typeof id !== "string" || !id || /[^\x01-\x7f]/.test(id)) return null;
@@ -237,7 +238,7 @@ async function quizClassify(env, user, body, res) {
   } catch { res.status(502).json({ error: "unavailable" }); }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const env = supabaseEnv();
@@ -287,3 +288,5 @@ export default async function handler(req, res) {
     res.status(200).json({ ok: true });
   } catch { res.status(502).json({ error: "unavailable" }); }
 }
+
+export default withCors(handler);

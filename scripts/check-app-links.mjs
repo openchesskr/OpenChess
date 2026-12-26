@@ -12,7 +12,9 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) fails.pus
 
 // ① 딥링크
 const { parseDeepLink, parseAuthFragment, APP_SCHEME, NATIVE_AUTH_REDIRECT, isNativeApp, oauthRedirectUrl } = await import("../src/lib/nativeApp.js");
-eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&refresh_token=r"), { kind: "auth", hash: "access_token=a&refresh_token=r", query: "" }, "앱 스킴 로그인 복귀");
+eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&refresh_token=r"), { kind: "auth", hash: "", query: "" }, "앱 스킴 주소의 토큰은 버림");
+eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&type=recovery"), { kind: "auth", hash: "", query: "" }, "앱 스킴으로는 비밀번호 재설정을 열 수 없음(BUG-310)");
+for (const u of ["https://openchess.kr//evil.example/x", "https://openchess.kr/\\\\evil.example/x", "kr.openchess.app:////evil.example/x", "https://openchess.kr///evil.example/x"]) eq(new URL(parseDeepLink(u).path, "https://localhost/").host, "localhost", "링크가 앱 밖 사이트로 나감(BUG-311): " + u);
 eq(parseDeepLink("https://openchess.kr/auth/callback#access_token=a")?.kind, "auth", "앱 링크 로그인 복귀");
 eq(parseDeepLink("https://openchess.kr/user/ABCDE1234?x=1"), { kind: "route", path: "/user/ABCDE1234?x=1" }, "앱 링크 경로");
 eq(parseDeepLink("kr.openchess.app://puzzle/abcdef-12"), { kind: "route", path: "/puzzle/abcdef-12" }, "앱 스킴 경로");
@@ -31,11 +33,12 @@ eq(isNativeApp(), false, "웹(Capacitor 없음)은 앱이 아님");
 const store = new Map(); const ls = new Map();
 globalThis.window = { location: { href: "http://localhost/", origin: "http://localhost", pathname: "/" }, localStorage: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v) } };
 const manifest = { full18: { dir: "18", files: [{ name: "boot-single.js", size: 10 }, { name: "a-part-0.wasm", size: 100 }] } };
-let corrupt = false;
+let corrupt = false; const dirs = new Set();   // 실제 안드로이드처럼 폴더가 없으면 저장이 실패한다(BUG-312). 너그러운 가짜라 이 버그를 놓쳤다
 const FS = {
   getUri: async ({ path }) => ({ uri: "file:///data/" + path }),
-  rmdir: async ({ path }) => { for (const k of [...store.keys()]) if (k.startsWith(path + "/")) store.delete(k); },
-  downloadFile: async ({ url, path }) => { const n = url.split("/").pop(); const f = manifest.full18.files.find((x) => x.name === n); store.set(path, corrupt ? f.size - 1 : f.size); },
+  rmdir: async ({ path }) => { for (const k of [...store.keys()]) if (k.startsWith(path + "/")) store.delete(k); if (!dirs.delete(path)) throw new Error("nf"); },
+  mkdir: async ({ path, recursive }) => { if (!recursive && path.includes("/")) throw new Error("no parent"); dirs.add(path); },
+  downloadFile: async ({ url, path }) => { if (!dirs.has(path.slice(0, path.lastIndexOf("/")))) throw new Error("open failed: ENOENT"); const n = url.split("/").pop(); const f = manifest.full18.files.find((x) => x.name === n); store.set(path, corrupt ? f.size - 1 : f.size); },
   stat: async ({ path }) => { if (!store.has(path)) throw new Error("nf"); return { size: store.get(path) }; },
   writeFile: async ({ path }) => { store.set(path, 1); },
   addListener: async () => ({ remove() { } }),
@@ -85,7 +88,7 @@ for (const f of ["apple-app-site-association", "assetlinks.json"]) {
   const h = vj.headers.find((x) => x.source.includes(f)); if (!h || !h.headers.some((x) => x.key === "Content-Type" && x.value === "application/json")) fails.push("vercel.json에 " + f + " Content-Type(application/json) 헤더 없음");
 }
 const eng = vj.headers.find((x) => x.source === "/engine/(.*)"); if (!eng || !eng.headers.some((x) => x.key === "Access-Control-Allow-Origin")) fails.push("vercel.json /engine/ 에 CORS 헤더 없음(앱이 엔진 목록을 못 받음)");
-const pkg = JSON.parse(read("package.json")); if (!/prune-app-engines/.test(pkg.scripts["build:app"] || "")) fails.push("package.json build:app이 큰 엔진을 빼지 않음");
+const pkg = JSON.parse(read("package.json")); if (!/build-app\.mjs/.test(pkg.scripts["build:app"] || "") || !/prune-app-engines/.test(read("scripts/build-app.mjs"))) fails.push("package.json build:app이 큰 엔진을 빼지 않음");
 if (!existsSync(new URL("../scripts/prune-app-engines.mjs", import.meta.url))) fails.push("scripts/prune-app-engines.mjs 없음");
 if (!/engine\/manifest\.json/.test(read("scripts/copy-engine.mjs"))) fails.push("copy-engine.mjs가 manifest.json을 만들지 않음");
 

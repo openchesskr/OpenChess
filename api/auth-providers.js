@@ -2,8 +2,9 @@
 // (v0.7.0 보안, BUG-117) 예전에는 account_providers RPC가 비로그인에게 열려 있어 이메일 가입 여부를 무제한으로 열거할 수 있었다. 이제 서버가 대신 호출하고
 // IP당 10분 10회, 대상 이메일당 10분 5회로 제한한다(Supabase 가입 응답 자체가 이미 '이미 가입됨'을 알려 주므로 안내 기능은 유지하되 대량 열거만 막는다).
 import { clientIp, supabaseEnv, rateLimited } from "./_lib/server.js";
+import { withCors } from "./_lib/cors.js";
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const env = supabaseEnv();
@@ -21,3 +22,5 @@ export default async function handler(req, res) {
     res.status(200).json({ providers: Array.isArray(provs) ? provs : [] });
   } catch { res.status(502).json({ error: "unavailable" }); }
 }
+
+export default withCors(handler);

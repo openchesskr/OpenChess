@@ -4,8 +4,9 @@
 // 초과분은 응답은 똑같이 { ok: true }로 하되 메일을 보내지 않는다(메일 폭탄·존재 여부 노출 방지). 쿨다운이라 주인은 최대 10분만 기다리면 새 메일을 받는다
 // (시간당 총량 한도로 막으면 남이 먼저 소진시켜 주인이 한 시간 동안 못 받는다 — 보안 검토 지적). 이미 보낸 메일의 링크는 계속 쓸 수 있다.
 import { clientIp, supabaseEnv, rateLimited, emailForUsername } from "./_lib/server.js";
+import { withCors } from "./_lib/cors.js";
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const env = supabaseEnv();
@@ -25,3 +26,5 @@ export default async function handler(req, res) {
   } catch { /* 존재 여부를 드러내지 않기 위해 오류도 삼킨다 */ }
   res.status(200).json({ ok: true });
 }
+
+export default withCors(handler);

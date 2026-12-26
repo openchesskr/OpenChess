@@ -6,6 +6,7 @@
 // 호출 제한: 사용자당 시간당 60판. 저장은 service_role 전용 RPC(bot_game_record_verified)가 한다.
 import { Chess } from "chess.js";
 import { supabaseEnv, rateLimited, authUser, clientIp } from "./_lib/server.js";
+import { withCors } from "./_lib/cors.js";
 
 function judge(sans) {
   const c = new Chess();
@@ -15,7 +16,7 @@ function judge(sans) {
   return { end: "open" };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const env = supabaseEnv();
@@ -43,3 +44,5 @@ export default async function handler(req, res) {
     res.status(r.ok ? 200 : 502).json({ ok: r.ok });
   } catch { res.status(502).json({ error: "unavailable" }); }
 }
+
+export default withCors(handler);

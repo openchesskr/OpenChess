@@ -92,18 +92,24 @@ if (!/RecentGameBoxes/.test(gh0)) fails.push("growthHome.jsx: 최근 대국 큰 
   if (!/export function ChesscomGameToast\(\{[^)]*onOpen/.test(shell)) fails.push("ChesscomGameToast: 알림을 누르면 학습 탭으로 가는 onOpen이 없음");
   if (!/onOpen=\{\(\) => \{ dismissCcToast\(\); switchTab\("analysis"\); \}\}/.test(app)) fails.push("App: chess.com 알림 onOpen이 최근 대국이 있는 분석 탭(switchTab(\"analysis\"))으로 연결되지 않음(v0.7.6)");
 }
-{ // (v0.8.8, 사용자 요청) 개발자 모드 전체 해금, 단계·장 목록은 1이 맨 아래, 실수 복습 = 실수 기록과 같은 부품, 추가 학습 = 가운데 하나만 펼치는 목록
+{ // (v0.8.8, 사용자 요청) 개발자 모드 전체 해금, 단계·장 목록은 1이 맨 아래, 실수 복습 = 실수 기록과 같은 부품, 추가 학습 = 모든 퍼즐에 보드(v0.9.0)
   const les = rd("src/app/lessons.jsx"), path = rd("src/app/puzzlePath.jsx"), pr = rd("src/app/practice.jsx"), th = rd("src/app/themePuzzles.jsx");
   if (!/<LearnTab unlockAll=\{devUnlockAll\}/.test(app) || !/unlockAll=\{unlockAll\}/.test(tab) || (les.match(/lessonStatus\(lessonState/g) || []).length !== 1 || !/lessonStatus\(lessonState, id, unlockAll\)/.test(les)) fails.push("개발자 모드의 레슨 전체 해금(unlockAll)이 레슨 경로까지 이어지지 않음");
   if (!/\[\.\.\.STAGES\]\.reverse\(\)\.map\(\(s\) =>/.test(les) || !/chapters\.map\(\(chId, ci\) => \[chId, ci\]\)\.reverse\(\)/.test(path) || !/ref=\{listToHere\}/.test(les) || !/ref=\{listToHere\}/.test(path)) fails.push("레슨 단계 목록·메인 퍼즐 장 목록: 1이 맨 아래가 아니거나, 열 때 지금 단계로 스크롤하지 않음");
   if (!/<MistakeHead /.test(pr) || !/<MistakeWhy /.test(pr) || !/mistakeBox\(/.test(pr) || !/\.\.\.GROWTH_CARD/.test(pr) || !/\{over && <MistakeWhy/.test(pr) || !/\{over && best\.length/.test(pr)) fails.push("실수 복습: 성장 분석 실수 기록 부품을 쓰지 않거나, 풀기 전에 답(대안 수·이유)을 보여 줌");
-  if (!/<PuzzleReel /.test(th) || !/live=\{open\}/.test(th) || !/scrollSnapType: "y mandatory"/.test(th) || !/mode: "study", items: \[\{ lesson, li \}\]/.test(th)) fails.push("추가 학습: 가운데 퍼즐만 펼치는 목록(PuzzleReel) 또는 실시간 등록(mode: study)이 없음");
+  if (!/<StudyCard key=\{row\.id\}/.test(th) || !/\{near && <Preview row=\{row\} size=\{board\} live=\{live\}/.test(th) || /PuzzleReel|PuzzleSolver/.test(th) || !/mode: "study", items: \[\{ lesson \}\]/.test(th)) fails.push("추가 학습: 모든 퍼즐에 보드·풀기 버튼이 있는 목록(StudyList) 또는 실시간 등록(mode: study)이 없음");
 }
 // (v0.8.9, 사용자 요청) 레슨 영역과 추가 학습 블록은 같은 길이만큼 함께 늘어나고, "성장 분석 보기"는 분석 탭 2페이지로 간다(BUG-304)
 {
   const ln = rd("src/app/learn.jsx"), gh = rd("src/app/growthHome.jsx"), ap = rd("src/App.jsx"), th = rd("src/app/themePuzzles.jsx");
-  if (!/\(176 - LEARN_EXTRA_H\)/.test(ln) || !/studyExtra=\{mobile \? 0 : LEARN_EXTRA_H\}/.test(ln) || !/ROW \* 2 \+ extra/.test(th)) fails.push("학습 탭: 레슨 영역과 추가 학습 블록이 같은 길이(LEARN_EXTRA_H)만큼 늘어나지 않음");
+  if (!/\(176 - LEARN_EXTRA_H\)/.test(ln) || !/studyExtra=\{mobile \? 0 : LEARN_EXTRA_H\}/.test(ln) || !/h \+ 116 \+ extra/.test(th)) fails.push("학습 탭: 레슨 영역과 추가 학습 블록이 같은 길이(LEARN_EXTRA_H)만큼 늘어나지 않음");
   if (!/onGoAnalysis=\{openGrowthPage\}/.test(ap) || !/switchTab\("analysis"\); setGrowthJump/.test(ap) || !/pagerApi\.current\.go\(1, false\)/.test(gh)) fails.push("성장 분석 보기: 분석 탭 2페이지로 이동하지 않음");
+}
+// (v0.9.0, 사용자 요청) 추가 학습 "풀기" → 퍼즐 탭, 닫으면 학습 탭의 같은 자리. 자리는 탭 막대로 옮기면 버린다.
+{
+  const ap = rd("src/App.jsx"), ln = rd("src/app/learn.jsx"), th = rd("src/app/themePuzzles.jsx"), les = rd("src/app/lessons.jsx");
+  if (!/studyReturnRef\.current = true; setTab\("puzzle"\); setPuzzleActive\(pz\);/.test(ap) || !/if \(tab === "puzzle"\) \{ setTab\("learn"\)/.test(ap) || !/analysisFocus \|\| savedPuzzleRef\.current\) return;/.test(ap) || !/clearLearnPlace\(\);/.test(ap)) fails.push("추가 학습: 풀기가 퍼즐 탭으로 가지 않거나, 닫아도 학습 탭으로 돌아오지 않음");
+  if (!/useState\(takeLearnPlace\)/.test(ln) || !/saveLearnPlace\(\{ win:/.test(ln) || !/startDone=\{backAt === open\.id\}/.test(les) || !/"learn\.studyPos"/.test(th)) fails.push("추가 학습: 돌아왔을 때 떠나던 자리(스크롤·페이지·완료 화면·목록 위치)를 되살리지 않음");
 }
 if (fails.length) { console.error("✗ learn-tab check 실패:\n" + fails.map((x) => "  " + x).join("\n")); process.exit(1); }
 console.log("✓ learn-tab check: 학습 탭(레슨·맞춤 학습)·분석 탭 성장 분석(아래 2열/옆 페이지)·플레이 탭 일일 퀘스트 구성 유지");

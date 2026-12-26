@@ -19,9 +19,9 @@ import { playSfx } from "../lib/prefs.js";
 import { Board, CoinIcon, Mascot, useBoardSize, useNarrow } from "./common.jsx";
 import { FacetDiamond, GOLD as GOLD_FACET, facetRamp } from "../components/facetIcons.jsx";
 import { PieceIcon, BoardIcon } from "../components/pieceIcons.jsx";   // (v0.7.9) 새 파셋 기물·보드 아이콘
-import { noteLessonViewed } from "../lib/lessonPuzzles.js";
+import { noteLessonViewed, lessonHasPuzzles } from "../lib/lessonPuzzles.js";
 import { ThemePuzzles } from "./themePuzzles.jsx";   // (v0.7.9) 레슨 완료 화면의 추가 학습
-import { STAGES, allLessons, allSubLessons, stageOf, lessonsOfStage, LESSON_REWARD } from "../lib/lessons/curriculum.js";
+import { STAGES, allLessons, allSubLessons, stageOf, lessonById, lessonsOfStage, LESSON_REWARD } from "../lib/lessons/curriculum.js";
 import { lessonStatus, nextLesson, isLessonDone, wasLessonDoneBefore } from "../lib/lessons/progress.js";
 import { boardOf, turnOf, legalTargets, playMove, playUci, goalMet, tapAnswer, readMarks, sqToRc, rcToSq } from "../lib/lessons/engine.js";
 
@@ -138,7 +138,7 @@ export function ProgressRing({ done, total, color, size = 46, label }) {
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="4" />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - f)} style={{ transition: "stroke-dashoffset .6s, stroke .6s" }} />
       </svg>
-      <span style={{ fontFamily: SITE_FONT, fontSize: (String(done) + total).length > 5 ? size * 0.185 : 11.5, fontWeight: 900, color: "#FFF6E2", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{done}<span style={{ opacity: 0.55 }}>/{total}</span></span>
+      <span style={{ fontFamily: SITE_FONT, fontSize: (String(done) + total).length > 7 ? size * 0.15 : (String(done) + total).length > 5 ? size * 0.185 : 11.5, fontWeight: 900, color: "#FFF6E2", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{done}<span style={{ opacity: 0.55 }}>/{total}</span></span>
     </span>
   );
 }
@@ -346,7 +346,7 @@ function ChapterMark({ stage, done, total }) {
 /** (v0.8.8) 단계·장 목록을 열면 지금 보고 있는 단계가 가운데 오게 — 1단계가 맨 아래라 그냥 열면 마지막 단계부터 보인다. 메인 퍼즐(puzzlePath.jsx)도 쓴다. */
 export const listToHere = (el) => { const h = el && el.querySelector("[data-here]"); if (h) el.scrollTop = h.offsetTop - el.offsetTop - (el.clientHeight - h.offsetHeight) / 2; };
 // unlockAll: 개발자 모드 — 순서와 상관없이 모든 레슨을 연다(v0.8.8, 사용자 요청)
-export function LessonPath({ lessonState, onComplete, height, coins, friends = [], unlockAll = false, onPuzzleSolved }) {
+export function LessonPath({ lessonState, onComplete, height, coins, friends = [], unlockAll = false, onOpenStudyPuzzle, solvedIds, place = null }) {
   const statusOf = (id) => lessonStatus(lessonState, id, unlockAll);
   const lessons = allLessons();
   const narrow = useNarrow(640);
@@ -381,7 +381,8 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
   const chipX0 = (it) => it.x + it.subSide * (D * 0.5 + (narrow ? 8 : 14));   // 칩의 안쪽 끝(부모 타일 쪽)
   const chipW = (it) => Math.max(72, Math.min(narrow ? 150 : 176, (it.subSide > 0 ? pw / 2 - chipX0(it) : pw / 2 + chipX0(it)) - 10));
   const nxt = nextLesson(lessonState);
-  const [open, setOpen] = useState(null);
+  // (v0.9.0) place: 추가 학습 퍼즐을 풀고 돌아온 때의 자리(lib/learnPlace.js) — 레슨 완료 화면에서 떠났으면 그 완료 화면을 다시 연다
+  const [open, setOpen] = useState(() => (place && place.lesson ? lessonById(place.lesson) : null)), [backAt, setBackAt] = useState(() => (place && place.lesson) || null);
   const [lockFlash, setLockFlash] = useState(null);
   const [viewStage, setViewStage] = useState(nxt ? nxt.stage : STAGES[STAGES.length - 1].id);
   const [listOpen, setListOpen] = useState(false);
@@ -397,6 +398,7 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
   // 지금 할 레슨이 바뀌면(처음 열 때 · 진행 기록을 늦게 불러왔을 때 · 레슨을 끝냈을 때) 그 칸으로 스크롤한다
   const nxtId = nxt ? nxt.id : null;
   useLayoutEffect(() => { if (nxtId) scrollToLesson(nxtId, false); }, [nxtId, scrollToLesson]);
+  useLayoutEffect(() => { const sc = scRef.current; if (place && place.path != null && sc) sc.scrollTop = place.path; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const onScroll = () => {
     const sc = scRef.current; if (!sc) return;
     const mid = sc.scrollTop + sc.clientHeight * 0.55;
@@ -451,7 +453,7 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
       {STAGES.map((s) => { const th = stageTheme(s); return <div key={s.id} aria-hidden="true" style={{ position: "absolute", inset: 0, opacity: s.id === viewStage ? 1 : 0, transition: "opacity .7s", background: "radial-gradient(120% 70% at 50% 40%, " + th.bg2 + " 0%, " + th.bg + " 62%, #0B0704 100%)" }} />; })}
       <div aria-hidden="true" style={{ position: "absolute", inset: 0, ...CHECKER }} />
       {/* 경로 */}
-      <div ref={scRef} onScroll={onScroll} className="lesson-scroll" style={{ position: "absolute", inset: 0, overflowY: "auto", overflowX: "hidden" }}>
+      <div ref={scRef} onScroll={onScroll} className="lesson-scroll" data-lesson-scroll="" style={{ position: "absolute", inset: 0, overflowY: "auto", overflowX: "hidden" }}>
         <div style={{ position: "relative", height: layout.height }}>
           {/* (v0.7.5, 사용자 요청) 오프닝 레파토리 구간 배경: 레슨 줄마다 그 오프닝을 상징하는 문양 띠와 이름 */}
           {layout.items.filter((it) => it.kind === "lesson" && it.lesson.motif).map((it) => (
@@ -564,8 +566,8 @@ export function LessonPath({ lessonState, onComplete, height, coins, friends = [
           </motion.div>
         )}
       </AnimatePresence>
-      {open && <LessonPlayer onPuzzleSolved={onPuzzleSolved} lesson={open} lessonState={lessonState} coins={coins} onClose={() => setOpen(null)} onComplete={onComplete}
-        onNext={(l) => { setOpen(null); setTimeout(() => { setOpen(l); scrollToLesson(l.id, false); }, 60); }} />}
+      {open && <LessonPlayer key={open.id} onOpenStudyPuzzle={onOpenStudyPuzzle} solvedIds={solvedIds} startDone={backAt === open.id} lesson={open} lessonState={lessonState} coins={coins} onClose={() => { setBackAt(null); setOpen(null); }} onComplete={onComplete}
+        onNext={(l) => { setBackAt(null); setOpen(null); setTimeout(() => { setOpen(l); scrollToLesson(l.id, false); }, 60); }} />}
     </div>
   );
 }
@@ -619,14 +621,14 @@ function DialogueBubble({ who, mood, text, latest, narrow, question }) {
 
 /* ============================================================ 학습 화면 ============================================================ */
 const sqList = (arr) => (arr || []).map(sqToRc);
-export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext, coins, onPuzzleSolved }) {
+export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext, coins, onOpenStudyPuzzle, solvedIds, startDone = false }) {
   const stage = stageOf(lesson.stage), th = stageTheme(stage);
   const steps = useMemo(() => lesson.steps(), [lesson]);
   // 열었을 때 이미 끝낸 레슨이었는지 — 완료 순간 진행 기록이 바뀌어도 "복습"으로 잘못 바뀌지 않게 처음 값을 고정한다(BUG-154)
   const [wasDone] = useState(() => isLessonDone(lessonState, lesson.id));
   useEffect(() => { noteLessonViewed(lesson.id); }, [lesson.id]);   // (v0.7.8) 추가 학습(최근 본 레슨의 테마 퍼즐)용 기록
   const narrow = useNarrow(860);
-  const [si, setSi] = useState(0);
+  const [si, setSi] = useState(startDone ? steps.length : 0);
   const step = steps[si] || null;
   const finished = si >= steps.length;
   const [fen, setFen] = useState(null);
@@ -755,7 +757,8 @@ export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext,
       })}
     </div>
   ) : null;
-  const [studyOpen, setStudyOpen] = useState(false);
+  const [studyOpen, setStudyOpen] = useState(startDone);
+  const hasStudy = lessonHasPuzzles(lesson);   // 풀 문제가 없는 레슨(체스판과 좌표)에는 버튼을 두지 않는다
   const doneView = (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: studyOpen ? "flex-start" : "center", padding: "20px 14px" }}>
       <div style={{ textAlign: "center", maxWidth: 420 }}>
@@ -774,9 +777,9 @@ export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext,
           {nextL && <CtaButton theme={stageTheme(stageOf(nextL.stage))} onClick={() => onNext(nextL)}>{t("다음 레슨: {0}", nextL.title())}</CtaButton>}
         </div>
         {/* (v0.7.9, 사용자 요청·BUG-199) 레슨을 마치면 바로 그 레슨 테마의 추가 학습 퍼즐을 풀 수 있다 */}
-        {!studyOpen && <button type="button" onClick={() => setStudyOpen(true)} className="press" style={{ marginTop: 14, height: 42, padding: "0 18px", borderRadius: 12, border: "1px solid " + alpha(th.hi, 0.45), background: alpha(th.c, 0.16), color: th.hi, fontFamily: SITE_FONT, fontSize: 13.5, fontWeight: 900, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 7 }}><Puzzle size={16} />{t("추가 학습: 이 레슨의 테마 퍼즐 풀기")}</button>}
+        {hasStudy && !studyOpen && <button type="button" onClick={() => setStudyOpen(true)} className="press" style={{ marginTop: 14, height: 42, padding: "0 18px", borderRadius: 12, border: "1px solid " + alpha(th.hi, 0.45), background: alpha(th.c, 0.16), color: th.hi, fontFamily: SITE_FONT, fontSize: 13.5, fontWeight: 900, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 7 }}><Puzzle size={16} />{t("추가 학습: 이 레슨의 테마 퍼즐 풀기")}</button>}
       </div>
-      {studyOpen && <div style={{ width: "100%", maxWidth: 560, marginTop: 22, textAlign: "left", color: "#2A1B0E" }}><ThemePuzzles lessonId={lesson.id} onPuzzleSolved={onPuzzleSolved} /></div>}
+      {hasStudy && studyOpen && <div style={{ width: "100%", maxWidth: 560, marginTop: 22, textAlign: "left", color: "#2A1B0E" }}><ThemePuzzles lessonId={lesson.id} onOpenPuzzle={onOpenStudyPuzzle} solvedIds={solvedIds} /></div>}
     </div>
   );
   const boardBox = board ? (

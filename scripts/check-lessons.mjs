@@ -122,7 +122,7 @@ for (const l of lessons) { const n = l.steps().length, min = l.stage === REPERTO
 if (lessons.length < 130) fails.push("레슨 수가 줄었음: " + lessons.length + "개(130개 이상이어야 함)");
 // 오프닝 레슨: 수마다 설명이 있고(MEC 또는 보충), 이름 맞히기 보기가 서로 다르며 정답이 그 오프닝 이름이다
 for (const l of lessons.filter((x) => x.stage === REPERTOIRE_STAGE)) {
-  const st = l.steps().filter((x) => !x.recap), mv = st.find((x) => x.kind === "move"), ch = st.find((x) => x.kind === "choice");   // (v0.7.9) 맨 앞 복습 문제(recap)는 지난 레슨 것
+  const st = l.steps(), mv = st.find((x) => x.kind === "move"), ch = st.find((x) => x.kind === "choice");
   if (!mv || !ch) { fails.push(l.id + ": 오프닝 레슨에 수 두기·이름 맞히기 스텝이 없음"); continue; }
   mv.line.forEach((g, j) => { if (!g.hint) fails.push(l.id + " 목표" + (j + 1) + ": 힌트 없음"); if (g.say.includes(t("이 오프닝의 다음 수를 두세요."))) fails.push(l.id + " 목표" + (j + 1) + ": MEC 설명이 없는 수 — 수순을 바꾸거나 보충 설명을 넣을 것"); });
   if (new Set(ch.options).size !== ch.options.length) fails.push(l.id + ": 이름 보기 중복");
@@ -190,7 +190,7 @@ for (const l of lessons.filter((x) => x.stage === REPERTOIRE_STAGE)) {
   for (const l of lessons) {
     let ctx = l.title() + " " + l.sub(), prev = null;
     for (const s of l.body()) {
-      if (s.kind === "choice" && !s.review) {
+      if (s.kind === "choice") {
         const ws = words(String(s.options[s.answer]).replace(/^\d+\.(\.\.)?(?=[A-Za-z])/, "")), hit = ws.filter((w) => ctx.includes(w)).length;
         if (!(prev && prev.kind === "read") && ws.length && hit / ws.length < 0.5) untaught.push(l.id + ": \"" + s.say + "\" (정답 \"" + s.options[s.answer] + "\")");
         ctx += " " + s.options[s.answer];
@@ -203,28 +203,51 @@ for (const l of lessons.filter((x) => x.stage === REPERTOIRE_STAGE)) {
   for (const u of untaught) fails.push("설명 전에 묻는 질문 — " + u);
 }
 
-// (v0.7.9, 사용자 요청) 레슨 연계 — 첫 레슨을 뺀 모든 레슨에 지난 레슨과 이어지는 대사(LINK)가 있고, 여는 대화에 지난 레슨 복습 문제가 있다.
+// (v0.7.9, 사용자 요청) 레슨 연계 — 첫 레슨을 뺀 모든 레슨에 지난 레슨과 이어지는 대사(LINK)가 있다.
 //  대화 데이터(curriculumTalkData.js·번역)는 scripts/lessonTalk/*.json에서 만든 최신본이어야 한다.
 {
   const { LINK, TEACH } = await import("../src/lib/lessons/curriculumTalk.js");
   lessons.forEach((l, i) => {
     if (i && !LINK[l.id]) fails.push(l.id + ": 지난 레슨과 이어지는 대사(LINK)가 없음 — scripts/lessonTalk/에 추가");
-    if (i && !l.steps().some((s) => s.recap)) fails.push(l.id + ": 여는 대화에 지난 레슨 복습 문제가 없음");
     // (v0.8.2, BUG-231) 여는 대화의 "핵심" 요약이 진영 안내 부제("백으로 두기/흑으로 두기")가 아니어야 한다 — 오프닝 레슨은 주요 수순(recapLine)
     const prev = lessons[i - 1];
     if (i && prev.motif && (!prev.recapLine || l.steps().some((s) => s.talk && /「(백으로 두기|흑으로 두기)」/.test(s.say || "")))) fails.push(l.id + ": 지난 오프닝 레슨 요약이 부제(진영 안내)를 핵심으로 읽음 — recapLine(주요 수순)을 쓸 것");
   });
   for (const id of [...Object.keys(LINK), ...Object.keys(TEACH)]) if (!lessons.some((l) => l.id === id)) fails.push("레슨 대화 데이터에 없는 레슨 id: " + id);
-  for (const [id, qs] of Object.entries(TEACH)) { const l = lessons.find((x) => x.id === id); if (!l) continue; const n = l.body().filter((s) => s.kind === "choice" && !s.review).length; for (const k of Object.keys(qs)) if (+k >= n) fails.push(id + ": TEACH " + k + "번 질문이 없음(질문 " + n + "개)"); }
+  for (const [id, qs] of Object.entries(TEACH)) { const l = lessons.find((x) => x.id === id); if (!l) continue; const n = l.body().filter((s) => s.kind === "choice").length; for (const k of Object.keys(qs)) if (+k >= n) fails.push(id + ": TEACH " + k + "번 질문이 없음(질문 " + n + "개)"); }
   const { execFileSync } = await import("node:child_process");
   try { execFileSync(process.execPath, [new URL("./build-lesson-talk.mjs", import.meta.url).pathname, "--check"], { stdio: "pipe" }); }
   catch (e) { fails.push(String(e.stderr || e.message).trim()); }
 }
 
-// (v0.7.9, 사용자 요청) 레슨 하나는 최소 1분 — 여는 대화(복습)를 뺀 본문만으로 예상 시간이 LESSON_MIN_SECONDS 이상(lessons/duration.js).
+// (v0.7.9, 사용자 요청) 레슨 하나는 최소 1분 — 여는 대화를 뺀 본문만으로 예상 시간이 LESSON_MIN_SECONDS 이상(lessons/duration.js).
 {
   const { lessonSeconds, LESSON_MIN_SECONDS } = await import("../src/lib/lessons/duration.js");
   for (const l of lessons) { const sec = lessonSeconds(l.body()); if (sec < LESSON_MIN_SECONDS) fails.push(l.id + ": 예상 " + sec + "초 — 레슨이 1분보다 짧음(curriculumPractice.js에 연습 문제를 더할 것)"); }
+}
+
+// (v0.9.0, 사용자 요청) "설명 없이 다시 풀기"는 어떤 레슨에도 없다 — 같은 문제를 되풀이하지 않고, 그 분량은 새 내용을 가르친다.
+//  · 오프닝이 아닌 레슨: 새 개념 두 가지(curriculumDeep.js)가 설명 → 연습 순서로 끝에 붙는다 · 오프닝 레슨: 주요 수순 뒤의 수(openingDeep.js)를 더 배운다
+{
+  const { deepSteps, DEEP_IDS } = await import("../src/lib/lessons/curriculumDeep.js");
+  const { DEEP_POS } = await import("../src/lib/lessons/curriculumDeepData.js");
+  const { OPENING_NEXT } = await import("../src/lib/lessons/openingDeep.js");
+  const AGAIN = /설명 없이|다시 풀어|다시 두어|복습 문제/;
+  for (const l of [...lessons, ...subs]) {
+    const st = l.steps(), seen = new Set();
+    for (const s of st) {
+      const say = [s.say, ...(s.line || []).map((g) => g.say)].filter(Boolean).join(" ");
+      if (AGAIN.test(say) || s.recap || s.review) fails.push(l.id + ": 배운 문제를 설명 없이 다시 풀게 하는 스텝 — " + say.slice(0, 50));
+      if (s.kind === "move") { const k = s.fen + "|" + JSON.stringify(s.line.map((g) => g.goal)); if (seen.has(k)) fails.push(l.id + ": 한 레슨 안에 똑같은 문제가 두 번 나옴 — " + s.fen); seen.add(k); }
+    }
+    if (l.motif) { if (!OPENING_NEXT[l.id]) fails.push(l.id + ": 주요 수순 뒤에 더 배우는 수(openingDeep.js)가 없음"); continue; }
+    const d = deepSteps(l.id);
+    if (d.length !== 4 || d.some((s, i) => (i % 2 ? s.kind === "read" : s.kind !== "read"))) fails.push(l.id + ": 새 개념 두 가지(설명 → 연습)가 없음 — curriculumDeep.js");
+  }
+  for (const id of new Set([...DEEP_IDS, ...Object.keys(DEEP_POS)])) if (!lessons.some((l) => l.id === id) || !DEEP_POS[id] || !DEEP_IDS.includes(id)) fails.push("새 개념 데이터의 레슨 id가 맞지 않음: " + id);
+  // 상대 응수까지 끝난 마지막 수가 실제로 메이트인지는 위 스텝 검사가 본다(힌트가 목표를 만족해야 한다). 비슷한 문제가 여러 레슨에 겹쳐 나오지 않게 포지션은 서로 다르다.
+  const pos = new Map();
+  for (const [id, a] of Object.entries(DEEP_POS)) for (const p of a) if (p.line) { const k = p.fen.split(" ").slice(0, 2).join(" "); if (pos.has(k)) fails.push("새 개념 포지션이 겹침: " + id + " · " + pos.get(k)); pos.set(k, id); }
 }
 if (fails.length) { console.error("✗ check-lessons 실패 (" + fails.length + "건)\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-lessons: 단계 " + STAGES.length + "개 · 레슨 " + lessons.length + "개 · 스텝 " + steps + "개(수 두기 목표 " + moves + "개)가 모두 합법이고 정답·힌트·응수가 맞으며, 서버 보상 목록과 일치한다");

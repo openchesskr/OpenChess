@@ -12,6 +12,7 @@
 //  · 사용자 글은 "번역할 데이터"일 뿐 지시문이 아니다 — 프롬프트에서 그렇게 못 박고, 출력은 구조화 JSON(responseSchema)으로만 받으며 길이 상한을 둔다.
 import { createHash } from "node:crypto";
 import { rateLimited } from "./_lib/server.js";
+import { withCors } from "./_lib/cors.js";
 
 const LANG_NAMES = { ko: "Korean", en: "English", es: "Spanish", hi: "Hindi", ja: "Japanese", zh: "Simplified Chinese", uz: "Uzbek (Latin script)" };
 const KINDS = new Set(["note", "bio", "content"]);   // (v0.7.5) content: 분석 탭 주요 분기점·수 추천 이유(편집자가 쓴 글)
@@ -81,7 +82,7 @@ async function gemini(apiKey, prompt) {
   throw lastErr || new Error("사용 가능한 Gemini 모델을 찾지 못했어요.");
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
@@ -146,3 +147,5 @@ export default async function handler(req, res) {
     res.status(502).json({ error: String(e && e.message ? e.message : e) });
   }
 }
+
+export default withCors(handler);

@@ -3,7 +3,8 @@
 //  · 해설: 유산 수로 옮겨 멈추고, 주인 진영의 마스코트(백 MILKU, 흑 KOKOA)가 그 수를 설명한다(legacyCommentary.jsx, 누를 때 불러온다).
 //  · 키보드 ←/→, 스페이스, Esc.
 // 수순 → 기물 위치 계산은 lib/legacyFrames.js(순수 함수), 재생 박자는 scripts/check-legacy-player.mjs가 지킨다.
-import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, useContext, lazy, Suspense } from "react";
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, useContext } from "react";
+import { LazyBoundary, lazy } from "../lib/lazyView.jsx";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Play, Pause, SkipBack, SkipForward, RotateCcw, MessageCircle } from "./ocIcons.jsx";
@@ -15,6 +16,8 @@ import { PieceGlyph, SkinContext } from "./pieces.jsx";
 import { moveNumber as moveNumberAt } from "../lib/chessRules.js";
 import { entryRoot } from "../lib/legacyEntry.js";
 import { buildFrames } from "../lib/legacyFrames.js";
+import { TwoPane, useTwoPane } from "./twoPane.jsx";
+import { LegacyInfo } from "./legacyInfo.jsx";
 import { isLite } from "../lib/perfMode.js";
 import { SITE_FONT } from "./engineLines.jsx";
 import { LEGACY_LINE, LEGACY_SOFT, LEGACY_INK, legacyColor, LegacyCard, LegacyHeading, LegacyTrack, legacyBtn } from "./legacyKit.jsx";
@@ -147,7 +150,7 @@ function LegacyMovePlayer({ kind, entry, autoPlay = true, onKey }) {
       </LegacyStage>
       <CaptionLine title={step > startCount ? nameOf(step - 1) : t("시작 위치")} sub={landed ? QLABEL[kind] || kind : null} subColor={legacyColor(kind)}
         right={<button type="button" onClick={toggleTalk} aria-expanded={talk} className="press" style={{ ...legacyBtn(false, false), width: "auto", height: 34, padding: "0 12px", flexShrink: 0, ...(talk ? { background: "#EFE0BC", borderColor: T.brass } : null) }}><MessageCircle size={15} />{t("해설")}</button>} />
-      {talk && <Suspense fallback={<div style={{ height: 96 }} />}><LegacyCommentary entry={entry} kind={kind} root={root} /></Suspense>}
+      {talk && <LazyBoundary fallback={<div style={{ height: 96 }} />}><LegacyCommentary entry={entry} kind={kind} root={root} /></LazyBoundary>}
       <div>
         <LegacyTrack steps={steps} step={step} hero={moveIndex + 1} kind={kind} onGo={go} labelOf={(s) => nameOf(s - 1)} />
         <div style={{ height: 8 }} />
@@ -215,6 +218,13 @@ export function legacyHeadOf(kind, entry, typeLabel) {
 export const LEGACY_CARD_W = "clamp(280px, calc(100dvh - 280px), 460px)";   // 낮은 화면에서도 보드·버튼이 한 화면에 들어오게
 export const legacyCloseBtn = { width: 30, height: 30, flexShrink: 0, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 };
 
+/** (v0.9.0) 상세 화면 배치 — 1페이지(데스크톱 왼쪽) 재생기 카드, 2페이지(데스크톱 오른쪽) 정보. 재생 창·게시물 페이지가 같이 쓴다. */
+export function LegacyPanes({ player, info }) {
+  const wide = useTwoPane();
+  return <TwoPane wide={wide} inPage={false} colW={LEGACY_CARD_W} left={player} right={React.cloneElement(info, { style: wide ? { flex: "1 1 auto" } : undefined })} />;
+}
+/** 화면 전체를 덮는 스크롤 상자의 여백 — 18px은 SwipePager의 바깥 여백 전제. 스크롤바가 생겨도 두 열이 뷰포트 가운데에 남도록 양쪽에 자리를 둔다. */
+export const LEGACY_SCROLL_BOX = { overflowY: "auto", overflowX: "hidden", scrollbarGutter: "stable both-edges", padding: "16px 18px", display: "flex" };
 /* 전체 화면 재생 — 기존 호출부(프로필·채팅·피드)가 그대로 쓰는 이름. */
 export function LegacyRevealScreen({ typeInfo, entry, onClose }) {
   const kind = entry.kind === "game" ? "game" : (typeInfo && typeInfo.kind) || entry.kind || "best";
@@ -224,12 +234,12 @@ export function LegacyRevealScreen({ typeInfo, entry, onClose }) {
   }, [onClose]);
   const node = (
     <motion.div className="oc-modal-bg" role="dialog" aria-modal="true" aria-label={typeInfo ? typeInfo.label : t("유산")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 400, display: "flex", padding: "16px 12px", overflowY: "auto", background: "rgba(10,6,3,.78)" }}>
+      style={{ position: "fixed", inset: 0, zIndex: 400, ...LEGACY_SCROLL_BOX, background: "rgba(10,6,3,.78)" }}>
       <motion.div onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: 22, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.97 }} transition={{ type: "spring", stiffness: 340, damping: 30 }}
-        style={{ width: "100%", maxWidth: LEGACY_CARD_W, margin: "auto" }}>
-        <LegacyCard head={<><LegacyHeading {...legacyHeadOf(kind, entry, typeInfo && typeInfo.label)} /><button type="button" onClick={onClose} aria-label={t("닫기")} className="press" style={legacyCloseBtn}><X size={15} /></button></>}>
+        style={{ width: "100%", minWidth: 0, margin: "auto" }}>
+        <LegacyPanes info={<LegacyInfo kind={kind} entry={entry} />} player={<LegacyCard style={{ minHeight: "100%" }} head={<><LegacyHeading {...legacyHeadOf(kind, entry, typeInfo && typeInfo.label)} /><button type="button" onClick={onClose} aria-label={t("닫기")} className="press" style={legacyCloseBtn}><X size={15} /></button></>}>
           <LegacyPlayer kind={kind} entry={entry} onKey />
-        </LegacyCard>
+        </LegacyCard>} />
       </motion.div>
     </motion.div>
   );

@@ -21,6 +21,8 @@ import { LegacyActionsCtx } from "./legacyFeed.jsx";
 import { legacyLikeToggle } from "./profile.jsx";
 import { mixFeed, FEED_KINDS } from "../lib/socialMix.js";
 import { t, fmtDateOnly } from "../lib/i18n.js";
+import { staggerTops } from "../lib/feedStagger.js";
+import { BrassPageBar } from "../components/brassScroll.jsx";
 
 const PAGE = 10;
 const INK = "#2A1B0E", SOFT = "#7A6648", LINE = "#D6C29A";
@@ -348,17 +350,60 @@ export function LegacyPost({ post, actions: A, onOpenProfile, isOwn }) {
   );
 }
 
+/* (v0.9.0, 사용자 요청) 데스크톱 피드 — 신문처럼 엇갈린 2열. 오른쪽 게시물의 y는 왼쪽 이웃 두 게시물 y의 평균(lib/feedStagger.js). 높이는 ResizeObserver로 잰다.
+   읽는 순서(DOM)는 피드 순서 그대로 두고 자리만 절대 위치로 옮긴다. */
+const STAGGER_GAP = 18, STAGGER_GUESS = 430;
+function StaggerFeed({ list, render, boxRef }) {
+  const els = useRef(new Map());
+  const [hs, setHs] = useState({});
+  useLayoutEffect(() => {
+    const read = () => setHs((prev) => {
+      let same = true; const next = {};
+      els.current.forEach((el, k) => { const h = el.offsetHeight; next[k] = h; if (prev[k] !== h) same = false; });
+      return same && Object.keys(prev).length === els.current.size ? prev : next;
+    });
+    read();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(read); els.current.forEach((el) => ro.observe(el)); return () => ro.disconnect();
+  }, [list.map((it) => it.key).join("|")]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const { tops, height } = staggerTops(list.map((it) => hs[it.key] || STAGGER_GUESS), STAGGER_GAP);
+  return (
+    <div ref={boxRef} data-feed-cols={2} style={{ position: "relative", height, isolation: "isolate" }}>
+      {list.map((it, i) => (
+        <div key={it.key} data-feed-item="" ref={(el) => { if (el) els.current.set(it.key, el); else els.current.delete(it.key); }}
+          style={{ position: "absolute", top: tops[i], left: i % 2 ? "calc(50% + " + STAGGER_GAP / 2 + "px)" : 0, width: "calc(50% - " + STAGGER_GAP / 2 + "px)", minWidth: 0 }}>{render(it, i)}</div>
+      ))}
+    </div>
+  );
+}
+/* 데스크톱 피드 머리 — 검색창·게시물 종류 줄이 화면 위에 붙고, 게시물은 그 아래로 지나가며 위쪽에서 서서히 사라진다(페이드). 바탕은 실제로 보이는 사이트
+   바탕색과 같아 이음매가 없다. 오른쪽에는 황동 스크롤 바. */
+const PAGE_BG = "#1B1009";   // index.html body 바탕과 같은 색(BUG-321: 이 단색이 App의 그라데이션 배경을 덮고 있어 실제로 보이는 바탕은 이 색이다)
+const FEED_FADE = 34, FEED_NAV_H = 70;
+function FeedStickyHead({ children, boxRef, ready }) {
+  const fade = "linear-gradient(180deg, #000 0%, rgba(0,0,0,.86) 30%, rgba(0,0,0,.4) 68%, transparent 100%)";
+  return (
+    <div data-feed-head="" style={{ position: "sticky", top: 0, zIndex: 6, padding: "10px 0 2px", marginBottom: FEED_FADE }}>
+      <div aria-hidden="true" style={{ position: "absolute", inset: "0 -6px", background: PAGE_BG }} />
+      <div aria-hidden="true" data-feed-fade="" style={{ position: "absolute", left: -6, right: -6, top: "100%", height: FEED_FADE, background: PAGE_BG, WebkitMaskImage: fade, maskImage: fade, pointerEvents: "none" }} />
+      <div style={{ position: "relative" }}>{children}</div>
+      <BrassPageBar targetRef={boxRef} ready={ready} bottomInset={FEED_NAV_H} gap={8} right={-21} ariaLabel={t("게시물 스크롤")} />
+    </div>
+  );
+}
+
 /* puzzles: 정렬·필터가 끝난 퍼즐 목록, cardProps(p): PuzzleCard와 같은 좋아요·리포스트·공유 속성, creatorOf(p): 만든 사람 아이디
    onOpenPuzzle(p), onOpenProfile(username). 유산 열기·리포스트함은 LegacyActionsCtx(App)에서 받는다. */
-export function SocialFeed({ puzzles, cardProps, creatorOf, solved, onOpenPuzzle, viewerUid, viewerName, onDeletePuzzle, onOpenProfile, kind, setKind, tabsRight, belowTabs, cols = 1 }) {
+export function SocialFeed({ puzzles, cardProps, creatorOf, solved, onOpenPuzzle, viewerUid, viewerName, onDeletePuzzle, onOpenProfile, kind, setKind, tabsRight, belowTabs, aboveTabs, cols = 1 }) {
   const lf = useLegacyFeed(kind !== "puzzle");
   const la = useLegacyActions(viewerUid, lf.posts);
   // (v0.7.8) "관심 없음"으로 숨긴 게시물은 빼고 — 이번에 막 숨긴 것은 자리에 "숨김 · 되돌리기" 줄을 남긴다
   const [hidTick, setHidTick] = useState(0);
-  useEffect(() => onHiddenChange(() => setHidTick((n) => n + 1)), []);
-  const justHid = useRef(new Set());
+  const justHid = useRef(new Set()), itemsRef = useRef([]);
+  // (BUG-322) 막 숨긴 것은 목록을 다시 거르기 전에 적어 둔다 — 예전엔 거른 뒤에 적어, 되돌리기 줄이 한 번도 나오지 않았다
+  useEffect(() => onHiddenChange(() => { itemsRef.current.forEach((it) => { if (isHiddenPost(it.key)) justHid.current.add(it.key); }); setHidTick((n) => n + 1); }), []);
   const items = useMemo(() => mixFeed(puzzles, lf.posts, kind).filter((it) => !isHiddenPost(it.key) || justHid.current.has(it.key)), [puzzles, lf.posts, kind, hidTick]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { items.forEach((it) => { if (isHiddenPost(it.key)) justHid.current.add(it.key); }); });
+  itemsRef.current = items;
   const [shown, setShown] = useState(PAGE);
   useEffect(() => { setShown(PAGE); }, [kind]);
   const sentinel = useRef(null);
@@ -375,36 +420,50 @@ export function SocialFeed({ puzzles, cardProps, creatorOf, solved, onOpenPuzzle
   });
   const list = items.slice(0, shown);
   const kindLabel = { all: t("전체"), puzzle: t("퍼즐"), legacy: t("유산"), game: t("대국") };
-  return (
-    <ViewerUidCtx.Provider value={viewerUid || null}>
-    <div>
+  // (v0.9.0) 피드 중간에서 종류를 바꾸면 새 목록의 첫머리부터 보인다(머리가 위에 붙어 있을 때만 옮긴다)
+  const boxRef = useRef(null), rootRef = useRef(null);
+  const pickKind = (k) => {
+    setKind(k);
+    const y = rootRef.current ? rootRef.current.getBoundingClientRect().top : 0;
+    if (cols > 1 && k !== kind && y < 0) window.scrollTo({ top: window.scrollY + y, behavior: "auto" });
+  };
+  const head = (
+    <>
+      {aboveTabs}
       {/* (v0.8.6, 사용자 요청) 게시물 종류 줄 오른쪽 끝에 필터 버튼(tabsRight), 그 아래 고른 필터 칩(belowTabs) */}
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
       <div role="tablist" aria-label={t("게시물 종류")} style={{ display: "flex", gap: 6, flex: 1, minWidth: 0, flexWrap: "wrap" }}>
         {FEED_KINDS.map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className="press"
+          <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => pickKind(k)} className="press"
             style={{ height: 32, padding: "0 14px", borderRadius: 999, border: kind === k ? "none" : "1px solid #5A4630", background: kind === k ? T.brass : "rgba(0,0,0,.25)", color: kind === k ? "#241509" : T.ivory, fontSize: 12.5, fontWeight: 800, cursor: "pointer", fontFamily: SITE_FONT }}>{kindLabel[k]}</button>
         ))}
       </div>
       {tabsRight}
       </div>
       {belowTabs}
+    </>
+  );
+  const post = (it, i) => (
+    <FadeIn key={it.key} index={i % PAGE} lift style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+      {isHiddenPost(it.key) ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px", borderRadius: 14, background: T.paper, border: "1px dashed #C9B58C", fontSize: 12.5, color: T.inkSoft }}>
+          <span>{t("관심 없음으로 숨김. 이 기기에서 다시 보이지 않음")}</span>
+          <button type="button" onClick={() => { justHid.current.delete(it.key); unhidePost(it.key); }} className="press" style={{ flexShrink: 0, background: "none", border: "none", color: T.brass, fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}>{t("되돌리기")}</button>
+        </div>
+      ) : it.type === "puzzle"
+        ? <PuzzlePost p={it.p} creator={creatorOf(it.p)} viewerName={viewerName} onDelete={onDeletePuzzle} isSolved={solved.has(it.p.id)} onOpen={() => onOpenPuzzle(it.p)} onOpenProfile={onOpenProfile} {...cardProps(it.p)} />
+        : <LegacyPost post={it.post} actions={la} onOpenProfile={onOpenProfile} isOwn={!!viewerUid && it.post.owner === viewerUid} />}
+    </FadeIn>
+  );
+  return (
+    <ViewerUidCtx.Provider value={viewerUid || null}>
+    <div ref={rootRef}>
+      {cols > 1 ? <FeedStickyHead boxRef={boxRef} ready={list.length > 0}>{head}</FeedStickyHead> : head}
       {!list.length ? (
         <div style={{ background: T.paper, border: "1px dashed #C9B58C", borderRadius: 14, padding: 22, textAlign: "center", color: T.inkSoft, fontSize: 13 }}>{lf.loading ? t("불러오는 중…") : t("표시할 게시물 없음")}</div>
-      ) : (
-        <div data-feed-cols={cols} style={{ display: "grid", gridTemplateColumns: "repeat(" + cols + ", minmax(0, 1fr))", gap: cols > 1 ? 14 : 18 }}>
-          {list.map((it, i) => (
-            <FadeIn key={it.key} index={i % PAGE} lift style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-              {isHiddenPost(it.key) ? (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px", borderRadius: 14, background: T.paper, border: "1px dashed #C9B58C", fontSize: 12.5, color: T.inkSoft }}>
-                  <span>{t("관심 없음으로 숨김. 이 기기에서 다시 보이지 않음")}</span>
-                  <button type="button" onClick={() => { justHid.current.delete(it.key); unhidePost(it.key); }} className="press" style={{ flexShrink: 0, background: "none", border: "none", color: T.brass, fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}>{t("되돌리기")}</button>
-                </div>
-              ) : it.type === "puzzle"
-                ? <PuzzlePost p={it.p} creator={creatorOf(it.p)} viewerName={viewerName} onDelete={onDeletePuzzle} isSolved={solved.has(it.p.id)} onOpen={() => onOpenPuzzle(it.p)} onOpenProfile={onOpenProfile} {...cardProps(it.p)} />
-                : <LegacyPost post={it.post} actions={la} onOpenProfile={onOpenProfile} isOwn={!!viewerUid && it.post.owner === viewerUid} />}
-            </FadeIn>
-          ))}
+      ) : cols > 1 ? <StaggerFeed list={list} render={post} boxRef={boxRef} /> : (
+        <div data-feed-cols={1} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 18 }}>
+          {list.map(post)}
         </div>
       )}
       <div ref={sentinel} style={{ height: 1 }} />

@@ -1,0 +1,2084 @@
+{
+ "strings": {
+  "룩은 빈 보드에서 어느 칸에 서도 14칸을 노립니다. 한 기물을 잡은 칸에서 다음에 잡을 기물까지 미리 보면 연달아 잡을 수 있습니다.": [
+   "On an empty board a rook attacks 14 squares from any square. Look ahead from the square where you capture, and you can capture another piece.",
+   "En un tablero vacío, la torre ataca 14 casillas desde cualquier sitio. Si miras más allá de la casilla donde capturas, podrás capturar otra pieza.",
+   "खाली बोर्ड पर हाथी हर खाने से 14 खानों पर हमला करता है। जहाँ मोहरा मारें, वहाँ से अगला शिकार भी देख लें तो लगातार मार सकते हैं।",
+   "何もないボードでは、ルークはどのマスからでも14マスを狙います。駒を取ったマスから次に取れる駒まで見ておくと、続けて取れます。",
+   "在空棋盘上，车在任何格子都能攻击14个格子。吃子前先看那个格子还能吃到什么棋子，就能连续吃子。",
+   "Boʻsh taxtada Rux har qanday katakdan 14 katakka hujum qiladi. Olgan katagingizdan keyingi donani ham oldindan koʻrsangiz, ketma-ket ola olasiz."
+  ],
+  "룩은 한 번에 못 가는 칸도 두 번이면 어디든 갈 수 있습니다. 먼저 옆으로, 그다음 위로 가는 길을 떠올려 보세요.": [
+   "A rook can reach any square in two moves, even one it cannot reach in one. Think of going sideways first, then up.",
+   "La torre llega a cualquier casilla en dos jugadas. Piensa primero en ir de lado y luego hacia arriba.",
+   "हाथी जहाँ एक चाल में नहीं पहुँचता, वहाँ दो चालों में पहुँच जाता है। पहले बगल में, फिर ऊपर जाने का रास्ता सोचें।",
+   "ルークは1手で行けないマスにも、2手あればどこへでも行けます。まず横へ、次に上へ進む道を思い浮かべましょう。",
+   "车一步到不了的格子，两步都能到。先想横着走，再想往上走。",
+   "Rux bir yurishda yetolmagan katakka ikki yurishda yetadi. Avval yonga, keyin yuqoriga yurishni oʻylang."
+  ],
+  "비숍도 방향을 꺾으면 두 번 만에 같은 색의 먼 칸까지 닿습니다. 잡은 칸에서 이어지는 대각선까지 함께 보세요.": [
+   "By changing direction, a bishop reaches faraway squares of its color in two moves. Look at the diagonals from the square where you capture too.",
+   "Al cambiar de dirección, el alfil llega en dos jugadas a casillas lejanas de su color. Mira también las diagonales desde la casilla donde capturas.",
+   "दिशा बदलकर ऊँट दो चालों में अपने रंग के दूर के खानों तक पहुँचता है। जहाँ मोहरा मारें, वहाँ से निकलते विकर्ण भी देखें।",
+   "ビショップは向きを変えれば、2手で同じ色の遠いマスまで届きます。駒を取ったマスから伸びる斜めの線も見ましょう。",
+   "象换个方向，两步就能到同色的远处格子。吃子时也看看从那个格子延伸出去的斜线。",
+   "Fil yoʻnalishini oʻzgartirib, ikki yurishda oʻz rangidagi uzoq katakka yetadi. Olgan katagingizdan chiqadigan diagonallarga ham qarang."
+  ],
+  "처음 포지션의 비숍은 자기 폰에 막혀 한 칸도 못 움직입니다. 폰을 먼저 밀어 대각선을 열어 줘야 비숍이 나옵니다.": [
+   "In the starting position the bishops cannot move at all, because their own pawns block them. Push a pawn first to open a diagonal.",
+   "En la posición inicial los alfiles no pueden moverse: sus propios peones los bloquean. Avanza primero un peón para abrir una diagonal.",
+   "शुरुआती पोज़ीशन में ऊँट अपने ही प्यादों से रुके होते हैं और हिल नहीं सकते। पहले प्यादा बढ़ाकर विकर्ण खोलें।",
+   "最初のポジションでは、ビショップは自分のポーンにふさがれて動けません。先にポーンを進めて斜めの線を開けましょう。",
+   "在初始局面，象被自己的兵挡住，一步也走不了。先推兵打开斜线，象才能出来。",
+   "Boshlangʻich pozitsiyada Fillar oʻz piyodalari bilan toʻsilgan. Avval piyodani surib, diagonalni oching."
+  ],
+  "퀸으로 잡기 전에는 그 기물을 폰이나 다른 기물이 지키는지 보세요. 지켜지는 기물을 잡으면 퀸을 되잡힙니다.": [
+   "Before capturing with the queen, see whether a pawn or piece protects the target. If it is protected, your queen gets recaptured.",
+   "Antes de capturar con la dama, mira si un peón u otra pieza protege el objetivo. Si está protegido, te recapturan la dama.",
+   "रानी से मारने से पहले देखें कि उस मोहरे को कोई प्यादा या मोहरा बचा तो नहीं रहा। बचाए गए मोहरे को मारने पर रानी चली जाती है।",
+   "クイーンで駒を取る前に、その駒をポーンやほかの駒が守っていないか見ましょう。守られた駒を取るとクイーンを取り返されます。",
+   "用后吃棋子之前，先看有没有兵或其他棋子保护它。吃有保护的棋子，后就会被吃回。",
+   "Farzin bilan olishdan oldin, donani piyoda yoki boshqa dona himoya qilayotganini koʻring. Himoyalangan donani olsangiz, Farzin yoʻqoladi."
+  ],
+  "퀸은 여러 방향을 동시에 노립니다. 체크를 걸면서 다른 방향의 기물도 함께 노리면, 상대가 체크를 피하는 사이 그 기물을 잡습니다.": [
+   "The queen attacks in many directions at once. Give check while also attacking a piece another way, and you capture it while the king escapes.",
+   "La dama ataca en muchas direcciones a la vez. Da jaque atacando también otra pieza y la capturarás mientras el rey escapa.",
+   "रानी एक साथ कई दिशाओं में हमला करती है। शह देते हुए किसी और मोहरे पर भी हमला करें, तो राजा के बचते ही वह मोहरा मार सकते हैं।",
+   "クイーンは多くの方向を同時に狙います。チェックしながら別の方向の駒も狙えば、相手が逃げる間にその駒を取れます。",
+   "后能同时攻击许多方向。将军的同时攻击另一个棋子，对方应将后就能吃掉它。",
+   "Farzin bir vaqtda koʻp tomonga hujum qiladi. Shoh berib, boshqa donaga ham hujum qilsangiz, shoh qochganda uni olasiz."
+  ],
+  "나이트는 한 번에 한 기물만 잡지만, 잡은 칸에서 다시 L자로 닿는 기물이 있으면 이어서 잡을 수 있습니다.": [
+   "A knight captures one piece at a time, but if another piece is an L-shape away from there, it can capture again.",
+   "El caballo captura una pieza cada vez, pero si desde allí hay otra a un salto en L, puede capturar de nuevo.",
+   "घोड़ा एक बार में एक ही मोहरा मारता है, लेकिन वहाँ से L चाल पर दूसरा मोहरा हो तो फिर मार सकता है।",
+   "ナイトは一度に1つの駒しか取れませんが、取ったマスからL字で届く駒があれば続けて取れます。",
+   "马一次只能吃一个棋子，但如果从那个格子再跳一个L形还有棋子，就能接着吃。",
+   "Ot bir yurishda bitta dona oladi, lekin oʻsha katakdan L shaklida yana dona boʻlsa, davom etib ola oladi."
+  ],
+  "나이트의 체크는 사이를 막을 수 없습니다. 킹이 피하거나 나이트를 잡는 수밖에 없으니, 잡히지 않는 칸에서 체크하세요.": [
+   "A knight check cannot be blocked. The king must move or the knight must be captured, so give check from a safe square.",
+   "El jaque del caballo no se puede tapar. Solo queda mover el rey o capturar el caballo, así que da jaque desde una casilla segura.",
+   "घोड़े की शह को बीच में रोका नहीं जा सकता। राजा हटे या घोड़ा मारा जाए, इसलिए सुरक्षित खाने से शह दें।",
+   "ナイトのチェックは間に駒を置いて防げません。キングが逃げるかナイトを取るしかないので、取られないマスからチェックしましょう。",
+   "马的将军无法垫子。对方只能走王或吃掉马，所以要在安全的格子将军。",
+   "Ot bergan shohni toʻsib boʻlmaydi. Shoh qochishi yoki Otni olish kerak, shuning uchun xavfsiz katakdan shoh bering."
+  ],
+  "폰은 바로 앞에 기물이 있으면 나아가지 못합니다. 서로 마주 본 폰은 둘 다 막히니, 길이 열린 다른 폰을 미세요.": [
+   "A pawn cannot advance when a piece stands right in front of it. Facing pawns block each other, so push one with an open path.",
+   "Un peón no avanza si hay una pieza justo delante. Los peones enfrentados se bloquean, así que avanza otro con el camino libre.",
+   "ठीक सामने मोहरा हो तो प्यादा आगे नहीं बढ़ सकता। आमने-सामने के प्यादे एक-दूसरे को रोकते हैं, इसलिए खुले रास्ते वाला प्यादा बढ़ाएँ।",
+   "ポーンはすぐ前に駒があると進めません。向かい合ったポーンは互いにふさがれるので、道の空いた別のポーンを進めましょう。",
+   "兵的正前方有棋子就不能前进。对顶的兵互相挡住，所以推前路畅通的另一个兵。",
+   "Oldida dona tursa, piyoda yura olmaydi. Yuzma-yuz piyodalar bir-birini toʻsadi, shuning uchun yoʻli ochiq boshqa piyodani suring."
+  ],
+  "폰은 대각선 앞의 칸을 지킵니다. 폰을 대각선으로 이어 세우면 뒤의 폰이 앞의 폰을 지키는데, 이것을 폰 사슬이라고 합니다.": [
+   "A pawn protects the squares diagonally ahead. Pawns linked on a diagonal protect the one in front; this is called a pawn chain.",
+   "El peón protege las casillas diagonales de delante. Los peones unidos en diagonal protegen al de delante: es una cadena de peones.",
+   "प्यादा अपने आगे के विकर्ण खानों को बचाता है। विकर्ण में जुड़े प्यादों में पीछे वाला आगे वाले को बचाता है, इसे प्यादा शृंखला कहते हैं।",
+   "ポーンは斜め前のマスを守ります。ポーンを斜めにつなげると後ろのポーンが前のポーンを守ります。これをポーンチェーンと呼びます。",
+   "兵保护斜前方的格子。把兵斜着连起来，后面的兵就保护前面的兵，这叫兵链。",
+   "Piyoda oldidagi diagonal kataklarni himoya qiladi. Diagonal boʻylab ulangan piyodalarda orqadagisi oldingisini himoya qiladi, bu piyoda zanjiri deyiladi."
+  ],
+  "킹도 지켜지는 기물은 잡을 수 없습니다. 잡은 칸이 공격받는 칸이 되기 때문입니다. 아무도 지키지 않는 쪽을 고르세요.": [
+   "The king cannot capture a protected piece either, because it would step onto an attacked square. Choose the one nobody protects.",
+   "El rey tampoco puede capturar una pieza protegida, pues entraría en una casilla atacada. Elige la que nadie protege.",
+   "राजा भी बचाए गए मोहरे को नहीं मार सकता, क्योंकि वह हमले वाले खाने पर आ जाएगा। जिसे कोई नहीं बचा रहा, उसे चुनें।",
+   "キングも守られている駒は取れません。攻撃されているマスに入ってしまうからです。だれも守っていないほうを選びましょう。",
+   "王也不能吃有保护的棋子，因为那样会走进被攻击的格子。选没有保护的那个。",
+   "Shoh ham himoyalangan donani ola olmaydi, chunki hujum ostidagi katakka kirib qoladi. Hech kim himoya qilmaganini tanlang."
+  ],
+  "킹은 바로 옆 8칸을 지키는 수비수이기도 합니다. 기물이 적을 때는 킹이 다가가 자기 폰을 지켜 줍니다.": [
+   "The king is also a defender of the 8 squares around it. With few pieces left, it can walk over and protect its own pawn.",
+   "El rey también defiende las 8 casillas que lo rodean. Con pocas piezas, puede acercarse y proteger su propio peón.",
+   "राजा अपने आसपास के 8 खानों का रक्षक भी है। मोहरे कम हों तो राजा पास जाकर अपने प्यादे को बचा सकता है।",
+   "キングは周りの8マスを守る駒でもあります。駒が少ないときは、キングが近づいて自分のポーンを守ります。",
+   "王也能保护身边的8个格子。棋子少的时候，王可以走过去保护自己的兵。",
+   "Shoh atrofidagi 8 katakni himoya ham qiladi. Donalar kam qolganda Shoh yaqinlashib, oʻz piyodasini himoya qiladi."
+  ],
+  "체크를 받으면 먼저 체크를 건 기물을 공짜로 잡을 수 있는지 보세요. 잡으면 체크도 풀리고 기물도 얻습니다.": [
+   "When you are in check, first see whether you can capture the checking piece for free. That ends the check and wins a piece.",
+   "Si estás en jaque, mira primero si puedes capturar gratis la pieza que da jaque. Así acabas con el jaque y ganas una pieza.",
+   "शह लगे तो पहले देखें कि शह देने वाले मोहरे को मुफ़्त में मार सकते हैं या नहीं। मारने से शह भी हटती है और मोहरा भी मिलता है।",
+   "チェックされたら、まずチェックしている駒をただで取れないか見ましょう。取ればチェックも消えて駒も得します。",
+   "被将军时，先看能不能白吃将军的棋子。吃掉它既解除将军，又赢得棋子。",
+   "Sizga shoh berilsa, avval shoh bergan donani tekinga olish mumkinligini koʻring. Shunda shoh ham yoʻqoladi, dona ham yutasiz."
+  ],
+  "체크를 걸 때도 그 칸이 안전한지 먼저 봅니다. 체크한 기물이 바로 잡히면 기물만 잃습니다.": [
+   "When you give check, first see whether the square is safe. If the checking piece is captured at once, you just lose it.",
+   "Al dar jaque, mira antes si la casilla es segura. Si capturan enseguida la pieza que da jaque, solo la pierdes.",
+   "शह देते समय पहले देखें कि वह खाना सुरक्षित है या नहीं। शह देने वाला मोहरा तुरंत मारा जाए तो सिर्फ़ नुकसान होता है।",
+   "チェックするときも、そのマスが安全か先に見ます。チェックした駒がすぐ取られると、駒を失うだけです。",
+   "将军时也要先看那个格子安不安全。如果将军的棋子马上被吃，只会白丢棋子。",
+   "Shoh berishda ham avval katak xavfsizligini koʻring. Shoh bergan dona darhol olinsa, faqat donani yoʻqotasiz."
+  ],
+  "메이트인지 확인하는 질문은 세 가지입니다. 킹이 피할 칸이 있는가, 사이를 막을 기물이 있는가, 체크한 기물을 잡을 수 있는가.": [
+   "To confirm checkmate, ask three questions. Can the king escape, can a piece block, can the checking piece be captured?",
+   "Para confirmar el jaque mate, haz tres preguntas: ¿puede huir el rey?, ¿puede taparse el jaque?, ¿puede capturarse la pieza que da jaque?",
+   "शहमात पक्की करने के लिए तीन सवाल पूछें। क्या राजा भाग सकता है, क्या कोई मोहरा बीच में आ सकता है, क्या शह देने वाला मोहरा मारा जा सकता है?",
+   "チェックメイトか確かめる質問は3つです。キングの逃げ道はあるか、間に入る駒はあるか、チェックした駒を取れるか。",
+   "确认将杀要问三个问题：王能逃吗？有棋子能垫吗？将军的棋子能被吃吗？",
+   "Mot ekanini bilish uchun uchta savol bering: shoh qocha oladimi, toʻsadigan dona bormi, shoh bergan donani olib boʻladimi?"
+  ],
+  "메이트는 두 기물의 협력인 경우가 많습니다. 하나가 킹 가까이에서 체크하고, 다른 하나가 그 기물을 지켜 줍니다.": [
+   "Checkmate is often teamwork between two pieces. One gives check close to the king while the other protects it.",
+   "El jaque mate suele ser trabajo en equipo de dos piezas: una da jaque junto al rey y la otra la protege.",
+   "शहमात अक्सर दो मोहरों का साझा काम है। एक राजा के पास से शह देता है और दूसरा उसे बचाता है।",
+   "チェックメイトは2つの駒の協力であることが多いです。1つがキングの近くでチェックし、もう1つがその駒を守ります。",
+   "将杀常常是两个棋子的配合：一个贴近王将军，另一个保护它。",
+   "Mot koʻpincha ikki donaning hamkorligi. Biri Shoh yonidan shoh beradi, ikkinchisi uni himoya qiladi."
+  ],
+  "폰이 남아 있어도 모두 막혀 있고 킹도 움직일 수 없으면 스테일메이트입니다. 킹만 보지 말고 상대의 모든 기물을 확인하세요.": [
+   "Even with pawns left, it is stalemate if they are all blocked and the king cannot move. Check every enemy piece, not only the king.",
+   "Aunque queden peones, es ahogado si todos están bloqueados y el rey no puede moverse. Mira todas las piezas rivales, no solo el rey.",
+   "प्यादे बचे हों, फिर भी सब रुके हों और राजा भी न हिल सके तो स्टेलमेट है। केवल राजा नहीं, विरोधी के सभी मोहरे देखें।",
+   "ポーンが残っていても、すべてふさがれてキングも動けなければステイルメイトです。キングだけでなく相手の駒を全部確かめましょう。",
+   "即使还有兵，只要兵都被挡住、王也动不了，就是逼和。不要只看王，要看对方所有棋子。",
+   "Piyodalar qolgan boʻlsa ham, hammasi toʻsilgan va Shoh yura olmasa, bu pat. Faqat Shohni emas, raqibning barcha donalarini tekshiring."
+  ],
+  "퀸으로 프로모션하면 스테일메이트가 되는 포지션도 있습니다. 퀸은 너무 많은 칸을 막기 때문입니다. 이럴 때는 룩이 더 좋습니다.": [
+   "In some positions promoting to a queen gives stalemate, because the queen covers too many squares. Then a rook is better.",
+   "En algunas posiciones promocionar a dama deja al rey ahogado, porque la dama cubre demasiadas casillas. Entonces es mejor una torre.",
+   "कुछ पोज़ीशन में रानी में प्रमोशन से स्टेलमेट हो जाता है, क्योंकि रानी बहुत ज़्यादा खाने रोक लेती है। तब हाथी बेहतर है।",
+   "クイーンにプロモーションするとステイルメイトになるポジションもあります。クイーンはマスを抑えすぎるからです。そんなときはルークのほうが良いです。",
+   "有些局面升变成后会造成逼和，因为后控制的格子太多。这时升变成车更好。",
+   "Baʼzi pozitsiyalarda Farzinga aylantirish patga olib keladi, chunki Farzin juda koʻp katakni toʻsadi. Bunday paytda Rux yaxshiroq."
+  ],
+  "캐슬링하면 룩도 가운데 파일로 나옵니다. 그 파일에 상대 킹이 있으면 캐슬링하면서 바로 체크를 겁니다.": [
+   "Castling also brings the rook to a central file. If the enemy king stands on that file, castling itself gives check.",
+   "El enroque también lleva la torre a una columna central. Si el rey rival está en esa columna, el propio enroque da jaque.",
+   "कैसलिंग से हाथी भी बीच की फ़ाइल पर आ जाता है। उस फ़ाइल पर विरोधी राजा हो तो कैसलिंग से ही शह लग जाती है।",
+   "キャスリングするとルークも中央のファイルに出ます。そのファイルに相手のキングがいれば、キャスリングしながらチェックになります。",
+   "王车易位也会把车带到中间的直线。如果对方的王在那条直线上，易位本身就是将军。",
+   "Rokirovkada Rux ham markaziy vertikalga chiqadi. Raqib Shohi oʻsha vertikalda boʻlsa, rokirovkaning oʻzi shoh boʻladi."
+  ],
+  "퀸사이드 캐슬링에서 킹은 b파일을 지나지 않습니다. 그래서 b1이 공격받고 있어도, 룩이 공격받고 있어도 캐슬링할 수 있습니다.": [
+   "In queenside castling the king never crosses the b-file. So you may castle even if b1 or your rook is under attack.",
+   "En el enroque del flanco de dama el rey no pasa por la columna b. Por eso puedes enrocar aunque b1 o tu torre estén atacadas.",
+   "क्वीनसाइड कैसलिंग में राजा b फ़ाइल से नहीं गुज़रता। इसलिए b1 या हाथी पर हमला हो, तब भी कैसलिंग कर सकते हैं।",
+   "クイーンサイドのキャスリングでは、キングはbファイルを通りません。だからb1やルークが攻撃されていてもキャスリングできます。",
+   "后翼易位时，王不经过b线。所以即使b1或车受到攻击，仍然可以王车易位。",
+   "Farzin qanotiga rokirovkada Shoh b vertikalidan oʻtmaydi. Shuning uchun b1 yoki Rux hujum ostida boʻlsa ham rokirovka mumkin."
+  ],
+  "앙파상은 폰 하나를 얻는 것보다 더 큰 이득을 줄 때가 있습니다. 잡은 폰이 새 칸에서 다른 기물을 노리거나 파일을 열기 때문입니다.": [
+   "En passant can bring more than a pawn. The capturing pawn may attack a piece from its new square or open a file.",
+   "La captura al paso puede dar más que un peón: tu peón puede atacar otra pieza desde su nueva casilla o abrir una columna.",
+   "एन पासां से कभी-कभी एक प्यादे से ज़्यादा मिलता है। आपका प्यादा नए खाने से किसी मोहरे पर हमला कर सकता है या फ़ाइल खोल सकता है।",
+   "アンパッサンはポーン1つ以上の得になることがあります。取ったポーンが新しいマスからほかの駒を狙ったり、ファイルを開けたりするからです。",
+   "吃过路兵有时不只是赢一个兵。你的兵可能在新格子上攻击别的棋子，或者打开直线。",
+   "En passant baʼzan bitta piyodadan koʻproq foyda beradi. Piyodangiz yangi katakdan boshqa donaga hujum qilishi yoki vertikalni ochishi mumkin."
+  ],
+  "앙파상 기회는 바로 다음 수에만 있습니다. 상대가 폰을 두 칸 밀 때마다 내 폰이 그 옆에 있는지 먼저 확인하세요.": [
+   "The chance for en passant lasts one move only. Whenever a pawn jumps two squares, first see whether your pawn stands beside it.",
+   "La captura al paso solo vale en la jugada siguiente. Cada vez que un peón avance dos casillas, mira si tienes un peón a su lado.",
+   "एन पासां का मौका सिर्फ़ अगली चाल में होता है। विरोधी जब भी प्यादा दो खाने बढ़ाए, देखें कि आपका प्यादा उसके बगल में है या नहीं।",
+   "アンパッサンの機会は直後の1手だけです。相手がポーンを2マス進めたら、自分のポーンがその隣にいるか先に確かめましょう。",
+   "吃过路兵的机会只有紧接着的一步。每当对方的兵走两格，先看你的兵是否在它旁边。",
+   "En passant imkoni faqat keyingi yurishda bor. Raqib piyodani ikki katak surganda, yonida piyodangiz borligini tekshiring."
+  ],
+  "폰은 끝 랭크의 기물을 대각선으로 잡으면서도 프로모션할 수 있습니다. 상대 기물을 없애며 새 퀸을 얻으니 이득이 두 배입니다.": [
+   "A pawn can also promote by capturing diagonally on the last rank. You remove a piece and get a new queen at once.",
+   "Un peón también puede promocionar capturando en diagonal en la última fila. Eliminas una pieza y obtienes una dama a la vez.",
+   "प्यादा आखिरी रैंक के मोहरे को तिरछा मारते हुए भी प्रमोशन पा सकता है। मोहरा भी हटता है और नई रानी भी मिलती है।",
+   "ポーンは最後のランクの駒を斜めに取りながらでもプロモーションできます。相手の駒を消して新しいクイーンも得られます。",
+   "兵也可以斜吃底线上的棋子同时升变。既吃掉棋子，又得到新的后。",
+   "Piyoda oxirgi gorizontaldagi donani diagonal olib ham farzinga aylana oladi. Dona yoʻqoladi va yangi Farzin paydo boʻladi."
+  ],
+  "프로모션 직전의 폰은 그 자체가 위협입니다. 상대가 다른 일로 바쁠 때 밀어 넣거나, 막고 있는 기물을 먼저 쫓아내세요.": [
+   "A pawn about to promote is a threat by itself. Push it when the opponent is busy, or first drive away the piece blocking it.",
+   "Un peón a punto de promocionar ya es una amenaza. Avánzalo cuando el rival esté ocupado o expulsa antes la pieza que lo bloquea.",
+   "प्रमोशन के करीब पहुँचा प्यादा खुद एक खतरा है। विरोधी व्यस्त हो तब उसे बढ़ाएँ, या रोकने वाले मोहरे को पहले भगाएँ।",
+   "プロモーション直前のポーンはそれだけで脅威です。相手が忙しいときに進めるか、ふさいでいる駒を先に追い払いましょう。",
+   "即将升变的兵本身就是威胁。趁对方忙于别处时推进，或先赶走挡路的棋子。",
+   "Aylanish arafasidagi piyodaning oʻzi tahdid. Raqib band paytda suring yoki avval toʻsib turgan donani haydang."
+  ],
+  "폰은 퀸이 될 수 있어서 폰이 하나라도 남으면 기물 부족이 아닙니다. 그래서 지는 쪽은 상대의 마지막 폰을 잡아 무승부를 노립니다.": [
+   "A pawn can become a queen, so one pawn is still enough material to win. The losing side aims to capture the last pawn for a draw.",
+   "Un peón puede llegar a dama, así que con uno solo aún hay material para ganar. El bando inferior busca capturar el último peón para lograr tablas.",
+   "प्यादा रानी बन सकता है, इसलिए एक प्यादा भी बचा हो तो मोहरे कम नहीं माने जाते। हारता हुआ पक्ष आखिरी प्यादा मारकर ड्रॉ चाहता है।",
+   "ポーンはクイーンになれるので、1つでも残っていれば駒不足ではありません。負けている側は最後のポーンを取って引き分けを狙います。",
+   "兵可以变成后，所以只要还有一个兵，就不算子力不足。劣势一方会争取吃掉最后的兵来求和棋。",
+   "Piyoda Farzin boʻla oladi, shuning uchun bitta piyoda qolsa ham donalar kam hisoblanmaydi. Yutqazayotgan tomon oxirgi piyodani olib, durangga intiladi."
+  ],
+  "상대의 마지막 기물을 잡아 킹끼리만 남으면 그 순간 무승부입니다. 불리할 때는 기물을 줄이는 것도 좋은 수비입니다.": [
+   "Capture the opponent's last piece so only kings remain, and the game is drawn at once. When worse, reducing pieces is good defense.",
+   "Si capturas la última pieza rival y solo quedan los reyes, son tablas al instante. Cuando estás peor, reducir piezas es buena defensa.",
+   "विरोधी का आखिरी मोहरा मारकर केवल राजा बचें तो तुरंत ड्रॉ हो जाता है। कमज़ोर हों तो मोहरे घटाना भी अच्छा बचाव है।",
+   "相手の最後の駒を取ってキングだけになれば、その瞬間に引き分けです。不利なときは駒を減らすのも良い守りです。",
+   "吃掉对方最后一个棋子，只剩双方的王，立即和棋。处于劣势时，减少棋子也是好的防守。",
+   "Raqibning oxirgi donasini olib, faqat Shohlar qolsa, shu zahoti durang. Ahvol yomonda donalarni kamaytirish ham yaxshi himoya."
+  ],
+  "같은 종류의 두 기물이 한 칸으로 갈 수 있으면 출발한 파일을 끼워 적습니다. Nbd2는 b파일의 나이트가 d2로 간 수입니다.": [
+   "If two pieces of the same kind can reach one square, the starting file is added. Nbd2 means the knight on the b-file went to d2.",
+   "Si dos piezas iguales pueden ir a la misma casilla, se añade la columna de salida. Nbd2 significa que el caballo de la columna b fue a d2.",
+   "एक ही तरह के दो मोहरे एक खाने पर जा सकें तो शुरुआती फ़ाइल भी लिखते हैं। Nbd2 यानी b फ़ाइल का घोड़ा d2 पर गया।",
+   "同じ種類の2つの駒が同じマスへ行けるときは、出発したファイルを書き加えます。Nbd2はbファイルのナイトがd2へ行った手です。",
+   "如果两个同类棋子都能到同一格，就加上出发的直线。Nbd2表示b线的马走到d2。",
+   "Bir xil ikki dona bitta katakka bora olsa, chiqqan vertikali qoʻshiladi. Nbd2 b vertikalidagi Ot d2 ga borganini bildiradi."
+  ],
+  "프로모션은 도착 칸 뒤에 =와 바뀐 기물을 적습니다. e8=Q는 폰이 e8에서 퀸이 된 수입니다.": [
+   "Promotion is written with = and the new piece after the square. e8=Q means a pawn became a queen on e8.",
+   "La promoción se escribe con = y la nueva pieza tras la casilla. e8=Q significa que un peón se convirtió en dama en e8.",
+   "प्रमोशन में खाने के बाद = और नया मोहरा लिखते हैं। e8=Q यानी प्यादा e8 पर रानी बना।",
+   "プロモーションは到着マスの後に=と変わった駒を書きます。e8=Qはポーンがe8でクイーンになった手です。",
+   "升变时，在到达格后面写=和新棋子。e8=Q表示兵在e8升变成后。",
+   "Farzinga aylanish katakdan keyin = va yangi dona bilan yoziladi. e8=Q piyoda e8 da Farzin boʻlganini bildiradi."
+  ],
+  "지켜지는 기물이라도 내 기물보다 비싸면 잡을 만합니다. 비숍(3점)으로 룩(5점)을 잡고 되잡히면 2점 이득입니다.": [
+   "A protected piece is still worth capturing if it is worth more than yours. Bishop (3) takes rook (5), and even after a recapture you gain 2.",
+   "Una pieza protegida aún vale la pena si vale más que la tuya. Alfil (3) captura torre (5) y, aunque te recapturen, ganas 2.",
+   "बचाया गया मोहरा भी आपके मोहरे से महँगा हो तो मारने लायक है। ऊँट (3) से हाथी (5) मारें, वापस मारे जाने पर भी 2 अंक का फ़ायदा है।",
+   "守られている駒でも、自分の駒より価値が高ければ取る価値があります。ビショップ（3点）でルーク（5点）を取り、取り返されても2点の得です。",
+   "有保护的棋子，只要比你的棋子更值钱，仍然值得吃。用象（3分）吃车（5分），即使被吃回也赚2分。",
+   "Himoyalangan dona sizning donangizdan qimmat boʻlsa, olishga arziydi. Fil (3) Ruxni (5) olsa, qaytarib olinsa ham 2 ochko foyda."
+  ],
+  "점수가 같아도 힘은 다를 수 있습니다. 비숍과 나이트(6점)를 룩과 폰(6점)과 바꾸면, 기물이 많은 미들게임에서는 대개 두 기물 쪽이 강합니다.": [
+   "Equal points do not always mean equal strength. For a bishop and knight (6) against rook and pawn (6), the two pieces are usually stronger in the middlegame.",
+   "Los mismos puntos no siempre dan la misma fuerza. Alfil y caballo (6) contra torre y peón (6): en el medio juego suelen ser más fuertes las dos piezas.",
+   "अंक बराबर हों तो भी ताकत अलग हो सकती है। ऊँट और घोड़ा (6) बनाम हाथी और प्यादा (6) में मिडिलगेम में अक्सर दो मोहरे मज़बूत होते हैं।",
+   "点数が同じでも強さは違うことがあります。ビショップとナイト（6点）対ルークとポーン（6点）なら、ミドルゲームではたいてい駒2つのほうが強いです。",
+   "分数相同，力量未必相同。象和马（6分）对车和兵（6分），在中局通常两个棋子更强。",
+   "Ochko teng boʻlsa ham kuch har xil boʻlishi mumkin. Fil va Ot (6) qarshi Rux va piyoda (6): mittelshpilda odatda ikki dona kuchliroq."
+  ],
+  "중앙 폰 두 개가 나란히 서면 앞의 네 칸을 함께 지배합니다. 상대가 막지 않으면 두 번째 중앙 폰도 두 칸 미세요.": [
+   "Two center pawns side by side control four squares together. If the opponent allows it, push the second center pawn two squares too.",
+   "Dos peones centrales juntos controlan cuatro casillas. Si el rival lo permite, avanza también dos casillas el segundo peón central.",
+   "बीच के दो प्यादे साथ खड़े हों तो आगे के चार खानों पर कब्ज़ा रखते हैं। विरोधी न रोके तो दूसरा बीच का प्यादा भी दो खाने बढ़ाएँ।",
+   "中央のポーン2つが並ぶと、前の4マスを一緒に抑えます。相手が止めなければ、2つ目の中央ポーンも2マス進めましょう。",
+   "两个中心兵并排，能共同控制前面四个格子。对方不阻止的话，把第二个中心兵也推两格。",
+   "Ikki markaziy piyoda yonma-yon tursa, toʻrt katakni birga nazorat qiladi. Raqib xalaqit bermasa, ikkinchi markaziy piyodani ham ikki katak suring."
+  ],
+  "옆 폰으로 상대의 중앙 폰을 공격하는 방법도 있습니다. 상대가 중앙 폰으로 내 옆 폰을 잡으면 중앙은 내 차지가 됩니다.": [
+   "You can also attack the enemy center pawn with a side pawn. If the center pawn captures your side pawn, the center becomes yours.",
+   "También puedes atacar el peón central rival con un peón lateral. Si su peón central captura el tuyo, el centro será para ti.",
+   "बगल के प्यादे से विरोधी के बीच वाले प्यादे पर हमला भी कर सकते हैं। वह आपका बगल का प्यादा मारे तो केंद्र आपका हो जाता है।",
+   "横のポーンで相手の中央ポーンを攻撃する方法もあります。相手が中央のポーンで取ってくれば、中央は自分のものになります。",
+   "也可以用侧面的兵攻击对方的中心兵。如果对方用中心兵吃掉它，中心就归你了。",
+   "Yon piyoda bilan raqibning markaziy piyodasiga hujum qilish ham mumkin. U yon piyodani olsa, markaz sizniki boʻladi."
+  ],
+  "비숍은 활동적인 칸으로 한 번에 보내는 것이 좋습니다. c4에서는 f7을, b5에서는 중앙을 지키는 c6 나이트를 노립니다.": [
+   "Develop the bishop to an active square in one move. From c4 it eyes f7; from b5 it bothers the c6 knight that guards the center.",
+   "Desarrolla el alfil a una casilla activa de una vez. Desde c4 mira a f7; desde b5 molesta al caballo de c6 que protege el centro.",
+   "ऊँट को एक ही चाल में सक्रिय खाने पर निकालें। c4 से वह f7 को देखता है और b5 से केंद्र बचाने वाले c6 के घोड़े को।",
+   "ビショップは1手で活動的なマスに出しましょう。c4からはf7を、b5からは中央を守るc6のナイトを狙います。",
+   "最好一步就把象出到活跃的格子。在c4瞄准f7，在b5牵扯保护中心的c6马。",
+   "Filni birdaniga faol katakka chiqaring. c4 dan f7 ni, b5 dan markazni himoya qilayotgan c6 dagi Otni nishonga oladi."
+  ],
+  "e3를 먼저 두면 c1 비숍의 길이 막힙니다. 비숍을 밖으로 먼저 꺼낸 뒤에 e3로 중앙을 받치면 기물이 갇히지 않습니다.": [
+   "If you play e3 first, the c1 bishop is shut in. Bring that piece out first, then support the center with e3.",
+   "Si juegas e3 primero, encierras el alfil de c1. Saca antes el alfil y luego apoya el centro con e3, y la pieza no quedará encerrada.",
+   "पहले e3 खेलने से c1 का ऊँट बंद हो जाता है। पहले ऊँट बाहर निकालें, फिर e3 से केंद्र को सहारा दें, तब मोहरा नहीं फँसता।",
+   "先にe3を指すとc1のビショップの道がふさがります。先にビショップを外へ出し、その後e3で中央を支えれば駒が閉じ込められません。",
+   "先走e3会把c1的象关在里面。先把象出动，再用e3支撑中心，棋子就不会被困。",
+   "Avval e3 oʻynasangiz, c1 dagi Fil qamalib qoladi. Oldin Filni chiqaring, keyin e3 bilan markazni qoʻllang, shunda dona qamalmaydi."
+  ],
+  "가운데 파일이 열리면 e1의 킹은 바로 위험해집니다. 중앙 폰이 바뀐 뒤에는 다른 계획보다 캐슬링이 먼저입니다.": [
+   "Once a central file opens, the king on e1 is in danger. After center pawns are exchanged, castling comes before other plans.",
+   "Cuando se abre una columna central, el rey en e1 corre peligro. Tras cambiar peones centrales, el enroque va antes que otros planes.",
+   "बीच की फ़ाइल खुलते ही e1 का राजा खतरे में आ जाता है। केंद्र के प्यादे बदलने के बाद सबसे पहले कैसलिंग करें।",
+   "中央のファイルが開くとe1のキングはすぐ危険になります。中央のポーンが交換されたら、ほかの計画よりキャスリングが先です。",
+   "中间直线一打开，e1的王就有危险。中心兵兑换之后，王车易位优先于其他计划。",
+   "Markaziy vertikal ochilsa, e1 dagi Shoh xavfda qoladi. Markaziy piyodalar almashgach, boshqa rejalardan oldin rokirovka qiling."
+  ],
+  "반대로 상대 킹이 아직 가운데에 있으면 기회입니다. 킹으로 가는 파일과 대각선에서 체크를 먼저 찾아보세요.": [
+   "If the enemy king is still in the center, that is your chance. Look first for checks along the files and diagonals leading to it.",
+   "Si el rey rival sigue en el centro, es tu oportunidad. Busca primero jaques por las columnas y diagonales que llegan a él.",
+   "अगर विरोधी का राजा अब भी बीच में है तो यह मौका है। उस तक जाने वाली फ़ाइलों और विकर्णों पर पहले शह ढूँढें।",
+   "相手のキングがまだ中央にいるなら好機です。キングへ続くファイルと斜めの線で、まずチェックを探しましょう。",
+   "如果对方的王还在中间，就是机会。先沿着通向王的直线和斜线寻找将军。",
+   "Raqib Shohi hali markazda boʻlsa, bu imkoniyat. Unga olib boradigan vertikal va diagonallarda avval shohlarni qidiring."
+  ],
+  "폰을 밀어 상대 기물을 쫓으면 공간과 템포를 함께 얻습니다. 상대가 그 기물을 옮기는 동안 나는 다음 기물을 꺼냅니다.": [
+   "Pushing a pawn at an enemy piece gains space and tempo. While that piece moves again, you develop another one.",
+   "Avanzar un peón contra una pieza rival gana espacio y tiempo. Mientras esa pieza se mueve, tú desarrollas otra.",
+   "प्यादा बढ़ाकर विरोधी मोहरे को भगाने से जगह और टेम्पो दोनों मिलते हैं। वह मोहरा हटे, तब तक आप अगला मोहरा निकालें।",
+   "ポーンを進めて相手の駒を追うと、スペースとテンポを同時に得ます。相手がその駒を動かす間に、次の駒を出せます。",
+   "推兵追赶对方的棋子，既得空间又得先手。对方挪动那个棋子时，你就能出动下一个棋子。",
+   "Piyodani surib raqib donasini quvsangiz, joy ham, temp ham yutasiz. U dona yurguncha, siz keyingisini chiqarasiz."
+  ],
+  "폰으로 되잡으면서 상대 비숍까지 공격하면 한 수로 두 가지 일을 합니다. 이런 수가 템포를 버는 수입니다.": [
+   "Recapturing with a pawn that also attacks a bishop does two jobs in one move. That is how you gain a tempo.",
+   "Recapturar con un peón que además ataca un alfil hace dos cosas en una jugada. Así se gana un tiempo.",
+   "प्यादे से वापस मारते हुए ऊँट पर भी हमला करें तो एक चाल में दो काम होते हैं। इसी तरह टेम्पो मिलता है।",
+   "ポーンで取り返しながら相手のビショップも攻撃すれば、1手で2つの仕事をします。これがテンポを稼ぐ手です。",
+   "用兵吃回，同时攻击对方的象，一步做两件事。这就是赢得先手的着法。",
+   "Piyoda bilan qaytarib olib, Filga ham hujum qilsangiz, bir yurishda ikki ish bajarasiz. Temp shunday yutiladi."
+  ],
+  "가장 좋은 지키기는 새 기물을 전개하면서 지키는 것입니다. 한 수로 수비와 전개를 함께 해냅니다.": [
+   "The best way to protect is to develop a new piece. One move then does both defense and development.",
+   "La mejor forma de proteger es desarrollando una pieza nueva. Una sola jugada defiende y desarrolla.",
+   "सबसे अच्छा बचाव नया मोहरा निकालते हुए बचाना है। एक चाल में बचाव और विकास दोनों हो जाते हैं।",
+   "いちばん良い守り方は、新しい駒を展開しながら守ることです。1手で守りと展開を同時にこなせます。",
+   "最好的保护是在出动新棋子的同时进行保护。一步棋既防守又出子。",
+   "Eng yaxshi himoya yangi donani chiqarib himoya qilishdir. Bir yurish ham himoya, ham rivojlanish boʻladi."
+  ],
+  "기물이 공격받을 때 공격하는 기물을 잡아 버리는 방법도 있습니다. 피하거나 지키기 전에 잡을 수 있는지부터 보세요.": [
+   "When a piece is attacked, you can also capture the attacker. Before running or protecting, see whether you can capture it.",
+   "Cuando atacan una pieza, también puedes capturar al atacante. Antes de huir o proteger, mira si puedes capturarlo.",
+   "हमला होने पर हमलावर मोहरे को मार देना भी एक उपाय है। भागने या बचाने से पहले देखें कि उसे मार सकते हैं या नहीं।",
+   "駒が攻撃されたら、攻撃している駒を取ってしまう方法もあります。逃げたり守ったりする前に、取れないか見ましょう。",
+   "棋子受攻击时，还可以直接吃掉进攻的棋子。在躲开或保护之前，先看能不能吃它。",
+   "Dona hujum ostida qolsa, hujum qilayotgan donani olish ham mumkin. Qochish yoki himoyadan oldin uni olib boʻlishini koʻring."
+  ],
+  "잡을 수 있는 기물이 여럿이면 하나씩 결과를 비교하세요. 가장 비싼 기물이 아니라 다 주고받은 뒤 가장 많이 남는 수가 답입니다.": [
+   "If you can capture several pieces, compare the results one by one. The answer is the one that leaves you most after all exchanges.",
+   "Si puedes capturar varias piezas, compara sus resultados una por una. La buena es la que más te deja tras todos los cambios.",
+   "कई मोहरे मार सकते हों तो एक-एक का नतीजा तुलना करें। सही चाल वह है जिससे पूरी अदला-बदली के बाद सबसे ज़्यादा बचे।",
+   "取れる駒がいくつもあるなら、結果を1つずつ比べましょう。すべて取り合った後にいちばん得が残る手が答えです。",
+   "如果有好几个棋子能吃，就逐一比较结果。答案是全部兑换之后收获最多的那一步。",
+   "Bir nechta donani olish mumkin boʻlsa, natijalarni bittalab solishtiring. Toʻgʻri yurish hamma almashuvdan keyin eng koʻp foyda qoldirgani."
+  ],
+  "체크할 수 있는 수가 여럿일 때도 하나만 보고 두지 마세요. 체크마다 상대가 피할 방법이 남는지 끝까지 확인하세요.": [
+   "When several checks are available, do not play the first one you see. For each check, see whether the opponent still has an escape.",
+   "Si hay varios jaques posibles, no juegues el primero que veas. En cada uno, mira si al rival le queda alguna salida.",
+   "कई शह संभव हों तो पहली दिखी शह मत खेलिए। हर शह पर देखें कि विरोधी के पास बचने का रास्ता बचता है या नहीं।",
+   "チェックがいくつもあるときも、最初に見えた手をすぐ指さないでください。チェックごとに相手の逃げ道が残るか最後まで確かめましょう。",
+   "有好几种将军时，不要看到一个就走。逐一检查每种将军之后对方还有没有办法逃脱。",
+   "Bir nechta shoh berish mumkin boʻlsa, birinchi koʻrganingizni oʻynamang. Har birida raqibning qutulish yoʻli qoladimi, tekshiring."
+  ],
+  "상대의 위협을 막는 수가 여럿이면 내 위협도 함께 만드는 수를 고르세요. 수비하면서 주도권까지 가져옵니다.": [
+   "If several moves stop a threat, choose the one that also creates your own. You defend and take the initiative.",
+   "Si varias jugadas paran la amenaza, elige la que además crea la tuya. Defiendes y tomas la iniciativa.",
+   "खतरा रोकने की कई चालें हों तो वह चुनें जो आपका खतरा भी बनाए। बचाव भी होगा और पहल भी मिलेगी।",
+   "相手の狙いを防ぐ手がいくつもあれば、自分の狙いも作る手を選びましょう。守りながら主導権も握れます。",
+   "如果有几种办法挡住威胁，就选同时制造自己威胁的那一步。既防守又夺得主动权。",
+   "Tahdidni toʻsadigan bir nechta yurish boʻlsa, oʻz tahdidingizni ham yaratadiganini tanlang. Himoya qilib, tashabbusni ham olasiz."
+  ],
+  "상대 수를 볼 때는 새로 노리는 것뿐 아니라 더 이상 지키지 않게 된 것도 보세요. 방금 떠난 자리에 기회가 생깁니다.": [
+   "Look not only at what the last move attacks but also at what it stopped protecting. Chances appear where the piece has just left.",
+   "Mira no solo lo que ataca la última jugada, sino lo que dejó de proteger. Las oportunidades aparecen donde se fue la pieza.",
+   "विरोधी की चाल में केवल नया हमला नहीं, यह भी देखें कि अब क्या असुरक्षित रह गया। जहाँ से मोहरा हटा, वहीं मौका बनता है।",
+   "相手の手を見るときは、新しく狙うものだけでなく、守られなくなったものも見ましょう。駒が離れた場所に好機が生まれます。",
+   "看对方的着法时，不仅要看它新攻击什么，还要看它不再保护什么。棋子刚离开的地方就有机会。",
+   "Raqib yurishida faqat yangi hujumga emas, endi himoyasiz qolgan narsaga ham qarang. Dona ketgan joyda imkoniyat tugʻiladi."
+  ],
+  "여러 기물이 한 칸을 두고 맞설 때는 가장 싼 기물부터 잡으세요. 폰으로 먼저 잡으면 되잡혀도 잃는 것이 가장 적습니다.": [
+   "When many pieces fight over one square, capture with the cheapest first. If a pawn starts, you lose the least when recaptured.",
+   "Cuando muchas piezas luchan por una casilla, captura primero con la más barata. Si empieza un peón, pierdes lo mínimo al ser recapturado.",
+   "एक खाने पर कई मोहरे लड़ रहे हों तो सबसे सस्ते मोहरे से पहले मारें। प्यादे से शुरू करें तो वापस मारे जाने पर सबसे कम नुकसान होता है।",
+   "多くの駒が1つのマスを争うときは、いちばん安い駒から取りましょう。ポーンで先に取れば、取り返されても損が最小です。",
+   "许多棋子争夺同一格时，先用最便宜的棋子吃。用兵先吃，即使被吃回，损失也最小。",
+   "Koʻp dona bitta katak uchun kurashsa, avval eng arzon dona bilan oling. Piyodadan boshlasangiz, qaytarib olinganda eng kam yoʻqotasiz."
+  ],
+  "같은 줄에 겹친 기물은 뒤의 기물도 공격자로 셉니다. 앞의 룩이 잡고 되잡히면 뒤의 룩이 이어서 잡기 때문입니다.": [
+   "When pieces are lined up on one file, count the one behind as an attacker too. After the front rook is recaptured, the rear rook captures next.",
+   "Si hay piezas dobladas en una línea, cuenta también la de atrás como atacante. Tras recapturar la torre delantera, captura la trasera.",
+   "एक ही लाइन पर आगे-पीछे खड़े मोहरों में पीछे वाले को भी हमलावर गिनें। आगे का हाथी मारा जाए तो पीछे का हाथी फिर मारता है।",
+   "同じ列に重なった駒は、後ろの駒も攻撃側に数えます。前のルークが取って取り返されたら、後ろのルークが続けて取るからです。",
+   "同一条线上重叠的棋子，后面的也算攻击者。前面的车吃子后被吃回，后面的车还能接着吃。",
+   "Bir chiziqda turgan donalarning orqadagisini ham hujumchi deb sanang. Oldingi Rux olinsa, orqadagisi davom ettiradi."
+  ],
+  "점수가 앞서면 퀸 교환을 반기세요. 퀸이 사라지면 상대가 역전할 가장 큰 무기도 함께 사라집니다.": [
+   "When you are ahead, welcome a queen trade. Without queens, the opponent loses the biggest weapon for a comeback.",
+   "Si vas por delante, agradece el cambio de damas. Sin damas, el rival pierde su mejor arma para remontar.",
+   "आप आगे हों तो रानी की अदला-बदली का स्वागत करें। रानी न रहे तो विरोधी का वापसी का सबसे बड़ा हथियार भी चला जाता है।",
+   "点数でリードしているならクイーンの交換を歓迎しましょう。クイーンが消えれば、相手の逆転の最大の武器も消えます。",
+   "领先时要欢迎换后。没有了后，对方翻盘的最大武器也就没了。",
+   "Oldinda boʻlsangiz, Farzin almashinuvidan xursand boʻling. Farzinlar ketsa, raqibning eng katta quroli ham yoʻqoladi."
+  ],
+  "공격받고 있을 때도 교환은 좋은 약입니다. 공격에 앞장선 상대 기물을 바꿔 없애면 공격의 힘이 크게 줄어듭니다.": [
+   "Trades are also good medicine when you are under attack. Exchange the piece leading the attack, and the attack loses much of its power.",
+   "Los cambios también ayudan cuando te atacan. Cambia la pieza que dirige el ataque y este perderá mucha fuerza.",
+   "आप पर हमला हो रहा हो तब भी अदला-बदली अच्छी दवा है। हमले की अगुवाई करने वाले मोहरे को बदल दें तो हमला कमज़ोर पड़ता है।",
+   "攻められているときも交換は良い薬です。攻撃の先頭に立つ駒を交換で消せば、攻撃の力は大きく弱まります。",
+   "受攻击时，兑子也是良药。换掉对方打头阵的棋子，进攻的力量就会大减。",
+   "Sizga hujum qilinayotganda ham almashinuv foydali. Hujumni boshlab turgan donani almashtirsangiz, hujum kuchsizlanadi."
+  ],
+  "활동적인 룩은 상대 진영까지 들어갑니다. 7랭크에 들어간 룩은 폰을 옆에서 노리며 상대 기물을 수비에 묶어 둡니다.": [
+   "An active rook reaches the enemy camp. On the 7th rank it attacks pawns from the side and ties enemy pieces to defense.",
+   "Una torre activa entra en el campo rival. En la séptima fila ataca peones de lado y ata las piezas rivales a la defensa.",
+   "सक्रिय हाथी विरोधी के इलाके में घुसता है। 7वीं रैंक पर वह प्यादों पर बगल से हमला करता है और मोहरों को बचाव में बाँध देता है।",
+   "活動的なルークは相手の陣地まで入ります。7ランクのルークはポーンを横から狙い、相手の駒を守りに縛りつけます。",
+   "活跃的车会深入对方阵地。到了第七横线，它从侧面攻击兵，把对方棋子拴在防守上。",
+   "Faol Rux raqib lageriga kiradi. 7-gorizontalda u piyodalarga yondan hujum qilib, raqib donalarini himoyaga bogʻlab qoʻyadi."
+  ],
+  "캐슬링한 뒤 구석에 남은 룩을 잊지 마세요. 폰이 없는 파일이나 가운데 파일로 옮기면 바로 일을 시작합니다.": [
+   "After castling, do not forget the rook left in the corner. On a file without pawns or a central file it starts working at once.",
+   "Tras el enroque, no olvides la torre de la esquina. En una columna sin peones o central empieza a trabajar enseguida.",
+   "कैसलिंग के बाद कोने में बचे हाथी को मत भूलें। बिना प्यादे वाली या बीच की फ़ाइल पर लाते ही वह काम करने लगता है।",
+   "キャスリングの後、隅に残ったルークを忘れないでください。ポーンのないファイルや中央のファイルに移せば、すぐ働き始めます。",
+   "王车易位后不要忘记角落里的车。把它移到没有兵的直线或中间直线，它立刻就能发挥作用。",
+   "Rokirovkadan keyin burchakda qolgan Ruxni unutmang. Piyodasiz yoki markaziy vertikalga oʻtsa, darhol ishlay boshlaydi."
+  ],
+  "겹친 룩은 오픈 파일을 두고 벌이는 힘겨루기에서 이깁니다. 하나가 교환돼도 남은 룩이 그 파일을 차지합니다.": [
+   "Doubled rooks win the fight for an open file. Even if one is traded, the other takes over the file.",
+   "Las torres dobladas ganan la lucha por una columna abierta. Aunque se cambie una, la otra se queda con la columna.",
+   "एक फ़ाइल पर आगे-पीछे खड़े दो हाथी खुली फ़ाइल की लड़ाई जीतते हैं। एक बदल भी जाए तो दूसरा फ़ाइल पर कब्ज़ा रखता है।",
+   "重ねたルークはオープンファイルをめぐる争いに勝ちます。1つが交換されても、残りのルークがそのファイルを占めます。",
+   "重叠的车能赢得开放线的争夺。即使换掉一个，另一个仍占据这条线。",
+   "Ketma-ket turgan ikki Rux ochiq vertikal uchun kurashda yutadi. Biri almashilsa ham, ikkinchisi vertikalni egallaydi."
+  ],
+  "두 룩은 퀸 없이도 메이트를 만듭니다. 한 룩이 킹의 길을 막고, 다른 룩이 체크하는 역할을 나누어 맡습니다.": [
+   "Two rooks can checkmate without a queen. One cuts off the king while the other gives check.",
+   "Dos torres pueden dar jaque mate sin dama. Una corta el paso al rey y la otra da jaque.",
+   "दो हाथी रानी के बिना भी शहमात दे सकते हैं। एक राजा का रास्ता काटता है और दूसरा शह देता है।",
+   "2つのルークはクイーンなしでもチェックメイトを作れます。片方がキングの道をふさぎ、もう片方がチェックします。",
+   "两个车没有后也能将杀。一个封住王的去路，另一个将军。",
+   "Ikki Rux Farzinsiz ham mot qoʻya oladi. Biri Shohning yoʻlini kesadi, ikkinchisi shoh beradi."
+  ],
+  "상대가 급하지 않은 수로 한 수를 쉬면 그 시간을 쓰세요. 앞선 전개로 중앙을 열면 늦은 쪽이 먼저 흔들립니다.": [
+   "If the opponent spends a move on nothing urgent, use that time. Open the center with your lead in development.",
+   "Si el rival gasta una jugada sin urgencia, aprovecha ese tiempo. Abre el centro con tu ventaja de desarrollo.",
+   "विरोधी कोई धीमी चाल चलकर समय गँवाए तो उस समय का उपयोग करें। विकास में बढ़त हो तो केंद्र खोलें।",
+   "相手が急ぎでない手に1手使ったら、その時間を活かしましょう。展開のリードで中央を開けば、遅れた側が先に崩れます。",
+   "对方走了一步不紧要的棋，就要利用这个时间。凭出子领先打开中心，落后的一方先受冲击。",
+   "Raqib shoshilinch boʻlmagan yurishga vaqt sarflasa, undan foydalaning. Rivojlanishdagi ustunlik bilan markazni oching."
+  ],
+  "같은 기물을 다시 움직이는 수가 기물을 얻거나 큰 위협을 만든다면 전개보다 먼저입니다. 원칙보다 실제 이득을 먼저 확인하세요.": [
+   "Moving the same piece again comes before development if it wins a piece or creates a big threat. Look for concrete gains before following rules.",
+   "Mover otra vez la misma pieza va antes que el desarrollo si gana una pieza o crea una gran amenaza. Mira la ganancia concreta antes que la regla.",
+   "वही मोहरा दोबारा चलने से मोहरा मिले या बड़ा खतरा बने तो वह विकास से पहले आता है। नियम से पहले असली फ़ायदा देखें।",
+   "同じ駒をもう一度動かす手でも、駒を得たり大きな狙いを作れたりするなら展開より優先です。原則より実際の得を先に確かめましょう。",
+   "如果再动同一个棋子能赢得棋子或制造大威胁，就优先于出子。先看实际收获，再谈原则。",
+   "Bir donani qayta yurish dona yutsa yoki katta tahdid yaratsa, u rivojlanishdan oldin turadi. Qoidadan oldin aniq foydani koʻring."
+  ],
+  "혼자 멀리 나간 퀸은 갇힐 수도 있습니다. 상대 퀸이 돌아갈 칸을 하나씩 세어 보고, 마지막 칸을 막는 수를 찾으세요.": [
+   "A queen that goes far away alone can get trapped. Count the squares she can return to and look for the move that takes the last one.",
+   "Una dama que se aleja sola puede quedar atrapada. Cuenta las casillas por las que puede volver y busca la jugada que le quita la última.",
+   "अकेली दूर गई रानी फँस भी सकती है। उसके लौटने के खाने गिनें और आखिरी खाना छीनने वाली चाल ढूँढें।",
+   "1つだけ遠くへ出たクイーンは閉じ込められることもあります。相手のクイーンが戻れるマスを数え、最後のマスをふさぐ手を探しましょう。",
+   "独自跑远的后可能会被困住。数一数它能退回的格子，找出夺走最后一格的着法。",
+   "Yolgʻiz uzoqqa ketgan Farzin qamalib qolishi mumkin. U qaytadigan kataklarni sanang va oxirgisini yopadigan yurishni toping."
+  ],
+  "상대 퀸이 폰을 노릴 때는 기물을 전개하면서 그 폰을 지키세요. 상대는 한 수를 썼지만 나는 할 일을 했을 뿐입니다.": [
+   "When the queen attacks a pawn, protect it by developing a piece. The opponent spent a move, while you simply did your work.",
+   "Cuando la dama ataca un peón, protégelo desarrollando una pieza. El rival gastó una jugada y tú solo hiciste tu trabajo.",
+   "रानी किसी प्यादे पर हमला करे तो मोहरा निकालते हुए उसे बचाएँ। विरोधी ने चाल खर्च की, आपने बस अपना काम किया।",
+   "相手のクイーンがポーンを狙ったら、駒を展開しながら守りましょう。相手は1手を使い、自分はやるべきことをしただけです。",
+   "对方的后攻击兵时，用出子的着法保护它。对方花了一步，你只是做了本该做的事。",
+   "Raqib Farzini piyodaga hujum qilsa, uni yangi donani chiqarib himoya qiling. Raqib yurish sarfladi, siz esa oʻz ishingizni qildingiz."
+  ],
+  "상대가 킹 앞 폰을 밀었다면 그 폰이 떠난 칸을 보세요. 퀸이 그 구멍으로 들어가면 메이트가 나오기 쉽습니다.": [
+   "If the opponent pushed the pawns in front of the king, look at the squares they left. A queen entering that hole often mates.",
+   "Si el rival avanzó los peones de su rey, mira las casillas que dejaron. Una dama que entra en ese hueco suele dar mate.",
+   "विरोधी ने राजा के आगे के प्यादे बढ़ाए हों तो छूटे हुए खाने देखें। उस छेद में रानी घुसे तो अक्सर शहमात होती है।",
+   "相手がキングの前のポーンを進めたら、ポーンが離れたマスを見ましょう。クイーンがその穴に入ると、メイトになりやすいです。",
+   "如果对方推进了王前的兵，就看兵离开后的格子。后进入那个空洞，往往就能将杀。",
+   "Raqib Shoh oldidagi piyodalarni surgan boʻlsa, ular tashlab ketgan kataklarga qarang. Farzin oʻsha teshikka kirsa, koʻpincha mot boʻladi."
+  ],
+  "폰 방패가 사라진 킹은 체크를 연달아 받습니다. 체크마다 다른 기물까지 노리는 수를 고르면 이득으로 이어집니다.": [
+   "A king without its pawn shield suffers check after check. Choose checks that also attack another piece, and they turn into gains.",
+   "Un rey sin su escudo de peones sufre jaque tras jaque. Elige los que además atacan otra pieza y ganarás material.",
+   "प्यादों की ढाल के बिना राजा को लगातार शह मिलती है। ऐसी शह चुनें जो दूसरे मोहरे पर भी हमला करे, फ़ायदा मिलेगा।",
+   "ポーンの盾を失ったキングは続けてチェックされます。チェックのたびにほかの駒も狙う手を選べば、得につながります。",
+   "失去兵盾的王会不断被将军。每次将军都选择同时攻击其他棋子的着法，就能得子。",
+   "Piyoda qalqonisiz Shohga ketma-ket shoh beriladi. Boshqa donaga ham hujum qiladigan shohlarni tanlasangiz, foyda olasiz."
+  ],
+  "내 기물이 공격받아도 상대의 더 비싼 기물을 잡을 수 있다면 먼저 잡으세요. 물러나기만 하면 이런 기회를 놓칩니다.": [
+   "Even when your piece is attacked, capture first if you can take something more valuable. Always retreating makes you miss such chances.",
+   "Aunque ataquen tu pieza, captura primero si puedes tomar algo más valioso. Si siempre retrocedes, perderás esas oportunidades.",
+   "आपके मोहरे पर हमला हो, फिर भी विरोधी का ज़्यादा कीमती मोहरा मार सकें तो पहले मारें। हर बार पीछे हटने से ऐसे मौके छूटते हैं।",
+   "自分の駒が攻撃されていても、相手のもっと高い駒を取れるなら先に取りましょう。下がるだけではこうした機会を逃します。",
+   "即使你的棋子受攻击，只要能吃到更值钱的棋子，就先吃。一味后退会错过这样的机会。",
+   "Donangiz hujum ostida boʻlsa ham, raqibning qimmatroq donasini olish mumkin boʻlsa, avval oling. Doim chekinsangiz, bunday imkoniyatni boy berasiz."
+  ],
+  "공간을 넓히는 폰 전진도 적극적인 수입니다. e5로 밀면 상대 나이트가 좋아하는 f6 칸을 빼앗습니다.": [
+   "A space-gaining pawn push is active play too. Pushing to e5 takes away f6, the favorite square of the enemy knight.",
+   "Avanzar un peón para ganar espacio también es juego activo. Llegar a e5 quita la casilla f6, la favorita del caballo rival.",
+   "जगह बढ़ाने वाला प्यादा भी सक्रिय चाल है। e5 तक बढ़ने से विरोधी घोड़े का पसंदीदा खाना f6 छिन जाता है।",
+   "スペースを広げるポーンの前進も積極的な手です。e5へ進めると、相手のナイトが好むf6のマスを奪えます。",
+   "扩大空间的推兵也是积极的着法。推到e5，就夺走了对方马喜欢的f6格。",
+   "Joy kengaytiradigan piyoda yurishi ham faol yurishdir. e5 ga surish raqib Oti yoqtiradigan f6 katagini tortib oladi."
+  ],
+  "비숍이 폰 사슬에 갇히기 전에 먼저 밖으로 꺼내세요. ...e6으로 길을 닫기 전에 ...Bf5를 두는 것이 대표적입니다.": [
+   "Bring the bishop outside the pawn chain before it gets shut in. Playing ...Bf5 before ...e6 is the classic example.",
+   "Saca el alfil fuera de la cadena de peones antes de que quede encerrado. Jugar ...Bf5 antes de ...e6 es el ejemplo clásico.",
+   "ऊँट प्यादा शृंखला में बंद हो, उससे पहले उसे बाहर निकालें। ...e6 से पहले ...Bf5 खेलना इसका सबसे जाना-माना उदाहरण है।",
+   "ビショップがポーンチェーンに閉じ込められる前に、先に外へ出しましょう。...e6で道を閉じる前に...Bf5を指すのが代表例です。",
+   "在象被兵链关住之前，先把它出到外面。在...e6之前走...Bf5就是典型例子。",
+   "Fil piyoda zanjiri ichida qamalib qolmasdan oldin uni tashqariga chiqaring. ...e6 dan oldin ...Bf5 oʻynash bunga yaqqol misol."
+  ],
+  "비숍 엔드게임에서는 비숍과 같은 색 칸에 있는 상대 폰이 먹잇감입니다. 반대 색 칸의 폰은 비숍이 건드릴 수 없습니다.": [
+   "In bishop endgames, enemy pawns on the bishop's color are targets. Pawns on the other color cannot be touched by it.",
+   "En los finales de alfiles, los peones rivales en casillas del color del alfil son objetivos. Los de otro color no los puede tocar.",
+   "ऊँट के एंडगेम में, ऊँट के रंग वाले खानों पर खड़े विरोधी प्यादे शिकार होते हैं। दूसरे रंग के प्यादों को ऊँट छू नहीं सकता।",
+   "ビショップのエンドゲームでは、ビショップと同じ色のマスにいる相手のポーンが標的です。違う色のマスのポーンには手を出せません。",
+   "在象残局中，站在与象同色格子上的对方兵就是目标。异色格子上的兵，象碰不到。",
+   "Fil endshpilida Fil rangidagi kataklarda turgan raqib piyodalari nishondir. Boshqa rangdagi piyodalarga Fil tega olmaydi."
+  ],
+  "더블 폰은 옆에서 지켜 줄 폰이 없을 때가 많습니다. 그 파일이 열려 있으면 룩으로 앞의 폰부터 노리세요.": [
+   "Doubled pawns often have no neighbor to protect them. If the file is open, attack the front pawn first with a rook.",
+   "Los peones doblados a menudo no tienen un vecino que los proteja. Si la columna está abierta, ataca primero el de delante con una torre.",
+   "डबल प्यादों को बचाने वाला पड़ोसी प्यादा अक्सर नहीं होता। फ़ाइल खुली हो तो हाथी से पहले आगे वाले प्यादे पर हमला करें।",
+   "ダブルポーンは、隣で守ってくれるポーンがいないことが多いです。そのファイルが開いていれば、ルークで前のポーンから狙いましょう。",
+   "叠兵旁边往往没有兵保护。如果那条直线开放，就用车先攻击前面的兵。",
+   "Qoʻshaloq piyodalarni himoya qiladigan qoʻshnisi koʻpincha boʻlmaydi. Vertikal ochiq boʻlsa, Rux bilan avval oldingisiga hujum qiling."
+  ],
+  "더블 폰이 언제나 나쁜 것은 아닙니다. d폰으로 되잡으면 비숍과 퀸의 길이 열려 전개가 빨라집니다.": [
+   "Doubled pawns are not always bad. Recapturing with the d-pawn opens lines for the bishop and queen and speeds up development.",
+   "Los peones doblados no siempre son malos. Recapturar con el peón d abre líneas al alfil y la dama y acelera el desarrollo.",
+   "डबल प्यादे हमेशा बुरे नहीं होते। d प्यादे से वापस मारने पर ऊँट और रानी के रास्ते खुलते हैं और विकास तेज़ होता है।",
+   "ダブルポーンがいつも悪いわけではありません。dポーンで取り返すと、ビショップとクイーンの道が開いて展開が速くなります。",
+   "叠兵并不总是坏事。用d兵吃回，能为象和后打开线路，加快出子。",
+   "Qoʻshaloq piyoda har doim ham yomon emas. d piyoda bilan qaytarib olish Fil va Farzinga yoʻl ochib, rivojlanishni tezlashtiradi."
+  ],
+  "고립 폰은 폰이 지켜 줄 수 없으니 기물이 대신 지켜야 합니다. 룩을 겹쳐 공격자를 하나 더 늘리면 폰이 떨어집니다.": [
+   "Pawns cannot protect an isolated pawn, so pieces must. Double your rooks to add one more attacker and the pawn falls.",
+   "Ningún peón protege a un peón aislado, así que lo hacen las piezas. Dobla las torres para sumar un atacante y el peón caerá.",
+   "अकेले प्यादे को प्यादे नहीं बचा सकते, इसलिए मोहरों को बचाना पड़ता है। दूसरा हाथी भी उसी फ़ाइल पर लाकर एक हमलावर बढ़ाएँ, प्यादा गिर जाएगा।",
+   "孤立ポーンはポーンで守れないので、駒が守るしかありません。ルークを重ねて攻撃を1つ増やせば、ポーンは落ちます。",
+   "孤兵没有兵保护，只能靠棋子保护。把车重叠起来增加一个攻击者，兵就守不住了。",
+   "Yakkalangan piyodani piyodalar himoya qila olmaydi, donalar himoya qilishi kerak. Ruxlarni juftlab hujumchini koʻpaytirsangiz, piyoda yutiladi."
+  ],
+  "고립 폰을 가진 쪽은 그 폰을 밀어 푸는 것이 목표입니다. 상대가 앞 칸을 막기 전에 d5로 밀면 기물들의 길이 한꺼번에 열립니다.": [
+   "The side with the isolated pawn wants to push it. Advancing to d5 before it is blocked opens lines for all the pieces at once.",
+   "El bando con el peón aislado quiere avanzarlo. Llegar a d5 antes de que lo bloqueen abre líneas a todas las piezas a la vez.",
+   "अकेले प्यादे वाला पक्ष उसे आगे बढ़ाना चाहता है। रोके जाने से पहले d5 तक बढ़ाएँ तो सभी मोहरों के रास्ते एक साथ खुलते हैं।",
+   "孤立ポーンを持つ側は、そのポーンを進めて解消するのが目標です。前のマスをふさがれる前にd5へ進めば、駒の道が一斉に開きます。",
+   "拥有孤兵的一方，目标是把它推进。在被封锁之前推到d5，所有棋子的线路会同时打开。",
+   "Yakkalangan piyodasi bor tomon uni surishga intiladi. Toʻsib qoʻyilmasdan d5 ga surilsa, donalarning yoʻllari birdaniga ochiladi."
+  ],
+  "지키는 기물이 있어 보여도 다시 확인하세요. 그 수비수가 핀에 걸렸거나 다른 것을 지켜야 하면 실제로는 공짜입니다.": [
+   "Even if something seems protected, look again. If the defender is pinned or tied to another job, the piece is really free.",
+   "Aunque parezca protegida, vuelve a mirar. Si el defensor sufre una clavada o tiene otra tarea, la pieza está en realidad regalada.",
+   "मोहरा बचाया हुआ लगे, तब भी दोबारा देखें। रक्षक पिन में हो या कहीं और बँधा हो तो मोहरा असल में मुफ़्त है।",
+   "守っている駒があるように見えても、もう一度確かめましょう。その駒がピンされていたり別の物も守っていたりすれば、実際はただです。",
+   "看上去有保护，也要再确认一次。如果保护者被牵制，或必须保护别的棋子，那其实就是白送的。",
+   "Himoyalangandek koʻrinsa ham, yana tekshiring. Himoyachi bogʻlangan yoki boshqa ish bilan band boʻlsa, dona aslida tekin."
+  ],
+  "방금 서로 잡고 잡히는 싸움이 끝난 뒤가 가장 좋은 기회입니다. 그 와중에 지켜지지 않게 된 기물이 자주 생깁니다.": [
+   "Right after a series of captures is the best moment to look. Pieces often become unprotected along the way.",
+   "Justo después de una serie de capturas es el mejor momento para mirar. A menudo queda alguna pieza sin protección.",
+   "मार-काट के तुरंत बाद देखने का सबसे अच्छा मौका होता है। इस बीच अक्सर कोई मोहरा असुरक्षित रह जाता है।",
+   "取り合いが終わった直後がいちばんの好機です。その間に守られなくなった駒がよく生まれます。",
+   "一连串吃子刚结束时，是最好的机会。这个过程中常常会有棋子失去保护。",
+   "Ketma-ket olishlardan keyingi payt eng yaxshi imkoniyat. Shu orada koʻpincha biror dona himoyasiz qoladi."
+  ],
+  "위협을 발견하면 막는 방법을 둘 이상 떠올려 보세요. 그중 상대에게 새 문제를 주는 수가 가장 좋습니다.": [
+   "When you spot a threat, think of at least two ways to stop it. The best is the one that gives the opponent a new problem.",
+   "Al ver una amenaza, piensa al menos dos formas de pararla. La mejor es la que crea un nuevo problema al rival.",
+   "खतरा दिखे तो रोकने के कम से कम दो तरीके सोचें। सबसे अच्छा वह है जो विरोधी को नई मुश्किल दे।",
+   "狙いに気づいたら、防ぐ方法を2つ以上考えましょう。その中で相手に新しい問題を与える手がいちばん良いです。",
+   "发现威胁时，至少想出两种防法。其中给对方制造新难题的那一种最好。",
+   "Tahdidni koʻrsangiz, uni toʻsishning kamida ikki usulini oʻylang. Eng yaxshisi raqibga yangi muammo tugʻdiradigani."
+  ],
+  "상대도 내 위협을 놓칩니다. 상대가 제 계획만 두었다면 지난 수에 만들어 둔 위협이 그대로 남아 있는지 확인하세요.": [
+   "Opponents miss threats too. If they just followed their own plan, see whether the threat you made last move is still there.",
+   "Los rivales también pasan por alto amenazas. Si solo siguieron su plan, mira si tu amenaza anterior sigue ahí.",
+   "विरोधी भी आपके खतरे चूकते हैं। उसने केवल अपनी योजना चली हो तो देखें कि आपका पिछला खतरा अब भी बना है या नहीं।",
+   "相手もこちらの狙いを見落とします。相手が自分の計画だけを指したら、前の手で作った狙いが残っているか確かめましょう。",
+   "对方也会漏看你的威胁。如果对方只顾自己的计划，就检查你上一步制造的威胁是否还在。",
+   "Raqib ham tahdidingizni koʻrmay qoladi. U faqat oʻz rejasini oʻynagan boʻlsa, oldingi tahdidingiz hali ham bormi, tekshiring."
+  ],
+  "퀸이 f3에 있을 때는 ...Nf6이 가장 좋습니다. 나이트가 f파일을 막아 f7을 지키면서 전개까지 합니다.": [
+   "When the queen is on f3, ...Nf6 is best. The knight blocks the f-file, guards f7, and develops at the same time.",
+   "Cuando la dama está en f3, lo mejor es ...Nf6. El caballo tapa la columna f, protege f7 y además se desarrolla.",
+   "रानी f3 पर हो तो ...Nf6 सबसे अच्छा है। घोड़ा f फ़ाइल रोककर f7 बचाता है और विकास भी होता है।",
+   "クイーンがf3にいるときは...Nf6が最善です。ナイトがfファイルをふさいでf7を守り、展開もできます。",
+   "后在f3时，...Nf6最好。马挡住f线，保护f7，同时完成出子。",
+   "Farzin f3 da boʻlsa, ...Nf6 eng yaxshisi. Ot f vertikalini toʻsib, f7 ni himoya qiladi va rivojlanadi."
+  ],
+  "퀸이 g6에 쫓겨 f3으로 가면 다시 f7을 노립니다. 이때도 서두르지 말고 나이트로 길을 막으며 전개하세요.": [
+   "Chased by ...g6, the queen goes to f3 and eyes f7 again. Stay calm and block the way with a developing knight move.",
+   "Expulsada por ...g6, la dama va a f3 y vuelve a mirar f7. Con calma, tapa el paso desarrollando el caballo.",
+   "...g6 से भगाई गई रानी f3 पर जाकर फिर f7 को देखती है। घबराएँ नहीं, घोड़ा निकालकर रास्ता रोकें।",
+   "...g6で追われたクイーンはf3へ行き、またf7を狙います。慌てずにナイトを展開して道をふさぎましょう。",
+   "后被...g6赶走后退到f3，又瞄准f7。不要慌，出马挡住线路即可。",
+   "...g6 bilan quvilgan Farzin f3 ga borib, yana f7 ga qaraydi. Shoshilmay, Otni chiqarib yoʻlni toʻsing."
+  ],
+  "f7을 잡는 기물은 킹을 끌어내거나 퀸과 룩을 동시에 노립니다. 잡은 뒤 무엇을 얻는지 한 수 더 읽으세요.": [
+   "A piece capturing on f7 drags out the king or attacks queen and rook together. Read one move further to see what you gain.",
+   "Una pieza que captura en f7 saca al rey o ataca a la vez dama y torre. Calcula una jugada más para ver qué ganas.",
+   "f7 पर मारने वाला मोहरा राजा को बाहर खींचता है या रानी और हाथी पर साथ हमला करता है। एक चाल आगे पढ़ें कि क्या मिलेगा।",
+   "f7を取る駒は、キングを引き出すか、クイーンとルークを同時に狙います。取った後に何を得るか、もう1手読みましょう。",
+   "吃f7的棋子会把王引出来，或同时攻击后和车。多算一步，看能得到什么。",
+   "f7 da olgan dona Shohni tortib chiqaradi yoki Farzin va Ruxga birga hujum qiladi. Nima yutishingizni yana bir yurish hisoblang."
+  ],
+  "퀸이 f7에서 메이트하려면 그 퀸을 지켜 줄 기물이 필요합니다. 비숍이나 나이트가 f7을 함께 노리는지 먼저 확인하세요.": [
+   "For the queen to mate on f7, another piece must protect her. First see whether a bishop or knight also covers f7.",
+   "Para que la dama dé mate en f7, otra pieza debe protegerla. Mira antes si un alfil o un caballo también controla f7.",
+   "f7 पर रानी से शहमात के लिए उसे बचाने वाला मोहरा चाहिए। पहले देखें कि ऊँट या घोड़ा भी f7 पर नज़र रखे है या नहीं।",
+   "クイーンがf7でメイトするには、クイーンを守る駒が必要です。ビショップやナイトもf7を狙っているか先に確かめましょう。",
+   "后要在f7将杀，必须有棋子保护它。先看象或马是否也控制着f7。",
+   "Farzin f7 da mot qoʻyishi uchun uni himoya qiladigan dona kerak. Avval Fil yoki Ot ham f7 ni koʻzlayotganini tekshiring."
+  ],
+  "욕심내서 깊이 들어온 상대 기물은 나갈 길이 좁습니다. 잡으려 하지 말고 먼저 도망갈 칸부터 막으세요.": [
+   "A greedy piece deep in your camp has few ways out. Do not rush to capture it; take away its escape squares first.",
+   "Una pieza codiciosa metida en tu campo tiene pocas salidas. No corras a capturarla: quítale antes las casillas de escape.",
+   "लालच में अंदर घुसे मोहरे के पास निकलने के कम रास्ते होते हैं। मारने की जल्दी न करें, पहले उसके भागने के खाने बंद करें।",
+   "欲張って深く入り込んだ相手の駒は、出口が狭いです。取ろうと急がず、まず逃げるマスをふさぎましょう。",
+   "贪吃而深入的棋子，退路很窄。不要急着吃它，先封住它的逃跑格。",
+   "Ochkoʻzlik bilan ichkariga kirgan donaning chiqish yoʻli kam. Olishga shoshilmang, avval qochish kataklarini yoping."
+  ],
+  "기물을 하나 얻은 바로 다음이 가장 위험합니다. 잡은 기물이 무사히 돌아올 수 있는지까지 세어야 진짜 이득입니다.": [
+   "The moment right after winning something is the most dangerous. It is a real gain only if your capturing piece gets back safely.",
+   "El momento justo después de ganar algo es el más peligroso. Solo es ganancia real si tu pieza vuelve a salvo.",
+   "कुछ जीतने के तुरंत बाद का पल सबसे खतरनाक होता है। मारने वाला मोहरा सुरक्षित लौटे, तभी असली फ़ायदा है।",
+   "駒を得した直後がいちばん危険です。取った駒が無事に戻れるところまで数えて、初めて本当の得になります。",
+   "刚得子之后最危险。要算到吃子的棋子能安全撤回，才是真正的收获。",
+   "Biror narsa yutgandan keyingi payt eng xavfli. Olgan donangiz eson-omon qaytsagina, bu haqiqiy foyda."
+  ],
+  "나이트로 되잡으면 남은 상대 비숍에게 교환을 청할 수 있습니다. 공간이 좁은 쪽에게는 이런 교환이 숨통을 틔워 줍니다.": [
+   "Recapturing with the knight can offer a trade of bishops. For the side with less space, such trades bring relief.",
+   "Recapturar con el caballo puede ofrecer un cambio de alfiles. Al bando con menos espacio, esos cambios lo alivian.",
+   "घोड़े से वापस मारने पर ऊँटों की अदला-बदली का प्रस्ताव मिल सकता है। कम जगह वाले पक्ष को ऐसी अदला-बदली राहत देती है।",
+   "ナイトで取り返すと、ビショップの交換を申し出られます。スペースの狭い側には、こうした交換が楽になる助けです。",
+   "用马吃回，可以提出兑象。对空间较小的一方来说，这样的兑子能缓解压力。",
+   "Ot bilan qaytarib olsangiz, Fillarni almashtirishni taklif qila olasiz. Joyi tor tomonga bunday almashinuv yengillik beradi."
+  ],
+  "되잡기는 대부분 급하지만 언제나 첫 번째는 아닙니다. 체크나 더 큰 위협을 먼저 두고 나중에 되잡을 수 있는지 보세요.": [
+   "Recapturing is usually urgent but not always first. See whether you can insert a check or bigger threat and recapture later.",
+   "Recapturar suele ser urgente, pero no siempre lo primero. Mira si puedes intercalar un jaque o una amenaza mayor y recapturar después.",
+   "वापस मारना अक्सर ज़रूरी है, पर हमेशा पहला काम नहीं। देखें कि पहले शह या बड़ा खतरा देकर बाद में मार सकते हैं या नहीं।",
+   "取り返しはたいてい急ぎですが、いつも最初とは限りません。先にチェックや大きな狙いを入れて、後で取り返せないか見ましょう。",
+   "吃回通常很急，但不一定是第一步。看看能不能先将军或制造更大的威胁，之后再吃回。",
+   "Qaytarib olish odatda shoshilinch, lekin doim birinchi emas. Avval shoh yoki kattaroq tahdid qilib, keyin olish mumkinligini koʻring."
+  ],
+  "상대가 나이트를 d4로 보내 e5 폰을 내주는 함정이 있습니다. e5를 잡으면 퀸이 g5로 나와 반격하니, 먼저 나이트를 정리하세요.": [
+   "There is a trap where Black plays ...Nd4 and leaves the e5 pawn. If you take it, the queen hits back with ...Qg5, so deal with the knight first.",
+   "Hay una trampa: las negras juegan ...Nd4 y dejan el peón de e5. Si lo tomas, la dama contraataca con ...Qg5, así que ocúpate antes del caballo.",
+   "एक जाल में काला ...Nd4 खेलकर e5 प्यादा छोड़ देता है। उसे मारें तो रानी ...Qg5 से पलटवार होता है, इसलिए पहले घोड़े से निपटें।",
+   "黒が...Nd4と指してe5のポーンを差し出す罠があります。取るとクイーンが...Qg5と出て反撃されるので、先にナイトを片づけましょう。",
+   "有一个陷阱：黑方走...Nd4，故意丢下e5兵。如果吃兵，后就会走...Qg5反击，所以先处理这个马。",
+   "Bir tuzoq bor: qora ...Nd4 oʻynab, e5 piyodani tashlab qoʻyadi. Uni olsangiz, Farzin ...Qg5 bilan javob beradi, avval Otni hal qiling."
+  ],
+  "상대가 오프닝 원칙을 어기면 빠른 메이트가 숨어 있을 때가 있습니다. 킹 옆이 비었는지, 체크할 길이 있는지 살펴보세요.": [
+   "When the opponent breaks opening principles, a quick mate may be hidden. See whether the king is exposed and a check is available.",
+   "Si el rival rompe los principios de la apertura, puede haber un mate rápido. Mira si su rey está expuesto y hay algún jaque.",
+   "विरोधी ओपनिंग के सिद्धांत तोड़े तो जल्दी शहमात छिपी हो सकती है। देखें कि राजा खुला है और शह का रास्ता है या नहीं।",
+   "相手がオープニングの原則を破ると、早いメイトが隠れていることがあります。キングの周りが空いているか、チェックの道があるか見ましょう。",
+   "对方违反开局原则时，可能藏着快速将杀。看看王的周围是否空虚，有没有将军的线路。",
+   "Raqib debyut qoidalarini buzsa, tez mot yashiringan boʻlishi mumkin. Shoh ochiqmi, shoh berish yoʻli bormi, qarang."
+  ],
+  "열린 대각선으로 퀸이 체크할 때 막을 폰도 기물도 없으면 그대로 끝납니다. 상대가 f폰과 g폰을 밀면 이 길을 바로 확인하세요.": [
+   "If the queen checks along the open diagonal and no pawn or piece can block, the game is over. When the f- and g-pawns move, look at this line at once.",
+   "Si la dama da jaque por la diagonal abierta y ninguna pieza puede tapar, se acabó. Cuando se muevan los peones f y g, mira esa línea enseguida.",
+   "खुले विकर्ण पर रानी शह दे और कोई प्यादा या मोहरा बीच में न आ सके तो बाज़ी खत्म। f और g प्यादे बढ़ें तो तुरंत यह रास्ता देखें।",
+   "開いた斜めの線からクイーンがチェックして、防ぐ駒がなければそこで終わりです。相手がfとgのポーンを進めたら、この道をすぐ確かめましょう。",
+   "后沿打开的斜线将军，如果没有棋子能垫，棋局就结束了。对方推f兵和g兵时，马上检查这条线。",
+   "Farzin ochiq diagonaldan shoh bersa va toʻsadigan dona boʻlmasa, oʻyin tugaydi. f va g piyodalar surilsa, darhol shu yoʻlni tekshiring."
+  ],
+  "f폰을 일찍 밀었다면 e1–h4 대각선을 먼저 지키세요. 나이트를 f3에 두면 h4의 체크를 미리 막습니다.": [
+   "If you pushed the f-pawn early, guard the e1–h4 diagonal first. A knight on f3 prevents the check on h4.",
+   "Si avanzaste pronto el peón f, protege antes la diagonal e1–h4. Un caballo en f3 evita el jaque en h4.",
+   "f प्यादा जल्दी बढ़ाया हो तो पहले e1–h4 विकर्ण बचाएँ। f3 पर घोड़ा h4 की शह को पहले ही रोक देता है।",
+   "fポーンを早く進めたなら、先にe1–h4の斜めの線を守りましょう。ナイトをf3に置けばh4のチェックを前もって防げます。",
+   "如果过早推了f兵，就先守住e1–h4斜线。把马放在f3，可以预防h4的将军。",
+   "f piyodani erta surgan boʻlsangiz, avval e1–h4 diagonalini himoya qiling. f3 dagi Ot h4 dagi shohning oldini oladi."
+  ],
+  "숨 쉴 칸이 있어 보여도 그 칸을 상대 기물이 노리면 소용이 없습니다. 끝 랭크로 들어가기 전에 킹의 탈출 칸을 모두 확인하세요.": [
+   "An escape square is useless if an enemy piece covers it. Before entering the back rank, check every escape square of the king.",
+   "Una casilla de escape no sirve si una pieza la controla. Antes de entrar en la última fila, mira todas las salidas del rey.",
+   "भागने का खाना हो, पर उस पर मोहरे की नज़र हो तो बेकार है। आखिरी रैंक पर जाने से पहले राजा के सभी रास्ते देखें।",
+   "逃げるマスがあるように見えても、相手の駒が狙っていれば意味がありません。最後のランクに入る前に、キングの逃げ道を全部確かめましょう。",
+   "看似有逃跑格，但如果被棋子控制，就没有用。进入底线之前，要检查王的所有逃跑格。",
+   "Qochish katagi boʻlsa ham, unga dona hujum qilib tursa, foydasi yoʻq. Oxirgi gorizontalga kirishdan oldin Shohning barcha yoʻllarini tekshiring."
+  ],
+  "끝 랭크를 지키는 기물이 하나뿐이면, 그 기물을 바꾸거나 끌어내는 것이 첫 수입니다. 룩을 내주고도 메이트로 끝날 수 있습니다.": [
+   "If only one piece guards the back rank, trade it or lure it away first. You may give up a rook and still finish with mate.",
+   "Si una sola pieza protege la última fila, cámbiala o desvíala primero. Puedes entregar una torre y acabar en mate.",
+   "आखिरी रैंक को एक ही मोहरा बचा रहा हो तो पहले उसे बदलें या हटाएँ। हाथी देकर भी शहमात हो सकती है।",
+   "最後のランクを守る駒が1つだけなら、それを交換するか引き離すのが最初の手です。ルークを渡してもメイトで終われます。",
+   "如果只有一个棋子守底线，第一步就是换掉它或把它引开。即使弃车，也能以将杀结束。",
+   "Oxirgi gorizontalni bitta dona himoya qilsa, avval uni almashtiring yoki chalgʻiting. Ruxni berib ham mot bilan tugatish mumkin."
+  ],
+  "비숍도 잘 갇힙니다. 폰을 밀어 대각선을 차례로 닫으면 비숍이 돌아갈 칸이 사라집니다.": [
+   "Bishops get trapped easily too. Push pawns to close the diagonals one by one, and the bishop has nowhere to return.",
+   "Los alfiles también se dejan atrapar. Avanza peones para cerrar las diagonales y el alfil no tendrá adónde volver.",
+   "ऊँट भी आसानी से फँसते हैं। प्यादे बढ़ाकर एक-एक विकर्ण बंद करें तो ऊँट के लौटने की जगह नहीं बचती।",
+   "ビショップもよく閉じ込められます。ポーンを進めて斜めの線を順に閉じれば、戻るマスがなくなります。",
+   "象也很容易被困。推兵逐一封闭斜线，象就无处可退。",
+   "Fillar ham oson qamaladi. Piyodalarni surib diagonallarni birma-bir yopsangiz, Filning qaytadigan joyi qolmaydi."
+  ],
+  "갇힌 기물은 도망가지 못하니 서둘러 잡을 필요가 없습니다. 먼저 공격할 수 있는 가장 싼 기물을 찾으세요.": [
+   "A trapped piece cannot run, so there is no need to hurry. Find the cheapest piece that can attack it.",
+   "Una pieza atrapada no puede huir, así que no hay prisa. Busca la pieza más barata que pueda atacarla.",
+   "फँसा हुआ मोहरा भाग नहीं सकता, इसलिए जल्दी की ज़रूरत नहीं। उस पर हमला करने वाला सबसे सस्ता मोहरा ढूँढें।",
+   "閉じ込められた駒は逃げられないので、急いで取る必要はありません。まず攻撃できるいちばん安い駒を探しましょう。",
+   "被困的棋子跑不掉，不必急着吃。先找出能攻击它的最便宜的棋子。",
+   "Qamalgan dona qocha olmaydi, shoshilish shart emas. Unga hujum qila oladigan eng arzon donani toping."
+  ],
+  "퀸과 킹이 같은 줄에 서 있으면 위험합니다. 상대 룩이나 비숍이 그 줄에 오면 퀸은 움직이지 못한 채 잡힙니다.": [
+   "It is dangerous when queen and king stand on the same line. If a rook or bishop reaches that line, the queen is pinned and lost.",
+   "Es peligroso que dama y rey estén en la misma línea. Si llega una torre o un alfil, la dama queda clavada y se pierde.",
+   "रानी और राजा एक ही लाइन पर हों तो खतरा है। उस लाइन पर हाथी या ऊँट आ जाए तो रानी पिन होकर मारी जाती है।",
+   "クイーンとキングが同じ列に並ぶと危険です。相手のルークやビショップがその列に来ると、クイーンはピンされて取られます。",
+   "后和王站在同一条线上很危险。对方的车或象来到这条线，后就会被牵制而丢掉。",
+   "Farzin va Shoh bir chiziqda tursa, xavfli. Rux yoki Fil oʻsha chiziqqa kelsa, Farzin bogʻlanib, yoʻqoladi."
+  ],
+  "나이트가 닿는 칸에 킹과 퀸이 함께 있으면 퀸을 잃습니다. 상대 나이트가 있을 때는 두 기물의 자리를 늘 같이 보세요.": [
+   "If one knight jump reaches both king and queen, the queen is lost. While enemy knights remain, always watch the two pieces together.",
+   "Si un salto de caballo alcanza al rey y a la dama, la dama se pierde. Mientras haya caballos rivales, vigila las dos piezas juntas.",
+   "घोड़े की एक छलाँग राजा और रानी दोनों तक पहुँचे तो रानी चली जाती है। विरोधी घोड़ा हो तो दोनों मोहरों की जगह साथ-साथ देखें।",
+   "ナイトが1手でキングとクイーンの両方に届くと、クイーンを失います。相手のナイトがいる間は、2つの駒の位置をいつも一緒に見ましょう。",
+   "如果马跳一步就能同时攻击王和后，后就丢了。对方还有马时，要时刻同时留意这两个棋子的位置。",
+   "Otning bir sakrashi Shoh va Farzinga birga yetsa, Farzin yoʻqoladi. Raqib Oti bor ekan, ikkala dona joyini doim birga kuzating."
+  ],
+  "상대에게도 포크 칸이 있습니다. 상대 킹과 룩, 퀸의 자리를 보고 내 나이트가 한 번에 닿는 칸을 찾아보세요.": [
+   "Your opponent has fork squares too. Look at the enemy king, rook and queen, and find the square your knight can reach.",
+   "El rival también tiene casillas de horquilla. Mira su rey, torre y dama, y busca la casilla a la que llega tu caballo.",
+   "विरोधी के पास भी फ़ोर्क के खाने होते हैं। उसके राजा, हाथी और रानी की जगह देखकर अपने घोड़े का खाना ढूँढें।",
+   "相手にもフォークのマスがあります。相手のキング、ルーク、クイーンの位置を見て、自分のナイトが届くマスを探しましょう。",
+   "对方也有会被捉双的格子。观察对方王、车、后的位置，找出你的马一步能到的那一格。",
+   "Raqibda ham vilka kataklari bor. Uning Shohi, Ruxi va Farzini joyiga qarab, Otingiz yetadigan katakni toping."
+  ],
+  "나이트만 포크를 거는 것이 아닙니다. 폰이 한 칸 밀리며 나란히 선 두 기물을 노리는지도 살펴야 합니다.": [
+   "Knights are not the only forking pieces. Watch for a pawn push that hits two pieces standing side by side.",
+   "No solo los caballos hacen horquillas. Vigila el avance de peón que ataca dos piezas colocadas una junto a otra.",
+   "केवल घोड़े ही फ़ोर्क नहीं लगाते। देखें कि प्यादे का एक कदम अगल-बगल खड़े दो मोहरों पर हमला तो नहीं करता।",
+   "フォークをかけるのはナイトだけではありません。ポーンが1マス進んで、並んだ2つの駒を狙わないかも見ましょう。",
+   "能捉双的不只是马。还要留意兵推一步，同时攻击并排的两个棋子。",
+   "Faqat Ot vilka qilmaydi. Piyoda bir katak surilib, yonma-yon turgan ikki donaga hujum qilishini ham kuzating."
+  ],
+  "킹만 남은 상대에게 메이트할 때는 마지막 수가 꼭 체크여야 합니다. 체크이면서 모든 칸을 막는 수를 찾으세요.": [
+   "When mating a lone king, the final move must be a check. Find the check that also covers every escape square.",
+   "Para dar mate a un rey solo, la última jugada debe ser jaque. Busca el jaque que además cubra todas las salidas.",
+   "अकेले राजा को शहमात देते समय आखिरी चाल शह होनी चाहिए। ऐसी शह ढूँढें जो सभी खाने भी रोके।",
+   "キングだけの相手をメイトするとき、最後の手は必ずチェックでなければなりません。チェックしながら全部のマスをふさぐ手を探しましょう。",
+   "将杀单独的王时，最后一步必须是将军。找出既将军又封住所有格子的着法。",
+   "Yolgʻiz Shohga mot qoʻyishda oxirgi yurish shoh boʻlishi shart. Shoh berib, barcha kataklarni yopadigan yurishni toping."
+  ],
+  "바로 메이트가 없다면 상대에게 둘 수 있는 수를 하나 남겨 두세요. 그 수까지 예상하면 다음 수에 안전하게 끝낼 수 있습니다.": [
+   "If there is no immediate mate, leave the opponent one legal move. Predict it, and you can finish safely next move.",
+   "Si no hay mate inmediato, deja al rival una jugada legal. Prevé cuál será y remata con seguridad en la siguiente.",
+   "तुरंत शहमात न हो तो विरोधी के लिए एक चाल छोड़ दें। उसे पहले से भाँप लें और अगली चाल में सुरक्षित खत्म करें।",
+   "すぐにメイトがなければ、相手に指せる手を1つ残しましょう。その手まで予想すれば、次の手で安全に終われます。",
+   "如果没有立即的将杀，就给对方留一步可走的棋。预判那一步，下一步就能稳稳结束。",
+   "Darhol mot boʻlmasa, raqibga bitta yurish qoldiring. Uni oldindan bilsangiz, keyingi yurishda xavfsiz tugatasiz."
+  ],
+  "상대 폰이 더는 지킬 수 없는 d5는 나이트의 집입니다. 가운데 구멍에 선 나이트는 양쪽을 모두 노립니다.": [
+   "The d5 square that pawns can no longer guard is a home for your knight. From a central hole it attacks both sides.",
+   "La casilla d5 que los peones ya no controlan es la casa de tu caballo. Desde un hueco central ataca ambos lados.",
+   "जिस d5 को प्यादे अब नहीं बचा सकते, वह आपके घोड़े का घर है। बीच के छेद से वह दोनों तरफ़ हमला करता है।",
+   "ポーンがもう守れないd5はナイトの家です。中央の穴に立ったナイトは両側を狙います。",
+   "兵再也守不住的d5，就是马的家。站在中心弱格上的马，两翼都能攻击。",
+   "Piyodalar endi himoya qila olmaydigan d5 Otingiz uyidir. Markaziy teshikdan u ikkala tomonga hujum qiladi."
+  ],
+  "킹 옆 g7이나 h7에 구멍이 생기면 퀸이 들어갈 자리가 됩니다. 퀸을 지켜 줄 기물 하나만 있으면 메이트가 됩니다.": [
+   "A hole at g7 or h7 next to the king is an entry point for your queen. With one piece protecting her, it is mate.",
+   "Un hueco en g7 o h7 junto al rey es la entrada para tu dama. Con una pieza que la proteja, es mate.",
+   "राजा के पास g7 या h7 पर छेद हो तो रानी घुस सकती है। उसे बचाने वाला एक मोहरा हो तो शहमात हो जाती है।",
+   "キングの隣のg7やh7に穴ができると、クイーンの入り口になります。クイーンを守る駒が1つあればメイトです。",
+   "王旁边的g7或h7出现空洞，就是后的入口。只要有一个棋子保护后，就是将杀。",
+   "Shoh yonidagi g7 yoki h7 da teshik paydo boʻlsa, Farzin kiradi. Uni himoya qiladigan bitta dona boʻlsa, mot boʻladi."
+  ],
+  "공짜 기물은 보드 반대편에 있을 때 놓치기 쉽습니다. 내 퀸과 룩, 비숍이 닿는 줄을 끝까지 따라가 보세요.": [
+   "Free pieces are easy to miss on the far side of the board. Follow the lines of your queen, rooks and bishops to the very end.",
+   "Las piezas regaladas se escapan cuando están al otro lado. Sigue hasta el final las líneas de tu dama, torres y alfiles.",
+   "मुफ़्त मोहरा बोर्ड के दूसरे छोर पर हो तो आसानी से छूट जाता है। अपनी रानी, हाथी और ऊँट की लाइनें अंत तक देखें।",
+   "ただの駒はボードの反対側にあると見落としやすいです。自分のクイーン、ルーク、ビショップの利きを端まで追いましょう。",
+   "白送的棋子如果在棋盘另一边，很容易漏看。沿着后、车、象的线路一直看到底。",
+   "Tekin dona taxtaning narigi chetida boʻlsa, oson eʼtibordan chetda qoladi. Farzin, Rux va Filingiz chiziqlarini oxirigacha kuzating."
+  ],
+  "잡은 뒤 상대의 가장 강한 답까지 확인하면 완벽합니다. 이득을 지키며 물러날 수 있는지 한 수 더 읽으세요.": [
+   "Checking the opponent's strongest reply makes it perfect. Read one move further to see that you keep what you won.",
+   "Comprueba también la respuesta más fuerte del rival. Calcula una jugada más para asegurarte de conservar lo ganado.",
+   "मारने के बाद विरोधी का सबसे मज़बूत जवाब भी देख लें। एक चाल आगे पढ़ें कि जीता हुआ बचा रहेगा या नहीं।",
+   "取った後の相手のいちばん強い返しまで確かめれば完璧です。得を守れるか、もう1手読みましょう。",
+   "吃子之后再确认对方最强的回应，就更完美。多算一步，看能不能保住收获。",
+   "Olgandan keyin raqibning eng kuchli javobini ham tekshiring. Yutganingizni saqlab qolishingizni yana bir yurish hisoblang."
+  ],
+  "메이트는 룩과 퀸만의 일이 아닙니다. 나이트와 비숍, 폰이 거는 체크도 빠짐없이 살펴보세요.": [
+   "Mate is not only for rooks and queens. Look at checks by knights, bishops and pawns too.",
+   "El mate no es solo cosa de torres y damas. Mira también los jaques de caballos, alfiles y peones.",
+   "शहमात केवल हाथी और रानी का काम नहीं है। घोड़े, ऊँट और प्यादे की शह भी देखें।",
+   "メイトはルークとクイーンだけの仕事ではありません。ナイト、ビショップ、ポーンのチェックも漏れなく見ましょう。",
+   "将杀不只是车和后的事。马、象、兵的将军也要逐一检查。",
+   "Mot faqat Rux va Farzinning ishi emas. Ot, Fil va piyoda beradigan shohlarni ham koʻrib chiqing."
+  ],
+  "상대 킹이 갈 수 있는 칸이 한두 개뿐이면 메이트가 가깝다는 신호입니다. 그 칸을 막으면서 체크하는 수를 찾으세요.": [
+   "If the enemy king has only one or two squares, mate is near. Find a check that also covers those squares.",
+   "Si al rey rival le quedan una o dos casillas, el mate está cerca. Busca un jaque que además cubra esas casillas.",
+   "विरोधी राजा के पास एक-दो खाने ही हों तो शहमात पास है। उन खानों को रोकते हुए शह देने वाली चाल ढूँढें।",
+   "相手のキングが行けるマスが1、2個しかなければ、メイトが近い合図です。そのマスをふさぎながらチェックする手を探しましょう。",
+   "对方的王只剩一两个格子可走，说明将杀临近。找出既封住这些格子又将军的着法。",
+   "Raqib Shohining bir-ikki katagi qolgan boʻlsa, mot yaqin. Oʻsha kataklarni yopib shoh beradigan yurishni toping."
+  ],
+  "체크로 얻는 이득은 대개 두 번째 수에서 나옵니다. 상대가 체크를 피한 뒤의 보드를 먼저 그려 보세요.": [
+   "The profit from a check usually comes on the second move. First picture the board after the opponent escapes.",
+   "La ganancia de un jaque suele llegar en la segunda jugada. Imagina primero el tablero después de la respuesta.",
+   "शह का फ़ायदा अक्सर दूसरी चाल में मिलता है। पहले मन में देखें कि शह से बचने के बाद बोर्ड कैसा होगा।",
+   "チェックの得はたいてい2手目に出ます。相手がチェックを避けた後のボードを先に思い描きましょう。",
+   "将军的收获通常在第二步。先想象对方应将之后的棋盘。",
+   "Shohning foydasi odatda ikkinchi yurishda keladi. Avval raqib qutulgandan keyingi taxtani koʻz oldingizga keltiring."
+  ],
+  "체크가 이어지면 상대는 다른 일을 할 틈이 없습니다. 킹이 점점 갈 곳을 잃는 방향으로 체크를 이어 가세요.": [
+   "While checks continue, the opponent has no time for anything else. Keep checking so that the king runs out of squares.",
+   "Mientras siguen los jaques, el rival no tiene tiempo para nada más. Continúa de modo que el rey se quede sin casillas.",
+   "शह लगातार चलती रहे तो विरोधी को और कुछ करने का समय नहीं मिलता। ऐसे शह देते रहें कि राजा के खाने घटते जाएँ।",
+   "チェックが続くと、相手はほかのことをする暇がありません。キングの行き場がなくなる方向へチェックを続けましょう。",
+   "连续将军时，对方没有时间做别的事。让王的去处越来越少地继续将军。",
+   "Shohlar davom etsa, raqibning boshqa ishga vaqti boʻlmaydi. Shohning joyi kamayib boradigan qilib davom eting."
+  ],
+  "오프닝의 실수는 대개 지켜지지 않은 기물로 남습니다. 중앙과 f7 주변에 떠 있는 기물이 있는지 먼저 보세요.": [
+   "Opening mistakes usually leave something unprotected. First look for loose pieces in the center and around f7.",
+   "Los errores de apertura suelen dejar algo sin proteger. Mira primero si hay piezas sueltas en el centro y cerca de f7.",
+   "ओपनिंग की गलती अक्सर कोई मोहरा असुरक्षित छोड़ती है। पहले केंद्र और f7 के आसपास ढीले मोहरे देखें।",
+   "オープニングのミスは、たいてい守られていない駒として残ります。まず中央とf7の周りに浮いた駒がないか見ましょう。",
+   "开局的失误通常会留下没有保护的棋子。先看中心和f7附近有没有无根的棋子。",
+   "Debyutdagi xato odatda himoyasiz dona qoldiradi. Avval markazda va f7 atrofida bunday dona bormi, qarang."
+  ],
+  "상대가 기물을 잘못된 칸에 두었다면 도망갈 길이 있는지 보세요. 당장 잡지 못해도 가두면 응징이 됩니다.": [
+   "If a piece lands on a bad square, see whether it has a way out. Even if you cannot capture it at once, trapping it punishes the mistake.",
+   "Si una pieza cae en mala casilla, mira si tiene salida. Aunque no puedas capturarla ya, atraparla castiga el error.",
+   "विरोधी ने मोहरा गलत खाने पर रखा हो तो देखें कि वह निकल सकता है या नहीं। तुरंत न मार सकें, तो भी फँसाना गलती की सज़ा है।",
+   "相手が駒を悪いマスに置いたら、逃げ道があるか見ましょう。すぐに取れなくても、閉じ込めればとがめたことになります。",
+   "如果对方把棋子放错了格子，看它有没有退路。即使不能马上吃，困住它也是惩罚。",
+   "Raqib donani yomon katakka qoʻysa, chiqish yoʻli bormi, qarang. Darhol ololmasangiz ham, qamab qoʻyish xatoni jazolaydi."
+  ],
+  "폰이 7랭크에 있으면 모든 수에서 프로모션을 먼저 계산하세요. 상대가 막으려고 내주는 기물까지 모두 이득입니다.": [
+   "With a pawn on the 7th rank, calculate promotion first on every move. Any piece the opponent gives up to stop it is profit too.",
+   "Con un peón en séptima, calcula la promoción primero en cada jugada. La pieza que el rival entregue para frenarlo también es ganancia.",
+   "प्यादा 7वीं रैंक पर हो तो हर चाल में पहले प्रमोशन गिनें। उसे रोकने के लिए विरोधी जो भी मोहरा दे, वह भी फ़ायदा है।",
+   "ポーンが7ランクにいるなら、毎手プロモーションを先に計算しましょう。相手が止めるために渡す駒もすべて得です。",
+   "兵到了第七横线，每一步都先计算升变。对方为阻止它而付出的棋子，也都是收获。",
+   "Piyoda 7-gorizontalda boʻlsa, har yurishda avval farzinga aylanishni hisoblang. Raqib uni toʻxtatish uchun bergan dona ham foyda."
+  ],
+  "상대 킹이 정사각형 밖에 있으면 폰 혼자서도 달립니다. 킹이 안에 있다면 다른 위협으로 한 수를 벌어 보세요.": [
+   "If the enemy king is outside the square, the pawn runs alone. If the king is inside, gain a move with another threat.",
+   "Si el rey rival está fuera del cuadrado, el peón corre solo. Si está dentro, gana un tiempo con otra amenaza.",
+   "विरोधी राजा वर्ग के बाहर हो तो प्यादा अकेला दौड़ जाता है। राजा अंदर हो तो किसी और खतरे से एक चाल कमाएँ।",
+   "相手のキングが正方形の外にいれば、ポーンは1つでも走れます。中にいるなら、別の狙いで1手を稼ぎましょう。",
+   "对方的王在正方形之外，兵自己就能冲过去。王在里面的话，就用别的威胁争取一步。",
+   "Raqib Shohi kvadratdan tashqarida boʻlsa, piyoda yolgʻiz yugurib yetadi. Ichida boʻlsa, boshqa tahdid bilan bir yurish yuting."
+  ],
+  "대각선은 같은 색 칸이 비스듬히 이어진 줄입니다. a1에서 h8까지 이어지는 줄이 체스판에서 가장 긴 대각선 중 하나입니다.": [
+   "A diagonal is a slanting line of squares of the same color. The line from a1 to h8 is one of the two longest on the board.",
+   "Una diagonal es una línea inclinada de casillas del mismo color. La que va de a1 a h8 es una de las dos más largas.",
+   "विकर्ण एक ही रंग के खानों की तिरछी लाइन है। a1 से h8 तक की लाइन बोर्ड के दो सबसे लंबे विकर्णों में से एक है।",
+   "斜めの線は、同じ色のマスが斜めにつながった列です。a1からh8までの線は、ボードでいちばん長い斜めの線の1つです。",
+   "斜线是由同色格子斜着连成的线。从a1到h8是棋盘上最长的两条斜线之一。",
+   "Diagonal bir xil rangdagi kataklarning qiya chizigʻidir. a1 dan h8 gacha boʻlgan chiziq taxtadagi eng uzun ikki diagonaldan biri."
+  ],
+  "한가운데의 d4, e4, d5, e5 네 칸을 중앙이라고 합니다. 기물이 여러 방향으로 나아가기 좋아서 앞으로 자주 듣게 될 이름입니다.": [
+   "The four middle squares d4, e4, d5 and e5 are called the center. Pieces can go many ways from there, so you will hear this name often.",
+   "Las cuatro casillas d4, e4, d5 y e5 se llaman centro. Desde allí las piezas pueden ir a muchos sitios, así que oirás mucho este nombre.",
+   "बीच के चार खाने d4, e4, d5 और e5 केंद्र कहलाते हैं। वहाँ से मोहरे कई दिशाओं में जा सकते हैं, इसलिए यह नाम बार-बार आएगा।",
+   "真ん中のd4、e4、d5、e5の4マスを中央と呼びます。駒が多くの方向へ進みやすいので、これからよく聞く名前です。",
+   "正中间的d4、e4、d5、e5四格叫做中心。棋子从那里能去很多方向，以后会经常听到这个名称。",
+   "Oʻrtadagi d4, e4, d5 va e5 kataklari markaz deyiladi. U yerdan donalar koʻp tomonga yura oladi, shuning uchun bu nomni tez-tez eshitasiz."
+  ],
+  "퀸과 비숍, 킹까지 모든 기물이 포크를 걸 수 있습니다. 지켜지지 않은 기물이 둘 보이면 둘을 함께 노리는 칸을 찾으세요.": [
+   "Any piece can fork, even the bishop, queen or king. When you see two unprotected pieces, look for a square that attacks both.",
+   "Cualquier pieza puede hacer una horquilla, incluso el alfil, la dama o el rey. Si ves dos piezas sin proteger, busca la casilla que ataca ambas.",
+   "ऊँट, रानी और राजा समेत हर मोहरा फ़ोर्क लगा सकता है। दो असुरक्षित मोहरे दिखें तो दोनों पर हमला करने वाला खाना ढूँढें।",
+   "クイーンもビショップもキングも、どの駒でもフォークをかけられます。守られていない駒が2つ見えたら、両方を狙うマスを探しましょう。",
+   "后、象，甚至王，所有棋子都能捉双。看到两个没有保护的棋子，就找能同时攻击它们的格子。",
+   "Farzin, Fil va hatto Shoh ham vilka qila oladi. Ikkita himoyasiz donani koʻrsangiz, ikkalasiga hujum qiladigan katakni qidiring."
+  ],
+  "포크 칸이 막혀 있으면 먼저 잡기나 체크로 상대 기물을 옮기게 하세요. 한 수 준비하면 포크가 만들어집니다.": [
+   "If the fork is not there yet, first move the enemy pieces with a capture or check. One preparing move can create it.",
+   "Si la horquilla aún no existe, mueve antes las piezas rivales con una captura o un jaque. Una jugada previa puede crearla.",
+   "फ़ोर्क अभी न बने तो पहले मारकर या शह देकर विरोधी मोहरों को हिलाएँ। एक तैयारी की चाल से फ़ोर्क बन जाता है।",
+   "まだフォークができないなら、先に駒を取るかチェックで相手の駒を動かしましょう。1手の準備でフォークが生まれます。",
+   "如果还不能捉双，先用吃子或将军迫使对方棋子移动。一步准备就能创造捉双。",
+   "Vilka hali boʻlmasa, avval olish yoki shoh bilan raqib donalarini siljiting. Bitta tayyorlov yurishi vilkani yaratadi."
+  ],
+  "핀에 걸린 기물은 지키는 일도 제대로 못 합니다. 그 기물이 지키는 것처럼 보이는 칸은 실제로 비어 있다고 보세요.": [
+   "A pinned piece is a poor defender too. Treat the squares it seems to protect as unprotected.",
+   "Una pieza clavada también defiende mal. Considera sin proteger las casillas que parece defender.",
+   "पिन में फँसा मोहरा बचाव भी ठीक से नहीं कर पाता। जिन खानों को वह बचाता दिखे, उन्हें असुरक्षित मानें।",
+   "ピンされた駒は守りの仕事も十分にできません。その駒が守っているように見えるマスは、実は守られていないと考えましょう。",
+   "被牵制的棋子也不能好好防守。它看似保护的格子，可以当作没有保护。",
+   "Bogʻlangan dona yaxshi himoya ham qila olmaydi. U himoya qilayotgandek koʻringan kataklarni himoyasiz deb hisoblang."
+  ],
+  "핀에 걸린 기물은 도망가지 못하니 공격을 하나 더 얹으세요. 특히 폰으로 다시 공격하면 기물을 얻기 쉽습니다.": [
+   "A pinned piece cannot run, so attack it once more. A pawn attack is especially good at winning it.",
+   "Una pieza clavada no puede huir, así que atácala otra vez. Hacerlo con un peón suele ganarla.",
+   "पिन में फँसा मोहरा भाग नहीं सकता, इसलिए उस पर एक हमला और जोड़ें। प्यादे से हमला करने पर वह अक्सर मिल जाता है।",
+   "ピンされた駒は逃げられないので、攻撃をもう1つ加えましょう。特にポーンで攻撃すると駒を得しやすいです。",
+   "被牵制的棋子跑不掉，所以再加一个攻击。用兵攻击尤其容易得子。",
+   "Bogʻlangan dona qocha olmaydi, shuning uchun unga yana hujum qiling. Ayniqsa piyoda bilan hujum qilsangiz, uni oson yutasiz."
+  ],
+  "스큐어는 룩과 비숍, 퀸만 걸 수 있습니다. 상대 킹과 다른 기물이 같은 줄에 서는 순간을 노리세요.": [
+   "Only rooks, bishops and queens can skewer. Wait for the moment the enemy king and another piece stand on one line.",
+   "Solo torres, alfiles y damas pueden hacer una ensartada. Espera el momento en que el rey rival y otra pieza queden en una misma línea.",
+   "स्क्यूअर केवल हाथी, ऊँट और रानी लगा सकते हैं। विरोधी राजा और दूसरा मोहरा एक लाइन पर आएँ, उस पल का इंतज़ार करें।",
+   "スキュアーをかけられるのはルーク、ビショップ、クイーンだけです。相手のキングと別の駒が同じ列に並ぶ瞬間を狙いましょう。",
+   "只有车、象、后能串击。等待对方的王与另一个棋子处在同一条线上的时刻。",
+   "Shampurni faqat Rux, Fil va Farzin qila oladi. Raqib Shohi va boshqa dona bir chiziqda turgan paytni poylang."
+  ],
+  "같은 줄에 서 있지 않다면 체크로 킹을 그 줄까지 몰아 보세요. 엔드게임에서는 이렇게 퀸이나 룩을 자주 얻습니다.": [
+   "If they are not lined up, drive the king onto the line with checks. In endgames this often wins a queen or rook.",
+   "Si no están alineados, lleva al rey a esa línea con jaques. En los finales así se gana a menudo una dama o una torre.",
+   "एक लाइन पर न हों तो शह देकर राजा को उस लाइन पर लाएँ। एंडगेम में इस तरह अक्सर रानी या हाथी मिलता है।",
+   "同じ列に並んでいなければ、チェックでキングをその列まで追いましょう。エンドゲームではこうしてクイーンやルークをよく得します。",
+   "如果不在同一条线上，就用将军把王赶到那条线上。残局中常常这样赢得后或车。",
+   "Bir chiziqda boʻlmasa, shohlar bilan Shohni oʻsha chiziqqa haydang. Endshpilda shu yoʻl bilan koʻpincha Farzin yoki Rux yutiladi."
+  ],
+  "비켜나는 기물은 어디로 가도 됩니다. 뒤의 공격에 상대가 답하는 동안, 가장 큰 이득을 얻는 칸으로 보내세요.": [
+   "The piece that steps aside may go anywhere. While the opponent answers the opened attack, send it where it gains the most.",
+   "La pieza que se aparta puede ir a cualquier sitio. Mientras el rival responde al ataque descubierto, llévala adonde más gane.",
+   "हटने वाला मोहरा कहीं भी जा सकता है। विरोधी खुले हमले का जवाब दे, तब तक उसे वहाँ भेजें जहाँ सबसे ज़्यादा फ़ायदा हो।",
+   "よける駒はどこへ行ってもかまいません。相手が後ろからの攻撃に対応する間に、いちばん得をするマスへ送りましょう。",
+   "让开的棋子可以去任何地方。趁对方应付打开的攻击，把它送到收获最大的格子。",
+   "Chetga chiqqan dona istalgan joyga borishi mumkin. Raqib ochilgan hujumga javob berguncha, uni eng katta foyda keltiradigan katakka yuboring."
+  ],
+  "내 룩이나 비숍 앞을 내 기물이 막고 있다면 준비가 끝난 것입니다. 줄 끝에 상대 킹이나 퀸이 있는지 늘 살펴보세요.": [
+   "If your own piece stands in front of your rook or bishop, the setup is ready. Always see whether the enemy king or queen is at the end of that line.",
+   "Si tu propia pieza está delante de tu torre o alfil, todo está listo. Mira siempre si al final de esa línea están el rey o la dama rival.",
+   "आपका मोहरा अपने हाथी या ऊँट के आगे खड़ा हो तो तैयारी पूरी है। हमेशा देखें कि उस लाइन के अंत में विरोधी राजा या रानी है या नहीं।",
+   "自分のルークやビショップの前に自分の駒がいるなら、準備はできています。列の先に相手のキングやクイーンがいないかいつも見ましょう。",
+   "如果自己的棋子正挡在自己的车或象前面，准备就完成了。随时看看线的尽头有没有对方的王或后。",
+   "Ruxingiz yoki Filingiz oldida oʻz donangiz tursa, hammasi tayyor. Chiziq oxirida raqib Shohi yoki Farzini bormi, doim qarang."
+  ],
+  "체크가 아니어도 이중 공격이 됩니다. 메이트 위협과 지켜지지 않은 기물을 함께 노리면 상대는 하나만 막을 수 있습니다.": [
+   "A double attack does not need a check. Threaten mate and an unprotected piece together, and only one can be stopped.",
+   "Un ataque doble no necesita jaque. Amenaza mate y una pieza sin proteger a la vez, y el rival solo podrá parar una cosa.",
+   "दोहरे हमले के लिए शह ज़रूरी नहीं। शहमात का खतरा और असुरक्षित मोहरे पर हमला साथ करें तो विरोधी एक ही रोक सकता है।",
+   "チェックでなくても両取りになります。メイトの狙いと守られていない駒を同時に狙えば、相手は1つしか防げません。",
+   "不将军也能形成双重攻击。同时威胁将杀和没有保护的棋子，对方只能防住一个。",
+   "Ikki tomonlama hujum uchun shoh shart emas. Mot tahdidi bilan himoyasiz donaga birga hujum qilsangiz, raqib faqat bittasini toʻsa oladi."
+  ],
+  "이중 공격을 걸기 전에 상대가 한 수로 둘 다 막을 수 있는지 확인하세요. 체크로 빠져나가는 답이 가장 흔합니다.": [
+   "Before a double attack, see whether one move can answer both threats. Escaping with a check is the most common reply.",
+   "Antes del ataque doble, mira si una sola jugada responde a las dos amenazas. Escapar con jaque es la respuesta más común.",
+   "दोहरा हमला करने से पहले देखें कि एक ही चाल से दोनों खतरे तो नहीं रुकते। शह देकर निकलना सबसे आम जवाब है।",
+   "両取りをかける前に、相手が1手で両方を防げないか確かめましょう。チェックで逃れる返しがいちばん多いです。",
+   "发动双重攻击之前，先看对方能不能一步同时化解。最常见的办法是用将军脱身。",
+   "Ikki tomonlama hujumdan oldin raqib bir yurishda ikkalasini toʻsa oladimi, tekshiring. Eng koʻp uchraydigan javob shoh berib qutulishdir."
+  ],
+  "수비수를 잡는 데 더 비싼 기물을 써도 괜찮을 때가 있습니다. 그다음에 얻는 것이 더 크면 됩니다.": [
+   "It can be fine to spend a more valuable piece on capturing a defender. What you win next only has to be bigger.",
+   "A veces conviene gastar una pieza más valiosa para capturar al defensor. Basta con que lo que ganes después sea mayor.",
+   "रक्षक को मारने में ज़्यादा कीमती मोहरा लगाना भी ठीक हो सकता है। बस उसके बाद मिलने वाला फ़ायदा बड़ा होना चाहिए।",
+   "守りの駒を取るのに、もっと高い駒を使ってもよいことがあります。その後に得るもののほうが大きければ十分です。",
+   "为了吃掉防守的棋子，有时可以付出更贵的棋子。只要之后得到的更多就行。",
+   "Himoyachini olish uchun baʼzan qimmatroq dona berish ham mumkin. Keyin yutadiganingiz kattaroq boʻlsa, bas."
+  ],
+  "목표를 직접 치기 어려우면 \"누가 이것을 지키는가\"를 물어보세요. 답이 하나뿐이면 그 기물이 진짜 목표입니다.": [
+   "If the target is hard to hit, ask who protects it. If there is only one defender, that piece is the real target.",
+   "Si el objetivo es difícil de atacar, pregunta quién lo protege. Si solo hay un defensor, esa pieza es el verdadero objetivo.",
+   "निशाने पर सीधा वार मुश्किल हो तो पूछें कि उसे कौन बचा रहा है। रक्षक एक ही हो तो वही मोहरा असली निशाना है।",
+   "目標を直接攻めにくいなら、だれが守っているかを考えましょう。守る駒が1つだけなら、その駒が本当の目標です。",
+   "目标难以直接攻击时，就问是谁在保护它。如果只有一个，那个棋子才是真正的目标。",
+   "Nishonga bevosita hujum qilish qiyin boʻlsa, uni kim himoya qilayotganini soʻrang. Himoyachi bitta boʻlsa, asl nishon oʻsha dona."
+  ],
+  "이중 체크에서는 체크하는 기물이 잡힐 수 있는 칸에 있어도 됩니다. 하나를 잡아도 다른 체크가 남기 때문입니다.": [
+   "In a double check, the checking pieces may stand where they can be captured. Capturing one still leaves the other check.",
+   "En un jaque doble, las piezas pueden estar donde las capturen. Capturar una deja en pie el otro jaque.",
+   "डबल शह में शह देने वाला मोहरा मारे जाने वाले खाने पर भी हो सकता है। एक को मारने पर भी दूसरी शह बनी रहती है।",
+   "ダブルチェックでは、チェックする駒が取られるマスにいてもかまいません。1つを取っても、もう1つのチェックが残るからです。",
+   "双重将军时，将军的棋子即使站在会被吃的格子也没关系。吃掉一个，另一个将军仍在。",
+   "Ikki tomonlama shohda shoh berayotgan dona olinadigan katakda tursa ham boʻladi. Bittasini olishsa ham, ikkinchi shoh qoladi."
+  ],
+  "이중 체크 뒤에는 킹이 갈 칸만 세면 됩니다. 그 칸이 하나도 없으면 바로 메이트이니 가장 먼저 확인하세요.": [
+   "After a double check, just count the king's squares. If there are none it is mate, so look at double checks first.",
+   "Tras un jaque doble, cuenta solo las casillas del rey. Si no hay ninguna es mate, así que míralos primero.",
+   "डबल शह के बाद बस राजा के खाने गिनें। एक भी न हो तो शहमात है, इसलिए इसे सबसे पहले देखें।",
+   "ダブルチェックの後は、キングが行けるマスだけ数えれば十分です。1つもなければメイトなので、最初に確かめましょう。",
+   "双重将军之后，只要数王能走的格子。一个都没有就是将杀，所以要最先检查。",
+   "Ikki tomonlama shohdan keyin faqat Shohning kataklarini sanang. Bittasi ham boʻlmasa, bu mot, shuning uchun avval shuni tekshiring."
+  ],
+  "킹을 유인해 메이트로 끝내는 디코이도 많습니다. 킹이 끌려온 칸에서 갈 곳이 없으면 큰 기물을 내줘도 됩니다.": [
+   "Many decoys lure the king into mate. If it has nowhere to go from the new square, you can give up even a big piece.",
+   "Muchas atracciones llevan al rey al mate. Si desde la nueva casilla no tiene salida, puedes entregar incluso una pieza grande.",
+   "कई बार राजा को ललचाकर शहमात दी जाती है। नए खाने से उसके भागने की जगह न हो तो बड़ा मोहरा भी दे सकते हैं।",
+   "キングを誘い出してメイトで終えるおびき寄せも多いです。引き寄せたマスで行き場がなければ、大きな駒を渡してもかまいません。",
+   "很多引入战术是把王引向将杀。如果王到了新格子无处可走，弃掉大子也值得。",
+   "Koʻp hollarda Shoh aldab mot katagiga tortiladi. Yangi katakdan qochadigan joyi boʻlmasa, katta donani ham berish mumkin."
+  ],
+  "유인은 상대가 반드시 응해야 통합니다. 체크로 유인하거나, 거절하면 더 큰 손해를 보게 만드세요.": [
+   "A decoy works only if the opponent must accept. Use a check, or make refusing even more costly.",
+   "Una atracción solo funciona si el rival debe aceptarla. Usa un jaque o haz que rechazarla cueste aún más.",
+   "लालच तभी काम करता है जब विरोधी को मानना ही पड़े। शह से ललचाएँ, या मना करना और महँगा बना दें।",
+   "誘いは相手が応じるしかないときに通じます。チェックで誘うか、断るともっと損をする形にしましょう。",
+   "引入只有在对方不得不接受时才有效。用将军来引，或让拒绝的代价更大。",
+   "Aldash raqib qabul qilishga majbur boʻlgandagina ishlaydi. Shoh bilan torting yoki rad etishni yanada qimmatroq qiling."
+  ],
+  "디플렉션은 메이트뿐 아니라 기물을 얻는 데도 쓰입니다. 퀸을 지키는 기물을 끌어내면 퀸이 그대로 남습니다.": [
+   "Deflection wins pieces, not only mates. Pull away the queen's defender and the queen is left hanging.",
+   "La desviación gana piezas, no solo da mate. Aparta al defensor de la dama y la dama queda colgada.",
+   "ध्यान हटाने की चाल से केवल शहमात नहीं, मोहरे भी मिलते हैं। रानी के रक्षक को हटाएँ तो रानी असुरक्षित रह जाती है।",
+   "そらしはメイトだけでなく、駒を得るためにも使います。クイーンを守る駒を引き離せば、クイーンが無防備に残ります。",
+   "引离不仅用于将杀，也用于得子。把保护后的棋子引开，后就失去保护。",
+   "Chalgʻitish faqat mot uchun emas, dona yutish uchun ham ishlatiladi. Farzinning himoyachisini tortib ketsangiz, Farzin himoyasiz qoladi."
+  ],
+  "폰의 프로모션을 막는 기물도 끌어낼 수 있습니다. 룩이나 퀸을 내주고 새 퀸을 얻으면 이득입니다.": [
+   "You can also deflect the piece that stops your pawn's promotion. Giving a rook to get a new queen is a profit.",
+   "También puedes desviar la pieza que frena la promoción de tu peón. Dar una torre para lograr una nueva dama es ganancia.",
+   "प्यादे का प्रमोशन रोकने वाले मोहरे को भी हटाया जा सकता है। हाथी देकर नई रानी मिले तो फ़ायदा है।",
+   "ポーンのプロモーションを止めている駒も引き離せます。ルークを渡して新しいクイーンを得れば得です。",
+   "阻止兵升变的棋子也可以引开。弃一个车换来新的后，就是赚了。",
+   "Piyodaning farzinga aylanishini toʻsayotgan donani ham chalgʻitish mumkin. Rux berib yangi Farzin olish foydali."
+  ],
+  "폰과 킹도 과부하에 걸립니다. 킹 혼자 두 기물을 지키고 있으면 멀리 있는 쪽부터 잡으세요.": [
+   "Pawns and kings get overloaded too. If the king alone protects two pieces, capture the one it can least afford.",
+   "Los peones y reyes también se sobrecargan. Si el rey protege solo dos piezas, captura la que más le cueste perder.",
+   "प्यादे और राजा पर भी काम का बोझ बढ़ सकता है। राजा अकेला दो मोहरे बचा रहा हो तो वह मारें जिसका नुकसान उसे सबसे भारी पड़े।",
+   "ポーンやキングも過負荷になります。キングだけで2つの駒を守っているなら、相手がいちばん困るほうを取りましょう。",
+   "兵和王也会过载。如果王独自保护两个棋子，就吃对方最承受不起的那一个。",
+   "Piyoda va Shoh ham haddan ortiq yuklanadi. Shoh yolgʻiz ikki donani himoya qilsa, raqib uchun eng ogʻir yoʻqotish boʻladiganini oling."
+  ],
+  "끝 랭크를 지키는 룩은 다른 일을 맡기 어렵습니다. 그 룩이 지키는 기물을 잡으면 되잡는 순간 메이트가 나옵니다.": [
+   "A rook guarding the back rank can hardly do another job. Capture the piece it protects, and recapturing allows mate.",
+   "Una torre que guarda la última fila apenas puede hacer otra cosa. Captura la pieza que protege: si recaptura, hay mate.",
+   "आखिरी रैंक बचाने वाला हाथी दूसरा काम मुश्किल से कर पाता है। वह जिस मोहरे को बचा रहा है उसे मारें, वापस मारते ही शहमात होगी।",
+   "最後のランクを守るルークは、ほかの仕事を引き受けにくいです。そのルークが守る駒を取れば、取り返した瞬間にメイトになります。",
+   "守着底线的车很难再兼顾别的。吃掉它保护的棋子，它一吃回就会被将杀。",
+   "Oxirgi gorizontalni himoya qilayotgan Rux boshqa ishni eplay olmaydi. U himoya qilgan donani oling, qaytarib olsa mot boʻladi."
+  ],
+  "사잇수로 가장 좋은 것은 체크입니다. 상대가 반드시 답해야 하니, 원래 두려던 수가 그대로 남아 있습니다.": [
+   "The best in-between move is a check. The opponent must answer it, so your original move is still waiting.",
+   "La mejor jugada intermedia es un jaque. El rival debe responder y tu jugada original sigue disponible.",
+   "बीच की सबसे अच्छी चाल शह है। विरोधी को जवाब देना ही पड़ता है और आपकी असली चाल बनी रहती है।",
+   "間に入れる手でいちばん良いのはチェックです。相手は必ず応じるので、元の手がそのまま残ります。",
+   "最好的中间着是将军。对方必须应对，而你原本要走的棋依然保留。",
+   "Eng yaxshi oraliq yurish shohdir. Raqib javob berishga majbur, asl yurishingiz esa saqlanib qoladi."
+  ],
+  "상대도 사잇수를 둘 수 있습니다. 교환을 시작하기 전에 상대가 되잡지 않고 체크할 수 있는지 먼저 확인하세요.": [
+   "The opponent has in-between moves too. Before starting an exchange, see whether they can check instead of recapturing.",
+   "El rival también tiene jugadas intermedias. Antes de un cambio, mira si puede dar jaque en vez de recapturar.",
+   "विरोधी भी बीच में चाल डाल सकता है। अदला-बदली से पहले देखें कि वह वापस मारने के बजाय शह तो नहीं दे सकता।",
+   "相手も間に手を入れられます。交換を始める前に、相手が取り返さずにチェックできないか確かめましょう。",
+   "对方也可能走中间着。开始兑子之前，先看对方能不能不吃回而是将军。",
+   "Raqibda ham oraliq yurish boʻlishi mumkin. Almashinuvdan oldin u qaytarib olish oʻrniga shoh bera oladimi, tekshiring."
+  ],
+  "퀸 뒤에 숨은 룩이나 비숍도 투시로 일합니다. 퀸이 먼저 들어가 잡히더라도 뒤의 기물이 되잡아 메이트를 만듭니다.": [
+   "A rook or bishop behind the queen works by X-ray. Even if the queen goes in first and is captured, the piece behind recaptures with mate.",
+   "Una torre o un alfil detrás de la dama actúa por rayos X. Aunque la dama entre y la capturen, la pieza de atrás recaptura con mate.",
+   "रानी के पीछे छिपा हाथी या ऊँट भी आर-पार असर करता है। रानी पहले जाकर मारी जाए, तब भी पीछे वाला मोहरा वापस मारकर शहमात देता है।",
+   "クイーンの後ろに隠れたルークやビショップもXレイで働きます。クイーンが先に入って取られても、後ろの駒が取り返してメイトを作ります。",
+   "藏在后背后的车或象也通过透视发挥作用。即使后先冲进去被吃，后面的棋子也能吃回并将杀。",
+   "Farzin orqasida yashiringan Rux yoki Fil ham orqadan taʼsir qiladi. Farzin kirib olinsa ham, orqadagi dona qaytarib olib mot qoʻyadi."
+  ],
+  "상대 기물 너머로 내 기물이 서로 지켜 줄 때도 있습니다. 상대가 가운데 끼어 있어도 줄은 이어져 있다고 보세요.": [
+   "Your pieces can also protect each other through an enemy piece. Think of the line as still connected.",
+   "Tus piezas también pueden protegerse a través de una pieza rival. Piensa que la línea sigue conectada.",
+   "आपके मोहरे विरोधी मोहरे के आर-पार भी एक-दूसरे को बचा सकते हैं। बीच में वह हो, तब भी लाइन को जुड़ा हुआ मानें।",
+   "相手の駒の向こう側で、自分の駒どうしが守り合うこともあります。間に相手がいても、列はつながっていると考えましょう。",
+   "自己的棋子也可能隔着对方的棋子互相保护。即使中间夹着对方，也要把线看作相连的。",
+   "Donalaringiz raqib donasi orqali ham bir-birini himoya qilishi mumkin. Oʻrtada u tursa ham, chiziqni ulangan deb hisoblang."
+  ],
+  "끼워 넣는 기물이 체크를 걸거나 다른 기물을 노리면 더 강합니다. 상대는 끊긴 줄을 다시 이을 시간이 없습니다.": [
+   "Interference is stronger when the inserted piece gives check or attacks something. The opponent has no time to reconnect the line.",
+   "La interferencia es más fuerte si la pieza interpuesta da jaque o ataca algo. El rival no tiene tiempo de reconectar la línea.",
+   "बीच में डाला गया मोहरा शह दे या किसी मोहरे पर हमला करे तो असर और बढ़ता है। विरोधी को लाइन फिर जोड़ने का समय नहीं मिलता।",
+   "割り込む駒がチェックをかけたり別の駒を狙ったりすると、さらに強いです。相手には切れた列をつなぎ直す時間がありません。",
+   "插入的棋子如果同时将军或攻击别的棋子，威力更大。对方没有时间把断开的线重新接上。",
+   "Orasiga qoʻyilgan dona shoh bersa yoki biror narsaga hujum qilsa, yanada kuchli boʻladi. Raqibning chiziqni qayta ulashga vaqti qolmaydi."
+  ],
+  "상대가 스스로 줄을 막게 할 수도 있습니다. 체크를 걸어 상대가 막아서는 칸이 다른 기물의 길을 끊는지 보세요.": [
+   "You can make the opponent block their own line. Give check and see whether the blocking piece cuts off another defender.",
+   "Puedes hacer que el rival bloquee su propia línea. Da jaque y mira si la pieza que tapa corta a otro defensor.",
+   "विरोधी से उसकी अपनी लाइन भी रुकवाई जा सकती है। शह दें और देखें कि बीच में आया मोहरा दूसरे रक्षक का रास्ता काटता है या नहीं।",
+   "相手に自分の列をふさがせることもできます。チェックをかけ、防いだ駒が別の守りの道を切らないか見ましょう。",
+   "也可以让对方自己堵住线路。将军之后，看对方垫子的格子是否切断了另一个防守棋子。",
+   "Raqibning oʻz chizigʻini oʻziga toʻstirish ham mumkin. Shoh bering va toʻsgan dona boshqa himoyachining yoʻlini kesadimi, qarang."
+  ],
+  "첫 수로 기물을 내주는 2수 메이트도 많습니다. 체크마다 상대의 답이 몇 개인지 세고, 하나뿐인 체크부터 읽으세요.": [
+   "Many mates in two begin by giving up a piece. For each check, count the replies and start with the check that allows only one.",
+   "Muchos mates en dos empiezan con un sacrificio. En cada jaque cuenta las respuestas y empieza por el que solo permite una.",
+   "दो चाल की कई शहमातें मोहरे के बलिदान से शुरू होती हैं। हर शह के जवाब गिनें और जिसका एक ही जवाब हो, उससे शुरू करें।",
+   "最初の手で駒を捨てる2手メイトも多いです。チェックごとに相手の応手を数え、1つしかないものから読みましょう。",
+   "很多两步将杀以弃子开始。逐一数出每种将军之后的应法，先算只有一种应法的。",
+   "Ikki yurishli motlarning koʻpi dona qurbon qilishdan boshlanadi. Har bir shohga nechta javob borligini sanang va faqat bitta javoblisidan boshlang."
+  ],
+  "두 번째 수가 보이지 않으면 거꾸로 생각하세요. 메이트가 되는 칸을 먼저 정하고, 그 칸을 비우거나 막을 첫 수를 찾습니다.": [
+   "If you cannot see the second move, think backwards. Choose the mating square first, then find the first move that prepares it.",
+   "Si no ves la segunda jugada, piensa al revés. Elige primero la casilla del mate y busca la jugada que la prepara.",
+   "दूसरी चाल न दिखे तो उल्टा सोचें। पहले शहमात का खाना चुनें, फिर उसे तैयार करने वाली पहली चाल ढूँढें।",
+   "2手目が見えないときは逆に考えましょう。メイトになるマスを先に決め、それを用意する1手目を探します。",
+   "看不到第二步时就倒着想。先确定将杀的格子，再找为它做准备的第一步。",
+   "Ikkinchi yurish koʻrinmasa, teskari oʻylang. Avval mot boʻladigan katakni tanlang, keyin uni tayyorlaydigan birinchi yurishni toping."
+  ],
+  "조용한 수는 메이트뿐 아니라 기물을 얻을 때도 나옵니다. 도망갈 칸을 먼저 막으면 상대 기물은 다음 수에 잡힙니다.": [
+   "Quiet moves also win pieces. Take away the escape squares first, and the piece falls next move.",
+   "Las jugadas tranquilas también ganan piezas. Quita antes las casillas de escape y la pieza caerá en la siguiente.",
+   "शांत चाल से मोहरे भी मिलते हैं। पहले भागने के खाने बंद करें, अगली चाल में मोहरा हाथ आएगा।",
+   "静かな手はメイトだけでなく、駒を得るときにも出ます。先に逃げるマスをふさげば、次の手で駒が取れます。",
+   "静着不仅用于将杀，也能得子。先封住逃跑格，下一步就能吃到棋子。",
+   "Sokin yurishlar dona yutishda ham uchraydi. Avval qochish kataklarini yopsangiz, dona keyingi yurishda olinadi."
+  ],
+  "조용한 수를 두기 전에는 상대에게 체크가 있는지 확인하세요. 상대가 체크로 빠져나가면 준비한 메이트가 사라집니다.": [
+   "Before a quiet move, see whether the opponent has a check. If they escape with one, your prepared mate disappears.",
+   "Antes de una jugada tranquila, mira si el rival tiene un jaque. Si escapa con él, el mate preparado desaparece.",
+   "शांत चाल से पहले देखें कि विरोधी के पास शह तो नहीं है। वह शह देकर निकल जाए तो तैयार शहमात खत्म हो जाती है।",
+   "静かな手を指す前に、相手にチェックがないか確かめましょう。チェックで逃れられると、用意したメイトが消えます。",
+   "走静着之前，先确认对方有没有将军。如果对方用将军脱身，准备好的将杀就没了。",
+   "Sokin yurishdan oldin raqibda shoh bormi, tekshiring. U shoh berib qutulsa, tayyorlagan motingiz yoʻqoladi."
+  ],
+  "킹이 도망가는 길목을 하나씩 막는 것이 3수 메이트의 핵심입니다. 어느 기물이 어느 칸을 맡는지 나누어 보세요.": [
+   "The key to mate in three is closing the king's paths one by one. Assign each square to one of your pieces.",
+   "La clave del mate en tres es cerrar los caminos del rey uno a uno. Reparte las casillas entre tus piezas.",
+   "तीन चाल की शहमात की कुंजी है राजा के रास्ते एक-एक करके बंद करना। तय करें कि कौन सा मोहरा कौन सा खाना सँभालेगा।",
+   "3手メイトの鍵は、キングの逃げ道を1つずつふさぐことです。どの駒がどのマスを受け持つか分けてみましょう。",
+   "三步将杀的关键是逐一封住王的退路。分配好哪个棋子负责哪个格子。",
+   "Uch yurishli motning kaliti Shoh yoʻllarini birma-bir yopishdir. Qaysi dona qaysi katakka javob berishini taqsimlang."
+  ],
+  "같은 두 수라도 순서가 바뀌면 메이트가 사라지기도 합니다. 안 되면 버리지 말고 첫 수와 둘째 수를 바꿔 읽어 보세요.": [
+   "The same two moves in another order may spoil the mate. If a line fails, try swapping the first and second moves.",
+   "Las mismas jugadas en otro orden pueden estropear el mate. Si una línea falla, prueba a intercambiar la primera y la segunda.",
+   "वही दो चालें क्रम बदलने से शहमात बिगाड़ सकती हैं। लाइन काम न करे तो पहली और दूसरी चाल बदलकर देखें।",
+   "同じ2手でも順番が変わるとメイトが消えることがあります。うまくいかなければ、1手目と2手目を入れ替えて読みましょう。",
+   "同样的两步棋，次序一变将杀就可能消失。如果走不通，不妨把第一步和第二步对调再算。",
+   "Oʻsha ikki yurish tartibi oʻzgarsa, mot yoʻqolishi mumkin. Variant chiqmasa, birinchi va ikkinchi yurishni almashtirib koʻring."
+  ],
+  "킹 앞의 폰을 부수는 희생은 길을 여는 것이 목적입니다. 잡힌 뒤 어느 파일이나 대각선이 열리는지 먼저 그려 보세요.": [
+   "Sacrifices that break the pawns in front of the king aim to open lines. Picture which file or diagonal opens after the capture.",
+   "Los sacrificios contra los peones del rey buscan abrir líneas. Imagina qué columna o diagonal se abre tras la captura.",
+   "राजा के आगे के प्यादे तोड़ने वाले बलिदान का मकसद रास्ता खोलना है। पहले सोचें कि मारे जाने के बाद कौन सी फ़ाइल या विकर्ण खुलेगा।",
+   "キングの前のポーンを崩す犠牲は、道を開くことが目的です。取られた後にどのファイルや斜めの線が開くか先に描きましょう。",
+   "弃子打破王前的兵，目的是打开线路。先想象被吃之后，哪条直线或斜线会打开。",
+   "Shoh oldidagi piyodalarni buzadigan qurbonning maqsadi yoʻl ochishdir. Olingandan keyin qaysi vertikal yoki diagonal ochilishini tasavvur qiling."
+  ],
+  "내준 뒤 이어지는 수는 모두 체크여야 안전합니다. 중간에 조용한 수가 끼면 상대가 수비할 시간을 얻습니다.": [
+   "After a sacrifice it is safest if every following move is check. A slow move in between gives time to defend.",
+   "Tras un sacrificio, lo más seguro es que todas las jugadas siguientes sean jaque. Una jugada lenta da tiempo a defenderse.",
+   "बलिदान के बाद हर अगली चाल शह हो तो सबसे सुरक्षित है। बीच में धीमी चाल आई तो विरोधी को बचाव का समय मिलता है।",
+   "駒を渡した後は、続く手がすべてチェックなら安全です。途中にゆっくりした手が入ると、相手に守る時間を与えます。",
+   "弃子之后，后续每一步都是将军最保险。中间夹一步慢棋，对方就有时间防守。",
+   "Qurbondan keyin barcha yurishlar shoh boʻlsa, eng xavfsiz. Orada sekin yurish boʻlsa, raqib himoyalanishga vaqt topadi."
+  ],
+  "메이트 위협을 막는 가장 좋은 답은 위협하는 기물을 잡는 것입니다. 잡을 수 있는지부터 보고, 그다음에 막기와 피하기를 살피세요.": [
+   "The best answer to a mate threat is capturing the piece that makes it. Check that first, then blocking and escaping.",
+   "La mejor respuesta a una amenaza de mate es capturar la pieza que la crea. Mira eso primero, luego tapar y escapar.",
+   "शहमात के खतरे का सबसे अच्छा जवाब है खतरा बनाने वाले मोहरे को मारना। पहले यह देखें, फिर रोकना और बचना।",
+   "メイトの狙いへのいちばん良い答えは、狙っている駒を取ることです。まず取れるかを見て、次に防ぐ手と逃げる手を考えましょう。",
+   "应对将杀威胁，最好的办法是吃掉制造威胁的棋子。先看能不能吃，再考虑挡和躲。",
+   "Mot tahdidiga eng yaxshi javob tahdid qilayotgan donani olishdir. Avval shuni tekshiring, keyin toʻsish va qochishni koʻring."
+  ],
+  "수비할 때는 상대의 다음 수까지 막히는지 확인하세요. 한 번만 막고 같은 위협이 또 오면 결국 버티지 못합니다.": [
+   "When you defend, see whether the follow-up is stopped too. If the same threat returns, a single block will not hold.",
+   "Al defender, mira si también paras la continuación. Si la misma amenaza vuelve, un solo bloqueo no bastará.",
+   "बचाव करते समय देखें कि अगला वार भी रुकता है या नहीं। वही खतरा फिर आए तो एक बार रोकना काफ़ी नहीं।",
+   "守るときは、相手の次の手まで防げているか確かめましょう。同じ狙いがまた来るなら、一度防ぐだけでは持ちません。",
+   "防守时要确认对方的后续也被挡住。如果同样的威胁再来，只挡一次是撑不住的。",
+   "Himoyalanayotganda raqibning keyingi yurishi ham toʻsilganini tekshiring. Oʻsha tahdid qaytsa, bir marta toʻsish yetmaydi."
+  ],
+  "오픈 파일이 하나뿐이면 먼저 차지하는 쪽이 앞섭니다. 상대 룩이 이미 있다면 교환을 신청해 파일을 빼앗아 오세요.": [
+   "If there is only one open file, whoever takes it first is better. If a rook is already there, challenge it with yours.",
+   "Si solo hay una columna abierta, manda quien la ocupa primero. Si ya hay una torre rival, enfréntala con la tuya.",
+   "खुली फ़ाइल एक ही हो तो जो पहले कब्ज़ा करे वह आगे रहता है। विरोधी हाथी वहाँ हो तो अपने हाथी से उसे चुनौती दें।",
+   "オープンファイルが1つだけなら、先に占めた側が有利です。相手のルークがいるなら、交換を申し出てファイルを奪いましょう。",
+   "如果只有一条开放线，先占领的一方占优。对方的车已在那里，就用自己的车去对抗。",
+   "Ochiq vertikal bitta boʻlsa, birinchi egallagan ustun boʻladi. Raqib Ruxi oʻsha yerda boʻlsa, oʻz Ruxingiz bilan unga qarshi chiqing."
+  ],
+  "반쯤 오픈 파일에서는 상대 폰이 목표가 됩니다. 폰을 노리면 상대 룩과 퀸이 수비에 묶입니다.": [
+   "On a half-open file, the enemy pawn is the target. Attacking it ties the enemy rooks and queen to defense.",
+   "En una columna semiabierta, el objetivo es el peón rival. Atacarlo ata a sus torres y su dama a la defensa.",
+   "आधी खुली फ़ाइल पर विरोधी प्यादा निशाना होता है। उस पर हमला करने से उसके हाथी और रानी बचाव में बँध जाते हैं।",
+   "半分開いたファイルでは相手のポーンが目標です。ポーンを狙うと、相手のルークやクイーンが守りに縛られます。",
+   "在半开放线上，对方的兵就是目标。攻击它，对方的车和后就被拴在防守上。",
+   "Yarim ochiq vertikalda raqib piyodasi nishon boʻladi. Unga hujum qilsangiz, raqib Ruxlari va Farzini himoyaga bogʻlanadi."
+  ],
+  "7랭크의 룩은 킹을 8랭크에 가둡니다. 폰을 잡기 전에 메이트 위협이 되는지부터 확인하세요.": [
+   "A rook on the 7th rank locks the king on the 8th. Before taking pawns, see whether there is a mate threat.",
+   "Una torre en séptima encierra al rey en la octava. Antes de capturar peones, mira si hay amenaza de mate.",
+   "7वीं रैंक का हाथी राजा को 8वीं पर बंद कर देता है। प्यादे मारने से पहले देखें कि शहमात का खतरा बनता है या नहीं।",
+   "7ランクのルークはキングを8ランクに閉じ込めます。ポーンを取る前に、メイトの狙いがないか確かめましょう。",
+   "第七横线的车把王关在第八横线。吃兵之前，先看有没有将杀威胁。",
+   "7-gorizontaldagi Rux Shohni 8-gorizontalda qamab qoʻyadi. Piyoda olishdan oldin mot tahdidi bormi, tekshiring."
+  ],
+  "상대의 룩이 7랭크에 들어오려 하면 먼저 길을 막으세요. 내 킹이나 룩으로 들어올 칸을 지키면 됩니다.": [
+   "When an enemy rook wants to enter your second rank, block the way first. Cover the entry square with your king or rook.",
+   "Si una torre rival quiere entrar en tu segunda fila, corta antes el camino. Controla la casilla de entrada con el rey o la torre.",
+   "विरोधी हाथी आपकी दूसरी रैंक में घुसना चाहे तो पहले रास्ता रोकें। राजा या हाथी से घुसने का खाना बचाएँ।",
+   "相手のルークが自分の2段目に入ろうとしたら、先に道をふさぎましょう。キングやルークで入り口のマスを守れば十分です。",
+   "对方的车想进入你的次底线时，要先堵住路。用王或车守住它的入口。",
+   "Raqib Ruxi ikkinchi gorizontalingizga kirmoqchi boʻlsa, avval yoʻlni toʻsing. Kirish katagini Shoh yoki Rux bilan himoya qiling."
+  ],
+  "전초기지는 폰이 받쳐 줄 때 가장 튼튼합니다. 상대가 기물로 바꾸려 해도 폰으로 되잡으며 자리를 지킵니다.": [
+   "An outpost is strongest with a pawn supporting it. If the opponent trades a piece there, you recapture with the pawn.",
+   "Un puesto avanzado es más fuerte con un peón que lo apoya. Si el rival cambia una pieza allí, recapturas con el peón.",
+   "आउटपोस्ट तब सबसे मज़बूत होती है जब प्यादा उसे सहारा दे। विरोधी वहाँ मोहरे की अदला-बदली करे तो आप प्यादे से वापस मारते हैं।",
+   "アウトポストはポーンが支えるときにいちばん頑丈です。相手が駒を交換してきても、ポーンで取り返して場所を保てます。",
+   "有兵支撑的前哨最稳固。对方在那里兑子，你就用兵吃回，守住位置。",
+   "Tayanch katak uni piyoda qoʻllasa eng mustahkam boʻladi. Raqib u yerda dona almashsa, piyoda bilan qaytarib olasiz."
+  ],
+  "전초기지의 나이트는 공격의 발판입니다. 자리를 잡은 뒤에는 포크나 체크로 이어지는 칸을 찾으세요.": [
+   "A knight on an outpost is a springboard. Once it is settled, look for forks and checks from there.",
+   "Un caballo en un puesto avanzado es un trampolín. Cuando esté asentado, busca horquillas y jaques desde allí.",
+   "आउटपोस्ट पर बैठा घोड़ा हमले की सीढ़ी है। जमने के बाद वहाँ से फ़ोर्क और शह वाले खाने ढूँढें।",
+   "アウトポストのナイトは攻撃の足場です。落ち着いたら、フォークやチェックにつながるマスを探しましょう。",
+   "前哨上的马是进攻的跳板。站稳之后，从那里寻找捉双和将军的格子。",
+   "Tayanch katakdagi Ot hujum uchun poydevordir. Joylashib olgach, u yerdan vilka va shoh beradigan kataklarni qidiring."
+  ],
+  "통과 폰 둘이 나란히 서면 서로 지키며 나아갑니다. 6랭크까지 가면 룩 하나로도 막기 어렵습니다.": [
+   "Two passed pawns side by side protect each other as they advance. On the 6th rank even a rook struggles to stop them.",
+   "Dos peones pasados unidos se protegen al avanzar. En la sexta fila ni una torre los para fácilmente.",
+   "दो पास्ड प्यादे साथ-साथ हों तो एक-दूसरे को बचाते हुए बढ़ते हैं। 6वीं रैंक पर पहुँचें तो हाथी भी मुश्किल से रोकता है।",
+   "パスポーンが2つ並ぶと、互いに守りながら進みます。6ランクまで行けば、ルーク1つでも止めにくいです。",
+   "两个通路兵并排，能互相保护着前进。到了第六横线，连一个车都很难挡住。",
+   "Ikki oʻtuvchi piyoda yonma-yon boʻlsa, bir-birini himoya qilib oldinga yuradi. 6-gorizontalda ularni Rux ham zoʻrgʻa toʻxtatadi."
+  ],
+  "멀리 있는 통과 폰은 상대 킹을 끌어내는 미끼도 됩니다. 킹이 폰을 잡으러 간 사이 반대쪽 폰을 잡으세요.": [
+   "A distant passed pawn can also be bait. While the enemy king goes after it, win the pawns on the other side.",
+   "Un peón pasado alejado también sirve de cebo. Mientras el rey rival va a por él, gana los peones del otro lado.",
+   "दूर का पास्ड प्यादा चारा भी बनता है। विरोधी राजा उसके पीछे जाए, तब तक दूसरी ओर के प्यादे जीतें।",
+   "遠くのパスポーンは相手のキングを引き寄せるおとりにもなります。キングが取りに行く間に、反対側のポーンを取りましょう。",
+   "远处的通路兵也可以当诱饵。对方的王去吃它时，你就吃掉另一侧的兵。",
+   "Uzoqdagi oʻtuvchi piyoda yem ham boʻladi. Raqib Shohi uning ortidan ketganda, boshqa tomondagi piyodalarni yuting."
+  ],
+  "공간이 좁은 쪽은 폰을 부딪쳐 길을 열어야 합니다. 상대 폰 사슬의 밑동을 옆 폰으로 치는 것이 좋은 방법입니다.": [
+   "The side with less space must open the game with a pawn break. Hitting the base of the enemy pawn chain is a good way.",
+   "El bando con menos espacio debe abrir el juego con una ruptura de peón. Atacar la base de la cadena rival es un buen método.",
+   "कम जगह वाले पक्ष को प्यादा टकराकर रास्ता खोलना चाहिए। विरोधी प्यादा शृंखला की जड़ पर वार करना अच्छा तरीका है।",
+   "スペースの狭い側は、ポーンをぶつけて道を開く必要があります。相手のポーンチェーンの根元を横のポーンで攻めるのが良い方法です。",
+   "空间小的一方要用兵的冲击打开局面。用侧面的兵攻击对方兵链的根部是个好办法。",
+   "Joyi tor tomon piyodani toʻqnashtirib yoʻl ochishi kerak. Raqib piyoda zanjirining asosiga zarba berish yaxshi usul."
+  ],
+  "공간이 넓을 때는 서두르지 않아도 됩니다. 교환을 피하고 기물을 하나씩 더 좋은 칸으로 옮기세요.": [
+   "With more space there is no hurry. Avoid trades and improve your pieces one by one.",
+   "Con más espacio no hay prisa. Evita los cambios y mejora tus piezas una por una.",
+   "जगह ज़्यादा हो तो जल्दी की ज़रूरत नहीं। अदला-बदली से बचें और मोहरों को एक-एक कर बेहतर खानों पर लाएँ।",
+   "スペースが広いときは急がなくてかまいません。交換を避け、駒を1つずつより良いマスへ移しましょう。",
+   "空间大时不必着急。避免兑子，把棋子一个个调到更好的格子。",
+   "Joy keng boʻlsa, shoshilish shart emas. Almashinuvdan qoching va donalarni birma-bir yaxshiroq kataklarga olib oʻting."
+  ],
+  "교환하기 전에 \"바꾼 뒤 누구의 남은 기물이 더 좋은가\"를 물으세요. 점수가 같아도 남는 기물이 좋으면 이득입니다.": [
+   "Before trading, ask whose remaining pieces will be better. Even at equal points, better remaining pieces are a gain.",
+   "Antes de cambiar, pregunta de quién serán mejores las piezas restantes. Aun con puntos iguales, eso es ganancia.",
+   "अदला-बदली से पहले पूछें कि बाद में किसके बचे मोहरे बेहतर होंगे। अंक बराबर हों, तब भी बेहतर मोहरे बचना फ़ायदा है।",
+   "交換の前に、残る駒はどちらが良いかを考えましょう。点数が同じでも、残る駒が良ければ得です。",
+   "兑子之前先问：兑完之后谁剩下的棋子更好？分数相同，剩下的棋子更好就是赚。",
+   "Almashishdan oldin kimning qolgan donalari yaxshiroq boʻlishini soʻrang. Ochko teng boʻlsa ham, yaxshi donalar qolsa, bu foyda."
+  ],
+  "지켜지지 않은 기물끼리 마주 보면 먼저 잡는 쪽이 이득입니다. 교환인지 공짜인지 되잡을 기물부터 세어 보세요.": [
+   "When unprotected pieces face each other, whoever captures first wins. Count the recapturing pieces to see if it is a trade or a gift.",
+   "Cuando dos piezas sin proteger se enfrentan, gana quien captura primero. Cuenta quién puede recapturar para saber si es cambio o regalo.",
+   "असुरक्षित मोहरे आमने-सामने हों तो जो पहले मारे वह फ़ायदे में है। अदला-बदली है या मुफ़्त, यह वापस मारने वाले मोहरे गिनकर जानें।",
+   "守られていない駒どうしが向かい合うと、先に取った側が得です。交換かただかは、取り返す駒を数えて見分けましょう。",
+   "没有保护的棋子互相对峙时，先吃的一方得利。先数能吃回的棋子，看这是兑子还是白送。",
+   "Himoyasiz donalar yuzma-yuz tursa, birinchi olgan yutadi. Bu almashinuvmi yoki tekinmi, qaytarib oladigan donalarni sanab biling."
+  ],
+  "가장 단순한 예방 수는 킹에게 숨 쉴 칸을 만들어 주는 것입니다. 공격할 것이 급하지 않을 때 h3나 h6을 두세요.": [
+   "The simplest preventive move gives your king an escape square. Play h3 or h6 when nothing is urgent.",
+   "La jugada preventiva más simple da a tu rey una casilla de escape. Juega h3 o h6 cuando nada sea urgente.",
+   "सबसे आसान रोकथाम की चाल है राजा के लिए साँस लेने का खाना बनाना। कुछ ज़रूरी न हो तो h3 या h6 खेलें।",
+   "いちばん簡単な予防の手は、キングに息をつけるマスを作ることです。急ぎの用がないときにh3やh6を指しましょう。",
+   "最简单的预防着是给王开一个透气格。没有急事时，走h3或h6。",
+   "Eng oddiy oldini olish yurishi Shohga nafas oladigan katak ochishdir. Shoshilinch ish boʻlmasa, h3 yoki h6 oʻynang."
+  ],
+  "이기고 있을 때일수록 예방이 중요합니다. 상대에게 남은 반격이 하나뿐이면, 그것만 막아도 대국은 끝난 셈입니다.": [
+   "Prevention matters most when you are winning. If only one counterattack is left, stopping it practically ends the game.",
+   "Prevenir importa más cuando vas ganando. Si solo queda un contraataque, pararlo casi termina la partida.",
+   "जीतते समय रोकथाम सबसे ज़रूरी होती है। विरोधी के पास एक ही पलटवार बचा हो तो उसे रोकते ही बाज़ी लगभग खत्म है।",
+   "勝っているときほど予防が大切です。相手に残った反撃が1つだけなら、それを防げば対局は終わったも同然です。",
+   "越是领先，预防越重要。如果对方只剩一种反击，挡住它，棋局就基本结束了。",
+   "Yutayotganda oldini olish ayniqsa muhim. Raqibda bitta qarshi hujum qolgan boʻlsa, uni toʻxtatish oʻyinni deyarli tugatadi."
+  ],
+  "킹 앞에 상대 폰이 튀어나와 있으면 내 폰을 부딪쳐 파일을 여세요. 룩이 들어올 길이 생깁니다.": [
+   "If a pawn in front of the enemy king has moved up, hit it with your pawn to open a file. Your rook gets a way in.",
+   "Si un peón delante del rey rival ha avanzado, golpéalo con el tuyo para abrir una columna. Tu torre tendrá por dónde entrar.",
+   "विरोधी राजा के आगे का प्यादा बढ़ चुका हो तो अपना प्यादा टकराकर फ़ाइल खोलें। हाथी के घुसने का रास्ता बन जाएगा।",
+   "相手のキングの前のポーンが飛び出ていたら、自分のポーンをぶつけてファイルを開けましょう。ルークの通り道ができます。",
+   "如果对方王前的兵已经推进，就用自己的兵去冲撞，打开直线。车就有了进攻的路。",
+   "Raqib Shohi oldidagi piyoda oldinga chiqqan boʻlsa, unga piyodangiz bilan zarba berib vertikal oching. Ruxga yoʻl ochiladi."
+  ],
+  "공격의 마지막에는 폰보다 큰 기물이 필요합니다. 길이 열리면 퀸을 킹 가까이로 보내 메이트를 노리세요.": [
+   "The end of an attack needs big pieces, not pawns. When lines open, bring the queen near the king and aim for mate.",
+   "El final de un ataque necesita piezas grandes, no peones. Cuando se abran líneas, acerca la dama al rey y busca el mate.",
+   "हमले के अंत में प्यादों से बड़े मोहरे चाहिए। रास्ते खुलें तो रानी को राजा के पास लाएँ और शहमात का निशाना लगाएँ।",
+   "攻撃の最後にはポーンより大きな駒が必要です。道が開いたらクイーンをキングの近くへ送り、メイトを狙いましょう。",
+   "进攻的最后需要大子，而不是兵。线路打开后，把后调到王的附近，瞄准将杀。",
+   "Hujumning oxirida piyodadan katta donalar kerak. Yoʻllar ochilgach, Farzinni Shoh yaqiniga olib borib, motni koʻzlang."
+  ],
+  "퀸을 상대 킹에서 나이트 한 걸음 떨어진 곳에 두면 킹이 저절로 가장자리로 밀립니다. 체크를 연달아 걸 필요가 없습니다.": [
+   "Keep your queen a knight's jump away from the king, and the king is pushed to the edge. There is no need for many checks.",
+   "Mantén la dama a un salto de caballo del rey y este acabará en el borde. No hacen falta muchos jaques.",
+   "रानी को राजा से घोड़े की एक छलाँग दूर रखें तो राजा अपने आप किनारे की ओर जाता है। बार-बार शह देने की ज़रूरत नहीं।",
+   "クイーンを相手のキングからナイトの1手分離れたマスに置くと、キングは自然に端へ追われます。続けてチェックする必要はありません。",
+   "让后与对方的王保持一个马步的距离，王就会被赶到边上。不需要连续将军。",
+   "Farzinni raqib Shohidan bir Ot sakrashi masofada tuting, Shoh oʻzi chetga suriladi. Ketma-ket shoh berish shart emas."
+  ],
+  "상대 킹이 가장자리에 갇히면 퀸은 잠시 멈추고 내 킹을 데려오세요. 상대 킹이 오갈 두 칸은 남겨 두어야 스테일메이트가 아닙니다.": [
+   "Once the king is trapped on the edge, stop the queen and bring your own king. Leave two squares to shuffle on, or it is stalemate.",
+   "Cuando el rey esté encerrado en el borde, para la dama y trae tu rey. Déjale dos casillas para moverse o será ahogado.",
+   "राजा किनारे फँस जाए तो रानी रोकें और अपना राजा लाएँ। उसके आने-जाने के दो खाने छोड़ें, वरना स्टेलमेट हो जाएगा।",
+   "相手のキングが端に閉じ込められたら、クイーンは止めて自分のキングを連れてきましょう。行き来する2マスを残さないとステイルメイトになります。",
+   "对方的王被困在边上后，后先停下，把自己的王带过来。要留两个格子让它来回走，否则就是逼和。",
+   "Raqib Shohi chetda qamalgach, Farzinni toʻxtatib, oʻz Shohingizni olib keling. Unga yurish uchun ikki katak qoldiring, aks holda pat boʻladi."
+  ],
+  "상대 킹이 룩에 다가오면 그 룩을 보드 반대쪽 끝으로 옮기세요. 같은 랭크를 지키면서 킹에게서 멀어집니다.": [
+   "If the king comes close to a rook, slide that rook to the far side. It keeps the same rank and stays out of reach.",
+   "Si el rey se acerca a una torre, llévala al otro extremo. Mantiene la misma fila y queda fuera de su alcance.",
+   "राजा हाथी के पास आए तो उस हाथी को दूसरे छोर पर ले जाएँ। वही रैंक बची रहती है और राजा दूर रह जाता है।",
+   "相手のキングがルークに近づいたら、そのルークを反対側の端へ移しましょう。同じランクを守りながらキングから離れられます。",
+   "对方的王靠近车时，就把车移到棋盘另一端。既守住同一横线，又远离王。",
+   "Shoh Ruxga yaqinlashsa, oʻsha Ruxni taxtaning narigi chetiga oʻtkazing. U oʻsha gorizontalni saqlaydi va Shohdan uzoqlashadi."
+  ],
+  "퀸과 룩으로도 같은 사다리를 만들 수 있습니다. 하나가 한 랭크를 막고, 다른 하나가 다음 랭크에서 체크합니다.": [
+   "A queen and rook can build the same ladder. One holds a rank while the other checks on the next.",
+   "Una dama y una torre forman la misma escalera. Una controla una fila y la otra da jaque en la siguiente.",
+   "रानी और हाथी से भी यही सीढ़ी बनती है। एक एक रैंक रोकता है और दूसरा अगली रैंक पर शह देता है।",
+   "クイーンとルークでも同じはしごを作れます。1つがランクをふさぎ、もう1つが次のランクでチェックします。",
+   "后和车也能搭同样的梯子。一个守住一条横线，另一个在下一条横线将军。",
+   "Farzin va Rux bilan ham shunday narvon yasash mumkin. Biri gorizontalni ushlab turadi, ikkinchisi keyingisida shoh beradi."
+  ],
+  "룩으로 킹이 움직일 네모난 공간을 만들고 한 줄씩 줄이세요. 룩이 공격받으면 내 킹이 다가가 지켜 줍니다.": [
+   "Use the rook to make a box around the king and shrink it line by line. If the rook is attacked, your king comes to protect it.",
+   "Con la torre forma una caja alrededor del rey y redúcela línea a línea. Si atacan la torre, tu rey la protege.",
+   "हाथी से राजा के चारों ओर एक डिब्बा बनाएँ और उसे एक-एक लाइन छोटा करें। हाथी पर हमला हो तो आपका राजा उसे बचाए।",
+   "ルークでキングを囲む四角い空間を作り、1列ずつ縮めましょう。ルークが攻撃されたら、自分のキングが近づいて守ります。",
+   "用车为王围出一个方框，再一条线一条线地缩小。车受攻击时，自己的王就去保护它。",
+   "Rux bilan Shoh atrofida quti yasang va uni bir chiziqdan kichraytiring. Ruxga hujum boʻlsa, Shohingiz uni himoya qiladi."
+  ],
+  "킹이 마주 서기 직전에는 룩으로 한 수 쉬는 것이 비결입니다. 상대 킹이 마주 보는 자리로 올 수밖에 없게 됩니다.": [
+   "Just before the kings face each other, a waiting rook move is the secret. The enemy king must step opposite yours.",
+   "Justo antes de que los reyes se enfrenten, el secreto es una jugada de espera con la torre. El rey rival tendrá que ponerse enfrente.",
+   "राजाओं के आमने-सामने आने से ठीक पहले हाथी से इंतज़ार की चाल ही राज़ है। विरोधी राजा को सामने आना ही पड़ता है।",
+   "キングが向かい合う直前に、ルークで1手待つのがこつです。相手のキングは正面に来るしかなくなります。",
+   "在两王对面之前，用车走一步等着就是诀窍。对方的王只好走到对面的位置。",
+   "Shohlar yuzma-yuz kelishidan oldin Rux bilan kutish yurishi qilish sirdir. Raqib Shohi roʻparaga kelishga majbur boʻladi."
+  ],
+  "길 위에 내 기물이나 폰이 있으면 정사각형을 다시 그려야 합니다. 상대 킹이 돌아가야 하면 한 수를 더 법니다.": [
+   "If a piece or pawn stands in the king's way, redraw the square. Every detour gives your pawn an extra move.",
+   "Si una pieza o un peón se interpone en el camino del rey, vuelve a dibujar el cuadrado. Cada rodeo da a tu peón una jugada más.",
+   "राजा के रास्ते में कोई मोहरा हो तो वर्ग फिर से बनाएँ। हर चक्कर से आपके प्यादे को एक चाल ज़्यादा मिलती है।",
+   "キングの道に駒やポーンがあれば、正方形を描き直しましょう。遠回りさせるたびに、ポーンは1手を稼ぎます。",
+   "如果王的路上有棋子或兵，就要重新画正方形。对方每绕一次路，你的兵就多赢一步。",
+   "Shoh yoʻlida dona yoki piyoda boʻlsa, kvadratni qayta chizing. Har bir aylanma yoʻl piyodangizga bir yurish beradi."
+  ],
+  "처음 칸의 폰은 두 칸을 갈 수 있으니 한 칸 앞에 있다고 보고 정사각형을 그리세요. 이 한 칸이 승부를 가릅니다.": [
+   "A pawn on its starting square can jump two, so draw the square from one step ahead. That one step decides the race.",
+   "Un peón en su casilla inicial puede saltar dos, así que dibuja el cuadrado desde una casilla más adelante. Ese paso decide.",
+   "शुरुआती खाने का प्यादा दो खाने चल सकता है, इसलिए वर्ग एक कदम आगे से बनाएँ। वही एक कदम फ़ैसला करता है।",
+   "最初のマスのポーンは2マス進めるので、1マス前にいると考えて正方形を描きましょう。この1マスが勝負を分けます。",
+   "原位的兵可以走两格，所以要从前一格开始画正方形。这一格决定胜负。",
+   "Boshlangʻich katakdagi piyoda ikki katak yura oladi, shuning uchun kvadratni bir qadam oldindan chizing. Shu qadam hal qiladi."
+  ],
+  "멀리 떨어져 있어도 두 킹 사이의 칸이 홀수면 오포지션입니다. 킹이 만나기 전부터 칸 수를 세며 다가가세요.": [
+   "Even at a distance, an odd number of squares between the kings is the opposition. Count them as you approach.",
+   "Incluso a distancia, un número impar de casillas entre los reyes es la oposición. Cuéntalas mientras te acercas.",
+   "दूरी पर भी दोनों राजाओं के बीच विषम खाने हों तो वह ऑपोज़ीशन है। पास जाते समय खाने गिनते रहें।",
+   "離れていても、2つのキングの間のマスが奇数ならオポジションです。近づきながらマスの数を数えましょう。",
+   "即使相距较远，两王之间的格子数是奇数，也是对王。靠近时就要数好格子。",
+   "Uzoqda ham Shohlar orasidagi kataklar toq boʻlsa, bu oppozitsiyadir. Yaqinlashayotganda kataklarni sanang."
+  ],
+  "오포지션을 빼앗기면 폰을 한 칸 밀어 차례를 넘길 수 있습니다. 이런 여분의 폰 수를 아껴 두세요.": [
+   "If you lose the opposition, a spare pawn move can pass the turn. Save such moves for later.",
+   "Si pierdes la oposición, una jugada de peón sobrante puede pasar el turno. Guarda esas jugadas para después.",
+   "ऑपोज़ीशन छिन जाए तो प्यादे की एक अतिरिक्त चाल से बारी बदली जा सकती है। ऐसी चालें बचाकर रखें।",
+   "オポジションを奪われても、ポーンを1マス進めて手番を渡せます。こうした余分なポーンの手を取っておきましょう。",
+   "如果失去对王，可以推一步兵把轮次交给对方。这样的备用兵步要留着。",
+   "Oppozitsiyani yoʻqotsangiz, ortiqcha piyoda yurishi bilan navbatni berish mumkin. Bunday yurishlarni saqlab qoʻying."
+  ],
+  "폰이 4랭크에 있으면 핵심 칸은 두 칸 앞의 세 칸입니다. e4 폰이라면 d6, e6, f6 가운데 하나에 킹이 닿으면 이깁니다.": [
+   "For a pawn on the 4th rank, the key squares are the three squares two ranks ahead. With a pawn on e4, get your king to d6, e6 or f6 and you win.",
+   "Con un peón en cuarta, las casillas clave son las tres que están dos filas delante. Con peón en e4, lleva el rey a d6, e6 o f6 y ganas.",
+   "प्यादा 4थी रैंक पर हो तो अहम खाने दो रैंक आगे के तीन खाने हैं। e4 प्यादे के लिए राजा को d6, e6 या f6 तक पहुँचाएँ तो जीत है।",
+   "ポーンが4ランクにいるなら、キースクエアは2つ先の3マスです。e4のポーンなら、d6、e6、f6のどれかにキングが届けば勝ちます。",
+   "兵在第四横线时，关键格是前方两行的三个格子。兵在e4，王只要到达d6、e6或f6之一就赢。",
+   "Piyoda 4-gorizontalda boʻlsa, kalit kataklar ikki qator oldindagi uchta katakdir. e4 piyoda uchun Shoh d6, e6 yoki f6 ga yetsa, yutasiz."
+  ],
+  "a폰과 h폰은 예외입니다. 상대 킹이 프로모션 구석에 먼저 들어가면 내 킹이 앞서도 무승부가 됩니다.": [
+   "The a- and h-pawns are exceptions. If the enemy king reaches the promotion corner first, it is a draw.",
+   "Los peones a y h son excepciones. Si el rey rival llega antes a la esquina de promoción, son tablas.",
+   "a और h प्यादे अपवाद हैं। विरोधी राजा प्रमोशन वाले कोने में पहले पहुँच जाए तो ड्रॉ होता है।",
+   "aポーンとhポーンは例外です。相手のキングが先にプロモーションの隅に入ると、引き分けになります。",
+   "a兵和h兵是例外。对方的王先进入升变的角落，就是和棋。",
+   "a va h piyodalar istisno. Raqib Shohi aylanish burchagiga birinchi yetsa, durang boʻladi."
+  ],
+  "킹은 대각선으로 움직이면 두 가지 일을 함께 합니다. 상대 폰에 다가가면서 내 폰도 도울 수 있는 길을 고르세요.": [
+   "Moving diagonally, the king does two jobs at once. Choose a path that nears enemy pawns and also helps your own.",
+   "Moviéndose en diagonal, el rey hace dos cosas a la vez. Elige un camino que se acerque a los peones rivales y ayude a los tuyos.",
+   "तिरछा चलकर राजा दो काम एक साथ करता है। ऐसा रास्ता चुनें जो विरोधी प्यादों के पास ले जाए और अपने प्यादे की मदद भी करे।",
+   "キングは斜めに動くと2つの仕事を同時にします。相手のポーンに近づきながら自分のポーンも助ける道を選びましょう。",
+   "王斜着走能同时做两件事。选择既靠近对方的兵、又能帮助自己兵的路线。",
+   "Shoh diagonal yurib bir vaqtda ikki ish qiladi. Raqib piyodalariga yaqinlashib, oʻzingiznikiga ham yordam beradigan yoʻlni tanlang."
+  ],
+  "상대 킹이 먼저 가운데로 오면 자리를 빼앗기 어렵습니다. 퀸이 바뀌면 다른 수보다 킹을 먼저 움직이세요.": [
+   "If the enemy king reaches the center first, it is hard to push out. Once queens are off, move your king before anything else.",
+   "Si el rey rival llega antes al centro, es difícil echarlo. Cuando se cambien las damas, mueve tu rey antes que nada.",
+   "विरोधी राजा पहले बीच में आ जाए तो उसे हटाना मुश्किल है। दोनों रानी बदलते ही सबसे पहले अपना राजा चलाएँ।",
+   "相手のキングが先に中央へ来ると、場所を奪いにくくなります。クイーンが交換されたら、まずキングを動かしましょう。",
+   "对方的王先到中心，就很难把它赶走。后一兑掉，就先动自己的王。",
+   "Raqib Shohi markazga birinchi kelsa, uni siqib chiqarish qiyin. Farzinlar almashgach, avvalo Shohingizni yuriting."
+  ],
+  "상대 통과 폰도 뒤에서 쫓으세요. 폰이 나아갈수록 앞을 막는 것보다 뒤에서 노리는 룩이 더 자유롭습니다.": [
+   "Chase enemy passed pawns from behind too. A rook behind stays freer than one blocking in front.",
+   "Persigue también por detrás los peones pasados rivales. Una torre detrás queda más libre que una que bloquea delante.",
+   "विरोधी के पास्ड प्यादे का भी पीछे से पीछा करें। आगे रोकने वाले हाथी से पीछे वाला हाथी ज़्यादा आज़ाद रहता है।",
+   "相手のパスポーンも後ろから追いましょう。前で止めるルークより、後ろから狙うルークのほうが自由です。",
+   "对方的通路兵也要从后面追。在后方攻击的车，比在前方阻挡的车更自由。",
+   "Raqibning oʻtuvchi piyodasini ham orqadan quving. Oldinda toʻsgan Ruxdan koʻra orqadagi Rux erkinroq."
+  ],
+  "폰이 7랭크에 있고 내 룩이 폰 앞에 있다면 체크하며 비키세요. 체크를 막는 사이에 폰이 프로모션합니다.": [
+   "If your pawn is on the 7th and your rook stands in front, step away with check. The pawn promotes while the king reacts.",
+   "Si tu peón está en séptima y tu torre delante, apártala con jaque. El peón promociona mientras el rey responde.",
+   "प्यादा 7वीं रैंक पर हो और हाथी उसके आगे, तो शह देते हुए हटें। राजा जवाब दे, तब तक प्यादा प्रमोशन पा लेता है।",
+   "ポーンが7ランクにいてルークがその前にいるなら、チェックしながらどきましょう。相手が応じる間にポーンがプロモーションします。",
+   "如果兵在第七横线而车在兵的前面，就将军着让开。对方应将时，兵就升变了。",
+   "Piyoda 7-gorizontalda, Rux esa uning oldida boʻlsa, shoh berib chetlaning. Raqib javob berguncha piyoda farzinga aylanadi."
+  ],
+  "차단선은 멀수록 좋습니다. 상대 킹이 폰에서 두 파일 넘게 떨어져 있으면 거의 언제나 이깁니다.": [
+   "The farther the king is cut off, the better. If it is more than two files from the pawn, you almost always win.",
+   "Cuanto más lejos cortes al rey, mejor. Si está a más de dos columnas del peón, casi siempre ganas.",
+   "राजा जितनी दूर रोका जाए उतना अच्छा। वह प्यादे से दो से ज़्यादा फ़ाइल दूर हो तो लगभग हमेशा जीत होती है।",
+   "キングの遮断は遠いほど良いです。相手のキングがポーンから2ファイルより遠ければ、ほとんどいつも勝てます。",
+   "封锁线越远越好。对方的王离兵超过两条直线，几乎总能赢。",
+   "Shoh qanchalik uzoqda kesilsa, shuncha yaxshi. U piyodadan ikki vertikaldan ortiq uzoqda boʻlsa, deyarli doim yutasiz."
+  ],
+  "킹을 랭크로도 가둘 수 있습니다. 상대 킹이 폰보다 뒤에 갇히면 폰은 앞만 보고 나아갑니다.": [
+   "You can cut the king off along a rank too. If it is stuck behind your pawn, the pawn simply runs.",
+   "También puedes cortar al rey por una fila. Si queda detrás de tu peón, el peón simplemente corre.",
+   "राजा को रैंक से भी रोका जा सकता है। वह प्यादे के पीछे फँस जाए तो प्यादा बस दौड़ता जाता है।",
+   "ランクでもキングを閉じ込められます。相手のキングがポーンより後ろに残れば、ポーンはただ進むだけです。",
+   "也可以沿横线封锁王。对方的王被关在兵的后面，兵就只管往前冲。",
+   "Shohni gorizontal boʻylab ham kesish mumkin. U piyodangiz ortida qolib ketsa, piyoda bemalol yuguradi."
+  ],
+  "먼저 퀸을 만든 쪽은 체크로 시간을 벌어 상대 폰을 잡습니다. 새 퀸이 나온 칸에서 바로 체크가 되는지 보세요.": [
+   "The side that queens first gains time with checks and wins the other pawn. See whether the new queen gives check at once.",
+   "Quien corona primero gana tiempo con jaques y captura el otro peón. Mira si la nueva dama da jaque enseguida.",
+   "जो पहले रानी बनाए वह शह देकर समय पाता है और दूसरा प्यादा मार लेता है। देखें कि नई रानी तुरंत शह देती है या नहीं।",
+   "先にクイーンを作った側は、チェックで時間を稼いで相手のポーンを取ります。新しいクイーンがすぐチェックになるか見ましょう。",
+   "先升变的一方可以用将军争取时间，吃掉对方的兵。看新后一出现是否就将军。",
+   "Birinchi Farzin qilgan tomon shohlar bilan vaqt yutib, ikkinchi piyodani oladi. Yangi Farzin darhol shoh beradimi, qarang."
+  ],
+  "동시에 퀸이 되면 다음 차례인 쪽이 유리합니다. 두 킹의 자리를 보고 먼저 체크할 수 있는지까지 세어 두세요.": [
+   "If both sides queen, whoever moves next is better. Look at both kings and count far enough to see who gives the first check.",
+   "Si ambos coronan dama, tiene ventaja quien mueve. Mira dónde está cada rey y cuenta hasta ver quién da el primer jaque.",
+   "दोनों की रानी साथ बने तो जिसकी अगली चाल हो वह बेहतर है। दोनों राजा कहाँ हैं देखें और इतना गिनें कि पहली शह कौन देगा, यह दिखे।",
+   "両方がクイーンになったら、次の手番の側が有利です。2つのキングの位置を見て、どちらが先にチェックできるかまで数えておきましょう。",
+   "双方同时升变成后时，接下来先走的一方占优。要看两个王的位置，算到谁能先将军。",
+   "Ikkala tomon Farzin qilsa, navbati kelgan tomon ustun. Birinchi shohni kim berishigacha sanang."
+  ],
+  "루세나로 가려면 먼저 폰과 킹을 7랭크와 8랭크까지 데려가야 합니다. 룩으로 상대 킹을 막아 둔 채 폰을 미세요.": [
+   "To reach Lucena, bring the pawn to the 7th and the king to the 8th. Keep the enemy king cut off with your rook while you push.",
+   "Para llegar a Lucena, lleva el peón a séptima y el rey a octava. Mantén cortado al rey rival con la torre mientras avanzas.",
+   "लुसेना तक पहुँचने के लिए प्यादे को 7वीं और राजा को 8वीं रैंक पर लाएँ। हाथी से विरोधी राजा को रोके रखें और प्यादा बढ़ाएँ।",
+   "ルセナの形にするには、まずポーンを7ランク、キングを8ランクまで運びます。ルークで相手のキングを止めたままポーンを進めましょう。",
+   "要走到卢塞纳局面，先把兵送到第七横线，王到第八横线。用车挡住对方的王，同时推兵。",
+   "Lusenaga yetish uchun piyodani 7-, Shohni 8-gorizontalga olib boring. Rux bilan raqib Shohini kesib turib, piyodani suring."
+  ],
+  "상대 룩이 짧은 쪽에서 체크하면 킹이 룩에게 다가가 체크를 끝냅니다. 체크를 피할 때는 늘 룩 쪽으로 걸으세요.": [
+   "When the rook checks from close by, walk your king toward it and the checks stop. Always escape checks in the direction of the rook.",
+   "Si la torre da jaque de cerca, lleva el rey hacia ella y se acaban los jaques. Huye siempre en dirección a la torre.",
+   "हाथी पास से शह दे तो राजा उसकी ओर चले, शह रुक जाएगी। शह से बचते समय हमेशा हाथी की ओर बढ़ें।",
+   "相手のルークが近くからチェックするなら、キングがルークに近づけばチェックは終わります。逃げるときはいつもルークのほうへ歩きましょう。",
+   "对方的车从近处将军时，王走向车，将军就结束了。躲将时总是朝着车的方向走。",
+   "Rux yaqindan shoh bersa, Shoh unga qarab yursin, shohlar tugaydi. Doim Rux tomonga qarab qoching."
+  ],
+  "수비하는 킹은 프로모션 칸을 떠나지 않아야 합니다. 체크에 밀려나더라도 폰이 있는 짧은 쪽으로 비키세요.": [
+   "The defending king should stay near the promotion square. If checks push it away, go to the short side of the pawn.",
+   "El rey defensor debe quedarse cerca de la casilla de promoción. Si lo echan con jaques, que vaya al lado corto del peón.",
+   "बचाव करने वाला राजा प्रमोशन वाले खाने के पास रहे। शह से हटना पड़े तो प्यादे के छोटे किनारे की ओर जाए।",
+   "守る側のキングは、プロモーションのマスを離れないようにします。チェックで追い出されても、ポーンの短い側へよけましょう。",
+   "防守方的王不要离开升变格附近。即使被将军赶走，也要往兵的短边走。",
+   "Himoyalanayotgan Shoh aylanish katagi yaqinida qolsin. Siqib chiqarilsa, piyodaning qisqa tomoniga oʻtsin."
+  ],
+  "룩끼리 바꾸자는 제안은 조심하세요. 폰 엔드게임에서 오포지션을 잡을 수 있을 때만 받아야 비깁니다.": [
+   "Be careful when a rook trade is offered. Accept only if you can hold the opposition in the pawn endgame.",
+   "Cuidado con aceptar el cambio de torres. Acéptalo solo si puedes mantener la oposición en el final de peones.",
+   "हाथी के बदले हाथी के प्रस्ताव से सावधान रहें। प्यादा एंडगेम में ऑपोज़ीशन मिले तभी मानें, तब ड्रॉ होगा।",
+   "ルークの交換の申し出には注意しましょう。ポーンエンドゲームでオポジションを取れるときだけ受ければ引き分けにできます。",
+   "对方提出兑车时要小心。只有在兵残局中能占到对王时才接受，这样才能守和。",
+   "Ruxlarni almashtirish taklifidan ehtiyot boʻling. Piyoda endshpilida oppozitsiyani ola olsangizgina rozi boʻling, shunda durang boʻladi."
+  ],
+  "퍼페추얼 체크에는 대개 퀸이 가장 좋습니다. 대각선과 세로줄을 번갈아 쓰며 킹이 숨을 칸을 막으세요.": [
+   "The queen is usually best for perpetual check. Alternate between diagonals and files so the king never finds shelter.",
+   "La dama suele ser la mejor para el jaque perpetuo. Alterna diagonales y columnas para que el rey no encuentre refugio.",
+   "लगातार शह के लिए अक्सर रानी सबसे अच्छी होती है। विकर्ण और फ़ाइल बदल-बदलकर शह दें ताकि राजा को छिपने की जगह न मिले।",
+   "永久チェックにはたいていクイーンがいちばんです。斜めの線とファイルを交互に使い、キングが隠れるマスをふさぎましょう。",
+   "连续将军的长将通常用后最好。交替使用斜线和直线，不让王找到藏身之处。",
+   "Abadiy shoh uchun odatda Farzin eng yaxshisi. Diagonal va vertikallarni almashtirib, Shohga yashirinishga joy bermang."
+  ],
+  "비기는 길을 찾는 중에 더 좋은 수가 나오기도 합니다. 체크를 반복하기 전에 메이트나 퀸을 얻는 수가 있는지 먼저 보세요.": [
+   "While looking for a draw you may find something better. Before repeating checks, see whether you can mate or win the queen.",
+   "Buscando tablas puedes encontrar algo mejor. Antes de repetir jaques, mira si hay mate o ganas la dama.",
+   "ड्रॉ ढूँढते-ढूँढते कभी बेहतर चाल भी मिल जाती है। शह दोहराने से पहले देखें कि शहमात या रानी तो नहीं मिल रही।",
+   "引き分けを探すうちに、もっと良い手が見つかることもあります。チェックを繰り返す前に、メイトやクイーンを取る手がないか見ましょう。",
+   "寻找和棋时，有时会发现更好的着法。重复将军之前，先看有没有将杀或得后的着法。",
+   "Durang izlayotib yaxshiroq yurish topilishi mumkin. Shohni takrorlashdan oldin mot yoki Farzin yutish bormi, qarang."
+  ],
+  "주변이 다 막히지 않았다면 퀸을 내주어 막게 만들 수 있습니다. 상대 룩이 퀸을 잡으며 킹의 마지막 칸을 막습니다.": [
+   "If the king still has a square, a queen sacrifice can fill it. The rook captures the queen and blocks the last square.",
+   "Si al rey le queda una casilla, un sacrificio de dama puede taparla. La torre captura la dama y bloquea la última salida.",
+   "राजा के पास एक खाना बचा हो तो रानी का बलिदान उसे भरवा सकता है। हाथी रानी को मारकर आखिरी खाना बंद कर देता है।",
+   "まだキングが逃げるマスがあるなら、クイーンを捨ててふさがせることができます。相手のルークがクイーンを取り、最後のマスをふさぎます。",
+   "如果王还有空格，可以弃后让对方自己堵上。对方的车吃掉后，正好堵住王的最后一格。",
+   "Shohda hali katak qolgan boʻlsa, Farzin qurbon qilib uni toʻldirish mumkin. Rux Farzinni olib, oxirgi katakni yopadi."
+  ],
+  "구석이 아니어도 스모더드 메이트가 나옵니다. 오프닝에서 킹과 퀸, 비숍이 뭉쳐 있을 때 나이트의 d6, f6 체크를 확인하세요.": [
+   "Smothered mate can happen outside the corner too. In the opening, look for knight checks on d6 or f6 when the king and queen are crowded together with a bishop.",
+   "El mate de la coz también ocurre fuera de la esquina. En la apertura, busca jaques de caballo en d6 o f6 cuando el rey, la dama y el alfil están apretados.",
+   "स्मदर्ड मात कोने के बाहर भी होती है। ओपनिंग में राजा, रानी और ऊँट पास-पास हों तो d6 या f6 पर घोड़े की शह देखें।",
+   "隅でなくてもスマザードメイトは起こります。オープニングでキングとクイーン、ビショップが固まっているときは、d6やf6のナイトのチェックを確かめましょう。",
+   "闷杀不只发生在角落。开局时如果王、后和象挤在一起，就检查马在d6或f6的将军。",
+   "Boʻgʻiq mot burchakdan tashqarida ham boʻladi. Debyutda Shoh, Farzin va Fil bir joyda siqilib tursa, Otning d6 yoki f6 dagi shohini tekshiring."
+  ],
+  "이 메이트를 준비할 때는 나이트를 f6에 먼저 두세요. 그다음 룩이 7랭크나 h파일로 들어가면 위협이 됩니다.": [
+   "To prepare this mate, put the knight on f6 first. Then a rook entering the 7th rank or h-file becomes a threat.",
+   "Para preparar este mate, coloca primero el caballo en f6. Luego la torre en séptima o en la columna h será una amenaza.",
+   "इस शहमात की तैयारी में पहले घोड़ा f6 पर रखें। फिर हाथी 7वीं रैंक या h फ़ाइल पर आते ही खतरा बन जाता है।",
+   "このメイトを準備するときは、先にナイトをf6に置きましょう。次にルークが7ランクやhファイルに入れば狙いになります。",
+   "准备这种将杀时，先把马放到f6。然后车进入第七横线或h线，就形成威胁。",
+   "Bu motni tayyorlashda avval Otni f6 ga qoʻying. Keyin Rux 7-gorizontal yoki h vertikaliga kirsa, tahdid paydo boʻladi."
+  ],
+  "킹이 구석에 없으면 체크로 몰아넣을 수 있습니다. 나이트의 체크가 킹을 h8로 보내면 룩이 마무리합니다.": [
+   "If the king is not in the corner, checks can drive it there. A knight check sends it to h8 and the rook finishes.",
+   "Si el rey no está en la esquina, los jaques lo llevan allí. Un jaque de caballo lo manda a h8 y la torre remata.",
+   "राजा कोने में न हो तो शह देकर उसे वहाँ भेजें। घोड़े की शह उसे h8 पर भेजती है और हाथी काम पूरा करता है।",
+   "キングが隅にいなければ、チェックで追い込めます。ナイトのチェックでキングをh8へ送り、ルークが仕上げます。",
+   "如果王不在角落，可以用将军把它赶过去。马将军把王逼到h8，车就完成将杀。",
+   "Shoh burchakda boʻlmasa, shohlar bilan u yerga haydash mumkin. Otning shohi uni h8 ga yuboradi, Rux tugatadi."
+  ],
+  "퀸과 비숍의 순서도 중요합니다. 비숍이 뒤에서 받치고 퀸이 앞에 서야, h7에 들어간 퀸이 메이트를 만듭니다.": [
+   "The order of queen and bishop matters. The queen must be in front with the bishop behind, so that Qh7 is mate.",
+   "El orden de la dama y el alfil importa. La dama debe ir delante y el alfil detrás para que Qh7 sea mate.",
+   "रानी और ऊँट का क्रम मायने रखता है। रानी आगे और ऊँट पीछे हो, तभी h7 पर रानी शहमात देती है।",
+   "クイーンとビショップの順番も大切です。クイーンが前、ビショップが後ろで支えて、h7に入ったクイーンがメイトを作ります。",
+   "后与象的次序也很重要。后在前、象在后支撑，后进入h7才是将杀。",
+   "Farzin va Filning tartibi ham muhim. Farzin oldinda, Fil orqada tursa, h7 ga kirgan Farzin mot qoʻyadi."
+  ],
+  "킹이 f8로 도망갈 수 있으면 h7 체크만으로는 끝나지 않습니다. f8을 막는 기물이 있는지 먼저 확인하세요.": [
+   "If the king can run to f8, the check on h7 is not enough. First see whether a piece covers or blocks f8.",
+   "Si el rey puede huir a f8, el jaque en h7 no basta. Mira antes si una pieza cubre o bloquea f8.",
+   "राजा f8 पर भाग सके तो h7 की शह काफ़ी नहीं। पहले देखें कि f8 बंद है या उस पर किसी मोहरे की नज़र है।",
+   "キングがf8へ逃げられるなら、h7のチェックだけでは終わりません。f8をふさぐ駒があるか先に確かめましょう。",
+   "如果王能逃到f8，光在h7将军还不够。先确认f8有没有被棋子堵住或控制。",
+   "Shoh f8 ga qocha olsa, h7 dagi shoh yetarli emas. Avval f8 biror dona bilan yopilganmi yoki nazoratdami, tekshiring."
+  ],
+  "길을 막는 기물이 비숍이나 퀸일 때도 복도가 생깁니다. 체크할 룩이 들어갈 줄만 비어 있으면 됩니다.": [
+   "Other pieces, a bishop or a queen, can also form the corridor. You only need an open line for the checking rook.",
+   "Otras piezas, como un alfil o una dama, también pueden formar el pasillo. Solo hace falta una línea abierta para la torre que da jaque.",
+   "ऊँट या रानी जैसे मोहरों से भी गलियारा बनता है। बस शह देने वाले हाथी के लिए खुली लाइन चाहिए।",
+   "道をふさぐ駒がビショップやクイーンでも廊下はできます。チェックするルークが入る列が空いていれば十分です。",
+   "由象或后这样的棋子封路，同样能形成走廊。只要给将军的车留一条畅通的线。",
+   "Fil yoki Farzin kabi donalar ham yoʻlak hosil qila oladi. Faqat shoh beradigan Ruxga ochiq chiziq kerak."
+  ],
+  "체크를 막으러 온 기물이 지켜지지 않았다면 그 기물을 잡아도 메이트가 이어집니다. 막힌다고 포기하지 말고 한 수 더 읽으세요.": [
+   "If the piece that blocks your check is unprotected, capture it and the mate goes on. Do not give up; read one move further.",
+   "Si la pieza que tapa el jaque no está protegida, captúrala y el mate sigue. No abandones: calcula una jugada más.",
+   "शह रोकने आया मोहरा असुरक्षित हो तो उसे मारने पर भी शहमात बनी रहती है। हार न मानें, एक चाल और पढ़ें।",
+   "チェックを防ぎに来た駒が守られていなければ、それを取ってもメイトは続きます。防がれてもあきらめず、もう1手読みましょう。",
+   "如果来挡住将军的棋子没有保护，吃掉它，将杀仍会继续。不要因为被挡就放弃，再多算一步。",
+   "Shohni toʻsgan dona himoyasiz boʻlsa, uni olsangiz ham mot davom etadi. Taslim boʻlmang, yana bir yurish hisoblang."
+  ],
+  "이 메이트는 퀸을 c6에 내주며 시작하는 경우가 많습니다. b폰이 퀸을 잡으면 a6으로 가는 대각선이 열립니다.": [
+   "This mate often starts with a queen sacrifice on c6. When the b-pawn takes it, the diagonal to a6 opens.",
+   "Este mate suele empezar con un sacrificio de dama en c6. Cuando el peón b la captura, se abre la diagonal hacia a6.",
+   "यह शहमात अक्सर c6 पर रानी के बलिदान से शुरू होती है। b प्यादा रानी को मारे तो a6 का विकर्ण खुल जाता है।",
+   "このメイトは、クイーンをc6で捨てて始まることが多いです。bポーンがクイーンを取ると、a6への斜めの線が開きます。",
+   "这种将杀常以在c6弃后开始。b兵吃掉后，通往a6的斜线就打开了。",
+   "Bu mot koʻpincha c6 da Farzin qurboni bilan boshlanadi. b piyoda Farzinni olsa, a6 ga boradigan diagonal ochiladi."
+  ],
+  "퀸사이드로 캐슬링한 뒤에는 킹을 b1로 한 칸 옮겨 두면 안전합니다. 대각선 두 개가 만나는 칸에서 벗어나기 때문입니다.": [
+   "After castling queenside, moving the king to b1 makes it safer. It leaves the square where the two diagonals meet.",
+   "Tras el enroque del flanco de dama, llevar el rey a b1 lo hace más seguro. Sale de la casilla donde se cruzan las dos diagonales.",
+   "क्वीनसाइड कैसलिंग के बाद राजा को b1 पर ले जाना सुरक्षित है। वह उस खाने से हट जाता है जहाँ दो विकर्ण मिलते हैं।",
+   "クイーンサイドにキャスリングした後は、キングをb1へ1マス移すと安全です。2つの斜めの線が交わるマスから離れるからです。",
+   "后翼王车易位之后，把王移到b1更安全。这样就离开了两条斜线交汇的格子。",
+   "Farzin qanotiga rokirovkadan keyin Shohni b1 ga oʻtkazish xavfsizroq. U ikki diagonal kesishgan katakdan chiqadi."
+  ],
+  "양옆이 막힌 킹 앞에서는 퀸 하나면 충분합니다. 킹에서 두 칸 떨어진 칸은 킹이 잡을 수 없으니 퀸이 안전합니다.": [
+   "Against a king blocked on both sides, the queen alone is enough. Two squares away, she is safe from the king.",
+   "Contra un rey tapado por ambos lados basta la dama. A dos casillas de distancia, el rey no puede capturarla.",
+   "दोनों ओर से बंद राजा के सामने अकेली रानी काफ़ी है। दो खाने दूर रहने पर राजा उसे मार नहीं सकता।",
+   "両側がふさがれたキングには、クイーン1つで十分です。2マス離れていれば、キングに取られません。",
+   "王的两侧都被堵住时，一个后就够了。与王相隔两格，王就吃不到它。",
+   "Ikki yoni toʻsilgan Shohga qarshi bitta Farzin yetadi. Ikki katak narida tursa, Shoh uni ola olmaydi."
+  ],
+  "어깨가 비스듬한 뒤쪽에서 막히는 비슷한 모양도 있습니다. 어느 칸이 자기 기물로 막혔는지 세고 나머지 칸만 퀸으로 막으세요.": [
+   "In a similar pattern, the squares diagonally behind the king are blocked. Count what its own pieces block, and cover the rest with the queen.",
+   "En un patrón parecido, están tapadas las casillas diagonales detrás del rey. Cuenta las que bloquean sus piezas y cubre el resto con la dama.",
+   "मिलते-जुलते पैटर्न में राजा के पीछे के तिरछे खाने बंद होते हैं। गिनें कि कौन से खाने उसके अपने मोहरों ने रोके हैं, बाकी रानी से रोकें।",
+   "斜め後ろがふさがる似た形もあります。自分の駒でふさがれたマスを数え、残りだけをクイーンで抑えましょう。",
+   "类似的图形中，王斜后方的格子被堵住。数清哪些格子被它自己的棋子堵住，其余的用后控制。",
+   "Oʻxshash andozada Shohning diagonal orqasidagi kataklar toʻsilgan boʻladi. Oʻz donalari yopgan kataklarni sanab, qolganini Farzin bilan yoping."
+  ],
+  "h파일이 막혀 있으면 퀸을 h7에 내주어 열 수 있습니다. 킹이 퀸을 잡고 나오면 룩이 h파일에서 끝냅니다.": [
+   "If the h-file is closed, a queen sacrifice on h7 can open it. The king takes, and the rook finishes on the h-file.",
+   "Si la columna h está cerrada, un sacrificio de dama en h7 la abre. El rey captura y la torre remata por la columna h.",
+   "h फ़ाइल बंद हो तो h7 पर रानी देकर उसे खोल सकते हैं। राजा रानी को मारे और हाथी h फ़ाइल पर काम पूरा करे।",
+   "hファイルがふさがっていれば、クイーンをh7で捨てて開けられます。キングが取って出てきたら、ルークがhファイルで仕上げます。",
+   "如果h线被堵，可以在h7弃后打开它。王吃掉后，车就在h线完成将杀。",
+   "h vertikali yopiq boʻlsa, h7 da Farzin qurbon qilib ochish mumkin. Shoh Farzinni oladi, Rux h vertikalida tugatadi."
+  ],
+  "나이트가 e7에서 체크하며 들어가면 상대는 수비할 틈이 없습니다. 체크 → 희생 → 룩 체크, 이 순서를 기억하세요.": [
+   "If the knight enters e7 with check, there is no time to defend. Remember the order: check → sacrifice → rook check.",
+   "Si el caballo entra en e7 con jaque, no hay tiempo de defenderse. Recuerda el orden: jaque → sacrificio → jaque de torre.",
+   "घोड़ा e7 पर शह देते हुए आए तो बचाव का समय नहीं मिलता। क्रम याद रखें: शह → बलिदान → हाथी की शह।",
+   "ナイトがe7でチェックしながら入ると、相手に守る暇がありません。チェック → 犠牲 → ルークのチェック、この順番を覚えましょう。",
+   "马以将军进入e7，对方就没有时间防守。记住次序：将军 → 弃子 → 车将军。",
+   "Ot e7 ga shoh bilan kirsa, raqibning himoyalanishga vaqti boʻlmaydi. Tartibni eslab qoling: shoh → qurbon → Rux shohi."
+  ],
+  "돌파는 상대 킹이 정사각형 밖에 있을 때만 통합니다. 폰을 내주기 전에 킹이 따라올 수 있는지 먼저 세세요.": [
+   "A breakthrough works only when the enemy king is outside the square. Count that before giving up pawns.",
+   "Una ruptura solo funciona si el rey rival está fuera del cuadrado. Cuéntalo antes de entregar peones.",
+   "ब्रेकथ्रू तभी काम करता है जब विरोधी राजा वर्ग के बाहर हो। प्यादे देने से पहले यह गिन लें।",
+   "ブレイクスルーは相手のキングが正方形の外にいるときだけ通じます。ポーンを渡す前に、追いつけるかを数えましょう。",
+   "突破只有在对方的王处于正方形之外时才有效。弃兵之前先算清楚它能不能追上。",
+   "Yorib oʻtish faqat raqib Shohi kvadratdan tashqarida boʻlganda ishlaydi. Piyoda berishdan oldin buni sanang."
+  ],
+  "수비하는 쪽은 가운데 폰을 먼저 밀면 돌파를 막을 수 있습니다. 상대가 먼저 두면 막히니 기회가 오면 바로 두세요.": [
+   "The defender can stop it by pushing the middle pawn first. So when the chance comes, play the breakthrough at once.",
+   "El defensor puede evitarla avanzando antes el peón central. Por eso, cuando llegue la ocasión, juega la ruptura enseguida.",
+   "बचाव पक्ष पहले बीच का प्यादा बढ़ाकर इसे रोक सकता है। इसलिए मौका मिलते ही ब्रेकथ्रू खेलें।",
+   "守る側は中央のポーンを先に進めてブレイクスルーを防げます。だから機会が来たらすぐに指しましょう。",
+   "防守方可以先推中间的兵来阻止突破。所以机会一到就要马上走。",
+   "Himoyachi oʻrtadagi piyodani oldin surib, buni toʻxtata oladi. Shuning uchun imkon kelishi bilan darhol yorib oʻting."
+  ],
+  "킹이 g8로 돌아가면 퀸이 h5로 나와 h7을 노립니다. 킹이 g6으로 나오면 퀸을 g4로 보내 공격을 이어 가세요.": [
+   "If the king returns to g8, the queen goes to h5 and aims at h7. If it comes out to g6, continue the attack with the queen on g4.",
+   "Si el rey vuelve a g8, la dama va a h5 y apunta a h7. Si sale a g6, sigue el ataque con la dama en g4.",
+   "राजा g8 लौटे तो रानी h5 पर आकर h7 को देखती है। वह g6 पर निकले तो रानी g4 से हमला जारी रखें।",
+   "キングがg8へ戻れば、クイーンがh5へ出てh7を狙います。g6へ出てきたら、クイーンをg4へ送って攻撃を続けましょう。",
+   "王退回g8，后就到h5瞄准h7。王走到g6，就把后调到g4继续进攻。",
+   "Shoh g8 ga qaytsa, Farzin h5 ga chiqib h7 ni nishonga oladi. g6 ga chiqsa, Farzinni g4 ga olib borib hujumni davom ettiring."
+  ],
+  "수비하는 쪽은 f6에 나이트를 두면 안전합니다. 상대가 e5로 나이트를 쫓아내는 순간 이 공격을 의심하세요.": [
+   "The defender is safe with a knight on f6. The moment e5 drives it away, watch out for this attack.",
+   "El defensor está seguro con un caballo en f6. En cuanto e5 lo eche, cuidado con este ataque.",
+   "f6 पर घोड़ा हो तो बचाव पक्ष सुरक्षित है। e5 से वह भगाया जाए, उसी पल इस हमले से सावधान हो जाएँ।",
+   "守る側はf6にナイトがいれば安全です。e5でナイトが追われた瞬間、この攻撃を警戒しましょう。",
+   "防守方在f6有马就安全。一旦e5把马赶走，就要提防这种进攻。",
+   "Himoyachi uchun f6 dagi Ot xavfsizlik beradi. e5 uni haydagan zahoti shu hujumdan ehtiyot boʻling."
+  ],
+  "핀을 풀며 이득을 보는 비슷한 수가 많습니다. 묶인 기물이 체크나 메이트 위협을 만들 수 있으면 핀은 가짜입니다.": [
+   "Many similar tricks break a pin with profit. If the pinned piece can create a check or mate threat, the pin is not real.",
+   "Muchos trucos parecidos rompen una clavada con ganancia. Si la pieza clavada crea un jaque o amenaza de mate, la clavada no es real.",
+   "पिन तोड़कर फ़ायदा लेने वाली ऐसी कई चालें हैं। बँधा मोहरा शह या शहमात का खतरा बना सके तो पिन असली नहीं है।",
+   "ピンを外しながら得をする似た手は多いです。ピンされた駒がチェックやメイトの狙いを作れるなら、そのピンは本物ではありません。",
+   "类似的摆脱牵制并得利的着法很多。如果被牵制的棋子能制造将军或将杀威胁，这个牵制就是假的。",
+   "Bogʻlashni foyda bilan buzadigan shunga oʻxshash yurishlar koʻp. Bogʻlangan dona shoh yoki mot tahdidini yarata olsa, bogʻlash soxta."
+  ],
+  "이 함정은 상대 비숍이 지켜지지 않을 때 가장 좋습니다. 퀸을 잡지 않더라도 비숍을 얻어 이득이 남습니다.": [
+   "This trap works best when the enemy bishop is unprotected. Even if they decline the queen, you win the bishop.",
+   "Esta trampa funciona mejor si el alfil rival no está protegido. Aunque no capturen la dama, ganas el alfil.",
+   "यह जाल तब सबसे अच्छा है जब विरोधी का ऊँट असुरक्षित हो। वह रानी न मारे, तब भी आपको ऊँट मिलता है।",
+   "この罠は相手のビショップが守られていないときにいちばん有効です。クイーンを取られなくても、ビショップを得して利益が残ります。",
+   "对方的象没有保护时，这个陷阱最有效。即使对方不吃后，你也能赢得象。",
+   "Bu tuzoq raqib Fili himoyasiz boʻlganda eng yaxshi ishlaydi. Farzinni olmasa ham, siz Filni yutasiz."
+  ],
+  "퀸을 내주는 이유는 셋 중 하나입니다. 킹을 끌어내거나, 수비수를 없애거나, 줄을 여는 것입니다. 무엇을 얻는지 말할 수 있을 때 두세요.": [
+   "A queen is given up for one of three reasons: to lure the king, remove a defender, or open a line. Play it when you can name the reason.",
+   "Se entrega la dama por una de tres razones: atraer al rey, eliminar un defensor o abrir una línea. Hazlo cuando puedas nombrarla.",
+   "रानी तीन में से एक कारण से दी जाती है: राजा को खींचना, रक्षक हटाना या लाइन खोलना। कारण बता सकें तभी खेलें।",
+   "クイーンを捨てる理由は3つのどれかです。キングを引き出す、守りの駒を消す、列を開く。何を得るか言えるときに指しましょう。",
+   "弃后的理由有三种：引出王、消除防守者、打开线路。能说出得到什么时再走。",
+   "Farzin uch sababdan biri uchun beriladi: Shohni tortish, himoyachini yoʻqotish yoki chiziq ochish. Sababini ayta olsangizgina oʻynang."
+  ],
+  "퀸을 내준 뒤 포크로 되찾는 희생도 있습니다. 마지막에 기물을 세어 처음보다 많이 남으면 성공입니다.": [
+   "Some queen sacrifices win the queen back with a fork. Count the pieces at the end: if you have more than before, it worked.",
+   "Algunos sacrificios recuperan la dama con una horquilla. Cuenta las piezas al final: si tienes más que antes, funcionó.",
+   "कुछ बलिदानों में फ़ोर्क से रानी वापस मिल जाती है। अंत में मोहरे गिनें, पहले से ज़्यादा बचे तो सफल है।",
+   "クイーンを捨てた後、フォークで取り戻す犠牲もあります。最後に駒を数え、初めより多く残れば成功です。",
+   "有些弃后之后可以用捉双把后赢回来。最后数一数棋子，如果比原来多，就成功了。",
+   "Baʼzi qurbonlarda Farzin vilka bilan qaytarib olinadi. Oxirida donalarni sanang: avvalgidan koʻp boʻlsa, muvaffaqiyat."
+  ],
+  "c3의 나이트를 룩으로 잡아 폰 구조를 부수는 교환 희생도 유명합니다. 킹 앞이 무너지면 룩의 값보다 큰 공격이 됩니다.": [
+   "Taking the c3 knight with a rook to wreck the pawns is a famous exchange sacrifice. Once the king's cover is gone, the attack is worth more.",
+   "Capturar el caballo de c3 con la torre para romper los peones es un sacrificio de calidad famoso. Sin refugio para el rey, el ataque vale más.",
+   "c3 के घोड़े को हाथी से मारकर प्यादों का ढाँचा तोड़ना मशहूर बलिदान है। राजा का कवच टूटे तो हमला हाथी से ज़्यादा कीमती होता है।",
+   "c3のナイトをルークで取り、ポーンの形を崩す交換の犠牲も有名です。キングの前が崩れれば、ルークの価値より大きな攻撃になります。",
+   "用车吃掉c3的马来破坏兵形，是著名的弃半子。王前一旦崩溃，进攻的价值就超过一个车。",
+   "c3 dagi Otni Rux bilan olib, piyodalar tuzilishini buzish mashhur sifat qurbonidir. Shoh oldi ochilsa, hujum Ruxdan qimmatroq boʻladi."
+  ],
+  "수비할 때도 교환 희생을 쓸 수 있습니다. 공격의 중심인 나이트나 비숍을 룩으로 없애면 상대의 힘이 크게 빠집니다.": [
+   "Exchange sacrifices also work in defense. Remove the knight or bishop leading the attack with your rook, and it loses its power.",
+   "El sacrificio de calidad también sirve para defender. Elimina con la torre el caballo o alfil que dirige el ataque y este perderá fuerza.",
+   "बचाव में भी हाथी का बलिदान काम आता है। हमले की अगुवाई करने वाले घोड़े या ऊँट को हाथी से हटाएँ तो हमला कमज़ोर हो जाता है।",
+   "守りでも交換の犠牲を使えます。攻撃の中心のナイトやビショップをルークで消せば、相手の力は大きく落ちます。",
+   "防守时也可以弃半子。用车消灭进攻核心的马或象，对方的力量就会大减。",
+   "Sifat qurboni himoyada ham ishlatiladi. Hujum markazidagi Ot yoki Filni Rux bilan yoʻq qilsangiz, raqib kuchsizlanadi."
+  ],
+  "좋습니다. 이어서 다음 수를 두세요.": [
+   "Good. Now play the next move.",
+   "Bien. Ahora haz la siguiente jugada.",
+   "बढ़िया। अब अगली चाल चलें।",
+   "いいですね。続けて次の手を指しましょう。",
+   "很好。接着走下一步。",
+   "Yaxshi. Endi keyingi yurishni qiling."
+  ],
+  "흑의 기물 두 개를 차례로 잡으세요.": [
+   "Capture both black pieces, one after the other.",
+   "Captura las dos piezas negras, una tras otra.",
+   "काले के दोनों मोहरे एक के बाद एक मारें।",
+   "黒の駒2つを順番に取りましょう。",
+   "依次吃掉黑方的两个棋子。",
+   "Qoraning ikkala donasini ketma-ket oling."
+  ],
+  "룩을 두 번 움직여 h8까지 보내세요.": [
+   "Bring the rook to h8 in two moves.",
+   "Lleva la torre a h8 en dos jugadas.",
+   "हाथी को दो चालों में h8 तक ले जाएँ।",
+   "ルークを2手でh8まで動かしましょう。",
+   "用两步把车走到h8。",
+   "Ruxni ikki yurishda h8 ga olib boring."
+  ],
+  "비숍이 나올 수 있도록 폰을 미세요.": [
+   "Push a pawn so that a bishop can come out.",
+   "Avanza un peón para que pueda salir un alfil.",
+   "ऐसा प्यादा बढ़ाएँ जिससे ऊँट बाहर निकल सके।",
+   "ビショップが出られるようにポーンを進めましょう。",
+   "推一个兵，让象能够出来。",
+   "Fil chiqa olishi uchun piyodani suring."
+  ],
+  "안전하게 잡을 수 있는 기물을 찾으세요.": [
+   "Find the piece you can capture safely.",
+   "Encuentra la pieza que puedes capturar sin riesgo.",
+   "वह मोहरा ढूँढें जिसे सुरक्षित रूप से मार सकते हैं।",
+   "安全に取れる駒を見つけましょう。",
+   "找出可以安全吃掉的棋子。",
+   "Xavfsiz olish mumkin boʻlgan donani toping."
+  ],
+  "잡히지 않는 칸에서 체크하세요.": [
+   "Give check from a safe square.",
+   "Da jaque desde una casilla segura.",
+   "सुरक्षित खाने से शह दें।",
+   "取られないマスからチェックしましょう。",
+   "在不会被吃的格子将军。",
+   "Xavfsiz katakdan shoh bering."
+  ],
+  "앞이 막히지 않은 폰을 찾아 미세요.": [
+   "Find the pawn with an open path and push it.",
+   "Encuentra el peón con el camino libre y avánzalo.",
+   "जिस प्यादे का रास्ता खुला है उसे ढूँढकर बढ़ाएँ।",
+   "前がふさがっていないポーンを見つけて進めましょう。",
+   "找出前面没有被挡住的兵，推进它。",
+   "Yoʻli ochiq piyodani topib, uni suring."
+  ],
+  "폰 사슬을 만들어 앞의 폰을 지키세요.": [
+   "Make a pawn chain to protect the front pawn.",
+   "Forma una cadena de peones para proteger al de delante.",
+   "प्यादा शृंखला बनाकर आगे वाले प्यादे को बचाएँ।",
+   "ポーンチェーンを作って前のポーンを守りましょう。",
+   "组成兵链，保护前面的兵。",
+   "Piyoda zanjiri tuzib, oldingi piyodani himoya qiling."
+  ],
+  "킹으로 e4의 폰을 지키세요.": [
+   "Protect the e4 pawn with your king.",
+   "Protege el peón de e4 con tu rey.",
+   "राजा से e4 के प्यादे को बचाएँ।",
+   "キングでe4のポーンを守りましょう。",
+   "用王保护e4的兵。",
+   "e4 dagi piyodani Shoh bilan himoya qiling."
+  ],
+  "방금 배운 것을 이 포지션에 써 보세요.": [
+   "Use what you just learned in this position.",
+   "Usa en esta posición lo que acabas de aprender.",
+   "अभी जो सीखा उसे इस पोज़ीशन में आज़माएँ।",
+   "今学んだことをこのポジションで使ってみましょう。",
+   "在这个局面中运用刚学到的内容。",
+   "Hozir oʻrganganingizni shu pozitsiyada qoʻllang."
+  ],
+  "백이 이기려면 f8에서 폰을 어떤 기물로 바꿔야 할까요?": [
+   "To win, which piece should White's pawn become on f8?",
+   "Para ganar, ¿en qué pieza deben convertir las blancas su peón en f8?",
+   "जीतने के लिए सफ़ेद को f8 पर प्यादे को किस मोहरे में बदलना चाहिए?",
+   "白が勝つには、f8でポーンをどの駒に変えればよいでしょうか。",
+   "白方要赢，在f8应该把兵升变成哪个棋子？",
+   "Oq yutishi uchun f8 da piyodani qaysi donaga aylantirishi kerak?"
+  ],
+  "캐슬링하세요.": [
+   "Castle.",
+   "Enrócate: haz el enroque.",
+   "कैसलिंग करें।",
+   "キャスリングしましょう。",
+   "进行王车易位。",
+   "Rokirovka qiling."
+  ],
+  "이 포지션에서 가장 좋은 수를 두세요.": [
+   "Play the best move in this position.",
+   "Haz la mejor jugada en esta posición.",
+   "इस पोज़ीशन में सबसे अच्छी चाल चलें।",
+   "このポジションでいちばん良い手を指しましょう。",
+   "走出这个局面中的最佳着法。",
+   "Bu pozitsiyada eng yaxshi yurishni qiling."
+  ],
+  "무승부를 지키는 수를 두세요.": [
+   "Play a move that holds the draw.",
+   "Haz una jugada que mantenga las tablas.",
+   "ड्रॉ बचाने वाली चाल चलें।",
+   "引き分けを守る手を指しましょう。",
+   "走出能守住和棋的着法。",
+   "Durangni saqlaydigan yurishni qiling."
+  ],
+  "기보에 {0:이/가} 적혀 있습니다. 보드에서 그 수를 두세요.": [
+   "The score sheet says {0}. Play that move on the board.",
+   "La planilla dice {0}. Haz esa jugada en el tablero.",
+   "स्कोरशीट पर {0} लिखा है। बोर्ड पर वही चाल चलें।",
+   "棋譜に{0}と書いてあります。ボードでその手を指しましょう。",
+   "记谱上写着{0}。请在棋盘上走出这步棋。",
+   "Yozuvda {0} deb yozilgan. Taxtada shu yurishni qiling."
+  ],
+  "기물이 많은 미들게임에서 대개 더 강한 쪽은?": [
+   "Which side is usually stronger in a middlegame full of pieces?",
+   "¿Qué bando suele ser más fuerte en un medio juego con muchas piezas?",
+   "मोहरों से भरे मिडिलगेम में अक्सर कौन सा पक्ष मज़बूत होता है?",
+   "駒の多いミドルゲームで、たいてい強いのはどちら？",
+   "在棋子众多的中局，通常哪一方更强？",
+   "Donalar koʻp mittelshpilda odatda qaysi tomon kuchliroq?"
+  ],
+  "룩과 폰": [
+   "Rook and pawn",
+   "Torre y peón",
+   "हाथी और प्यादा",
+   "ルークとポーン",
+   "车和兵",
+   "Rux va piyoda"
+  ],
+  "비숍과 나이트": [
+   "Bishop and knight",
+   "Alfil y caballo",
+   "ऊँट और घोड़ा",
+   "ビショップとナイト",
+   "象和马",
+   "Fil va Ot"
+  ],
+  "옆 폰으로 흑의 중앙 폰을 공격하세요.": [
+   "Attack Black's center pawn with a side pawn.",
+   "Ataca el peón central negro con un peón lateral.",
+   "बगल के प्यादे से काले के बीच वाले प्यादे पर हमला करें।",
+   "横のポーンで黒の中央のポーンを攻撃しましょう。",
+   "用侧面的兵攻击黑方的中心兵。",
+   "Yon piyoda bilan qoraning markaziy piyodasiga hujum qiling."
+  ],
+  "비숍을 활동적인 칸으로 전개하세요.": [
+   "Develop your bishop to an active square.",
+   "Desarrolla el alfil a una casilla activa.",
+   "ऊँट को सक्रिय खाने पर निकालें।",
+   "ビショップを活動的なマスへ展開しましょう。",
+   "把象出动到活跃的格子。",
+   "Filni faol katakka chiqaring."
+  ],
+  "비숍을 폰들 밖으로 먼저 꺼내세요.": [
+   "Bring the bishop outside the pawns first.",
+   "Saca primero el alfil fuera de los peones.",
+   "पहले ऊँट को प्यादों के बाहर निकालें।",
+   "ビショップを先にポーンの外へ出しましょう。",
+   "先把象出到兵的外面。",
+   "Avval Filni piyodalar tashqarisiga chiqaring."
+  ],
+  "퀸사이드 나이트를 전개하면서 e5의 폰을 지키세요.": [
+   "Protect the e5 pawn by developing your queenside knight.",
+   "Protege el peón de e5 desarrollando el caballo del flanco de dama.",
+   "क्वीनसाइड का घोड़ा निकालते हुए e5 के प्यादे को बचाएँ।",
+   "クイーンサイドのナイトを展開しながらe5のポーンを守りましょう。",
+   "出动后翼的马，同时保护e5的兵。",
+   "Farzin qanotidagi Otni chiqarib, e5 dagi piyodani himoya qiling."
+  ],
+  "가장 큰 이득을 얻는 수를 두세요.": [
+   "Play the move that gains the most.",
+   "Haz la jugada con la que más ganas.",
+   "वह चाल चलें जिससे सबसे ज़्यादा फ़ायदा हो।",
+   "いちばん大きな得になる手を指しましょう。",
+   "走出收获最大的着法。",
+   "Eng katta foyda keltiradigan yurishni qiling."
+  ],
+  "룩을 오픈 파일로 옮기세요.": [
+   "Move a rook to an open file.",
+   "Lleva una torre a una columna abierta.",
+   "हाथी को खुली फ़ाइल पर ले जाएँ।",
+   "ルークをオープンファイルへ動かしましょう。",
+   "把车移到开放线。",
+   "Ruxni ochiq vertikalga oʻtkazing."
+  ],
+  "두 수 안에 체크메이트하세요.": [
+   "Checkmate in two moves.",
+   "Da jaque mate en dos jugadas.",
+   "दो चालों में शहमात दें।",
+   "2手でチェックメイトしましょう。",
+   "两步之内将杀。",
+   "Ikki yurishda mot qoʻying."
+  ],
+  "나이트를 전개하면서 상대의 메이트 공격을 막으세요.": [
+   "Stop the mating attack by developing a knight.",
+   "Frena el ataque de mate desarrollando un caballo.",
+   "घोड़ा निकालते हुए शहमात का हमला रोकें।",
+   "ナイトを展開しながら相手のメイト攻撃を防ぎましょう。",
+   "出动马，同时挡住对方的将杀攻势。",
+   "Otni chiqarib, raqibning mot hujumini toʻsing."
+  ],
+  "가장 긴 대각선의 양 끝인 a1과 h8을 눌러 보세요.": [
+   "Tap a1 and h8, the two ends of the longest diagonal.",
+   "Pulsa a1 y h8, los dos extremos de la diagonal más larga.",
+   "सबसे लंबे विकर्ण के दोनों सिरे a1 और h8 दबाएँ।",
+   "いちばん長い斜めの線の両端、a1とh8を押してみましょう。",
+   "点一点最长斜线的两端a1和h8。",
+   "Eng uzun diagonalning ikki uchi a1 va h8 ni bosing."
+  ],
+  "중앙의 네 칸을 모두 눌러 보세요.": [
+   "Tap all four center squares.",
+   "Pulsa las cuatro casillas del centro.",
+   "केंद्र के चारों खाने दबाएँ।",
+   "中央の4マスをすべて押してみましょう。",
+   "点一点中心的四个格子。",
+   "Markazdagi toʻrtta katakning hammasini bosing."
+  ],
+  "세 수 안에 체크메이트하세요.": [
+   "Checkmate in three moves.",
+   "Da jaque mate en tres jugadas.",
+   "तीन चालों में शहमात दें।",
+   "3手でチェックメイトしましょう。",
+   "三步之内将杀。",
+   "Uch yurishda mot qoʻying."
+  ],
+  "킹을 움직여 흑 룩이 들어올 칸을 지키세요.": [
+   "Move your king to guard the black rook's entry square.",
+   "Mueve el rey para controlar la entrada de la torre negra.",
+   "राजा चलाकर काले हाथी के घुसने का खाना बचाएँ।",
+   "キングを動かして、黒のルークが入ってくるマスを守りましょう。",
+   "走王，守住黑车要进入的格子。",
+   "Shohni yurib, qora Rux kiradigan katakni himoya qiling."
+  ],
+  "백 폰 사슬의 밑동을 폰으로 공격하세요.": [
+   "Attack the base of White's pawn chain with a pawn.",
+   "Ataca con un peón la base de la cadena blanca.",
+   "सफ़ेद की प्यादा शृंखला की जड़ पर प्यादे से हमला करें।",
+   "白のポーンチェーンの根元をポーンで攻撃しましょう。",
+   "用兵攻击白方兵链的根部。",
+   "Oq piyoda zanjirining asosiga piyoda bilan hujum qiling."
+  ],
+  "공간이 넓을 때 피하는 것이 좋은 것은?": [
+   "What should you avoid when you have more space?",
+   "¿Qué conviene evitar cuando tienes más espacio?",
+   "जगह ज़्यादा हो तो किससे बचना चाहिए?",
+   "スペースが広いときに避けたほうがよいのは？",
+   "空间更大时，最好避免什么？",
+   "Joy kengroq boʻlsa, nimadan qochgan maʼqul?"
+  ],
+  "기물 교환": [
+   "Trading pieces",
+   "Cambiar piezas",
+   "मोहरों की अदला-बदली",
+   "駒の交換",
+   "兑子",
+   "Donalarni almashtirish"
+  ],
+  "기물을 좋은 칸으로 옮기기": [
+   "Improving your pieces",
+   "Mejorar tus piezas",
+   "मोहरों को अच्छे खानों पर लाना",
+   "駒を良いマスへ移すこと",
+   "把棋子调到好格子",
+   "Donalarni yaxshi kataklarga oʻtkazish"
+  ],
+  "점수가 같은 교환이 이득이 되는 때는?": [
+   "When is an equal trade a gain for you?",
+   "¿Cuándo un cambio igualado te favorece?",
+   "बराबर अंकों की अदला-बदली कब फ़ायदेमंद है?",
+   "点数が同じ交換が得になるのはいつ？",
+   "分数相同的兑换什么时候对你有利？",
+   "Ochkosi teng almashinuv qachon foydali?"
+  ],
+  "상대보다 빨리 교환할 때": [
+   "When I trade faster than the opponent",
+   "Cuando cambio más rápido que el rival",
+   "जब मैं विरोधी से जल्दी बदलूँ",
+   "相手より早く交換するとき",
+   "比对方更快兑子时",
+   "Raqibdan tezroq almashtirsam"
+  ],
+  "남는 내 기물이 더 좋을 때": [
+   "When my remaining pieces are better",
+   "Cuando mis piezas restantes son mejores",
+   "जब मेरे बचे मोहरे बेहतर हों",
+   "残る自分の駒が良いとき",
+   "我剩下的棋子更好时",
+   "Qolgan donalarim yaxshiroq boʻlsa"
+  ],
+  "백랭크 메이트를 당하지 않게 킹에게 나갈 칸을 만들어 주세요.": [
+   "Give your king a way out so there is no back-rank mate.",
+   "Dale una salida a tu rey para evitar el mate del pasillo.",
+   "राजा के निकलने की जगह बनाएँ ताकि आखिरी रैंक पर शहमात न हो।",
+   "バックランクメイトを避けるため、キングの逃げるマスを作りましょう。",
+   "给王开一个出口，避免底线将杀。",
+   "Oxirgi gorizontalda mot boʻlmasligi uchun Shohga chiqish katagi oching."
+  ],
+  "룩으로 a파일 폰의 전진을 막으세요.": [
+   "Stop the a-pawn with your rook.",
+   "Frena con la torre el peón de la columna a.",
+   "हाथी से a फ़ाइल के प्यादे को रोकें।",
+   "ルークでaファイルのポーンの前進を止めましょう。",
+   "用车挡住a线兵的前进。",
+   "Rux bilan a vertikalidagi piyodani toʻxtating."
+  ],
+  "퀸을 흑 킹에게서 나이트 한 걸음 떨어진 칸에 두세요.": [
+   "Put the queen a knight's jump away from the black king.",
+   "Pon la dama a un salto de caballo del rey negro.",
+   "रानी को काले राजा से घोड़े की एक छलाँग दूर रखें।",
+   "クイーンを黒のキングからナイトの1手分離れたマスに置きましょう。",
+   "把后放在与黑王相隔一个马步的格子。",
+   "Farzinni qora Shohdan bir Ot sakrashi masofaga qoʻying."
+  ],
+  "퀸은 그대로 두고 킹을 더 가까이 데려오세요.": [
+   "Leave the queen and bring your king closer.",
+   "Deja la dama y acerca tu rey.",
+   "रानी को वहीं रहने दें और राजा को पास लाएँ।",
+   "クイーンはそのままにして、キングを近づけましょう。",
+   "后不动，把王带得更近。",
+   "Farzinni qoldirib, Shohni yaqinroq olib keling."
+  ],
+  "공격받은 룩을 멀리 옮긴 뒤 메이트로 끝내세요.": [
+   "Slide the attacked rook far away, then finish with mate.",
+   "Aleja la torre atacada y luego remata con mate.",
+   "हमले में आए हाथी को दूर ले जाएँ, फिर शहमात दें।",
+   "攻撃されたルークを遠くへ移してから、メイトで終えましょう。",
+   "把受攻击的车移远，然后将杀。",
+   "Hujum ostidagi Ruxni uzoqqa oʻtkazing, keyin mot bilan tugating."
+  ],
+  "킹으로 공격받은 룩을 지키세요.": [
+   "Protect the attacked rook with your king.",
+   "Protege con el rey la torre atacada.",
+   "हमले में आए हाथी को राजा से बचाएँ।",
+   "攻撃されたルークをキングで守りましょう。",
+   "用王保护受攻击的车。",
+   "Hujum ostidagi Ruxni Shoh bilan himoya qiling."
+  ],
+  "룩으로 g파일을 지키며 한 수 쉬고, 다음 수에 메이트하세요.": [
+   "Make a waiting move with the rook on the g-file, then mate.",
+   "Haz una jugada de espera con la torre en la columna g y luego da mate.",
+   "g फ़ाइल पर हाथी से इंतज़ार की चाल चलें, फिर शहमात दें।",
+   "ルークでgファイルを守りながら1手待ち、次の手でメイトしましょう。",
+   "用车守住g线走一步等着，下一步将杀。",
+   "Rux bilan g vertikalida kutish yurishi qiling, keyin mot qoʻying."
+  ],
+  "킹을 움직여 멀리서 오포지션을 잡으세요.": [
+   "Move your king to take the distant opposition.",
+   "Mueve el rey para tomar la oposición a distancia.",
+   "राजा चलाकर दूर से ऑपोज़ीशन लें।",
+   "キングを動かして、離れたオポジションを取りましょう。",
+   "走王，在远处占到对王。",
+   "Shohni yurib, uzoqdan oppozitsiyani oling."
+  ],
+  "폰을 한 칸 밀어 오포지션을 되찾으세요.": [
+   "Push the pawn one square to win back the opposition.",
+   "Avanza el peón una casilla para recuperar la oposición.",
+   "प्यादा एक खाना बढ़ाकर ऑपोज़ीशन वापस लें।",
+   "ポーンを1マス進めてオポジションを取り戻しましょう。",
+   "把兵推进一格，重新占到对王。",
+   "Piyodani bir katak surib, oppozitsiyani qaytarib oling."
+  ],
+  "킹을 핵심 칸으로 보내세요.": [
+   "Bring your king to a key square.",
+   "Lleva el rey a una casilla clave.",
+   "राजा को अहम खाने पर ले जाएँ।",
+   "キングをキースクエアへ送りましょう。",
+   "把王走到关键格。",
+   "Shohni kalit katakka olib boring."
+  ],
+  "룩으로 상대 킹의 길을 막으세요.": [
+   "Cut off the enemy king with your rook.",
+   "Corta el paso al rey rival con la torre.",
+   "हाथी से विरोधी राजा का रास्ता रोकें।",
+   "ルークで相手のキングの道をふさぎましょう。",
+   "用车切断对方王的去路。",
+   "Rux bilan raqib Shohining yoʻlini kesing."
+  ],
+  "킹을 두 대각선에서 벗어난 칸으로 옮기세요.": [
+   "Move your king off both diagonals.",
+   "Aparta el rey de las dos diagonales.",
+   "राजा को दोनों विकर्णों से हटाएँ।",
+   "キングを2つの斜めの線から外しましょう。",
+   "把王移出两条斜线。",
+   "Shohni ikkala diagonaldan chetga oling."
+  ],
+  "가운데 폰을 밀어 돌파를 막으세요.": [
+   "Push the middle pawn to stop the breakthrough.",
+   "Avanza el peón central para frenar la ruptura.",
+   "बीच का प्यादा बढ़ाकर ब्रेकथ्रू रोकें।",
+   "真ん中のポーンを進めてブレイクスルーを防ぎましょう。",
+   "推中间的兵，阻止突破。",
+   "Oʻrtadagi piyodani surib, yorib oʻtishni toʻxtating."
+  ],
+  "이 뒤에는 어떤 수가 이어질까요? 양쪽에게 좋은 다음 수를 더 배워 봅니다. {0}": [
+   "What comes next? Let's learn the good moves that follow for both sides. {0}",
+   "¿Qué viene después? Aprendamos las buenas jugadas que siguen para ambos bandos. {0}",
+   "इसके बाद क्या आता है? दोनों पक्षों की अगली अच्छी चालें सीखते हैं। {0}",
+   "この後はどう続くでしょうか。両者にとって良い次の手をさらに学びましょう。{0}",
+   "之后会怎么走？再来学习双方接下来的好着法。{0}",
+   "Bundan keyin nima boʻladi? Ikkala tomon uchun yaxshi keyingi yurishlarni oʻrganamiz. {0}"
+  ],
+  "{0}의 다른 길 「{1}」도 알아 둡시다.": [
+   "Here is another path in the {0}: {1}.",
+   "Conozcamos otro camino de {0}: {1}.",
+   "{0} का एक और रास्ता भी जानें: {1}।",
+   "{0}の別の道「{1}」も覚えておきましょう。",
+   "再了解{0}的另一条路：“{1}”。",
+   "{0} ning boshqa yoʻlini ham bilib oling: {1}."
+  ]
+ }
+}

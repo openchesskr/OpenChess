@@ -2,7 +2,8 @@
 //  레슨 id는 서버 코인 보상(economy_claim_chapter의 seedChapters)과 같아야 한다 — 바꾸면 supabase-setup.sql도 함께(check-lessons가 대조).
 //  스텝 형식은 engine.js 머리말. 모든 포지션·정답은 scripts/check-lessons.mjs가 chess.js로 검증한다(합법·정답이 목표를 만족·힌트가 정답).
 import { t } from "../i18n.js";
-import { variantsOf, variantMoveStep } from "./variants.js";
+import { deepSteps } from "./curriculumDeep.js";
+import { OPENING_NEXT } from "./openingDeep.js";
 import { recapSteps, withTeach } from "./curriculumTalk.js";
 import { PRACTICE } from "./curriculumPractice.js";
 import { CALC_STAGE, CALC_LESSONS } from "./curriculumCalc.js";
@@ -308,6 +309,8 @@ const FIRST_MOVE_POOL = ["e4", "d4", "c4", "Nf3", "e5", "d5", "c5", "e6", "c6", 
 // (v0.8.1, 사용자 요청) 오프닝 레슨은 수마다 1.e4 · 1...e5처럼 수 번호를 붙여 말한다. ply: 0부터 센 반수 번호.
 export const numSan = (ply, san) => (ply % 2 === 0 ? (ply / 2 + 1) + "." : Math.floor(ply / 2) + 1 + "...") + san;
 export const numberedLine = (sans) => sans.map((s, i) => (i % 2 === 0 ? (i / 2 + 1) + "." + s : s)).join(" ");
+/** 수순 중간(ply번째 반수)부터 번호를 붙인다 — 흑의 수로 시작하면 "5...a6 6.Be2". */
+const numberedFrom = (ply, sans) => sans.map((s, i) => (i === 0 || (ply + i) % 2 === 0 ? numSan(ply + i, s) : s)).join(" ");
 // MEC·보충 설명이 없는 수의 기본 설명 — 그 수의 모양(캐슬링·잡기·체크·폰·전개)으로 고른다.
 const BACK = { w: "1", b: "8" };
 function genericIdea(sansBefore, san) {
@@ -359,6 +362,33 @@ function moveChoice(sansBefore, ans, k, say) {
   const opts = others.map((m) => numSan(ply, m)); opts.splice(a, 0, numSan(ply, ans));
   return { kind: "choice", fen: fenAfter(sansBefore), say, options: opts, answer: a };
 }
+// (v0.9.0, 사용자 요청) 같은 수순을 설명 없이 다시 두던 자리에 새 내용을 넣는다 — ① 주요 수순 바로 뒤에 이어지는 수 ② 상대나 내가 다르게 두는 갈래의 첫 두 수.
+function nextMoves(id, sans, idea) {
+  const more = (OPENING_NEXT[id] || "").split(" ").filter(Boolean);
+  if (more.length < 2) return [];
+  const all = [...sans, ...more], ideaNext = (j) => (j < sans.length ? idea(j) : openingIdeaAt(all.slice(0, j + 1)) || genericIdea(all.slice(0, j), all[j]));
+  const goals = lineGoals(all, sans.length + 1, ideaNext);
+  return [
+    { kind: "read", fen: fenAfter(sans), say: t("이 뒤에는 어떤 수가 이어질까요? 양쪽에게 좋은 다음 수를 더 배워 봅니다. {0}", numberedFrom(sans.length, more)) },
+    { kind: "move", fen: fenAfter(all.slice(0, sans.length + 1)), say: goals[0].say, line: goals, hint: goals[0].hint },
+  ];
+}
+function branchPreview(id, main, famName) {
+  const side = main.length % 2 === 1 ? 0 : 1;   // 수순은 학습자의 수로 끝난다
+  return OPENING_SUBS.filter((r) => r[0] === id).flatMap(([, , name, line, plan]) => {
+    const sans = line.split(" ");
+    let dev = 0; while (dev < main.length && sans[dev] === main[dev]) dev++;
+    if (dev >= main.length || dev >= sans.length) return [];
+    const from = dev % 2 === side ? dev : dev + 1, upto = Math.min(sans.length, from + 3);
+    const part = sans.slice(0, (upto - 1) % 2 === side ? upto : upto - 1);
+    if (part.length <= from) return [];
+    const goals = lineGoals(part, from, (j) => openingIdeaAt(part.slice(0, j + 1)) || genericIdea(part.slice(0, j), part[j]), { [dev]: t("여기서 주요 수순과 갈라집니다.") });
+    return [
+      { kind: "read", fen: fenAfter(sans.slice(0, dev)), say: t("{0}의 다른 길 「{1}」도 알아 둡시다.", famName(), name()) + " " + plan() },
+      { kind: "move", fen: fenAfter(sans.slice(0, from)), say: goals[0].say, line: goals, hint: goals[0].hint },
+    ];
+  });
+}
 function openingLesson([id, fam, side, line, wrong, extra = {}], k) {
   const famName = () => (openingFamily(fam) || {}).name || fam;
   return { motif: fam, line, side, ...L(id, REPERTOIRE_STAGE, "BookOpen", famName, () => (side === "w" ? t("백으로 두기") : t("흑으로 두기")), () => {
@@ -372,7 +402,6 @@ function openingLesson([id, fam, side, line, wrong, extra = {}], k) {
     const opts = [famName(), ...wrong.map((w) => (openingFamily(w) || {}).name || w)];
     const ans = k % 3;   // 정답 위치를 레슨마다 바꾼다
     const options = [...opts.slice(1)]; options.splice(ans, 0, opts[0]);
-    const review = goals.map((g, j) => ({ goal: g.goal, hint: g.hint, reply: g.reply, say: j === 0 ? t("이번에는 코치 설명 없이 처음부터 다시 두어 보세요.") : t("설명 없이 다음 수를 두세요.") }));
     const side0 = side === "w" ? t("백") : t("흑"), opp0 = side === "w" ? t("흑") : t("백");
     // (v0.8.1, 사용자 요청 "레슨 분량") 상대 응수 맞히기 — 수순 가운데쯤의 상대 수를 그 직전 포지션에서 고른다
     const oppPly = (() => { const opp = []; for (let i = 1 - first; i < sans.length; i += 2) if (i > 0) opp.push(i); return opp[Math.floor(opp.length / 2)]; })();
@@ -383,7 +412,8 @@ function openingLesson([id, fam, side, line, wrong, extra = {}], k) {
       { kind: "choice", fen: endFen, say: t("지금 둔 오프닝의 이름은?"), options, answer: ans },
       moveChoice(sans.slice(0, first), sans[first], k + 1, t("이 오프닝에서 {0}의 첫 수는?", side0)),
       ...(oppPly != null ? [moveChoice(sans.slice(0, oppPly), sans[oppPly], k + 2, t("{0}의 주요 응수는 무엇이었을까요?", opp0))] : []),
-      { kind: "move", fen: startFen, say: review[0].say, line: review, hint: review[0].hint },
+      ...nextMoves(id, sans, idea),
+      ...branchPreview(id, sans, famName),
       // (v0.7.8, 사용자 요청 "레슨 길이") 마지막 확인 — 주요 수순의 마지막 수(학습자의 수)를 그 직전 포지션에서 고르기
       moveChoice(sans.slice(0, -1), sans[sans.length - 1], k + 2, t("주요 수순의 마지막 수는 무엇이었을까요?")),
     ];
@@ -743,38 +773,12 @@ for (const [id, extra] of Object.entries({
 
 // (v0.7.8, 사용자 요청 "레슨 길이") 기존 레슨 끝에 붙는 확인 문제(curriculumMore.js MORE_EXTRA)
 for (const [id, fn] of Object.entries(MORE_EXTRA)) { const prev = EXTRA[id]; EXTRA[id] = prev ? () => [...prev(), ...fn()] : fn; }
-/** (v0.7.8) 레슨 끝의 복습 — 그 레슨의 수 두기 스텝을 코치 설명 없이 한 번 더 둔다(오프닝 레슨은 자체 복습이 있어 제외). */
-// (v0.7.9, 사용자 요청) 복습은 같은 포지션을 되풀이하지 않는다 — 레슨 문제의 대칭 변형(좌우 반전·색 바꿈, lessons/variants.js)으로 낸다.
-//  문제마다 변형 하나씩, 모자라면 다른 변형을 더해 복습 문제가 최소 REVIEW_MIN개가 되게 한다(변형이 없는 문제는 원래 포지션 그대로).
-// (v0.8.1, 사용자 요청 "레슨 분량을 훨씬 더") 복습은 최소 6문제, 본문 문제 수의 2배까지 — 변형 두 벌(0·1번째)을 쓰고, 세 번째 변형은 추가 학습 퍼즐 몫으로 남긴다.
-const REVIEW_MIN = 6, REVIEW_ROUNDS = 2;
-// 본문에서 같은 포지션·같은 목표의 문제가 다시 나오면 좌우 반전(색은 그대로)한 변형으로 바꾼다 — 안내 문장이 칸 이름을 말하면 그대로 둔다.
-const SQUARE_REF = /(^|[^A-Za-z])[a-h][1-8]/;
-function dedupeMoves(steps) {
+/** (v0.9.0, 사용자 요청) 레슨 끝의 "설명 없이 다시 풀기"(대칭 변형 복습·앞 레슨 섞어 풀기)는 모두 없앴다 — 그 분량은 새 개념(curriculumDeep.js)으로 채운다.
+ *  본문에서 이미 푼 것과 포지션·목표가 똑같은 문제가 또 나오면 뺀다. */
+const moveKey = (s) => s.fen + "|" + JSON.stringify((s.line || []).map((g) => g.goal));
+function withoutRepeats(steps) {
   const seen = new Set();
-  return steps.map((s) => {
-    if (s.kind !== "move") return s;
-    const key = s.fen + "|" + JSON.stringify((s.line || []).map((g) => g.goal));
-    if (!seen.has(key)) { seen.add(key); return s; }
-    // 복습·"다시 두어 보세요"처럼 설명 없는 스텝이면 색을 바꾼 변형도 쓰고, 칸 이름을 말하는 수 안내는 일반 문장으로 바꾼다.
-    const say = s.say || "", colorRef = /백|흑/.test(say);
-    const cands = s.review ? variantsOf(s) : SQUARE_REF.test(say) ? [] : (colorRef ? [variantMoveStep(s, "m")] : variantsOf(s)).filter(Boolean);
-    const v = cands.find((x) => !seen.has(x.fen + "|" + JSON.stringify(x.line.map((g) => g.goal))));
-    if (!v) return s;
-    seen.add(v.fen + "|" + JSON.stringify(v.line.map((g) => g.goal)));
-    return { ...v, line: v.line.map((g) => ({ ...g, say: g.say && SQUARE_REF.test(g.say) ? t("설명 없이 다음 수를 두세요.") : g.say })) };
-  });
-}
-function withReview(raw) {
-  const steps = dedupeMoves(raw);
-  const moves = steps.filter((s) => s.kind === "move" && !s.review);
-  if (!moves.length) return steps;
-  const vars = moves.map((s) => variantsOf(s));
-  const target = Math.max(REVIEW_MIN, moves.length * 2), picked = moves.map((s, i) => vars[i][0] || s);
-  for (let round = 1; round < REVIEW_ROUNDS; round++) moves.forEach((s, i) => { if (picked.length < target && vars[i][round]) picked.push(vars[i][round]); });
-  const rev = picked.map((s, i) => ({ ...s, review: true, say: i === 0 ? t("이번에는 설명 없이 이 레슨의 문제를 다시 풀어 보세요.") : t("설명 없이 다음 문제를 푸세요."),
-    line: s.line.map((g) => ({ ...g, say: g.say ? t("설명 없이 다음 수를 두세요.") : undefined })) }));
-  return [...steps, ...rev];
+  return steps.filter((s) => { if (s.kind !== "move") return true; const k = moveKey(s); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
 let _cache = null;
@@ -788,31 +792,21 @@ export function allLessons() {
     const ids = st.id === REPERTOIRE_STAGE ? LESSONS.filter((l) => l.motif).map((l) => l.id) : (ORDER[st.id] || []);
     for (const id of ids) { const l = byId.get(id); if (l) seq.push({ l, stage: st.id }); }
   }
-  // (v0.7.7) EXTRA: 기존 레슨에 덧붙인 연습·확인 문제 · (v0.7.8) 오프닝이 아닌 기존 레슨은 끝에 설명 없는 복습(새 레슨은 각자 복습 스텝이 있다)
-  const isNew = new Set(MORE_LESSONS.map((l) => l.id));
-  // (v0.7.9) 대화 층(curriculumTalk.js): 질문 앞 설명(TEACH)을 본문에 끼우고, 맨 앞에 지난 레슨 요약·연결·복습 문제(recap)를 붙인다.
-  //  body(): 대화 층 전 본문(+복습) — 다음 레슨이 복습 문제를 고를 때 쓴다. steps(): 화면이 쓰는 전체. 둘 다 처음 부를 때 한 번 만든다.
+  // (v0.7.7) EXTRA: 기존 레슨에 덧붙인 연습·확인 문제 · (v0.9.0) 끝에는 새 개념 두 가지(deepSteps)
+  // (v0.7.9) 대화 층(curriculumTalk.js): 질문 앞 설명(TEACH)을 본문에 끼우고, 맨 앞에 지난 레슨 요약과 연결 대사를 붙인다.
+  //  body(): 여는 대화를 뺀 본문. steps(): 화면이 쓰는 전체. 둘 다 처음 부를 때 한 번 만든다.
   const memo = (f) => { let v = null; return () => v || (v = f()); };
-  const bases = [];
   _cache = seq.map(({ l, stage }, i) => {
     const more = [...(EXTRA[l.id] ? EXTRA[l.id]() : [])], pr = PRACTICE[l.id];
     const base = () => [...l.steps(), ...more, ...(pr ? pr() : [])];
-    bases.push({ l, stage, base });
-    // (v0.8.1, 사용자 요청 "레슨 분량을 훨씬 더") 끝에 같은 단계 앞 레슨 세 개의 문제를 섞어 다시 푼다(섞어 풀기 — 배운 것을 잊지 않게).
-    const earlier = bases.slice(0, -1).filter((b) => b.stage === stage && !b.l.motif).slice(-3);
-    const mixed = () => l.motif ? [] : earlier.flatMap((b) => {
-      const mv = b.base().find((x) => x.kind === "move" && !x.review && x.line && x.line.length);
-      if (!mv) return [];
-      return [{ ...mv, review: true, mixed: b.l.id, say: t("앞에서 배운 「{0}」 문제입니다. 설명 없이 풀어 보세요.", b.l.title()), line: mv.line.map((g) => ({ ...g, say: g.say ? t("설명 없이 다음 수를 두세요.") : undefined })) }];
-    });
-    const body = memo(() => withTeach(l.id, l.motif ? base() : [...(isNew.has(l.id) ? withReview(base().filter((x) => !x.review)) : withReview(base())), ...mixed()]));
+    const body = memo(() => withTeach(l.id, withoutRepeats([...base(), ...deepSteps(l.id)])));
     return { id: l.id, stage, icon: l.icon, motif: l.motif || null, line: l.line || null, side: l.side || null, index: i, title: l.title, sub: l.sub, body,
       // (v0.8.2, BUG-231) 다음 레슨 맨 앞 요약에 쓰는 핵심 — 오프닝 레슨의 부제는 진영 안내("백으로 두기")라 요약이 안 되므로 주요 수순을 쓴다
       recapLine: l.motif && l.line ? () => numberedLine(l.line.split(" ")) : null };
   });
   _cache.forEach((L, i) => {
     const prev = _cache[i - 1] || null, newStage = !prev || prev.stage !== L.stage ? stageOf(L.stage) : null;
-    L.steps = () => [...recapSteps(L, prev, prev ? prev.body() : null, newStage), ...L.body()];
+    L.steps = () => [...recapSteps(L, prev, newStage), ...L.body()];
   });
   return _cache;
 }
@@ -832,7 +826,6 @@ function subLesson([parentId, key, name, line, plan], k) {
     const ext = dev >= main.length;
     const devSay = ext ? {} : { [dev]: t("여기서 주요 수순과 갈라집니다.") };
     const goals = lineGoals(sans, startPly, idea, devSay);
-    const review = goals.map((g, j) => ({ goal: g.goal, hint: g.hint, reply: g.reply, say: j === 0 ? t("이번에는 코치 설명 없이 이 변화를 다시 두어 보세요.") : t("설명 없이 다음 수를 두세요.") }));
     const startFen = fenAfter(sans.slice(0, startPly)), endFen = fenAfter(sans);
     const intro = ext ? t("{0}의 주요 수순을 더 깊이 이어 갑니다.", parentName())
       : t("{0}의 주요 수순에서 갈라지는 변화입니다.", parentName()) + " " + t("갈림 수: {0} (주요 수순: {1})", numSan(dev, sans[dev]), numSan(dev, main[dev]));
@@ -849,7 +842,7 @@ function subLesson([parentId, key, name, line, plan], k) {
       out.push({ kind: "choice", fen: fenAfter(before), say: t("이 변화로 들어가는 갈림 수는?"), options: opts, answer: a });
     }
     out.push(
-      { kind: "move", fen: startFen, say: review[0].say, line: review, hint: review[0].hint },
+      ...nextMoves(id, sans, idea),
       moveChoice(sans.slice(0, -1), sans[sans.length - 1], k + 1, t("이 변화의 마지막 수는 무엇이었을까요?")),
     );
     return out;

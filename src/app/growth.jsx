@@ -4,6 +4,7 @@
 import { memo, useState, useEffect, useMemo, useRef, Fragment, createContext, useContext } from "react";
 import { motion } from "framer-motion";
 import { OC_EASE } from "../components/motionKit.jsx";
+import { useNear } from "../lib/useNear.js";
 import { isLite } from "../lib/perfMode.js";
 import { Search } from "../components/ocIcons.jsx";
 import { AnalysisScanner, SHOWCASE_MS, useShowcaseReplay, GrowthFxStyle, Reveal, StatPop, CountDec, CountUpFrom0, ReportStrip } from "./growthMotion.jsx";
@@ -733,7 +734,7 @@ function WinDrop({ before, after }) {
     </div>
   );
 }
-/* (v0.8.5, 사용자 요청) 화면 세로 가운데에 가장 가까운 실수 블록 하나에만 넣는 체스보드 — 실수한 수를 반복 재생하고,
+/* (v0.9.0, 사용자 요청) 모든 실수 블록에 넣는 체스보드(예전엔 가운데 블록 하나에만) — 화면에 보이는 블록만 움직인다(live). 실수한 수를 반복 재생하고,
    대신 둘 수 있는 수(alt)를 고르면 실수한 수를 무르는 모션(도착 칸 → 출발 칸)으로 직전 포지션에 돌아간 뒤 그 수를 두는 모션을 보여 준다(그 뒤로는 그 수를 반복).
    기물 이동은 리뷰 화면과 같은 방식(움직이는 기물만 뺀 보드 + Board slideMove 오버레이). */
 // 수가 도착하면 등급 이펙트(MOVE_FX_MS)가 끝난 뒤에도 도착 칸 아이콘이 충분히 보이도록 머문다
@@ -748,7 +749,7 @@ function replayMove(before, san, mover) {
   } catch { return null; }
 }
 // (v0.8.5, 사용자 요청) 수가 도착하면 도착 칸에 등급 아이콘(실수, 블런더 / 최선, 좋은 수)을 리뷰 보드와 같은 방식(Board lastQ)으로 띄운다.
-function MistakeReplayBoard({ sans, ply, color, san, alt, size, kind, altKind }) {
+function MistakeReplayBoard({ sans, ply, color, san, alt, size, kind, altKind, live = true }) {
   const mover = ply % 2 === 0 ? "w" : "b";
   const before = useMemo(() => { try { return boardFromSans((sans || []).slice(0, ply)); } catch { return null; } }, [sans, ply]);
   const mis = useMemo(() => (before ? replayMove(before, san, mover) : null), [before, san, mover]);
@@ -767,6 +768,7 @@ function MistakeReplayBoard({ sans, ply, color, san, alt, size, kind, altKind })
       return t0 + REPLAY_SLIDE_MS + 60;
     };
     const target = alt ? alm : mis;
+    if (!live) { setFrame({ board: before, slide: null }); shownRef.current = null; return undefined; }   // 화면 밖: 두기 직전 포지션으로 멈춰 둔다
     if (!target) { setFrame({ board: before, slide: null }); return () => timers.forEach(clearTimeout); }
     let t0 = 0;
     // 다른 수로 바꾸면(실수 → 대신 둘 수 있는 수 등) 지금 둔 채로 떠 있는 수를 먼저 무른다(도착 칸 → 출발 칸) — 직전 포지션으로 돌아간 뒤 새 수를 둔다
@@ -782,12 +784,12 @@ function MistakeReplayBoard({ sans, ply, color, san, alt, size, kind, altKind })
     };
     loop(t0);
     return () => timers.forEach(clearTimeout);
-  }, [before, mis, alm, alt]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [before, mis, alm, alt, live]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!frame.board) return null;
   const hl = alt ? alm : mis, qKind = alt ? altKind : kind;
   const showQ = !!(hl && frame.landed && !frame.slide && qKind);
   return (
-    <div style={{ width: size, margin: "10px auto 0", borderRadius: 8, overflow: "hidden", boxShadow: "0 6px 16px -8px rgba(0,0,0,.5)" }}>
+    <div style={{ width: size, flexShrink: 0, borderRadius: 8, overflow: "hidden", boxShadow: "0 6px 16px -8px rgba(0,0,0,.5)" }}>
       <Board board={frame.board} flip={color === "b"} size={size} interactive={false} showCoords={false} showEval={false} slideMove={frame.slide}
         haloSquares={hl && !frame.slide ? (showQ ? [hl.from] : [hl.from, hl.to]) : []} lastQ={showQ ? { kind: qKind, to: hl.to } : null} />
     </div>
@@ -847,13 +849,13 @@ export function MistakeWhy({ m }) {
     </div>
   );
 }
-function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
+function MistakeBlock({ m, onReview }) {
   const g = m.game, better = betterMoves(m);
   const [alt, setAlt] = useState(null);
-  const wasFocused = useRef(focused);
-  useEffect(() => { if (wasFocused.current && !focused) setAlt(null); wasFocused.current = focused; }, [focused]);   // 가운데에서 벗어나면 처음(실수 재생)으로
+  const blockRef = useRef(null), live = useNear(blockRef), near = useNear(blockRef, { margin: 400, once: true });
   const innerRef = useRef(null), innerW = useInnerWidth(innerRef);
-  const boardSize = Math.max(160, Math.min(320, Math.floor(innerW || 280)));
+  // 넓으면 보드 왼쪽·설명 오른쪽, 좁으면(휴대폰) 머리 → 보드 → 설명 순으로 쌓는다
+  const wide = innerW >= 520, boardSize = wide ? Math.min(300, Math.floor(innerW * 0.44)) : Math.max(160, Math.min(320, Math.floor(innerW || 280)));
   const altPick = better.find((b) => b.san === alt) || null;
   const altWhy = useMemo(() => {
     if (!altPick) return null;
@@ -863,17 +865,20 @@ function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
   }, [altPick, g, m]);
   const pickAlt = (san) => {
     setAlt((cur) => (cur === san ? null : san));
-    if (!focused && blockRef && blockRef.current) { try { blockRef.current.scrollIntoView({ behavior: isLite() ? "auto" : "smooth", block: "center" }); } catch { /* ignore */ } }
+    if (!wide && innerRef.current) { try { innerRef.current.scrollIntoView({ behavior: isLite() ? "auto" : "smooth", block: "nearest" }); } catch { /* ignore */ } }   // 쌓인 배치에서는 보드가 위에 있어 가려져 있으면 보이게
   };
+  const boardNode = (
+    <div style={{ width: boardSize, height: boardSize, flexShrink: 0, margin: wide ? 0 : "8px auto 0", borderRadius: 8, background: "rgba(0,0,0,.06)" }}>
+      {near && innerW > 0 && <MistakeReplayBoard sans={g.sans} ply={m.ply} color={g.color} san={m.san} alt={altPick ? altPick.san : null} kind={m.kind} altKind={altPick ? (altPick.best ? "best" : "good") : null} size={boardSize} live={live} />}
+    </div>
+  );
   return (
-    <div ref={blockRef} style={{ ...mistakeBox(focused), marginBottom: 10 }}>
-      <div style={{ display: "flex", gap: 12 }}>
-        {!noBoard && !focused && <MiniBoard sans={g.sans} ply={m.ply} color={g.color} />}
-        <div ref={innerRef} style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-          <MistakeHead m={m} onReview={onReview} />
-          {focused && <MistakeReplayBoard sans={g.sans} ply={m.ply} color={g.color} san={m.san} alt={altPick ? altPick.san : null} kind={m.kind} altKind={altPick ? (altPick.best ? "best" : "good") : null} size={boardSize} />}
-        </div>
-      </div>
+    <div ref={blockRef} data-mistake-block="" style={{ ...mistakeBox(false), marginBottom: 10 }}>
+      <div ref={innerRef} style={{ display: "flex", flexDirection: wide ? "row" : "column", gap: wide ? 14 : 0 }}>
+      {wide && boardNode}
+      <div style={{ minWidth: 0, flex: 1 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><MistakeHead m={m} onReview={onReview} /></div>
+      {!wide && boardNode}
       <MistakeWhy m={m} />
       {better.length > 0 && (
         <div style={{ marginTop: 8 }}>
@@ -898,48 +903,13 @@ function MistakeBlock({ m, onReview, noBoard, focused, blockRef }) {
           )}
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }
-/* (v0.8.5, 사용자 요청) 실수 블록 중 화면(뷰포트) 세로 가운데에 가장 가까운 블록 하나를 고른다 — 그 블록에만 체스보드를 넣는다.
-   어느 요소가 스크롤되든(창, 휴대폰 페이지 넘기기) 다시 잰다(capture 단계 scroll). 옆 페이지에 있어 가로로 화면 밖인 블록, 화면에 전혀 안 보이는 블록은 제외.
-   보드가 들어가며 블록 높이가 바뀌어 고른 블록이 왔다 갔다 하지 않게, 새 블록이 지금 블록보다 FOCUS_HYST px 이상 가까워야 바꾼다. */
-const FOCUS_HYST = 40;
-function useViewportCenterPick(keys, refs) {
-  const [cur, setCur] = useState(null);
-  const curRef = useRef(null);
-  const sig = keys.join("|");
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const vh = window.innerHeight || 0, vw = window.innerWidth || 0, mid = vh / 2;
-      let best = null, bd = Infinity, curD = Infinity;
-      for (const k of keys) {
-        const el = refs.current.get(k); if (!el) continue;
-        const r = el.getBoundingClientRect();
-        if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw || r.width === 0) continue;
-        const d = mid < r.top ? r.top - mid : mid > r.bottom ? mid - r.bottom : 0;   // 가운데 선이 블록 안이면 0
-        const dc = Math.abs((r.top + r.bottom) / 2 - mid) / 1e4;                    // 둘 다 0이면 블록 중심이 더 가까운 쪽
-        if (d + dc < bd) { bd = d + dc; best = k; }
-        if (k === curRef.current) curD = d + dc;
-      }
-      const next = best == null ? null : curRef.current != null && curD !== Infinity && bd > curD - FOCUS_HYST ? curRef.current : best;
-      if (next !== curRef.current) { curRef.current = next; setCur(next); }
-    };
-    const kick = () => { if (!raf) raf = requestAnimationFrame(measure); };
-    kick();
-    window.addEventListener("scroll", kick, { capture: true, passive: true });
-    window.addEventListener("resize", kick);
-    const id = setInterval(kick, 1200);   // 내용이 늦게 차오르는 경우(설명 계산 등) 보정
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", kick, { capture: true }); window.removeEventListener("resize", kick); clearInterval(id); };
-  }, [sig]);   // eslint-disable-line react-hooks/exhaustive-deps
-  return cur;
-}
 const PAGE = 3;
 function MistakeLog({ g, onReview, bare }) {
-  const narrow = useNarrow(720);   // (v0.7.4, 사용자 요청) 모바일에서는 체스보드 미리보기 없음
   const [phase, setPhase] = useState("all"), [sort, setSort] = useState("recent"), [shown, setShown] = useState(PAGE);
   const all = g.badMoves;
   const drop = (m) => (m.winBefore != null && m.winAfter != null ? m.winBefore - m.winAfter : m.loss || 0);
@@ -947,13 +917,6 @@ function MistakeLog({ g, onReview, bare }) {
   const list = all.filter((m) => phase === "all" || m.phase === phase).sort(sort === "recent" ? (a, b) => (b.game.endTime || 0) - (a.game.endTime || 0) || a.ply - b.ply : (a, b) => drop(b) - drop(a));
   const pick = (setter) => (v) => { setter(v); setShown(PAGE); };
   const visibleList = list.slice(0, shown), keyOf = (m) => m.game.key + ":" + m.ply;
-  // (v0.8.5) 블록마다 ref를 두고(키별로 고정 객체) 화면 가운데에 가장 가까운 블록을 고른다 — 훅이라 아래 조기 반환보다 먼저
-  const refs = useRef(new Map()), refObjs = useRef(new Map());
-  const refFor = (k) => {
-    if (!refObjs.current.has(k)) refObjs.current.set(k, { get current() { return refs.current.get(k) || null; }, set current(el) { if (el) refs.current.set(k, el); else refs.current.delete(k); } });
-    return refObjs.current.get(k);
-  };
-  const focusKey = useViewportCenterPick(visibleList.map(keyOf), refs);
   if (!all.length) return null;
   const pill = logPill;
   return (
@@ -966,7 +929,7 @@ function MistakeLog({ g, onReview, bare }) {
       <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
         {[["recent", t("최신순")], ["big", t("큰 실수순")]].map(([k, label]) => <button key={k} className="press" onClick={() => pick(setSort)(k)} aria-pressed={sort === k} style={{ ...pill(sort === k), padding: "3px 10px", fontSize: 11 }}>{label}</button>)}
       </div>
-      {visibleList.map((m, i) => <Reveal key={keyOf(m)} delay={(i % PAGE) * 0.08}><MistakeBlock m={m} onReview={onReview} noBoard={narrow} focused={focusKey === keyOf(m)} blockRef={refFor(keyOf(m))} /></Reveal>)}
+      {visibleList.map((m, i) => <Reveal key={keyOf(m)} delay={(i % PAGE) * 0.08}><MistakeBlock m={m} onReview={onReview} /></Reveal>)}
       {list.length > shown && <button className="press" onClick={() => setShown((n) => n + PAGE)} style={{ ...pill(false), width: "100%", justifyContent: "center", padding: "8px 11px" }}>{t("더 보기")} <span style={{ opacity: 0.65, fontWeight: 700 }}>{list.length - shown}</span></button>}
     </div>
   );

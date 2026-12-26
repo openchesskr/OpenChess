@@ -8,10 +8,11 @@
 //  · 없는 아이디도 같은 응답·비슷한 지연(가짜 로그인 시도)으로 처리해 아이디 존재 여부를 응답으로 구분할 수 없다.
 //  · 실패하면 항상 { error: "invalid" } — 단, 비밀번호가 없는 소셜 가입 계정이면 providers 힌트를 함께 준다(기존 화면의 안내용).
 import { clientIp, supabaseEnv, rateLimited, emailForUsername } from "./_lib/server.js";
+import { withCors } from "./_lib/cors.js";
 
 const WINDOW = 600;
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const env = supabaseEnv();
@@ -62,3 +63,5 @@ export default async function handler(req, res) {
     res.status(502).json({ error: "unavailable" });
   }
 }
+
+export default withCors(handler);

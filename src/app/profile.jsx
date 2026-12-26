@@ -4,6 +4,7 @@ import { normalizeLegacies, normalizeLegacyHistory } from "../lib/legacyEntry.js
 import { usableReviewResult } from "../lib/moveQuality.js";   // (v0.7.5) 강제 수를 유일한 수로 매긴 예전 저장 결과 바로잡기
 import { SB_ON, sbSelect, sbRpc } from "../lib/supabaseClient.js";
 import React, { useState, useEffect, useMemo, useRef, useContext } from "react";
+import { LazyBoundary, lazy } from "../lib/lazyView.jsx";
 import { T, MOTION_EASE, TIER_DECAGON_PATH } from "../lib/theme.js";
 import { Swords, Trophy, Lock, ChevronDown, Search, Target, X, ChevronRight, Check } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { SITE_FONT, SEQ_FONT } from "../components/engineLines.jsx";
@@ -677,7 +678,7 @@ function PublicSolvedPuzzles({ solvedNos, onOpenPuzzle, mySolved, myLineSolves, 
 export { LegacyRevealScreen } from "../components/legacyPlayer.jsx";
 // (v0.7.6, 사용자 요청) /user의 유산 줄을 "소셜" 섹션(게시물·리포스트, socialFeed.jsx ProfileSocial)으로 바꿨다 — 퍼즐과 유산을 구분 없이 최신순으로 보여 준다.
 // socialFeed.jsx는 profile.jsx·legacyFeed.jsx를 다시 가져오므로 순환 참조를 피하려고 늦게(lazy) 불러온다.
-const ProfileSocialLazy = React.lazy(() => import("./socialFeed.jsx").then((m) => ({ default: m.ProfileSocial })));
+const ProfileSocialLazy = lazy(() => import("./socialFeed.jsx").then((m) => ({ default: m.ProfileSocial })));
 // (17차→v0.1.0) 프로필 정보 확장 — 티어/XP, 해결한 퍼즐 수, chess.com 전적까지 한 곳에서 보여주는
 // 공용 컴포넌트. UserSearchModal/FriendsModal 양쪽에서 같은 형태로 재사용한다. (v0.1.0) 설정 탭
 // "내 프로필"에서만 보이던 메인 퀘스트 진척도·푼 퍼즐 목록도 pub에 실려 있으면(publishProfile이
@@ -722,7 +723,7 @@ export function PublicProfileStats({ columns, showLegacy, hideRecentGames, pub, 
       </div>
       <div style={{ minWidth: 0 }}>
       {/* (v0.7.4, 사용자 요청) 유산은 /user 페이지(ProfileStatsPanel이 showLegacy를 켬)에서만 보인다 — 성장 분석·내 프로필 창 등 다른 곳에는 없다. */}
-      {showLegacy && <React.Suspense fallback={null}><ProfileSocialLazy ownerUid={ownerUid} viewerUid={viewerUid} pz={{ mySolved, myLineSolves, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle }} /></React.Suspense>}
+      {showLegacy && <LazyBoundary><ProfileSocialLazy ownerUid={ownerUid} viewerUid={viewerUid} pz={{ mySolved, myLineSolves, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle }} /></LazyBoundary>}
       {Array.isArray(pub.solvedNos) && pub.solvedNos.length > 0 && <PublicSolvedPuzzles solvedNos={pub.solvedNos} onOpenPuzzle={onOpenPuzzle} mySolved={mySolved} myLineSolves={myLineSolves} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
       </div>
       </div>

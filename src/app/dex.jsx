@@ -16,6 +16,7 @@ import { badgeIcon } from "../components/badges.jsx";
 import { peekMasterNav } from "../lib/masterNav.js";
 import { peekTitleNav } from "../lib/titleNav.js";
 import { ownedSetCount, bookSets } from "./skinbook.jsx";
+import { DexRecordCard, CardTail } from "./dexRecord.jsx";
 import { AchievementsSchematic } from "./dexTitles.jsx";
 import { SkinsSchematic } from "./dexSkins.jsx";
 import { DEX_PATH, dexViewFromPath, loadDexView, saveDexView } from "../lib/dexRoutes.js";
@@ -72,12 +73,7 @@ function DexMoveBlock({ path, m, isUnlocked, cc, onClose, style, onOpenOpening, 
   return (
     <div ref={boxRef} className="no-pan" {...SCHEM_CARD} role="dialog" aria-label={moveNumber(ply) + m.san} onPointerDown={(e) => e.stopPropagation()} style={{ width: 280, borderRadius: 16, background: isUnlocked ? "linear-gradient(180deg,#FBF5E8,#E2D2B2)" : "linear-gradient(180deg,#33261A,#221610)", boxShadow: "0 10px 30px -8px rgba(0,0,0,.65)", border: "1px solid " + (isUnlocked ? "#CDB98E" : "#000"), position: "absolute", zIndex: 50, boxSizing: "border-box", cursor: "default", transform: scale !== 1 ? "scale(" + scale + ")" : undefined, transformOrigin: "0 0", ...style }}>
       {/* (v0.2.2 UI#2 → v0.8.8) 말풍선 꼬리 — 카드가 놓인 쪽(side: 블록의 오른쪽·왼쪽·아래·위)에서 블록을 향한다. tailPos(px)는 카드 가장자리에서 블록 중심이 있는 지점. */}
-      {tailPos != null && (() => {
-        const v = side === "below" || side === "above", at = { below: "top", above: "bottom", right: "left", left: "right" }[side];
-        const fill = isUnlocked ? { below: "#FBF5E8", above: "#E2D2B2" }[side] || "#F1E4CB" : { below: "#33261A", above: "#221610" }[side] || "#2C1E13", clear = "9px solid transparent";
-        const tip = { below: "Bottom", above: "Top", right: "Right", left: "Left" }[side];
-        return <div aria-hidden="true" style={{ position: "absolute", [at]: -9, [v ? "left" : "top"]: tailPos, transform: v ? "translateX(-50%)" : "translateY(-50%)", width: 0, height: 0, ...(v ? { borderLeft: clear, borderRight: clear } : { borderTop: clear, borderBottom: clear }), ["border" + tip]: "9px solid " + fill }} />;
-      })()}
+      <CardTail side={side} pos={tailPos} dark={!isUnlocked} />
       {/* (버그 수정) 아래 보드 미리보기 래퍼(position:relative)가 z-index 없이도 DOM 순서상 이 버튼
           위에 그려져, 카드 폭 전체에 걸친 그 래퍼의 투명 영역이 X 버튼 클릭을 가로채고 있었다 —
           명시적 z-index로 항상 위에 오도록 고정한다. */}
@@ -216,7 +212,7 @@ const DexEdgesLayer = React.memo(function DexEdgesLayer({ edges, selectedKeySet,
       style={(isSel || surge) ? { strokeDasharray: "7 5", transition: isSel ? "stroke .25s ease " + selDelay + "s, opacity .25s ease " + selDelay + "s" : undefined, animationDelay: surge ? surgeDelay + "s" : undefined } : undefined} />;
   });
 });
-const DexNodesLayer = React.memo(function DexNodesLayer({ items, openKey, selectedKeySet, onSelect, electric, selectedTargetR, intro }) {
+const DexNodesLayer = React.memo(function DexNodesLayer({ items, openKey, selectedKeySet, onSelect, onRecord, electric, selectedTargetR, intro }) {
   const boxW = SCHEMATIC_BOX_W, boxH = SCHEMATIC_BOX_H;
   const selDuration = selectedTargetR ? Math.min(1, Math.max(0.3, selectedTargetR / DEX_SELECT_FLOW_SPEED)) : 0;
   return items.map((it) => {
@@ -235,6 +231,7 @@ const DexNodesLayer = React.memo(function DexNodesLayer({ items, openKey, select
     // 보여준다(예전엔 3판 이상일 때 오른쪽 위에 승률 %만). 승률 색은 기존 등급 색(최선=초록, 부정확=노랑, 블런더=빨강)을 쓰고, 표본이 3판
     // 미만이면 0%/100%로 튀어 오해를 살 수 있어 색 없이(회색) 보여준다. 칩이 블록 밖으로 나오는 높이(DEX_LAYOUT.CHIP_BELOW)만큼은
     // 배치 단계에서 라벨이 비켜 두므로 다른 요소와 겹치지 않는다.
+    // (v0.9.0, 사용자 요청) 칩을 누르면 그 수순을 둔 최근 대국 카드(dexRecord.jsx)가 뜬다. 칩 위에서 끌면 평소처럼 모식도가 움직인다.
     const showRec = it.myN >= 1 && it.myWr != null;
     const wrColor = it.myN < 3 ? "#8A7458" : it.myWr >= 60 ? T.best : it.myWr >= 40 ? T.inaccuracy : T.blunder;
     return (
@@ -248,17 +245,17 @@ const DexNodesLayer = React.memo(function DexNodesLayer({ items, openKey, select
           {evTxt && <span style={{ fontSize: 8.5, fontWeight: 700, opacity: 0.85 }}>{evTxt}</span>}
         </button>
         {showRec && (
-          <span title={t("내 chess.com 전적 {0}판: {1}승 {2}무 {3}패, 승률 {4}%", it.myN, it.myW, it.myD, it.myL, it.myWr)}
-            style={{ position: "absolute", left: "50%", top: boxH + 3, transform: "translateX(-50%)", height: 16, padding: "0 6px", borderRadius: 8, background: "#FFFDF6", border: "1.5px solid " + wrColor, boxShadow: "0 1px 3px rgba(0,0,0,.3)", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", fontFamily: SITE_FONT, fontSize: 8.5, fontWeight: 800, color: T.ink, zIndex: (isOpen ? 40 : 1) + 1, pointerEvents: "none" }}>
+          <button type="button" data-rec-chip={it.key} onClick={() => onRecord(it.key)} className="press hit" title={t("내 chess.com 전적 {0}판: {1}승 {2}무 {3}패, 승률 {4}%", it.myN, it.myW, it.myD, it.myL, it.myWr)}
+            style={{ "--hy": "-5px", "--hx": "-6px", cursor: "pointer", position: "absolute", left: "50%", top: boxH + 3, transform: "translateX(-50%)", height: 16, padding: "0 6px", borderRadius: 8, background: "#FFFDF6", border: "1.5px solid " + wrColor, boxShadow: "0 1px 3px rgba(0,0,0,.3)", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", fontFamily: SITE_FONT, fontSize: 8.5, fontWeight: 800, color: T.ink, zIndex: (isOpen ? 40 : 1) + 1 }}>
             <span>{tx("{0}승 {1}무 {2}패", it.myW, it.myD, it.myL)}</span>
             <span style={{ color: wrColor }}>{it.myWr}%</span>
-          </span>
+          </button>
         )}
       </div>
     );
   });
 });
-function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOpen, chesscom, ccReady, unlockAll, vertical, onOpenOpening, onOpenAnalysis, priorityRef, onUnlockStats, contentVer, canAdd, bumpContent, rightSlot }) {
+function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOpen, chesscom, ccReady, unlockAll, vertical, onOpenOpening, onOpenAnalysis, priorityRef, onUnlockStats, contentVer, canAdd, bumpContent, rightSlot, onRecord, recKey, onCloseRecord, onOpenGameAt, onOpenGameAnalyze }) {
   const fsv = useSchematicFullscreen();   // (v0.6.4) 전체 화면 보기
   const boxW = SCHEMATIC_BOX_W, boxH = SCHEMATIC_BOX_H;
   // (v0.3.2 개편 → v0.5.6) 나침반형 방사 트리 — 1수(e4/d4)는 중심 회로 칩에서 정확히 위/아래 ROOT_GAP 거리에 두고, 그 아래는 팔마다
@@ -1064,16 +1061,19 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
   // openKey뿐이라 pan/zoom이 바뀌어도 재계산되지 않는다), 이후 사용자가 실제로 스크롤(팬)하거나
   // 확대/축소하면 카드를 따라오게 하는 대신 아예 닫아버린다(아래 useEffect) — 항상 화면 안에,
   // 뒤틀리지 않은 고정된 모양으로만 보인다.
-  const cardScale = vertical ? 0.85 : 1.1, CARD_W = 280;
+  // (v0.9.0, 사용자 요청) 전적 칩으로 여는 최근 대국 카드(DexRecordCard)도 수 카드와 같은 자리 계산·꼬리·닫힘 규칙을 쓴다(rec: true). 두 카드는 함께 뜨지 않는다.
+  const recItem = !openKey && recKey && ccReady ? itemByKey.get(recKey) || null : null;
+  const cardScale = vertical ? (recItem ? 1 : 0.85) : (recItem ? 1 : 1.1), CARD_W = recItem ? 340 : 280;
   const frozenCard = useMemo(() => {
-    if (!openItem || !openParentM) return null;
-    const oc = coord(openItem);
-    return { key: openItem.key, item: openItem, parentM: openParentM, pan, zoom, node: { x: pan.x + zoom * oc.x, y: pan.y + zoom * oc.y, w: boxW * zoom, h: boxH * zoom } };   // 박스 안 좌표
-  }, [openKey, !!(openItem && openParentM)]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const it = openItem && openParentM ? openItem : recItem;
+    if (!it) return null;
+    const oc = coord(it);
+    return { key: (it === recItem ? "rec:" : "") + it.key, rec: it === recItem, item: it, parentM: openParentM, pan, zoom, node: { x: pan.x + zoom * oc.x, y: pan.y + zoom * oc.y, w: boxW * zoom, h: boxH * zoom } };   // 박스 안 좌표
+  }, [openKey, !!(openItem && openParentM), recItem ? recItem.key : null]);   // eslint-disable-line react-hooks/exhaustive-deps
   frozenCardRef.current = frozenCard;
   useEffect(() => {
     if (!frozenCard) return;
-    if (pan.x !== frozenCard.pan.x || pan.y !== frozenCard.pan.y || zoom !== frozenCard.zoom) onToggleOpen(frozenCard.key);
+    if (pan.x !== frozenCard.pan.x || pan.y !== frozenCard.pan.y || zoom !== frozenCard.zoom) { if (frozenCard.rec) onCloseRecord(); else onToggleOpen(frozenCard.key); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pan, zoom]);
   // (v0.5.6 버그 수정 BUG-011) 위 frozenCard는 카드 높이를 460px(×배율)로 어림하고, transform-origin(말풍선 꼬리 자리)을 기준으로 2배
@@ -1235,7 +1235,7 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
         </div>
         <IntroDirArrows cx={centerX} cy={centerY} gap={CHIP_SIZE / 2 + 40} show={arrowsOn} onGo={goIntroDir}
           dirs={[{ dir: "N", label: t("{0} 쪽으로 이동", "1.e4") }, { dir: "S", label: t("{0} 쪽으로 이동", "1.d4") }]} />
-        <DexNodesLayer items={culledItems} openKey={openKey} selectedKeySet={selectedKeySet} onSelect={onSelectNode} electric={electric} selectedTargetR={selectedTargetR} intro={introProp} />
+        <DexNodesLayer items={culledItems} openKey={openKey} selectedKeySet={selectedKeySet} onSelect={onSelectNode} onRecord={onRecord} electric={electric} selectedTargetR={selectedTargetR} intro={introProp} />
       </div>
       {/* (버그 수정) 카드는 위 frozenCard(useMemo, dep=[openKey])가 "연 순간"에 딱 한 번 계산해 둔
           좌표를 그대로 쓴다 — 뷰포트 기준 고정 좌표(position:fixed)라는 점은 v0.3.2와 같지만, 그
@@ -1243,7 +1243,12 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
           추적이 드래그·휠 확대 중 말풍선 꼬리 뒤틀림과 프레임 지연 순간의 잘림의 원인이었다). 팬·
           줌이 실제로 바뀌면 위 useEffect가 카드를 아예 닫아버리므로, 카드가 떠 있는 동안은 항상
           연 순간 그대로의 고정된 모양으로만 보인다. */}
-      {frozenCard && (
+      {frozenCard && frozenCard.rec && (
+        <DexRecordCard key={frozenCard.key} path={frozenCard.item.path} name={dexNameOf(frozenCard.item.path)} games={chesscom.games} onClose={onCloseRecord} onOpenGame={onOpenGameAt} onOpenGameAnalyze={onOpenGameAnalyze}
+          side={cardFit ? cardFit.side : "right"} maxH={cardFit ? cardFit.maxH - 2 : undefined} scale={cardFit ? cardFit.scale : cardScale} tailPos={cardFit ? cardFit.tail : null} boxRef={cardElRef}
+          style={{ left: cardFit ? cardFit.left : 0, top: cardFit ? cardFit.top : 0, width: CARD_W, zIndex: 70, visibility: cardFit && cardFit.key === frozenCard.key ? "visible" : "hidden" }} />
+      )}
+      {frozenCard && !frozenCard.rec && (
         <DexMoveBlock path={frozenCard.item.path.slice(0, -1)} m={frozenCard.parentM} isUnlocked={frozenCard.item.unlocked}
           cc={ccReady ? chesscom.analyze(frozenCard.item.path) : null} onClose={() => onToggleOpen(frozenCard.key)} onOpenOpening={onOpenOpening} onOpenAnalysis={onOpenAnalysis}
           side={cardFit ? cardFit.side : "right"} maxH={cardFit ? cardFit.maxH - 2 : undefined} scale={cardFit ? cardFit.scale : cardScale} tailPos={cardFit ? cardFit.tail : null}
@@ -1269,7 +1274,12 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
     </div>
   );
 }
-export function CollectionTab({ unlockAll, liveOn, contentVer, chesscom, earnedTitles, seenTitles, onSeeTitle, titleMetrics, currentTitle, onEquipTitle, coins, ownedSkins, boardSkin, pieceSkin, onPullGacha, onEquipSkinSet, canAdd, bumpContent, onOpenOpening, onOpenAnalysis, onOpenGame, onOpenGameAnalyze, treeData, treeVersion, genPriorityRef }) {
+// 수순의 오프닝 이름 — 그 수에 이름이 없으면 이름이 있는 가장 가까운 앞 수의 이름
+function dexNameOf(path) {
+  for (let k = path.length; k >= 1; k--) { const nd = snapNode(path.slice(0, k)), nm = nameOverride(path.slice(0, k - 1).join(" "), path[k - 1]) || (nd && nd.opening && nd.opening.name); if (nm) return nm; }
+  return null;
+}
+export function CollectionTab({ unlockAll, liveOn, contentVer, chesscom, earnedTitles, seenTitles, onSeeTitle, titleMetrics, currentTitle, onEquipTitle, coins, ownedSkins, boardSkin, pieceSkin, onPullGacha, onEquipSkinSet, canAdd, bumpContent, onOpenOpening, onOpenAnalysis, onOpenGame, onOpenGameAt, onOpenGameAnalyze, treeData, treeVersion, genPriorityRef }) {
   // (v0.7.7, 사용자 요청) 첫 화면(테마 카드)을 없앴다 — 처음엔 오프닝 도감, 그 뒤로는 마지막에 보던 구역(localStorage)으로 연다. 옛 주소 /book도 마지막 구역으로.
   const [dexView, setDexView] = useState(() => { const fromPath = typeof window !== "undefined" ? dexViewFromPath(window.location.pathname) : null; return peekMasterNav() ? "masters" : peekTitleNav() ? "titles" : (fromPath && fromPath !== "hub" ? fromPath : loadDexView()); });   // (v0.6.6) 대회 이름 링크로 왔으면 마스터 트리로 시작 // (기능4) 오프닝 / 칭호 / (20차 UX1) 스킨
   // (v0.6.8) 구역(오프닝·마스터·업적·스킨)마다 하위 주소: 눌러서 바꾸면 주소도 바뀌고(뒤로가기로 이전 구역 복귀), 그 주소로 바로 들어와도 그 구역이 열린다.
@@ -1294,7 +1304,12 @@ export function CollectionTab({ unlockAll, liveOn, contentVer, chesscom, earnedT
   // 통째로 언마운트되어 지금까지 쌓인 트리 깊이가 매번 사라졌다.
   const [openKey, setOpenKey] = useTabMemory("dex.openKey", null);   // (v0.7.7) 열어 둔 오프닝 블록도 돌아오면 그대로
   const vertical = useNarrow(768);
-  const onToggleOpen = useCallback((k) => setOpenKey((prev) => (prev === k ? null : k)), []);
+  // (v0.9.0, 사용자 요청) 전적 칩으로 연 최근 대국 카드 — 대국을 보고 도감으로 돌아오면 목록이 그대로 열려 있다. 수 카드와 함께 뜨지 않는다.
+  const [recKey, setRecKey] = useTabMemory("dex.recordKey", null);
+  const onRecord = useCallback((k) => { setOpenKey(null); setRecKey(k); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const onToggleOpen = useCallback((k) => { setRecKey(null); setOpenKey((prev) => (prev === k ? null : k)); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const closeRecord = useCallback(() => setRecKey(null), []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const cardOpen = openKey || recKey;   // 둘 다 뒤로가기로 닫힌다
   // (v0.4.0 기능) 사용자 요청 — 도감 카드(openKey)도 브라우저 뒤로가기로 닫히게 한다. LessonMap과
   // 같은 방식(자체 popstate 리스너 + history.state.screens 배열의 "dexcard" 마커)을 쓴다. openKey는
   // 토글이라 null이 아닌 값 사이를 오갈 수 있는데(다른 노드를 바로 클릭), 그 경우엔 새 항목을 쌓지
@@ -1303,20 +1318,20 @@ export function CollectionTab({ unlockAll, liveOn, contentVer, chesscom, earnedT
   useEffect(() => {
     try {
       const was = prevOpenKeyRef.current;
-      if (!was && openKey) {
+      if (!was && cardOpen) {
         const cur = (window.history.state && window.history.state.screens) || [];
         if (!cur.includes("dexcard")) window.history.pushState({ ...(window.history.state || {}), screens: [...cur, "dexcard"] }, "", window.location.pathname);
-      } else if (was && !openKey) {
+      } else if (was && !cardOpen) {
         const cur = (window.history.state && window.history.state.screens) || [];
         if (cur.includes("dexcard")) window.history.back();
       }
     } catch { }
-    prevOpenKeyRef.current = openKey;
-  }, [openKey]);
+    prevOpenKeyRef.current = cardOpen;
+  }, [cardOpen]);
   useEffect(() => {
     const onPop = () => {
       const screens = (window.history.state && window.history.state.screens) || [];
-      if (!screens.includes("dexcard")) setOpenKey(null);
+      if (!screens.includes("dexcard")) { setOpenKey(null); setRecKey(null); }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -1362,7 +1377,7 @@ export function CollectionTab({ unlockAll, liveOn, contentVer, chesscom, earnedT
         <AchievementsSchematic vertical={vertical} titleMetrics={titleMetrics} earned={earned} seenTitles={seenTitles} onSeeTitle={onSeeTitle} currentTitle={currentTitle} onEquipTitle={onEquipTitle} />
       ) : (<>
       {/* (v0.7.8, 사용자 요청) 도감 영역 아래의 도감 해금률 줄은 없앴다 — 해금 수/전체 수는 위쪽 구획 전환 줄의 오프닝 칸에 */}
-      <OpeningSchematic tabsSlot={backBtn} treeData={treeData} treeVersion={treeVersion} openKey={openKey} onToggleOpen={onToggleOpen} chesscom={chesscom} ccReady={ccReady} unlockAll={unlockAll} vertical={vertical} onOpenOpening={onOpenOpening} onOpenAnalysis={onOpenAnalysis} priorityRef={genPriorityRef} onUnlockStats={setUnlockStats} contentVer={contentVer} canAdd={canAdd} bumpContent={bumpContent}
+      <OpeningSchematic tabsSlot={backBtn} treeData={treeData} treeVersion={treeVersion} openKey={openKey} onToggleOpen={onToggleOpen} chesscom={chesscom} ccReady={ccReady} unlockAll={unlockAll} vertical={vertical} onOpenOpening={onOpenOpening} onOpenAnalysis={onOpenAnalysis} onRecord={onRecord} recKey={recKey} onCloseRecord={closeRecord} onOpenGameAt={onOpenGameAt} onOpenGameAnalyze={onOpenGameAnalyze} priorityRef={genPriorityRef} onUnlockStats={setUnlockStats} contentVer={contentVer} canAdd={canAdd} bumpContent={bumpContent}
       />
       </>)}
     </div>

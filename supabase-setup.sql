@@ -2582,6 +2582,147 @@ end; $$;
 grant execute on function public.pvp_invite_cancel(bigint) to authenticated;
 
 -- ============================================================================
+-- N+3.2) 앱 푸시 알림 (v0.9.0, 사용자 요청) — 채팅, 친구 요청·수락, 대국 신청·수락
+-- ============================================================================
+-- 흐름: ① 메시지·친구·도전장이 저장되면 트리거가 push_outbox에 "보낼 알림"을 적는다(받는 사람이 앱을 쓰는 기기를 등록했을 때만).
+--       ② 행동한 사람의 브라우저·앱이 서버(api/pvp-finish.js의 push_flush → api/_lib/push.js)를 깨운다. 서버가 그 사람이 만든 것만 꺼내 Firebase로 보낸다.
+-- 알림의 종류·받는 사람·보낸 사람은 모두 트리거가 실제 행에서 정하므로 클라이언트가 내용을 꾸밀 수 없다. 채팅 본문은 담지 않는다(보낸 사람 아이디만).
+create table if not exists public.push_devices (
+  token text primary key,
+  uid uuid not null references auth.users(id) on delete cascade,
+  platform text not null check (platform in ('android', 'ios')),
+  locale text not null default 'ko',
+  chat boolean not null default true,
+  friend boolean not null default true,
+  invite boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_push_devices_uid on public.push_devices(uid, updated_at desc);
+alter table public.push_devices enable row level security;
+revoke all on public.push_devices from public, anon, authenticated;
+grant all on public.push_devices to service_role;
+
+create table if not exists public.push_outbox (
+  id bigint generated always as identity primary key,
+  from_uid uuid not null references auth.users(id) on delete cascade,
+  to_uid uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('chat', 'invite', 'invite_accepted', 'friend_request', 'friend_accepted')),
+  ref bigint,   -- chat: 메시지 id, invite: 도전장 id, invite_accepted: 대국 id
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_push_outbox_from on public.push_outbox(from_uid, created_at);
+create index if not exists idx_push_outbox_time on public.push_outbox(created_at);
+alter table public.push_outbox enable row level security;
+revoke all on public.push_outbox from public, anon, authenticated;
+grant all on public.push_outbox to service_role;
+
+-- 이 기기를 지금 로그인한 계정의 알림 기기로 등록한다. 같은 기기에서 계정을 바꾸면 주인도 바뀐다. 한 계정에 최근 10대까지.
+drop function if exists public.push_register(text, text, text, boolean, boolean, boolean) cascade;
+create or replace function public.push_register(p_token text, p_platform text, p_locale text, p_chat boolean, p_friend boolean, p_invite boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_me uuid := auth.uid();
+begin
+  if v_me is null then raise exception 'auth required'; end if;
+  if p_token is null or length(p_token) < 20 or length(p_token) > 4096 or p_platform not in ('android', 'ios') then raise exception 'invalid args'; end if;
+  insert into public.push_devices as d (token, uid, platform, locale, chat, friend, invite, updated_at)
+    values (p_token, v_me, p_platform, left(coalesce(p_locale, 'ko'), 5), coalesce(p_chat, true), coalesce(p_friend, true), coalesce(p_invite, true), now())
+  on conflict (token) do update set uid = excluded.uid, platform = excluded.platform, locale = excluded.locale,
+    chat = excluded.chat, friend = excluded.friend, invite = excluded.invite, updated_at = now();
+  delete from public.push_devices where uid = v_me and token not in (
+    select token from public.push_devices where uid = v_me order by updated_at desc, token limit 10);
+end; $$;
+grant execute on function public.push_register(text, text, text, boolean, boolean, boolean) to authenticated;
+
+-- 로그아웃한 폰의 등록을 지운다. 연결이 없을 때 로그아웃하면 나중에(이미 로그인이 풀린 뒤) 다시 부르므로 로그인 없이도 부를 수 있다.
+-- 토큰은 그 폰만 아는 긴 무작위 값이라, 값을 아는 것 자체가 그 폰이라는 증거다. 할 수 있는 일도 그 폰의 알림을 끊는 것뿐이고 결과를 알려 주지 않는다.
+create or replace function public.push_unregister(p_token text)
+returns void language sql security definer set search_path = public as $$
+  delete from public.push_devices where token = p_token;
+$$;
+grant execute on function public.push_unregister(text) to anon, authenticated;
+
+-- 보낼 알림 적기(내부 전용). 알림 때문에 채팅·친구·대국 자체가 실패하면 안 되므로 오류는 경고만 남긴다.
+create or replace function public._push_enqueue(p_from uuid, p_to uuid, p_kind text, p_ref bigint)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_from is null or p_to is null or p_from = p_to then return; end if;
+  if not exists (select 1 from public.push_devices where uid = p_to) then return; end if;
+  insert into public.push_outbox(from_uid, to_uid, kind, ref) values (p_from, p_to, p_kind, p_ref);
+exception when others then raise warning 'push enqueue failed: %', sqlerrm;
+end; $$;
+revoke all on function public._push_enqueue(uuid, uuid, text, bigint) from public, anon, authenticated;   -- 맨 끝 권한 블록도 막지만, 실행이 중간에 멈춰도 열려 있지 않게
+
+-- 채팅. 대국 신청은 pvp_invite_friend가 채팅 카드를 함께 남기므로 여기서 도전장 알림으로 보낸다(재신청도 매번 카드가 남는다).
+-- 알림을 꺼 둔 대화는 보내지 않는다. 대국 신청은 앱 안에서도 대화 알림 끄기와 상관없이 뜨므로 그대로 보낸다.
+create or replace function public._push_on_chat()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.share_reward is not null then return new; end if;
+  if new.pvp_invite_id is not null then
+    perform public._push_enqueue(new.from_uid, new.to_uid, 'invite', new.pvp_invite_id);
+  elsif not exists (select 1 from public.chat_conv_prefs where uid = new.to_uid and other_uid = new.from_uid and muted) then
+    perform public._push_enqueue(new.from_uid, new.to_uid, 'chat', new.id);
+  end if;
+  return new;
+end; $$;
+drop trigger if exists push_on_chat on public.chat_messages;
+create trigger push_on_chat after insert on public.chat_messages for each row execute function public._push_on_chat();
+
+create or replace function public._push_on_friend()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.status = 'pending' then perform public._push_enqueue(new.from_uid, new.to_uid, 'friend_request', null); end if;
+  elsif old.status = 'pending' and new.status = 'accepted' then
+    perform public._push_enqueue(new.to_uid, new.from_uid, 'friend_accepted', null);
+  end if;
+  return new;
+end; $$;
+drop trigger if exists push_on_friend on public.friend_edges;
+create trigger push_on_friend after insert or update of status on public.friend_edges for each row execute function public._push_on_friend();
+
+-- 신청한 사람이 앱을 떠나 있어도 수락되는 순간 시계가 흐르므로 바로 알린다.
+create or replace function public._push_on_invite()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.status = 'pending' and new.status = 'accepted' then perform public._push_enqueue(new.to_uid, new.from_uid, 'invite_accepted', new.game_id); end if;
+  return new;
+end; $$;
+drop trigger if exists push_on_invite on public.pvp_invites;
+create trigger push_on_invite after update of status on public.pvp_invites for each row execute function public._push_on_invite();
+
+-- p_from이 만든 알림을 꺼내면서 지우고, 보낼 기기와 함께 돌려준다(service_role 전용). 지우면서 꺼내므로 동시에 불려도 두 번 가지 않는다.
+-- 10분이 지났거나, 그사이 읽은 메시지·취소된 신청·이미 처리된 요청은 보내지 않는다.
+drop function if exists public.push_claim(uuid) cascade;
+create or replace function public.push_claim(p_from uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_out jsonb;
+begin
+  delete from public.push_outbox where created_at < now() - interval '1 day';
+  with taken as (
+    delete from public.push_outbox where from_uid = p_from returning *
+  ), live as (
+    select distinct on (t.to_uid, t.kind) t.* from taken t
+    where t.created_at > now() - interval '10 minutes'
+      and case t.kind
+        when 'chat' then exists (select 1 from public.chat_messages m where m.id = t.ref and not m.read)
+        when 'invite' then exists (select 1 from public.pvp_invites i where i.id = t.ref and i.status = 'pending')
+        when 'invite_accepted' then exists (select 1 from public.pvp_games g where g.id = t.ref and g.status = 'active')
+        when 'friend_request' then exists (select 1 from public.friend_edges e where e.from_uid = t.from_uid and e.to_uid = t.to_uid and e.status = 'pending')
+        else exists (select 1 from public.friend_edges e where e.from_uid = t.to_uid and e.to_uid = t.from_uid and e.status = 'accepted') end
+    order by t.to_uid, t.kind, t.id desc
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('kind', l.kind, 'to', l.to_uid, 'ref', l.ref, 'sender', p.username, 'token', d.token, 'locale', d.locale)), '[]'::jsonb) into v_out
+  from live l
+  join public.profiles p on p.id = l.from_uid
+  join public.push_devices d on d.uid = l.to_uid
+    and case when l.kind = 'chat' then d.chat when l.kind in ('invite', 'invite_accepted') then d.invite else d.friend end;
+  return v_out;
+end; $$;
+revoke all on function public.push_claim(uuid) from public, anon, authenticated;
+grant execute on function public.push_claim(uuid) to service_role;
+
+-- ============================================================================
 -- N+3.5) 좌표 인지 게임(coord) — 플레이 페이지 "스페셜" 미니게임 PvP #1 (v0.5.0, 사용자 설계)
 -- ============================================================================
 -- 규칙: 무작위 좌표(칸)가 나타나면 두 참가자 중 먼저 그 칸을 클릭한 쪽이 그 라운드를 가져간다.
@@ -5447,13 +5588,13 @@ grant execute on function public.theme_puzzle_read(text, int) to service_role;
 -- (v0.8.7, 사용자 요청) 데크메이트 실시간 대전 — 덱·손패는 서버만 안다
 -- ============================================================================
 -- 데크메이트는 상대 손패가 숨겨진 카드 게임이라 pvp_games(두 참가자가 행 전체를 읽음)에 손패를 둘 수 없다. 그래서:
---  · deckmate_games: 대국별 비공개 상태(FEN, 양쪽 덱·손패·버린 더미, 이번 차례 교체 횟수, seq). 브라우저 역할에는 어떤 권한도 주지 않는다.
---  · deckmate_view(로그인): 참가자에게 자기 손패와 장수만(상대는 장수만) 돌려준다.
+--  · deckmate_games: 대국별 비공개 상태(FEN, 양쪽 손패·교체 횟수·금지·잠금·되돌리기 재료·차례 시계, seq). 브라우저 역할에는 어떤 권한도 주지 않는다.
+--  · deckmate_view(로그인): 참가자에게 자기 손패와 공개 정보만(상대 손패는 장수만) 돌려준다. src/lib/deckmate.js dmView와 같은 모양.
 --  · deckmate_init / deckmate_commit(service_role 전용): api/pvp-finish.js의 데크메이트 경로(api/_lib/deckmate.js)가 chess.js와
 --    src/lib/deckmate.js로 카드·수를 검증한 뒤에만 부른다. seq가 맞을 때만 쓰므로 두 요청이 겹쳐도 한쪽만 반영된다.
---  · 공개 기록은 pvp_games.sans에 "차례가 끝난 것"만 한 칸씩: {c, k:'play', san, cards, bonus, from, to, flags, captured, promotion}
---    또는 {c, k:'pass', n}(교체하며 차례 넘김). 그래서 sans 길이의 홀짝이 곧 차례라 시계·시간 초과(_pvp_resolve_timeout)를 그대로 쓴다.
---    차례를 넘기지 않는 무료 교체는 sans에 넣지 않고 deckmate_games.swaps만 올린다(상대 화면은 view의 opp_swaps로 본다).
+--  · 공개 기록은 pvp_games.sans에 둔 수만 한 칸씩: {c, k:'play', san, cards, from, to, flags, captured, promotion}.
+--    (v0.9.0) 시간 역행 카드는 p_turn {k:'undo'}로 와서 마지막 칸을 지운다. 그래서 sans 길이의 홀짝이 늘 차례와 같다.
+--    교체·금지·잠금·이모티콘은 sans에 넣지 않고 updated_at만 올려 상대 화면이 deckmate_view를 다시 읽게 한다.
 create table if not exists public.deckmate_games (
   game_id bigint primary key references public.pvp_games(id) on delete cascade,
   fen text not null,
@@ -5477,13 +5618,15 @@ begin
   select * into v_st from public.deckmate_games where game_id = p_game_id;
   if not found then return null; end if;
   return jsonb_build_object(
-    'seq', v_st.seq, 'fen', v_st.fen, 'swaps', v_st.swaps, 'color', v_my,
+    'seq', v_st.seq, 'fen', v_st.fen, 'color', v_my,
     'hand', v_st.piles #> array[v_my, 'hand'],
-    'deck', jsonb_array_length(v_st.piles #> array[v_my, 'deck']), 'discard', jsonb_array_length(v_st.piles #> array[v_my, 'discard']),
-    'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']), 'opp_deck', jsonb_array_length(v_st.piles #> array[v_op, 'deck']),
-    'opp_discard', jsonb_array_length(v_st.piles #> array[v_op, 'discard']),
-    -- (v0.8.7 금지 카드) 양쪽에 걸린 금지 글자 — 공개 정보(상대가 무엇을 막았는지 둘 다 본다)
-    'bans', coalesce(v_st.piles -> 'bans', '{}'::jsonb),
+    'swaps', coalesce(v_st.piles #> array[v_my, 'swaps'], '0'::jsonb),
+    'attacked', coalesce(v_st.piles #> array[v_my, 'attacked'], 'false'::jsonb), 'rewound', coalesce(v_st.piles #> array[v_my, 'rewound'], 'false'::jsonb),
+    'can_rewind', coalesce(v_st.piles #>> '{undo,by}' = v_op, false),
+    'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']),
+    -- 양쪽에 걸린 금지 글자와 남은 턴·교체 잠금·마지막 공격 카드·이모티콘 — 공개 정보
+    'bans', coalesce(v_st.piles -> 'bans', '{}'::jsonb), 'lock', coalesce(v_st.piles -> 'lock', '{}'::jsonb),
+    'ev', v_st.piles -> 'ev', 'emote', coalesce(v_st.piles -> 'emote', '{}'::jsonb),
     -- (v0.8.9) 차례 시계 { at, ms }와 서버 시각(ms) — 브라우저 시계가 틀려도 남은 시간이 맞게
     'clock', v_st.piles -> 'clock', 'now', floor(extract(epoch from clock_timestamp()) * 1000));
 end; $$;
@@ -5498,7 +5641,7 @@ begin
   update public.pvp_games set white_ms = null, black_ms = null where id = p_game_id and white_ms is not null;
 end; $$;
 
--- 검증된 한 동작 반영 — p_turn이 있으면 차례가 끝난 것(sans에 한 칸 + 시계), 없으면 무료 교체. p_status가 있으면 대국 종료.
+-- 검증된 한 동작 반영 — p_turn이 수면 sans에 한 칸, {k:'undo'}면 마지막 칸을 지움(시간 역행), 없으면 교체·금지·잠금·이모티콘. p_status가 있으면 대국 종료.
 create or replace function public.deckmate_commit(p_game_id bigint, p_seq int, p_fen text, p_piles jsonb, p_swaps int, p_turn jsonb, p_status text, p_reason text)
 returns public.pvp_games language plpgsql security definer set search_path = public as $$
 declare v_game public.pvp_games; v_st public.deckmate_games; v_white_turn boolean; v_inc_sec int; v_elapsed_ms bigint; v_mover_ms int; v_remaining_ms int;
@@ -5511,7 +5654,10 @@ begin
   select * into v_st from public.deckmate_games where game_id = p_game_id for update;
   if not found or v_st.seq <> p_seq then raise exception 'stale state'; end if;
   update public.deckmate_games set fen = p_fen, piles = p_piles, swaps = p_swaps, seq = seq + 1, updated_at = now() where game_id = p_game_id;
-  if p_turn is not null then
+  if p_turn ->> 'k' = 'undo' then
+    if jsonb_array_length(v_game.sans) = 0 then raise exception 'nothing to undo'; end if;
+    update public.pvp_games set sans = sans - (-1), updated_at = now() where id = p_game_id returning * into v_game;
+  elsif p_turn is not null then
     v_white_turn := (jsonb_array_length(v_game.sans) % 2) = 0;
     if v_game.white_ms is not null and v_game.black_ms is not null then
       v_inc_sec := coalesce(nullif(split_part(v_game.time_control, '-', 2), '')::int, 0);
@@ -5527,7 +5673,7 @@ begin
       update public.pvp_games set sans = sans || jsonb_build_array(p_turn), updated_at = now() where id = p_game_id returning * into v_game;
     end if;
   else
-    update public.pvp_games set updated_at = now() where id = p_game_id returning * into v_game;   -- 상대 화면이 무료 교체를 알아채게
+    update public.pvp_games set updated_at = now() where id = p_game_id returning * into v_game;   -- 상대 화면이 교체·금지·잠금을 알아채게
   end if;
   if p_status is not null then
     update public.pvp_games set status = p_status, result_reason = p_reason, updated_at = now() where id = p_game_id returning * into v_game;
@@ -5567,7 +5713,7 @@ declare
     'am_content_editor', 'daily_puzzle_pick_ensure_today', 'leaderboard_top', 'puzzle_rating_leaderboard', 'minigame_leaderboard',
     'profile_rank', 'profile_recent_games', 'profiles_search_by_mid_prefix', 'puzzle_line_avg_solve_ms',
     'puzzle_popularity_all', 'puzzle_rank', 'puzzle_solve', 'social_legacy_feed', 'social_profile',
-    'search_puzzles_prefix', 'username_available', 'my_deletion_pending'
+    'search_puzzles_prefix', 'username_available', 'my_deletion_pending', 'push_unregister'
   ];
   v_auth text[] := array[
     'gen_mid',
@@ -5586,7 +5732,7 @@ declare
     'economy_claim_chapter', 'economy_claim_titles', 'economy_claim_play_quest', 'play_quest_status', 'economy_claim_notification', 'economy_claim_quest', 'attend_check_in', 'economy_dev_bonus', 'economy_dev_set', 'economy_get', 'economy_line_solved', 'gacha_pull', 'pvp_check_flag', 'pvp_draw_accept', 'pvp_draw_decline', 'pvp_draw_offer',
     'pvp_finish', 'pvp_invite_cancel', 'pvp_invite_friend', 'pvp_invite_respond',
     'pvp_move', 'pvp_queue_join', 'pvp_queue_leave', 'pvp_rematch_decline',
-    'pvp_rematch_offer', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
+    'pvp_rematch_offer', 'push_register', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
     'deckmate_view', 'deckmate_forfeit',
     'touch_presence', 'user_report'

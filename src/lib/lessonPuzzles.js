@@ -103,13 +103,16 @@ export function themeOf(lesson) {
   const own = !!lesson.motif || !BY_LESSON[lesson.id] || BROAD.has(angle) && !/mate/i.test(lesson.id);
   return { lessonId: lesson.id, angle, own };
 }
+// (v0.9.0, 사용자 요청) 풀 퍼즐이 없는 레슨 — 기물을 움직이는 법을 배우기 전이라 어떤 퍼즐도 풀 수 없다. 추가 학습 목록·완료 화면 버튼에서 뺀다.
+export const NO_PUZZLE_LESSONS = new Set(["b_board"]);
+export const lessonHasPuzzles = (lesson) => !!lesson && !NO_PUZZLE_LESSONS.has(lesson.id);
 /** 최근 레슨들 → 퍼즐 묶음 목록 [{ lessonId, angle, own }] — (v0.7.9) 레슨마다 하나(모든 레슨이 고유 퍼즐 은행을 가진다), 최대 max개. */
 export function recentThemeGroups(recentIds, lessonOf, max = 3) {
   const out = [], seen = new Set();
   for (const id of recentIds || []) {
     if (seen.has(id)) continue;
-    const l = lessonOf(id); const g = l ? themeOf(l) : null; if (!g) continue;
-    seen.add(id); out.push(g);
+    const l = lessonOf(id); const g = lessonHasPuzzles(l) && !seen.has(l.id) ? themeOf(l) : null; if (!g) continue;
+    seen.add(l.id); out.push(g);
     if (out.length >= max) break;
   }
   return out;
@@ -149,10 +152,12 @@ export function puzzleHitsLesson(p, keys) {
   return false;
 }
 
-/** (v0.7.9) OpenChess 테마 퍼즐 은행(src/data/lessonPuzzleBank.json, scripts/build-lesson-puzzles.mjs)의 한 레슨 → 퍼즐 목록. */
+/** 레슨 퍼즐 은행(src/data/lessonPuzzleBank.json)의 한 레슨 → 퍼즐 목록.
+ *  행: [fen, "SAN SAN …", 출처, 정답 목록?, 직전 수 [두기 전 fen, san]?, 난이도?]. 출처 "r" = 실전 대국에서 나온 포지션, "b" = 기물 움직임·기본 메이트를 연습하려고 만든 포지션.
+ *  (v0.9.0, 사용자 요청) 레슨까지 배운 것만으로 풀 수 있는 문제만 담는다 — 고르는 기준은 scripts/lessonPuzzleTools/README.md, 검사는 check-theme-puzzles. */
 export function bankPuzzles(bank, lessonId) {
   const rows = (bank && bank[lessonId]) || [];
-  return rows.map((r, k) => ({ id: "ob:" + lessonId + ":" + k, fen: r[0], sol: String(r[1]).split(" "), oks: Array.isArray(r[3]) ? r[3] : null, source: "theme", from: r[2] || "v", rating: null }));
+  return rows.map((r, k) => ({ id: "ob:" + lessonId + ":" + k, fen: r[0], sol: String(r[1]).split(" "), oks: Array.isArray(r[3]) ? r[3] : null, source: r[2] === "r" ? "game" : "theme", from: r[2] || "", prev: Array.isArray(r[4]) ? { fen: r[4][0], san: r[4][1] } : null, rating: null }));
 }
 
 /** 풀이 판정: 학습자 수(SAN)가 정답 sol[i]와 같으면 정답. 마지막 수가 메이트면 다른 메이트 수도 정답.

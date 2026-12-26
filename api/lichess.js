@@ -7,10 +7,11 @@
 import { clientIp, supabaseEnv, rateLimited, authUser, isEditor } from "./_lib/server.js";
 import { explorerGamesHandler, explorerPgnHandler } from "./_lib/explorerGames.js";
 import { themePuzzlesHandler } from "./_lib/themePuzzles.js";
+import { withCors } from "./_lib/cors.js";
 
 const EXPLORER_PARAMS = new Set(["fen", "play", "variant", "speeds", "ratings", "since", "until", "moves", "topGames", "recentGames", "history"]);
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   // (v0.7.8 BUG-178) 집중 분석 "전체 통계" — 함수 개수 제한 때문에 이 함수 안의 경로로 둔다(자체 수순 검증·호출 한도는 처리기 안에서)
   if ((req.query || {}).games === "1") return explorerGamesHandler(req, res);
   // (v0.7.9, 사용자 요청) 전체 통계 대국의 기보(PGN) — 쌓인 대국만, 검증 후 저장(api/_lib/explorerGames.js explorerPgnHandler)
@@ -89,3 +90,5 @@ export default async function handler(req, res) {
     res.status(502).json({ error: "upstream error" });
   }
 }
+
+export default withCors(handler);

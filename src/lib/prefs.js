@@ -1,3 +1,4 @@
+import { moveHaptic } from "./haptics.js";
 // (v0.3.9 기능) 사용자 요청 — 설정 탭 "리뷰 설정" 카드의 리뷰 속도 선택. 엔진 선택과 같은 패턴으로 이 기기에만 저장한다.
 // (v0.7.1, 사용자 요청) 3단계로 — 더 빠르게(depth 15)·평균(depth 20)·더 정확하게(depth 25). 예전 "더 빠르게"(fast)는 depth 20이었으므로
 //  저장 키를 바꿔(v2) 옛 값을 옮긴다: 옛 "accurate"는 그대로, 옛 "fast"(=depth 20)는 "평균"으로 — 업데이트만으로 리뷰 깊이가 몰래 얕아지지 않게.
@@ -54,6 +55,7 @@ export function saveLastGameQuality(counts) { try { window.localStorage.setItem(
 export const SFX_SRC = { click: "/sfx/click.mp3", move: "/sfx/move.mp3", capture: "/sfx/capture.mp3", electric: "/sfx/freesound_community-circuit-bent-stylophone-75384.mp3" };
 // (v0.2.2) maxMs를 주면 그 시간이 지난 뒤 재생을 멈춘다 — 회로 전기음처럼 긴 음원의 앞부분만 쓸 때.
 export function playSfx(name, maxMs) {
+  if (name === "move" || name === "capture") moveHaptic(name === "capture");   // (v0.9.0) 앱에서만 울린다. 효과음을 꺼도 진동은 따로 켜 둘 수 있다
   if (!loadSfxPref()) return;
   const src = SFX_SRC[name]; if (!src) return;
   try { const el = new Audio(src); el.volume = loadSfxVolume(); el.play().catch(() => { }); if (maxMs) setTimeout(() => { try { el.pause(); el.currentTime = 0; } catch { } }, maxMs); } catch { }

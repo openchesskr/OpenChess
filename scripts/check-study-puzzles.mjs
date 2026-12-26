@@ -30,12 +30,12 @@ for (const l of allLessons()) for (const it of studyItems(bank, l.id, [], [l])) 
   const no = puzzleNoOf(d.id); if (byNo.has(no) && byNo.get(no) !== d.id) fails.push("번호 충돌 #" + no); byNo.set(no, d.id);
   if (JSON.stringify(d).length > 8000) fails.push("본문이 너무 큼 " + d.id);
 }
-ok(n > 500 && animated / n > 0.95, "직전 수가 붙은 퍼즐이 너무 적음(" + animated + "/" + n + ")");
+ok(n > 900 && animated / n > 0.95, "직전 수가 붙은 퍼즐이 너무 적음(" + animated + "/" + n + ")");
 ok(studyThemes("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", ["Ra8#"]).join() === "study,checkmate", "테마: 백랭크 메이트");
 { const m = lastMoveInto("rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 3"); ok(m && m.san === "e4", "직전 수: 앙파상 칸이 있으면 그 폰의 두 칸 전진이어야 함"); }
 
 // 서버
-ok(parseStudyRequest([{ lesson: "t_fork", li: ["abc12"] }]) && !parseStudyRequest([{ lesson: "constructor" }]) && !parseStudyRequest([{ lesson: "nope" }]) && !parseStudyRequest([{ lesson: "t_fork", li: ["a,b)&x=1"] }]) && !parseStudyRequest([]) && !parseStudyRequest(Array(4).fill({ lesson: "t_fork" })) && !parseStudyRequest([{ lesson: "t_fork", li: Array(11).fill("abc12") }]), "parseStudyRequest: 받을 값·거를 값");
+ok(parseStudyRequest([{ lesson: "t_fork", li: ["abc12"] }]) && !parseStudyRequest([{ lesson: "constructor" }]) && !parseStudyRequest([{ lesson: "nope" }]) && !parseStudyRequest([{ lesson: "b_board" }]) && !parseStudyRequest([{ lesson: "t_fork", li: ["a,b)&x=1"] }]) && !parseStudyRequest([]) && !parseStudyRequest(Array(4).fill({ lesson: "t_fork" })) && !parseStudyRequest([{ lesson: "t_fork", li: Array(11).fill("abc12") }]), "parseStudyRequest: 받을 값·거를 값");
 for (const d of [{ id: "study:x", themes: ["sacrifice"] }, { id: "w9", themes: ["sacrifice"], study: "t_fork" }, { id: "w9", themes: ["study"] }]) ok(validatePuzzle(puzzleNoOf(d.id), { ...d, setupSans: ["e4"], tree: { children: [{ san: "e5", children: [] }] } }) !== null, "일반 퍼즐 올리기로 추가 학습 퍼즐을 흉내 낼 수 있음: " + JSON.stringify(d));
 {
   Object.assign(process.env, { VITE_SUPABASE_URL: "https://sb.test", VITE_SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "svc" });

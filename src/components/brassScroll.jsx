@@ -101,3 +101,59 @@ export function BrassRail({ targetRef, axis = "x", deps = [], ariaLabel }) {
     </div>
   );
 }
+
+/* (v0.9.0, 사용자 요청) 창 전체가 스크롤되는 화면에서 한 구역(targetRef)만 재는 세로 황동 스크롤 바 — oc-brass-scroll과 같은 굵기·색. 데스크톱 소셜 피드의 오른쪽에 쓴다.
+ *  부모(위에 붙는 머리, position: sticky) 바로 아래에서 화면 아래(탭바 위)까지 서고, 끌거나 홈을 누르면 그 자리로 창을 스크롤한다. 스크롤마다 React를 다시 그리지 않게 DOM에 바로 쓴다. */
+export function BrassPageBar({ targetRef, bottomInset = 0, gap = 0, right = 0, ready = true, ariaLabel }) {
+  const barRef = useRef(null), thumbRef = useRef(null), geo = useRef(null), drag = useRef(null);
+  useEffect(() => {
+    let raf = 0;
+    const paint = () => {
+      raf = 0;
+      const bar = barRef.current, thumb = thumbRef.current, el = targetRef.current;
+      if (!bar || !thumb) return;
+      if (!el) { bar.style.visibility = "hidden"; geo.current = null; return; }   // 보여 줄 게시물이 없음
+      const head = bar.parentElement.getBoundingClientRect(), box = el.getBoundingClientRect();
+      const top = head.bottom + gap, view = window.innerHeight - bottomInset - top;   // 머리 아래로 피드가 보이는 높이
+      const stuckView = window.innerHeight - bottomInset - (head.height + gap);        // 머리가 위에 붙었을 때의 높이
+      const max = box.height - stuckView;                                             // 창을 이만큼 내리면 피드 끝
+      const on = view > 60 && max > 4;
+      bar.style.visibility = on ? "visible" : "hidden";
+      if (!on) { geo.current = null; return; }
+      const thumbH = Math.max(36, Math.min(view - 8, view * (stuckView / box.height)));
+      const pos = Math.max(0, Math.min(1, (top - box.top) / max));
+      bar.style.height = view + "px";
+      thumb.style.height = thumbH + "px";
+      thumb.style.transform = "translateY(" + pos * (view - thumbH) + "px)";
+      bar.setAttribute("aria-valuenow", String(Math.round(pos * 100)));
+      geo.current = { max, room: view - thumbH, stuckRoom: Math.max(1, stuckView - Math.max(36, Math.min(stuckView - 8, stuckView * (stuckView / box.height)))), origin: window.scrollY + box.top - (head.height + gap) };   // origin: 피드 첫머리가 머리 바로 아래 오는 창 스크롤 값
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    ask();
+    window.addEventListener("scroll", ask, { passive: true });
+    window.addEventListener("resize", ask);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(ask) : null;
+    if (ro) { if (targetRef.current) ro.observe(targetRef.current); if (barRef.current) ro.observe(barRef.current.parentElement); }
+    return () => { if (raf) cancelAnimationFrame(raf); window.removeEventListener("scroll", ask); window.removeEventListener("resize", ask); if (ro) ro.disconnect(); };
+  }, [targetRef, bottomInset, gap, ready]);   // ready: 피드가 나중에 그려지면 그때 다시 잰다
+  const go = (frac, smooth) => { const g = geo.current; if (g) window.scrollTo({ top: g.origin + Math.max(0, Math.min(1, frac)) * g.max, behavior: smooth ? "smooth" : "auto" }); };
+  const onDown = (e) => {
+    const g = geo.current; if (!g) return;
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { }
+    const th = thumbRef.current.getBoundingClientRect();
+    if (e.clientY < th.top || e.clientY > th.bottom) go((e.clientY - barRef.current.getBoundingClientRect().top - th.height / 2) / Math.max(1, g.room), true);   // 홈을 누르면 그 자리로
+    else drag.current = { y: e.clientY, at: window.scrollY };
+  };
+  // 끈 거리만큼만 움직인다 — 끄는 도중 머리가 위에 붙으면 막대 자체가 올라가므로, 막대 안의 위치로 계산하면 스크롤이 튄다
+  const onMove = (e) => { const g = geo.current, d = drag.current; if (d && g) window.scrollTo({ top: Math.min(g.origin + g.max, d.at + ((e.clientY - d.y) / g.stuckRoom) * g.max), behavior: "auto" }); };
+  const onUp = () => { drag.current = null; };
+  return (
+    <div ref={barRef} role="scrollbar" aria-orientation="vertical" aria-label={ariaLabel} aria-valuenow={0} aria-valuemin={0} aria-valuemax={100} tabIndex={0} data-brass-page-bar=""
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+      onKeyDown={(e) => { const d = e.key === "ArrowDown" || e.key === "PageDown" ? 1 : e.key === "ArrowUp" || e.key === "PageUp" ? -1 : 0; if (d) { e.preventDefault(); window.scrollBy({ top: d * (e.key[0] === "P" ? 600 : 120), behavior: "smooth" }); } }}
+      style={{ position: "absolute", top: "calc(100% + " + gap + "px)", right, width: 14, visibility: "hidden", cursor: "pointer", touchAction: "none" }}>
+      <div ref={thumbRef} style={{ width: 6, margin: "0 auto", borderRadius: 3, background: "rgba(236,203,134,.45)" }} />
+    </div>
+  );
+}

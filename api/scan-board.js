@@ -20,6 +20,7 @@
 // 제한에 걸려도 2.5로, 반대로 2.5가 나중에 완전히 폐기돼도 3.6으로 자동으로 넘어간다.
 import { clientIp, supabaseEnv, rateLimited, authUser } from "./_lib/server.js";
 import { repairScoresheet, scoresheetPgn } from "./_lib/scoresheet.js";
+import { withCors } from "./_lib/cors.js";
 
 const GEMINI_MODEL_CANDIDATES = ["gemini-3.6-flash", "gemini-2.5-flash"];
 // 서버리스 함수 인스턴스가 요청 사이에 재사용되는 동안(Vercel 웜 스타트)은 한 번 통한 모델을 기억해
@@ -261,7 +262,7 @@ async function scanLimited(env, req) {
   return null;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const limited = await scanLimited(supabaseEnv(), req);
   if (limited === "auth") { res.status(401).json({ error: "로그인이 필요해요.", code: "login_required" }); return; }
@@ -350,3 +351,5 @@ export default async function handler(req, res) {
     res.status(502).json({ error: String(e && e.message ? e.message : e) });
   }
 }
+
+export default withCors(handler);
