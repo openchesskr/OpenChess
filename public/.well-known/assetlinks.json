@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "kr.openchess.app",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_RELEASE_KEY_SHA256"]
+      "sha256_cert_fingerprints": ["E3:B6:34:F4:B8:38:CA:B2:EA:FB:93:65:62:6A:91:4C:83:D4:A2:63:55:F6:3E:94:EB:FB:1B:98:99:B1:97:79"]
     }
   }
 ]

@@ -1,7 +1,7 @@
 {
   "name": "opening-lab",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.9.1",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/copy-engine.mjs",
@@ -16,6 +16,8 @@
     "build": "vite build",
     "postbuild": "node scripts/check-bundle-size.mjs",
     "build:app": "node scripts/build-app.mjs",
+    "android:key": "node scripts/make-android-key.mjs",
+    "check:app-package": "node scripts/check-app-package.mjs",
     "check:app-shell": "node scripts/check-app-shell.mjs",
     "check:push": "node scripts/check-push.mjs",
     "check:tx-usage": "node scripts/check-tx-usage.mjs",
@@ -162,6 +164,7 @@
     "@capacitor/share": "^8.0.4",
     "@vitejs/plugin-react": "^4.3.1",
     "adm-zip": "^0.6.0",
+    "node-forge": "^1.4.5",
     "stockfish171": "npm:stockfish@17.1.0",
     "stockfish18": "npm:stockfish@^18.0.8",
     "vite": "^5.3.0"

@@ -207,6 +207,7 @@
     "uid",
     "last_seen"
   ],
+  "presence_activity": ["uid", "kind", "updated_at"],
   "profiles": [
     "id",
     "username",

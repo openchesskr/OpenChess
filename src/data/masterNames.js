@@ -4,7 +4,7 @@
 //  · 그 밖의 언어: "Given Surname" (예: "Magnus Carlsen"). 이름이 이니셜뿐이면 "A. Surname".
 import KO from "./masterKo.json";
 import CC from "./masterCountry.json";
-import FIDE from "./fideRankings.json";
+import { perFide } from "../lib/fideNow.js";
 import { flagEmoji } from "../lib/flags.js";
 import { dbPlayerName } from "./playerNames.js";
 
@@ -26,9 +26,9 @@ export function masterName(raw, lang) {
 }
 
 // 국적 → 국기 이모티콘. FIDE 순위에 있는 선수는 FIDE 연맹 코드, DB 선수는 masterCountry.json(위키데이터 시민권 — scripts 아닌 일회성 수집, 이름 → ISO 코드)에서 찾는다. 없으면 빈 문자열.
-const FED_BY_KEY = (() => { const m = new Map(); for (const l of Object.values(FIDE.lists)) for (const r of l) { const k = keyOf(r[2]); if (!m.has(k)) m.set(k, r[3]); } return m; })();
+const fedByKey = perFide((FIDE) => { const m = new Map(); for (const l of Object.values(FIDE.lists)) for (const r of l) { const k = keyOf(r[2]); if (!m.has(k)) m.set(k, r[3]); } return m; });
 export function masterFlag(raw, fed) {
   if (fed) return flagEmoji(fed);
-  const code = CC[raw] || FED_BY_KEY.get(keyOf(raw));
+  const code = CC[raw] || fedByKey().get(keyOf(raw));
   return code ? flagEmoji(code) : "";
 }

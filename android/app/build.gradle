@@ -1,10 +1,13 @@
 apply plugin: 'com.android.application'
 
-// 앱 버전은 package.json 하나에서 나온다. versionCode = 주*10000 + 부*100 + 수(0.9.0 → 900)
+// 앱 버전은 package.json 하나에서 나온다. versionCode = (주*10000 + 부*100 + 수)*10000 + Actions 실행 번호(0.9.1의 12번째 실행 → 9010012, PC 빌드는 끝이 0000).
+// 스토어는 한 번 올린 번호를 다시 받지 않고, 폰은 번호가 낮은 앱으로 바꾸지 않는다. 실행 번호를 붙여 같은 버전을 여러 번 올릴 수 있게 한다.
 def pkgVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def verParts = pkgVersion.tokenize('.').collect { it as int }
+def ciRun = (System.getenv('GITHUB_RUN_NUMBER') ?: '0') as int
 
-// 릴리스 서명: android/keystore.properties(저장소에 올리지 않음)가 있을 때만 쓴다. 만드는 법은 APP_BUILD.md
+// 고정 서명 키: android/keystore.properties(저장소에 올리지 않음)가 있을 때만 쓴다. 만들기: npm run android:key (APP_BUILD.md)
+// 시험용(debug)도 같은 키로 서명한다. 키가 빌드마다 다르면 이미 깔린 앱 위에 설치할 수 없다(BUG-315).
 def keystoreFile = rootProject.file('keystore.properties')
 def keystoreProps = new Properties()
 if (keystoreFile.exists()) { keystoreFile.withInputStream { keystoreProps.load(it) } }
@@ -16,7 +19,7 @@ android {
         applicationId "kr.openchess.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode verParts[0] * 10000 + verParts[1] * 100 + verParts[2]
+        versionCode((verParts[0] * 10000 + verParts[1] * 100 + verParts[2]) * 10000 + ciRun % 10000)
         versionName pkgVersion
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -35,6 +38,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (keystoreFile.exists()) { signingConfig signingConfigs.release }
+        }
         release {
             if (keystoreFile.exists()) { signingConfig signingConfigs.release }
             minifyEnabled false

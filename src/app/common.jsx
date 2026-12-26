@@ -8,7 +8,7 @@ import { normalizeReviewGame } from "../lib/reviewGame.js";
 import { materialIcon } from "../components/ocIcons.jsx";
 import React, { useRef, useEffect, useState, useCallback, useMemo, createContext, useContext, useLayoutEffect, useId } from "react";
 import { engineLineGapMs, isLite } from "../lib/perfMode.js";
-import { isSameOriginUrl } from "../lib/engineDownload.js";
+import { engineBootTimeoutMs, isSameOriginUrl } from "../lib/engineDownload.js";
 import { isNativeApp, openExternal } from "../lib/nativeApp.js";
 import { MOVE_FX_MODES, DEFAULT_MOVE_FX_MODE, normalizeMoveFxMode, moveFxModeFromSaved, moveFxKindOn } from "../lib/moveFxPrefs.js";
 import { canWebShare, copyText, shareTargets, webShare } from "../lib/share.js";
@@ -1503,7 +1503,7 @@ const cpOfLine = (l) => l ? (l.mate != null ? (l.mate > 0 ? 100000 : -100000) : 
 // 있다. 원래는 analyzeGame(게임 리뷰) 전용으로 evaluateMulti만 지원했는데, 분석 탭의 실시간 후보 수
 // 평가(useMergedMoves)도 같은 방식의 병렬 풀이 필요해져 useEngine과 동일한 프로토콜(단일 PV
 // evaluate + onProgress, MultiPV evaluateMulti)을 둘 다 지원하도록 넓혔다.
-export function bootAnalysisWorker(urls, bootTimeoutMs = 4000) {
+export function bootAnalysisWorker(urls, bootTimeoutMs = engineBootTimeoutMs()) {
   return new Promise((resolve) => {
     let idx = 0, booted = false, worker = null, handle = null;
     const queue = []; let running = false, swallowBest = 0;
@@ -1718,7 +1718,7 @@ export function analyzePoolSize(profile) {
     memGB: typeof navigator !== "undefined" && typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : null,
   });
 }
-const poolBootTimeout = (prof) => (prof && prof.bootTimeoutMs) || (prof && prof.parts ? 45000 : 4000);   // (v0.7.7) 대형 신경망은 4초 안에 부팅이 안 돼 늘 실패했다
+const poolBootTimeout = engineBootTimeoutMs;   // (v0.7.7) 대형 신경망은 4초 안에 부팅이 안 돼 늘 실패했다
 async function bootWorkersStaggered(urls, size, batch, timeoutMs) {
   const out = [];
   for (let i = 0; i < size; i += batch) {
@@ -3543,11 +3543,12 @@ export function AnimatedMove({ sans, san, size = 140, extraArrows = [], loopMs =
 // 적으면(수비자<공격자, 즉 다 막아도 결국 하나는 뚫려 진짜로 위험한 상태) 공격하는 모든 기물에서
 // 화살표를 그리고, 그렇지 않으면(수비자가 충분해 동가 이상 교환은 막히는 상태) 희생한 기물보다 값이
 // 낮은 공격자에서만 화살표를 그린다(더 싼 기물로 잡아도 이득이라는 뜻이라 여전히 위험하기 때문).
+// (v0.9.1, 사용자 지정) 잡힐 수 있는 폰에는 그리지 않는다. 탁월한 수는 폰만 희생해서는 나오지 않으므로(moveQuality.js isSacrifice) 폰은 희생한 기물이 아니다.
 export function hangingPieceArrows(board, color) {
   const enemy = color === "w" ? "b" : "w";
   const out = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-    const p = board[r][c]; if (!p || p.c !== color || p.t === "K") continue;
+    const p = board[r][c]; if (!p || p.c !== color || p.t === "K" || p.t === "P") continue;
     if (!(seeSquare(board, r, c, enemy) > 0 && canCaptureSquareLegally(board, r, c, enemy))) continue;
     const attackers = [];
     const dir = enemy === "w" ? -1 : 1;
@@ -6438,7 +6439,7 @@ export function TierStatPill({ totalXp, size = 40, gaugeWidth = 92, gauge = true
             <span style={{ display: "block", width: pct + "%", height: "100%", background: isGM ? tierGradientCss("grandmaster") : "linear-gradient(90deg,#A87715,#F3D57A 55%," + T.brass + ")", boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)", transition: "width .6s ease" }} />
           </span>
           {isGM && maxed && gmStars > 0 && (
-            <span style={{ fontSize: size >= 40 ? 12.5 : 10.5, fontWeight: 900, flexShrink: 0, whiteSpace: "nowrap", background: tierGradientCss("grandmaster"), WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>★{gmStars}</span>
+            <span style={{ fontSize: size >= 40 ? 12.5 : 10.5, fontWeight: 900, flexShrink: 0, whiteSpace: "nowrap", backgroundImage: tierGradientCss("grandmaster"), WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>★{gmStars}</span>
           )}
         </span>
       )}
@@ -6568,7 +6569,7 @@ export function ExternalShareRow({ url, title, text }) {
 }
 
 /* 친구에게 보내기 — 친구 목록을 불러와 친구별로 "보내기"(여러 명 가능, 보낸 친구는 "보냄" 표시). send(toUid) → Promise<boolean>. */
-export function FriendSendList({ myUid, send, onSent, blockedReason }) {
+export function FriendSendList({ myUid, send, onSent, blockedReason, maxHeight }) {
   const [friends, setFriends] = useState(null); // null=로딩중, [] = 없음
   const [profiles, setProfiles] = useState({});
   const [sent, setSent] = useState(() => new Set());
@@ -6600,12 +6601,12 @@ export function FriendSendList({ myUid, send, onSent, blockedReason }) {
       {sendErr && <p role="alert" style={{ fontSize: 11.5, color: T.blunder, fontWeight: 700, margin: "0 0 8px" }}>{sendErr}</p>}
       {friends == null ? <LoadingRows lines={3} label={t("불러오는 중…")} height={30} gap={6} />
         : friends.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("공유할 친구 없음. 먼저 친구 추가")}</div>
-        : <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        : <div style={{ display: "flex", flexDirection: "column", gap: 6, ...(maxHeight ? { maxHeight, overflowY: "auto", overscrollBehavior: "contain" } : null) }}>
             {friends.map((u) => {
               const pr = profiles[u] || {}; const pub = pr.pub || {};
               const isSent = sent.has(u);
               return (
-                <div key={u} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 10, border: "1px solid #E4D5B6", background: "#FBF5E8" }}>
+                <div key={u} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 10, border: "1px solid #E4D5B6", background: "#FBF5E8", flexShrink: 0 }}>
                   {pub.photo ? <img src={pub.photo} alt="" style={{ width: 34, height: 34, borderRadius: 9, objectFit: "cover", flexShrink: 0 }} />
                     : <span style={{ width: 34, height: 34, borderRadius: 9, flexShrink: 0, background: T.brass, color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>{(pub.nickname || pr.username || "?")[0].toUpperCase()}</span>}
                   <div style={{ minWidth: 0, flex: 1 }}>

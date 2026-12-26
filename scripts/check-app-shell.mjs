@@ -89,19 +89,35 @@ try {
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 const { HEAVY_ENGINE_IDS } = await import("../src/lib/engineDownload.js"), copy = rd("scripts/copy-engine.mjs");
 for (const id of HEAVY_ENGINE_IDS) ok(copy.includes('["' + id + '", "'), "copy-engine.mjs의 내려받기 목록에 " + id + "가 없음");
-const { appCsp } = await import("./lib/appCsp.mjs"), csp = appCsp(JSON.parse(rd("vercel.json")), "https://openchess.kr");
-ok(!/frame-ancestors|report-uri/.test(csp) && /connect-src[^;]* https:\/\/openchess\.kr/.test(csp) && /script-src[^;]*capacitor:\/\/localhost/.test(csp) && !/script-src[^;]*'unsafe-inline'/.test(csp), "앱 CSP 내용: " + csp);
+const { SERVER_URL, SITE_URL } = await import("../src/lib/siteConfig.js");
+// (v0.9.1, BUG-328) 앱은 www로 넘기는 대표 주소가 아니라 최종 주소를 부른다
+ok([SERVER_URL, SITE_URL].every((u) => u === "https://www.openchess.kr") && /VITE_API_BASE = SERVER_URL;/.test(rd("scripts/build-app.mjs")) && /VITE_ENGINE_REMOTE_BASE\) \|\| SERVER_URL\)/.test(rd("src/lib/engineDownload.js")), "앱의 서버 주소가 SERVER_URL이 아님 — 넘기는 주소를 부르면 모든 요청이 막힌다");
+for (const f of ["src/app/shell.jsx", "src/app/common.jsx"]) ok(/engineBootTimeoutMs/.test(rd(f)) && !/bootTimeoutMs[ \t]*[=:][^=;\n]*\b4000\b/.test(rd(f)), f + ": 엔진 대기 시간은 engineBootTimeoutMs로 정할 것(BUG-329)");
+const { appCsp } = await import("./lib/appCsp.mjs"), csp = appCsp(JSON.parse(rd("vercel.json")), SERVER_URL);
+ok(!/frame-ancestors|report-uri/.test(csp) && /connect-src[^;]* https:\/\/www\.openchess\.kr/.test(csp) && /script-src[^;]*capacitor:\/\/localhost/.test(csp) && !/script-src[^;]*'unsafe-inline'/.test(csp), "앱 CSP 내용: " + csp);
 
 // ⑤ 네이티브 프로젝트
 const cfg = JSON.parse(rd("capacitor.config.json")), manifestXml = rd("android/app/src/main/AndroidManifest.xml"), plist = rd("ios/App/App/Info.plist"), gradle = rd("android/app/build.gradle"), pbx = rd("ios/App/App.xcodeproj/project.pbxproj"), pkg = JSON.parse(rd("package.json"));
 eq([cfg.appId, cfg.webDir, cfg.server.hostname, cfg.server.androidScheme, cfg.server.url, cfg.server.cleartext], [N.APP_SCHEME, "dist", "localhost", "https", undefined, undefined], "capacitor.config.json(출처가 바뀌면 허용 출처와 어긋나고, server.url이 남으면 개발용 앱이 배포된다)");
 ok(gradle.includes('applicationId "' + N.APP_SCHEME + '"') && rd("android/app/src/main/res/values/strings.xml").includes('"custom_url_scheme">' + N.APP_SCHEME + "<"), "안드로이드 앱 식별자·스킴");
-ok(/android:scheme="@string\/custom_url_scheme"/.test(manifestXml) && /autoVerify="true"[\s\S]*android:host="openchess\.kr"/.test(manifestXml), "안드로이드 딥링크 등록");
+ok(/android:scheme="@string\/custom_url_scheme"/.test(manifestXml) && /autoVerify="true"[\s\S]*android:host="www\.openchess\.kr"/.test(manifestXml) && !/host="openchess\.kr"/.test(manifestXml), "안드로이드 딥링크 등록");
 ok(/allowBackup="false"/.test(manifestXml), "로그인 정보가 기기 백업에 들어감(allowBackup)");
 eq([...new Set([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]))], [N.APP_SCHEME], "iOS 앱 식별자");
 ok(new RegExp("CFBundleURLSchemes</key>\\s*<array>\\s*<string>" + N.APP_SCHEME.replace(/\./g, "\\.")).test(plist), "iOS 스킴 등록");
 for (const k of ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription"]) ok(plist.includes(k), "Info.plist에 " + k + "가 없음 — 사진 버튼을 누르면 iOS가 앱을 종료한다");
 ok(/pkgVersion/.test(gradle) && !/versionName "/.test(gradle), "안드로이드 버전이 package.json을 따르지 않음");
+// (v0.9.1, BUG-315) 고정 서명 키: 시험용과 스토어용이 같은 키를 쓰고, 버전 번호가 빌드마다 올라가며, 키 파일은 저장소에 들어가지 않는다
+for (const b of ["debug", "release"]) ok(new RegExp("\\n        " + b + " \\{\\s*if \\(keystoreFile\\.exists\\(\\)\\) \\{ signingConfig signingConfigs\\.release \\}").test(gradle), "build.gradle: " + b + " 빌드가 고정 서명 키를 쓰지 않음(BUG-315)");
+ok(/versionCode\(.*\* 10000 \+ ciRun % 10000\)/.test(gradle), "안드로이드 버전 번호에 실행 번호가 없음 — 같은 버전을 스토어에 다시 올릴 수 없다");
+const keyDir = mkdtempSync(join(tmpdir(), "oc-key-"));
+try {
+  const mk = () => spawnSync(process.execPath, [root + "scripts/make-android-key.mjs", keyDir], { encoding: "utf8" }), first = mk(), kp = join(keyDir, "openchess-upload.keystore"), made = existsSync(kp) ? readFileSync(kp) : null;
+  eq([first.status, mk().status, !!made && made.equals(readFileSync(kp))], [0, 1, true], "서명 키 만들기(두 번째 실행은 기존 키를 덮어쓰지 않음)");
+  const secrets = readFileSync(join(keyDir, "signing-secrets.txt"), "utf8"), pass = /storePassword=(.+)/.exec(readFileSync(join(keyDir, "keystore.properties"), "utf8"))[1];
+  ok(secrets.includes(made.toString("base64")) && secrets.includes(pass) && !(first.stdout + first.stderr).includes(pass), "GitHub에 넣을 값이 키와 다르거나, 비밀번호가 화면에 찍힘");
+  const ign = spawnSync("git", ["check-ignore", "--no-index", ...readdirSync(keyDir).map((f) => "android/" + f)], { cwd: root, encoding: "utf8" });
+  if (!ign.error && existsSync(root + ".git")) eq(ign.stdout.trim().split("\n").length, 3, "서명 키 파일이 .gitignore에 없음: " + ign.stdout);
+} finally { rmSync(keyDir, { recursive: true, force: true }); }
 const { iosVersion } = await import("./lib/appVersion.mjs"); eq(iosVersion("1.2.3"), { marketing: "1.2.3", build: "10203" }, "iOS 버전 변환");
 const caps = Object.entries(pkg.devDependencies).filter(([k]) => k.startsWith("@capacitor/")); eq([...new Set(caps.map(([, v]) => v.replace(/^\D*(\d+).*/, "$1")))].length, 1, "Capacitor 패키지의 주 버전이 섞임");
 const plug = caps.map(([k]) => k.split("/")[1]).filter((k) => !["core", "cli", "android", "ios"].includes(k));

@@ -217,6 +217,7 @@ export default function EditionView({ boxRef, tour, year, years, onYear, onClose
         {data && !ed && <div style={{ fontSize: 12, color: T.inkSoft }}>{t("이 연도의 대국 자료가 없음")}</div>}
         {ed && <>
           {ed.partial && <div style={{ marginBottom: 8, padding: "6px 10px", borderRadius: 10, background: "rgba(120,110,95,.12)", fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 700, color: T.inkSoft }}>{t("마스터 대국 DB에 수록된 일부 대국만 있어 실제 대회보다 적음. 점수는 수록 대국 기준")}</div>}
+          {ed.on ? <div style={{ marginBottom: 8, padding: "6px 10px", borderRadius: 10, background: "rgba(63,122,58,.12)", fontFamily: SITE_FONT, fontSize: 12, fontWeight: 800, color: "#2E6E2E" }}>{t("진행 중인 대회, 하루에 한 번 갱신")}</div> : null}
           {win && <div className="flex items-center gap-2" style={{ marginBottom: 8, padding: "6px 10px", borderRadius: 10, background: "rgba(196,154,80,.16)", fontFamily: SITE_FONT, fontSize: 12.5, fontWeight: 800, color: T.ink }}>
             <Trophy size={14} style={{ color: T.brass, flexShrink: 0 }} /><span>{win.tie ? t("공동 우승") : t("우승")}: {win.names.map((n) => enName(n)).join(", ")} ({fmtScore(win.score * 2)})</span>
           </div>}

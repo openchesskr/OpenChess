@@ -25,12 +25,14 @@ import { parsePgnMoves, sansToPgnText } from "../lib/pgn.js";
 import { createPortal } from "react-dom";
 import { AnimatePresence } from "framer-motion";
 import { DailyPuzzleScreen } from "./dailyPuzzle.jsx";
+import { FriendSharePane } from "../components/friendSharePane.jsx";
 import { DailyPreviewBoard } from "../components/dailyPreviewBoard.jsx";
 import { isDailyLine } from "../lib/dailyLine.js";
-import { PUZZLE_THEME_KEYS, PUZZLE_THEME_SHOWN, puzzleThemeLabel, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleJudgeTree, puzzleTidyTree, PUZZLE_MAX_REPLIES, PUZZLE_MAX_BRANCH_POINTS, PUZZLE_MAX_LINES, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
+import { PUZZLE_THEME_KEYS, PUZZLE_THEME_SHOWN, puzzleThemeLabel, puzzleShareSend, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleJudgeTree, puzzleTidyTree, PUZZLE_MAX_REPLIES, PUZZLE_MAX_BRANCH_POINTS, PUZZLE_MAX_LINES, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
 import { PostComposer, NewPostButton, PostGamePicker } from "./postComposer.jsx";
 
 import { t, tx } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 import { FacetDiamond } from "../components/facetIcons.jsx";
 import { treeHasQuiz, autoMoveAt, matchUserMove, quizProgress, whyLines, whyHint, NOTE_MAX, quizStatusText, setQuizNote as quizTreeSetNote, setQuizOn as quizTreeSetOn, quizTreeStats, quizPublishBlock } from "../lib/puzzleQuiz.js";
 import { useSchematicFullscreen, SchematicFsButton } from "../components/schematicFullscreen.jsx";
@@ -540,7 +542,7 @@ function TierProgressStrip({ totalXp, onOpen, puzzleRating }) {
           스트립 우측 끝에 자연스러운 간격을 두고 자리하게 한다. */}
       <div style={{ minWidth: 96, flex: 1, marginLeft: 9, marginRight: 4 }}>
         {/* 티어 이름 — 티어 여정 장 표지처럼 티어 그러데이션 글자 */}
-        <div style={{ fontSize: 14, fontWeight: 900, letterSpacing: "-.01em", whiteSpace: "nowrap", background: tierTheme(tier.key).grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.6))" }}>{tierDisplayLabelArabic(info)}</div>
+        <div style={{ fontSize: 14, fontWeight: 900, letterSpacing: "-.01em", whiteSpace: "nowrap", backgroundImage: tierTheme(tier.key).grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.6))" }}>{tierDisplayLabelArabic(info)}</div>
         {/* (사용자 요청) 그랜드마스터 별 개수가 티어 명칭 글자와 겹쳐 보이던 문제 — 명칭 줄이 아니라
             게이지 바와 같은 줄, 그 우측에 배치한다. */}
         <div className="flex items-center" style={{ gap: 5, marginTop: 3 }}>
@@ -548,7 +550,7 @@ function TierProgressStrip({ totalXp, onOpen, puzzleRating }) {
             <div style={{ width: pct + "%", height: "100%", background: isGM ? tierGradientCss("grandmaster") : "linear-gradient(90deg," + tierTheme(tier.key).lo + "," + tierTheme(tier.key).hi + ")", transition: "width 700ms cubic-bezier(.22,.9,.32,1)" }} />
           </div>
           {isGM && maxed && gmStars > 0 && (
-            <span style={{ fontSize: 11.5, fontWeight: 900, whiteSpace: "nowrap", flexShrink: 0, background: tierGradientCss("grandmaster"), WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>★{gmStars}</span>
+            <span style={{ fontSize: 11.5, fontWeight: 900, whiteSpace: "nowrap", flexShrink: 0, backgroundImage: tierGradientCss("grandmaster"), WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>★{gmStars}</span>
           )}
         </div>
         <div style={{ fontSize: 9.5, fontWeight: 600, color: "rgba(255,246,226,.62)", marginTop: 1 }}>{xpInDivision}/{xpForNextDivision} XP</div>
@@ -560,7 +562,7 @@ function TierProgressStrip({ totalXp, onOpen, puzzleRating }) {
         return (
           <span aria-label={t("퍼즐 레이팅 {0}", fmtFull(puzzleRating))} style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 10, padding: "4px 10px", borderRadius: 999, background: "rgba(0,0,0,.32)", border: "1px solid " + th.hi, boxShadow: "inset 0 0 0 1px rgba(255,255,255,.06)", flexShrink: 0 }}>
             <span style={{ display: "inline-flex", color: th.hi }}><MaterialIcon name="extension" size={11} /></span>
-            <span style={{ fontSize: 12, fontWeight: 900, fontFamily: SITE_FONT, background: th.grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent" }}>{fmtFull(puzzleRating)}</span>
+            <span style={{ fontSize: 12, fontWeight: 900, fontFamily: SITE_FONT, backgroundImage: th.grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent" }}>{fmtFull(puzzleRating)}</span>
           </span>
         );
       })()}
@@ -1257,7 +1259,8 @@ function PuzzleQuizStrip({ width, prog, why, hint, notice }) {
 }
 
 const BOARD_BLEED = 12;   // 보드와 카드 테두리 사이에 남는 여백 = 16 - 12 = 4px
-export function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myUid, myPuzzleRating, engine, liveOn, canEdit, bumpContent, initialLineNo, onLineChange, onOpenAnalysis, lineClearOn, puzzleClearOn, coachBubbleOn, onDeletePuzzle, onPuzzleRenamed, onOpenProfile, onOpenAnalysisFen, daily = false, head = null, rightPane = null, onProgress, next = null }) {
+export function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myUid, myPuzzleRating, engine, liveOn, canEdit, bumpContent, initialLineNo, onLineChange, onOpenAnalysis, lineClearOn, puzzleClearOn, coachBubbleOn, onDeletePuzzle, onPuzzleRenamed, onOpenProfile, onOpenAnalysisFen, daily = false, head = null, rightPane = null, onProgress, next = null, onFriendShared }) {
+  useActivity(daily ? "daily" : "puzzle");
   // (v0.9.0, 사용자 요청) 메인 퍼즐도 이 화면을 쓴다 — puzzle.main: 서버에 없는 퍼즐이라 생성자·서버 트리·풀이 시간·소셜 줄이 없고, head가 머리 정보를 대신하며, 풀면 next({ label, onClick }) 버튼이 두 페이지에 나온다.
   const local = daily || !!puzzle.main;
   // (v0.9.0, 사용자 요청) daily: 일일 퍼즐 — 같은 보드·애니메이션·수 아이콘·힌트로 풀되, 퍼즐 머리 정보·코치·설명 글·서버 기록(생성자·풀이 시간)은 없고 오른쪽(2페이지)은 rightPane(일일 퍼즐 정보)이다.
@@ -2303,6 +2306,7 @@ export function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent
     <div style={{ ...cardStyle, display: "flex", flexDirection: "column", flex: "1 1 auto" }}>
       <PuzzleSchematic tree={tree} rootLabel={puzzle.mistakeSan} meta={meta} allLines={allLines} solvedNow={solvedNow} curKeys={pathNodes.map((n) => stripSuffix(n.san))} exploredKeys={everRevealed} setupSans={setup} setupLen={setup.length} onPick={onPickNode} canEdit={canEditPuzzle} onAddMove={addMoveToLeaf} onDeleteMove={deleteMoveFromLeaf} onCutSubtree={cutSubtreeFrom} engine={engine} onSuggestSiblings={suggestSiblings} onAddSibling={addSibling} onQuizEdit={canEditPuzzle ? solverQuizEdit : undefined} celebrateTag={celebrate ? celebrate.tag : null} shakeTag={celebrate ? nextTag : null} fenRoot={fenRoot} fill note={editNote} />
       {nextBtn && <div className="flex justify-center" style={{ marginTop: 12, flexShrink: 0 }}>{nextBtn}</div>}
+      {!local && <FriendSharePane myUid={myUid} send={(toUid) => puzzleShareSend(puzzleNo(puzzle.id), myUid, toUid)} onSent={() => onFriendShared && onFriendShared(puzzle.id)} style={{ marginTop: 12 }} />}
       {(canManageVisibility || canDelete) && (
         <div className="flex items-center" style={{ gap: 8, marginTop: 12, flexShrink: 0 }}>
           {canManageVisibility && [[true, t("공개")], [false, t("비공개")]].map(([v, lb]) => (
@@ -2749,7 +2753,7 @@ export function PuzzleFilterChips({ openings, creators, setOpenings, setCreators
   );
 }
 
-export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, onSavePuzzle, onDeletePuzzle, onPuzzleRenamed, solveCounts, puzzleSolvers, friendUids, solverNames, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, popularityScores, myUid, myUsername, puzzleRating, chesscom, chesscomUsername, active, setActive, engine, liveOn, canEdit, bumpContent, totalXp, onOpenTierMap, targetLineNo, onLineChange, onOpenAnalysis, creatorUsernames, lineClearOn, puzzleClearOn, coachBubbleOn, contentVer, createSeed, onConsumeCreateSeed, onOpenProfile, onOpenAnalysisFen, dailyPuzzleStreak, puzzleMomentum, onPublishPost, onDailySolved }) {
+export function PuzzleTab({ onFriendShared, puzzles, archivedPuzzles, solved, lineSolves, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, onSavePuzzle, onDeletePuzzle, onPuzzleRenamed, solveCounts, puzzleSolvers, friendUids, solverNames, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, popularityScores, myUid, myUsername, puzzleRating, chesscom, chesscomUsername, active, setActive, engine, liveOn, canEdit, bumpContent, totalXp, onOpenTierMap, targetLineNo, onLineChange, onOpenAnalysis, creatorUsernames, lineClearOn, puzzleClearOn, coachBubbleOn, contentVer, createSeed, onConsumeCreateSeed, onOpenProfile, onOpenAnalysisFen, dailyPuzzleStreak, puzzleMomentum, onPublishPost, onDailySolved }) {
   // (사용자 요청) "빠른 필터"를 제외한 나머지 필터 구획(테마·시작 포지션·좋아요/리포스트)은 모두
   // 중복 선택(다중 선택)이 가능해야 한다 — 단일 값 대신 배열로 관리한다. 빈 배열은 "전체"(필터 없음).
   // (v0.8.5) 필터 상태(테마·빠른 필터·시작 포지션·포지션 단계·좋아요/리포스트·해결 완료 숨기기·정렬·오프닝·생성자)는 공용 훅 usePuzzleFilters로 —
@@ -3372,9 +3376,9 @@ export function PuzzleTab({ puzzles, archivedPuzzles, solved, lineSolves, onLine
   // (v0.8.5, 사용자 요청) 일일 퍼즐은 그 번호의 퍼즐 전체가 아니라 날짜로 고른 라인 하나만 전용 화면에서 푼다.
   //  옛 형식(라인 전체를 담던 객체 — 저장된 화면 상태 등)은 풀 수 없으니 닫는다(아래 effect).
   if (active && active.isDaily) return isDailyLine(active)
-    ? <DailyPuzzleScreen Solver={PuzzleSolver} engine={engine} liveOn={liveOn} lineClearOn={lineClearOn} myUid={myUid} onOpenAnalysis={onOpenAnalysis} onOpenAnalysisFen={onOpenAnalysisFen} puzzle={active} solved={solved} streak={dailyPuzzleStreak ? dailyPuzzleStreak.count : 0} onClose={closeActive} onSolved={onDailySolved} onLineSolved={onLineSolved} />
+    ? <DailyPuzzleScreen Solver={PuzzleSolver} engine={engine} liveOn={liveOn} lineClearOn={lineClearOn} myUid={myUid} onOpenAnalysis={onOpenAnalysis} onOpenAnalysisFen={onOpenAnalysisFen} puzzle={active} solved={solved} streak={dailyPuzzleStreak ? dailyPuzzleStreak.count : 0} onClose={closeActive} onSolved={onDailySolved} onLineSolved={onLineSolved} friendUids={friendUids} onOpenProfile={onOpenProfile} onFriendShared={onFriendShared} />
     : null;
-  if (active) return <PuzzleSolver key={active.id} puzzle={active} onClose={closeActive} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} solveCount={solveCounts ? solveCounts[puzzleNo(active.id)] : null} solvedTags={lineSolves ? lineSolves[active.id] : null} friendSolverNames={friendNamesFor(active.id)} isLiked={likedPuzzles.has(active.id)} likeCount={(likeCounts && likeCounts[puzzleNo(active.id)]) || 0} onToggleLike={onToggleLike} isReposted={repostedPuzzles ? repostedPuzzles.has(active.id) : false} repostCount={(repostCounts && repostCounts[puzzleNo(active.id)]) || 0} onToggleRepost={onToggleRepost} shareCount={(shareCounts && shareCounts[puzzleNo(active.id)]) || 0} onShare={onShare} myUid={myUid} myPuzzleRating={puzzleRating || 800} engine={engine} liveOn={liveOn} canEdit={canEdit} bumpContent={bumpContent} initialLineNo={targetLineNo} onLineChange={onLineChange} onOpenAnalysis={onOpenAnalysis} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} onDeletePuzzle={async (id) => { const ok = await onDeletePuzzle(id); if (ok) closeActive(); return ok; }} onPuzzleRenamed={onPuzzleRenamed} onOpenProfile={onOpenProfile} onOpenAnalysisFen={onOpenAnalysisFen} />;
+  if (active) return <PuzzleSolver key={active.id} puzzle={active} onClose={closeActive} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} solveCount={solveCounts ? solveCounts[puzzleNo(active.id)] : null} solvedTags={lineSolves ? lineSolves[active.id] : null} friendSolverNames={friendNamesFor(active.id)} isLiked={likedPuzzles.has(active.id)} likeCount={(likeCounts && likeCounts[puzzleNo(active.id)]) || 0} onToggleLike={onToggleLike} isReposted={repostedPuzzles ? repostedPuzzles.has(active.id) : false} repostCount={(repostCounts && repostCounts[puzzleNo(active.id)]) || 0} onToggleRepost={onToggleRepost} shareCount={(shareCounts && shareCounts[puzzleNo(active.id)]) || 0} onShare={onShare} onFriendShared={onFriendShared} myUid={myUid} myPuzzleRating={puzzleRating || 800} engine={engine} liveOn={liveOn} canEdit={canEdit} bumpContent={bumpContent} initialLineNo={targetLineNo} onLineChange={onLineChange} onOpenAnalysis={onOpenAnalysis} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} onDeletePuzzle={async (id) => { const ok = await onDeletePuzzle(id); if (ok) closeActive(); return ok; }} onPuzzleRenamed={onPuzzleRenamed} onOpenProfile={onOpenProfile} onOpenAnalysisFen={onOpenAnalysisFen} />;
   // (버그 수정) 예전엔 openingKeyOf(최상위 이름 하나)와 정확히 일치해야만 매칭됐다 — 세부 갈래
   // 이름(예: "…Najdorf Variation, English Attack")을 선택하면, 그 이름이 퍼즐의 firstNamedOpening과
   // 다르므로(항상 최상위 이름만 반환) 절대 매칭될 수 없었다. 이제는 그 퍼즐의 수순이 실제로 지나는

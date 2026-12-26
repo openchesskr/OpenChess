@@ -38,6 +38,7 @@ import { NavBtn } from "../components/uiPrimitives.jsx";
 import { Mascot, Board, COORD_GRID_CSS, COORD_NG_BG, COORD_OK_BG, DEFAULT_TIME_CONTROL, END_FX_GAP_MS, EngineContext, GAME_END_COLOR, GAME_END_MS, GameEndFx, MINIGAME_PLACEMENT, MgRatingChip, MOVE_FX_MS, moveFxKindOn, MgOppBadge, MinigamePrefsContext, MoveClassFx, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, TIME_CONTROLS, VisualPrefsContext, fetchMinigameStats, fmtClock, fmtFull, friendEdges, gradeMoveKindConfirmed, inviteFailText, minigameBestFromServer, minigameBestLabel, minigameRecordText, presenceLabel, singleRecaptureCheck, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, PIECE_KOR } from "./common.jsx";
 
 import { t, tx, lang, WORD_BREAK } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 import { PLAY_SPECIAL_GAMES, PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { STAGE_COLS, STAGE_ROWS, stageBlocked } from "../lib/hubStage.js";   // (v0.8.8) 미니게임 버튼에서 기물이 설 수 있는 칸
 import { ModeHero, ModeIcon, MODE_TAGS, modeHeading } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
@@ -645,7 +646,7 @@ function PlayResultModal({ copy: copyIn, note, ratingNode, rematchText, result, 
 // 다르게 넘기면 pvp_invite_friend/pvp_invite_respond/pvp_invite_cancel이 기존 체스 대국과 똑같이
 // 동작한다(둘 다 애초에 game_type을 몰라도 되게 일반화돼 있다).
 // (v0.8.7) 미니게임 실시간 대전의 시계 — 대부분 라운드제라 시계가 없고("0-0"), 데크메이트는 한 차례 30초(v0.8.9 — 대국 전체 시계 없음, 서버 dm_timeout이 판정). 값은 규칙이 바뀐 판과 옛 화면이 서로 짝지어지지 않게 구분하는 역할도 한다.
-const MG_TIME_CONTROL = { deckmate: "0-030" };   // (v0.9.0) 카드 규칙이 새로 바뀌어 값도 바꿈(0-30 → 0-030)
+const MG_TIME_CONTROL = { deckmate: "0-0030" };   // 카드 규칙이 바뀌면 값도 바꾼다 — v0.9.0(0-030), v0.9.1 폰 잡기와 교체 규칙(0-0030)
 const mgTimeControl = (gameType) => MG_TIME_CONTROL[gameType] || "0-0";
 function useFriendPvpInvite({ myUid, gameType, onMatched }) {
   const [friendList, setFriendList] = useState([]);
@@ -2871,6 +2872,7 @@ function MinigameHub({ title, gameType, myUid, onExit, onOpenProfile, initialGam
   const start = (next) => { setLiveStatus(null); setRunKey((k) => k + 1); setMode(next); };
   const rematch = useCallback(() => { setLiveStatus(null); setRunKey((k) => k + 1); }, []);
   const inGame = !!m.game || !!mode;
+  useActivity(inGame ? gameType : null);
   const requestExit = () => {
     if (inGame && liveStatus === "active") { setConfirmForfeit(true); return; }
     if (inGame) { toLobby(); return; }
@@ -2978,7 +2980,7 @@ function CoordMultScore({ base, level }) {
     <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
         <motion.span key={phase >= 3 ? "fin" : "base"} initial={phase >= 3 ? { scale: 1.35 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 380, damping: 14 }}
-          style={{ fontSize: 32, color: phase >= 3 ? level.ink : T.ink, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums", ...(phase >= 3 && level.key !== "easy" ? { background: level.chip, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.25))" } : {}) }}>
+          style={{ fontSize: 32, color: phase >= 3 ? level.ink : T.ink, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums", ...(phase >= 3 && level.key !== "easy" ? { backgroundImage: level.chip, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.25))" } : {}) }}>
           {phase >= 2 ? shown : base}{phase >= 3 ? t("점") : phase === 2 ? "" : t("개")}
         </motion.span>
         <AnimatePresence>
@@ -5136,11 +5138,11 @@ function DeckmateStats({ tick }) {
 }
 function DeckmateRules() {
   return <>
-    <div>{t("카드로 기보를 만들어 두는 체스입니다. 기물, 열, 행 카드를 순서대로 놓으면 그 수를 둡니다. 폰은 열과 행 카드만으로 둡니다")}</div>
+    <div>{t("카드로 기보를 만들어 두는 체스입니다. 기물, 열, 행 카드를 순서대로 놓으면 그 수를 둡니다. 폰은 열과 행 카드로 두고, 잡을 때는 출발 열 카드도 냅니다(exd5는 e, d, 5)")}</div>
     <div>{t("일반 카드는 기물, 열, 행이 3장씩 늘 손패에 있습니다. 결합 카드는 잡는 수의 x, 체크의 +, 같은 칸으로 갈 기물이 둘 이상일 때 쓰는 구분 카드, 일반 카드를 대신하는 조커 카드입니다")}</div>
     <div>{t("특수 카드는 우하단 세 자리에 자동으로 들어옵니다. 오프닝 카드는 한 장이 이론 수 하나이고, 캐슬링과 프로모션 카드는 그 수를 둘 수 있을 때 나옵니다")}</div>
     <div>{t("공격 카드는 한 차례에 한 장 씁니다. 금지 카드는 함께 낸 카드를 상대가 2턴 동안 못 쓰게 하고, 잠금 카드는 상대의 다음 교체를 막습니다. 둘 다 수를 둘 턴이 한 번 더 생깁니다. 시간 역행 카드는 상대의 직전 수를 되돌립니다")}</div>
-    <div>{t("교체 버튼을 누르고 바꿀 카드를 누르면 새 카드가 들어옵니다. 한 턴에 5장까지, 상대 차례에도 할 수 있습니다. 이 횟수는 늘거나 줄지 않습니다")}</div>
+    <div>{t("교체 기회는 한 턴에 3번이고, 기회마다 카드를 5장까지 바꿉니다. 교체 버튼을 누르고 바꿀 카드를 누르면 새 카드가 들어옵니다. 5장을 채우거나 완료를 누르면 그 기회가 끝납니다. 상대 차례에도 할 수 있습니다")}</div>
     <div>{t("한 차례는 30초입니다. 시간이 지나면 둘 수 있는 수 중 하나를 무작위로 둡니다. 둘 수 있는 수가 없으면 15초 뒤 손패가 자동으로 교체됩니다")}</div>
     <div>{t("체크메이트로 승리합니다. 40수가 지나면 남은 기물 점수가 높은 쪽이 이깁니다. 한 기기로 둘이 둘 때는 차례가 바뀔 때마다 화면이 다음 사람 쪽으로 돌아갑니다")}</div>
   </>;
@@ -5585,6 +5587,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     onPvpActiveChange && onPvpActiveChange(active);
     return () => { onPvpActiveChange && onPvpActiveChange(false); };
   }, [mode, step, pvpGame, resultKey, onPvpActiveChange]);
+  useActivity(step === "playing" && !resultKey ? mode : null);   // "bot" | "pvp"
 
   // (v0.4.5 기능, 사용자 요청) 대국이 끝나면(봇·pvp 모두, 실제로 둔 수가 있을 때만) 매칭 대기 화면
   // 궤도 아이콘용으로 방금 대국의 탁월한 수·실수·블런더 개수를 백그라운드로 계산해 둔다 — 화면을

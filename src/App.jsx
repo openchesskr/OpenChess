@@ -1,3 +1,4 @@
+import { SITE_URL } from "./lib/siteConfig.js";
 import { decideSession, loadRefresh, loadSessUid, watchSession } from "./lib/sessionSync.js";
 import { onTabMessage, rememberSynced, shareIfChanged } from "./lib/tabSync.js";
 import { chatPath, parseWindowPath, popoutPath, WINDOW_PATH } from "./lib/windowPages.js";
@@ -7,6 +8,7 @@ import { LEADERBOARD_EVENT } from "./lib/leaderboardNav.js";
 import { StreakCount } from "./components/streakCount.jsx";
 import { setMasterNav } from "./lib/masterNav.js";
 import { normalizeReviewGame } from "./lib/reviewGame.js";
+import { ActivityVisible, startActivitySync } from "./lib/myActivity.js";
 import { AnalysisWithGrowth } from "./app/growthHome.jsx";
 import { parseMasterPath, masterPath, setMasterPageHandler } from "./lib/masterPages.js";
 import { setTitleNav } from "./lib/titleNav.js";
@@ -279,6 +281,8 @@ export default function App() {
     document.addEventListener("visibilitychange", beat);
     return () => { cancelled = true; clearInterval(id); document.removeEventListener("visibilitychange", beat); };
   }, [uid]);
+  // (v0.9.1, 사용자 요청) 지금 하는 일(퍼즐, 대국, 레슨 …)을 친구에게 알린다 — 채팅방 위쪽 상태
+  useEffect(() => (uid && SB_ON ? startActivitySync((k) => sbRpc("set_presence_activity", { p_kind: k })) : undefined), [uid]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [chatsOpen, setChatsOpen] = useState(false); // (18차 UX7) 채팅 모아보기
@@ -418,10 +422,10 @@ export default function App() {
     setUnreadChatTotal(senders.size);
     // (v0.1.0) 내가 공유한 퍼즐을 친구가 풀어 생긴 XP 보상 메시지 — 아직 처리 안 한 것만 골라 내 XP에
     // 더하고 실시간 애니메이션으로 보여준 뒤 읽음 처리한다(XP는 본인 클라이언트만 자기 것을 갱신할 수 있음).
-    const rewards = rows.filter((m) => m.to_uid === uid && m.share_reward && !m.read && !shareRewardSeenRef.current.has(m.id));
+    const rewards = rows.filter((m) => m.to_uid === uid && m.share_reward && !m.read && !shareRewardSeenRef.current.has(m.id + ":" + m.share_reward.amount));
     if (rewards.length) {
-      rewards.forEach((m) => shareRewardSeenRef.current.add(m.id));
-      const total = rewards.reduce((s, m) => s + (m.share_reward.amount || 0), 0);
+      rewards.forEach((m) => shareRewardSeenRef.current.add(m.id + ":" + m.share_reward.amount));   // (v0.9.1) 라인을 더 풀면 같은 메시지의 금액이 오른다
+      const total = rewards.reduce((s, m) => s + (m.share_reward.pending ?? m.share_reward.amount ?? 0), 0);
       if (total > 0) {
         // (v0.7.0 BUG-113) XP는 친구가 퍼즐을 풀 때 서버가 이미 내 원장에 지급했다 — 여기서는 알림만 보이고 서버 값을 다시 읽어 온다.
         economyGet().then((e) => e && applyEconomyRef.current(e)).catch(() => { });
@@ -1282,6 +1286,7 @@ export default function App() {
     }).finally(() => { repostInFlightRef.current.delete(id); });
   }, [user, uid, repostedPuzzles]);
   // (v0.1.0) 공유 시트(종이비행기 아이콘) — 로그인하지 않았으면 로그인 창을 띄운다.
+  const bumpShareCount = useCallback((id) => setShareCounts((m) => ({ ...m, [puzzleNo(id)]: (m[puzzleNo(id)] || 0) + 1 })), []);
   const onShare = useCallback((p) => { if (!user || !uid) { openAuth("login"); return; } setShareSheetPuzzle(p); }, [user, uid]);
   // (16차) 추천 랭킹용 — 어떤 라인이든 완료할 때마다(중복 풀이 포함) 기록. XP/해결 트래킹과는 무관.
   const onPuzzleSolveEvent = useCallback((id) => { puzzleSolveEventAdd(puzzleNo(id), uid); }, [uid]);
@@ -1305,7 +1310,7 @@ export default function App() {
       if (!r) return;
       applyEconomyRef.current(r);
       if (r.gain > 0) {
-        setToast({ type: "xp", amount: r.gain });
+        setToast({ type: "xp", amount: r.gain + (r.shareBonus || 0) });   // 공유받은 퍼즐이면 푼 사람도 10%를 더 받는다
         setTimeout(() => setToast((t) => (t && t.type === "xp" ? null : t)), 1400);
       }
     }).catch(() => { });
@@ -2028,7 +2033,7 @@ export default function App() {
   };
   const closeAttendCelebrate = useCallback(() => { setAttendCelebrate(null); setAttendIgnite((n) => n + 1); }, []);
   // (v0.1.0) 채팅의 퍼즐 공유 카드 "풀러 가기" — 그 번호의 퍼즐을 서버에서 불러와 곧장 퍼즐 풀이
-  // 화면으로 이동하고, 이 퍼즐을 푸는 동안 얻는 XP의 10%가 공유해 준 친구에게 돌아가도록 출처를 기록한다.
+  // 화면으로 이동하고, 이 퍼즐을 푸는 동안 얻는 XP의 10%를 공유해 준 친구와 내가 함께 더 받도록 출처를 기록한다.
   const onOpenSharedPuzzle = useCallback(async (m) => {
     if (!m || m.puzzle_no == null) return;
     const pz = await puzzleFetch(m.puzzle_no);
@@ -2184,7 +2189,7 @@ export default function App() {
             (버그 수정) 로고와 버전 텍스트 사이가 붕 떠 보여 음수 marginTop으로 로고 바로 아래에
             바짝 붙였다. 눌러서 소개 페이지(/about)로 바로 이동할 수 있는 링크로 바꿨다. */}
         <div className="flex flex-col items-end" style={{ flexShrink: 0, gap: 0 }}>
-          <a href={isNativeApp() ? "/" : "https://openchess.kr"} style={{ display: "block" }}>
+          <a href={isNativeApp() ? "/" : SITE_URL} style={{ display: "block" }}>
             <img src="/OpenChessLogo.webp" alt="OpenChess" style={{ display: "block", height: tinyHeader ? 24 : narrowHeader ? 30 : 46, width: "auto", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.5))", cursor: "pointer" }} />
           </a>
           <a href="/about" className="hit" style={{ "--hy": "-6px", "--hx": "-12px", fontSize: 9.5, fontWeight: 700, color: T.brassHi, opacity: .85, letterSpacing: ".02em", textAlign: "right", textDecoration: "none", marginTop: -3, cursor: "pointer" }}>v{APP_VERSION}</a>
@@ -2250,7 +2255,7 @@ export default function App() {
       {needUser && <UsernameSetupModal account={needUser} onDone={(acc) => { setNeedUser(null); if (acc) onAuth(acc); }} onCancel={async () => { try { await authLogout(); } catch { } setNeedUser(null); setUser(null); setUid(null); }} />}
       {/* (v0.6.5) 데스크톱 도킹 창 — 채팅은 대화마다 창이 따로 열리고, 검색·친구·채팅 목록은 하나씩. 배경 화면은 그대로 쓸 수 있다. */}
       {dockOn && (() => {
-        const common = { me: user, myUid: uid, onOpenBoardFen: onOpenAnalysisFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite: enterPvpGame, onOpenUserProfile: openUserProfileByUsername, myLegacies: profile.legacies, myIsGM: tierFromXp(totalXp || 0).tier.key === "grandmaster", myChesscomGames: chesscom.games, engine,
+        const common = { me: user, myUid: uid, onOpenBoardFen: onOpenAnalysisFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite: enterPvpGame, onOpenUserProfile: openUserProfileByUsername, engine,
           mySolved: solved, myLineSolves: lineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare };
         const openChat = (c) => dock.open({ id: "chat:" + c.uid, type: "chat", uid: c.uid, username: c.username, photo: c.photo || null });
         const body = (w) => w.type === "search" ? <UserSearchModal docked me={user} myUid={uid} onClose={() => dock.close(w.id)} onOpenUserProfile={openUserProfileByUsername} puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} />
@@ -2263,15 +2268,15 @@ export default function App() {
       })()}
       {/* (v0.8.8, 사용자 요청) 외부 창(새 탭) 전용 페이지 /search·/chat·/friend·/user — 데스크톱 비율로 새로 짠 레이아웃 */}
       {winPage && !(winPage.kind === "user" && shownProfileMid) && <WindowPage page={winPage} ready={loaded} onNav={openWinPage} onLogin={() => openAuth("login")} me={user} myUid={uid} unread={unreadChatTotal} requests={pendingFriendCount} profile={profile}
-        onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
+        onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} engine={engine}
         puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze}
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
       {searchOpen && <UserSearchModal me={user} myUid={uid} onClose={() => { setSearchOpen(false); popScreen("search"); }} onOpenUserProfile={openUserProfileByUsername} puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onPicked={() => setSearchOpen(false)} />}
-      {friendsOpen && <FriendsModal key={"friends" + friendsStart.n} startTab={friendsStart.tab} me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setFriendsOpen(false); popScreen("friends"); }} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenPuzzle={onOpenPuzzle} onOpenUserProfile={openUserProfileByUsername} mySolved={solved} myLineSolves={lineSolves} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
+      {friendsOpen && <FriendsModal key={"friends" + friendsStart.n} startTab={friendsStart.tab} me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setFriendsOpen(false); popScreen("friends"); }} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenPuzzle={onOpenPuzzle} onOpenUserProfile={openUserProfileByUsername} mySolved={solved} myLineSolves={lineSolves} engine={engine}
         solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
-      <AnimatePresence>{chatsOpen && <ChatsModal key={"chatsModal" + chatStart.n} startWith={chatStart.name} me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setChatsOpen(false); popScreen("chats"); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} myLegacies={profile.legacies} myIsGM={tierFromXp(totalXp || 0).tier.key === "grandmaster"} myChesscomGames={chesscom.games} engine={engine}
+      <AnimatePresence>{chatsOpen && <ChatsModal key={"chatsModal" + chatStart.n} startWith={chatStart.name} me={user} myUid={uid} onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onClose={() => { setChatsOpen(false); popScreen("chats"); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} engine={engine}
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}</AnimatePresence>
-      {shareSheetPuzzle && <PuzzleShareSheet puzzle={shareSheetPuzzle} myUid={uid} onClose={() => setShareSheetPuzzle(null)} onShared={() => setShareCounts((m) => ({ ...m, [puzzleNo(shareSheetPuzzle.id)]: (m[puzzleNo(shareSheetPuzzle.id)] || 0) + 1 }))} />}
+      {shareSheetPuzzle && <PuzzleShareSheet puzzle={shareSheetPuzzle} myUid={uid} onClose={() => setShareSheetPuzzle(null)} onShared={() => bumpShareCount(shareSheetPuzzle.id)} />}
       {tierMapOpen && <TierJourneyMap totalXp={totalXp} onClose={() => { setTierMapOpen(false); popScreen("tiermap"); }} />}
       {reviewGame && <ReviewPage game={reviewGame} onClose={closeReview} myUid={uid} engine={engine} reviewSpeed={reviewSpeed} quick={quickReview} sharpOn={reviewSharpOn} legacies={profile.legacies} legacyGM={tierFromXp(totalXp).tier.key === "grandmaster"} onSaveLegacy={saveLegacyFromReview} />}
       {user && <GlobalPvpInviteBanner myUid={uid} onAccepted={enterPvpGame} />}
@@ -2421,15 +2426,15 @@ export default function App() {
             분석을 닫고 돌아왔을 때 모식도의 팬·줌·펼친 카드가 떠나기 전 그대로 남아 있다(언마운트했다
             재마운트하면 이 상태가 전부 초기화되고, 트리 로딩 연출도 처음부터 다시 재생된다). */}
         {!winPage && (tab === "dex" || focusReturnTab === "dex") && (
-          <div style={tab === "dex" ? undefined : { display: "none" }}>
+          <ActivityVisible.Provider value={tab === "dex"}><div style={tab === "dex" ? undefined : { display: "none" }}>
             <CollectionTab onOpenGame={onOpenGame} onOpenGameAt={onOpenGameAt} onOpenGameAnalyze={onOpenGameAnalyze} key={"dex-" + navNonce} unlockAll={devUnlockAll} liveOn={liveOn} contentVer={contentVer} chesscom={chesscom} earnedTitles={devUnlockAll ? new Set(ALL_TITLE_IDS) : earnedTitles} seenTitles={devUnlockAll ? new Set(ALL_TITLE_IDS) : seenTitles} onSeeTitle={markTitleSeen} titleMetrics={titleMetrics} currentTitle={currentTitle} onEquipTitle={equipTitle} coins={ocCoins} ownedSkins={ownedSkins} boardSkin={boardSkinOk} pieceSkin={pieceSkinOk} onPullGacha={pullGacha} onEquipSkinSet={equipSkinSet} canAdd={canAdd} bumpContent={bumpContent} onOpenOpening={onOpenOpening} onOpenAnalysis={onOpenGame} treeData={dexTreeData} treeVersion={dexTreeVersion} genPriorityRef={dexGenPriorityRef} />
-          </div>
+          </div></ActivityVisible.Provider>
         )}
         {/* (사용자 요청) 퍼즐 풀이 카드의 기보를 눌러 집중 분석으로 이동하면 이 화면은 닫히지만
             (onOpenAnalysis → PuzzleSolver의 pickToLearn이 onClose도 함께 부름), App.jsx의
             onOpenLearnFocus가 닫히기 전 puzzleActive를 기억해 뒀다가 집중 분석을 나가면 그 퍼즐을
             같은 라인 그대로 다시 열어준다. */}
-        {!winPage && tab === "puzzle" && <PuzzleTab onDailySolved={onSolved} puzzles={puzzles} archivedPuzzles={archivedPuzzles} solved={solved} lineSolves={lineSolves} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} onSavePuzzle={onSavePuzzle} onDeletePuzzle={onDeletePuzzle} onPuzzleRenamed={onPuzzleRenamed} solveCounts={solveCounts} puzzleSolvers={puzzleSolvers} friendUids={friendUids} solverNames={solverNames} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} popularityScores={popularityScores} myUid={uid} myUsername={user} puzzleRating={puzzleRating} chesscom={chesscom} chesscomUsername={profile.chesscom} active={puzzleActive} setActive={setPuzzleActive} engine={engine} liveOn={liveOn && !reviewGame && !playVisible} canEdit={canEdit} bumpContent={bumpContent} totalXp={totalXp} onOpenTierMap={() => setTierMapOpen(true)} targetLineNo={puzzleTargetLineNo} onLineChange={onPuzzleLineChange} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "puzzle")} creatorUsernames={creatorUsernames} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} contentVer={contentVer} createSeed={puzzleWizardSeed} onConsumeCreateSeed={() => setPuzzleWizardSeed(null)} onOpenProfile={openUserProfileByUsername} onOpenAnalysisFen={onOpenAnalysisFen} dailyPuzzleStreak={dailyPuzzleStreak} puzzleMomentum={puzzleMomentum} onPublishPost={saveLegacyFromReview} />}
+        {!winPage && tab === "puzzle" && <PuzzleTab onDailySolved={onSolved} onFriendShared={bumpShareCount} puzzles={puzzles} archivedPuzzles={archivedPuzzles} solved={solved} lineSolves={lineSolves} onLineSolved={onLineSolved} onPuzzleSolveEvent={onPuzzleSolveEvent} onPuzzleRatingEvent={onPuzzleRatingEvent} onSavePuzzle={onSavePuzzle} onDeletePuzzle={onDeletePuzzle} onPuzzleRenamed={onPuzzleRenamed} solveCounts={solveCounts} puzzleSolvers={puzzleSolvers} friendUids={friendUids} solverNames={solverNames} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} popularityScores={popularityScores} myUid={uid} myUsername={user} puzzleRating={puzzleRating} chesscom={chesscom} chesscomUsername={profile.chesscom} active={puzzleActive} setActive={setPuzzleActive} engine={engine} liveOn={liveOn && !reviewGame && !playVisible} canEdit={canEdit} bumpContent={bumpContent} totalXp={totalXp} onOpenTierMap={() => setTierMapOpen(true)} targetLineNo={puzzleTargetLineNo} onLineChange={onPuzzleLineChange} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "puzzle")} creatorUsernames={creatorUsernames} lineClearOn={lineClearOn} puzzleClearOn={puzzleClearOn} coachBubbleOn={coachBubbleOn} contentVer={contentVer} createSeed={puzzleWizardSeed} onConsumeCreateSeed={() => setPuzzleWizardSeed(null)} onOpenProfile={openUserProfileByUsername} onOpenAnalysisFen={onOpenAnalysisFen} dailyPuzzleStreak={dailyPuzzleStreak} puzzleMomentum={puzzleMomentum} onPublishPost={saveLegacyFromReview} />}
         {!winPage && tab === "learn" && <LearnTab unlockAll={devUnlockAll} onOpenStudyPuzzle={onOpenStudyPuzzle} solvedIds={solved} user={user} uid={uid} friendUids={friendUids} chesscom={chesscom} ccName={profile.chesscom} lessonState={lessonState} onLessonComplete={onLessonComplete} lessonCoins={!!uid} onOpenReview={onOpenGameAnalyze} onGoAnalysis={openGrowthPage} />}
         {/* (v0.5.0 리디자인, 사용자 요청) 플레이 탭도 다른 탭처럼 상단 헤더·하단 탭바가 보이도록,
             화면을 통째로 덮는 오버레이 대신 <main> 안에서 그려지는 평범한 탭 콘텐츠로 바꿨다. 도감
@@ -2438,9 +2443,9 @@ export default function App() {
             수락처럼 다른 탭에서 openPlay를 직접 부르는 경로 포함) 대국이 끊기거나 기권 처리되지
             않는다(위 openPlay/useLayoutEffect가 이 탭으로 자동 전환해 곧장 보여준다). */}
         {playGame && (
-          <div style={tab === "store" ? undefined : { display: "none" }}>
+          <ActivityVisible.Provider value={tab === "store"}><div style={tab === "store" ? undefined : { display: "none" }}>
             <PlayPage seed={playGame} playQuest={playQuestSrv || playQuest} loggedIn={!!uid} onClose={requestClosePlay} engine={engine} onOpenReview={openReview} profile={profile} username={user} myUid={uid} onOpenProfile={openUserProfileByUsername} onPvpActiveChange={onPvpActiveChange} specialResume={specialResume} onConsumeSpecialResume={() => setSpecialResume(null)} onResumeSpecial={(g) => setSpecialResume({ gameType: g.game_type, game: g })} myPuzzleRating={puzzleRating} canEditContent={isDev || isCodev} questActive={tab === "store"} dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={!!profile.chesscom} questHighlight={questHighlight} puzzles={puzzles} puzzleSolved={solved} onOpenPuzzle={onOpenPuzzle} puzzleCtx={{ engine, liveOn, coachBubbleOn, lineClearOn, deleted: deletedPuzzles, lineSolves, likedPuzzles, repostedPuzzles, creatorUsernames, popularityScores, puzzleMomentum, contentVer, myUsername: user, puzzleRating }} />
-          </div>
+          </div></ActivityVisible.Provider>
         )}
         {!winPage && tab === "set" && <SettingsTab onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
       </main>

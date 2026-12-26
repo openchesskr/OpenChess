@@ -33,6 +33,7 @@ import { sansToPgnText } from "../lib/pgn.js";
 import { AnimatedMove, CONTENT, CircleBadge, SNAP, TITLE_SERIES, WinBar, addsFor, assignTiers, computeDexLayout, fmtFull, forceKindFor, isBookMoveAt, mergeDevAdds, nameOverride, openingNameOf, snapNode, useNarrow, useSacConfirmTick } from "./common.jsx";
 
 import { t, tx, WORD_BREAK } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 import { useSchematicFullscreen, SchematicFsButton } from "../components/schematicFullscreen.jsx";
 // (개편) 도감 오프닝 해금 기준 — 예전에는 분석 탭에서 "집중 분석"에 진입하면 해금됐지만, 이제는
 // chess.com 대국 기록에 그 수순이 실제로 한 번이라도 나온 적이 있어야 해금된다(개발자 devUnlockAll은
@@ -1170,7 +1171,7 @@ function OpeningSchematic({ tabsSlot, treeData, treeVersion, openKey, onToggleOp
             {/* (사용자 요청) 이름을 자르지 않고 풀네임을 그대로 다 보여준다 — maxWidth·ellipsis 제거. */}
             {/* (v0.8.5) 첫 수 이름은 블록과 x 가운데를 정확히 맞춘다 — 오른쪽 화살표만큼 왼쪽에 빈 자리를 둬 글자가 정중앙에 온다 */}
             {g.center && <span aria-hidden="true" style={{ width: 13, flexShrink: 0 }} />}
-            <FacetSpark size={11} style={{ marginRight: 6 }} /><span style={{ fontFamily: "Georgia,'Noto Serif KR',serif", fontStyle: "italic", fontWeight: 700, fontSize: 13, letterSpacing: .2, whiteSpace: "nowrap", background: "linear-gradient(180deg,#F3DFAE,#C49A50 55%,#8A6C2F)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.35))" }}>
+            <FacetSpark size={11} style={{ marginRight: 6 }} /><span style={{ fontFamily: "Georgia,'Noto Serif KR',serif", fontStyle: "italic", fontWeight: 700, fontSize: 13, letterSpacing: .2, whiteSpace: "nowrap", backgroundImage: "linear-gradient(180deg,#F3DFAE,#C49A50 55%,#8A6C2F)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.35))" }}>
               {g.name}
             </span><FacetSpark size={11} style={{ marginLeft: 6 }} />
             <ChevronRight size={13} strokeWidth={2.5} style={{ color: T.brass, transform: "rotate(45deg)", flexShrink: 0, filter: "drop-shadow(0 1px 1px rgba(0,0,0,.3))" }} />
@@ -1280,6 +1281,7 @@ function dexNameOf(path) {
   return null;
 }
 export function CollectionTab({ unlockAll, liveOn, contentVer, chesscom, earnedTitles, seenTitles, onSeeTitle, titleMetrics, currentTitle, onEquipTitle, coins, ownedSkins, boardSkin, pieceSkin, onPullGacha, onEquipSkinSet, canAdd, bumpContent, onOpenOpening, onOpenAnalysis, onOpenGame, onOpenGameAt, onOpenGameAnalyze, treeData, treeVersion, genPriorityRef }) {
+  useActivity("dex");
   // (v0.7.7, 사용자 요청) 첫 화면(테마 카드)을 없앴다 — 처음엔 오프닝 도감, 그 뒤로는 마지막에 보던 구역(localStorage)으로 연다. 옛 주소 /book도 마지막 구역으로.
   const [dexView, setDexView] = useState(() => { const fromPath = typeof window !== "undefined" ? dexViewFromPath(window.location.pathname) : null; return peekMasterNav() ? "masters" : peekTitleNav() ? "titles" : (fromPath && fromPath !== "hub" ? fromPath : loadDexView()); });   // (v0.6.6) 대회 이름 링크로 왔으면 마스터 트리로 시작 // (기능4) 오프닝 / 칭호 / (20차 UX1) 스킨
   // (v0.6.8) 구역(오프닝·마스터·업적·스킨)마다 하위 주소: 눌러서 바꾸면 주소도 바뀌고(뒤로가기로 이전 구역 복귀), 그 주소로 바로 들어와도 그 구역이 열린다.

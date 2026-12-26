@@ -35,5 +35,9 @@ for (const m of solver.matchAll(/classifyMoveKind(?:Detailed)?\(engine[^;]*?;/g)
 // 유산·대국
 ok(/<TwoPane [^>]*inPage=\{false\}/.test(lp) && /<LegacyPanes info=\{<LegacyInfo /.test(lp) && /<LegacyPanes info=\{<LegacyInfo /.test(lf), "유산·대국 재생 창이나 게시물 페이지가 2페이지 양식(LegacyPanes)을 쓰지 않음");
 ok(/t\("대국 정보"\)/.test(info) && /t\("유산 정보"\)/.test(info), "유산·대국 정보 페이지가 없음");
+// (v0.9.1, 사용자 요청) 네 종류 모두 2페이지에 친구에게 보내기, 일일 퍼즐은 원래 퍼즐(srcNo)을 보내고 해결 인원·푼 친구를 보여 준다
+ok(/<FriendSharePane /.test(right) && /\{!local && <FriendSharePane /.test(right), "퍼즐 2페이지에 친구에게 보내기가 없거나 서버에 없는 퍼즐에도 나옴");
+ok(/<FriendSharePane [^\n]*puzzleShareSend\(puzzle\.srcNo,/.test(daily) && /<DailySolvers /.test(daily) && /sbCount\(/.test(daily), "일일 퍼즐 2페이지에 친구에게 보내기(원래 퍼즐)나 해결 인원이 없음");
+ok(/footer=\{<FriendSharePane /.test(lf) && /\{footer\}/.test(info), "유산·대국 게시물 2페이지에 친구에게 보내기가 없음");
 if (fails.length) { console.error("✖ check-two-pane 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-two-pane: 퍼즐·일일 퍼즐·유산·대국이 같은 2페이지 양식, 일일 퍼즐은 일반 풀이 화면 공용, FEN 퍼즐 재생·판정은 FEN 기준(BUG-317)");

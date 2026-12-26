@@ -9,6 +9,10 @@
     "check-deckmate-special",
     "check-deckmate-engine",
     "check-tournament-data",
+    "check-live-data",
+    "check-chat-rooms",
+    "check-public-profile",
+    "check-activity",
     "check-mec-strategy",
     "check-session-sync",
     "check-app-shell",
@@ -18,6 +22,7 @@
     "check-puzzle-solve",
     "check-daily-line",
     "check-two-pane",
+    "check-gradient-text",
     "check-tx-usage",
     "check-attendance",
     "check-analysis-pos",
@@ -127,6 +132,8 @@
   ],
   "manual": {
     "check-bundle-size": "빌드 뒤 postbuild에서 실행",
+    "check-app-server": "운영 서버에 접속해야 해서 Actions app-build에서 실행",
+    "check-app-package": "앱 빌드(Actions app-build) 끝에서 실행",
     "check-release-ready": "버전 종료 때 직접 실행",
     "check-unused-public-assets": "정리할 때 직접 실행"
   }

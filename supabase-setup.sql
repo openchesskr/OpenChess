@@ -327,7 +327,7 @@ create table if not exists public.chat_messages (
   body text,
   emoji text,               -- 이모티콘 코드(예: "milku_3") — body 대신 또는 함께 쓸 수 있음
   puzzle_no bigint,          -- (v0.1.0) 퍼즐 공유 카드 — 설정돼 있으면 이 메시지는 릴스 공유처럼 퍼즐 미리보기+풀러가기 버튼으로 렌더링됨
-  share_reward jsonb,        -- (v0.1.0) 공유 보상 시스템 메시지 — {amount, no}. puzzle_share_reward RPC가 자동으로 생성(발신자 없이 to_uid=공유자에게 기록)
+  share_reward jsonb,        -- (v0.1.0) 공유 보상 시스템 메시지 — from_uid=푼 사람, to_uid=공유한 사람. 모양과 만드는 곳은 economy_line_solved 참고(공유 한 번에 하나)
   read boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -1828,6 +1828,41 @@ do $$
 begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'presence') then
     alter publication supabase_realtime add table public.presence;
+  end if;
+end $$;
+
+-- (v0.9.1, 사용자 요청) 지금 하는 일 — 채팅방 위쪽의 "퍼즐 푸는 중" 같은 상태. 접속 여부(presence)는 누구나 보지만, 무엇을 하는지는 본인과 친구만 본다(차단한 사이 제외).
+-- 종류는 아래 목록만 받는다(자유로운 글은 저장하지 않는다). 앱의 목록은 src/lib/myActivity.js ACTIVITY_KINDS이고 scripts/check-activity.mjs가 둘을 비교한다.
+create table if not exists public.presence_activity (
+  uid uuid primary key references auth.users(id) on delete cascade,
+  kind text,
+  updated_at timestamptz not null default now()
+);
+alter table public.presence_activity enable row level security;
+revoke all on public.presence_activity from public, anon, authenticated;
+grant select on public.presence_activity to authenticated;
+drop policy if exists "activity select friends" on public.presence_activity;
+create policy "activity select friends" on public.presence_activity for select using (
+  auth.uid() = uid
+  or (exists (select 1 from public.friend_edges fe where fe.status = 'accepted'
+        and ((fe.from_uid = auth.uid() and fe.to_uid = presence_activity.uid) or (fe.to_uid = auth.uid() and fe.from_uid = presence_activity.uid)))
+      and not public.chat_blocked_between(auth.uid(), presence_activity.uid))
+);
+create or replace function public.set_presence_activity(p_kind text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return; end if;
+  if p_kind is not null and p_kind not in ('puzzle', 'daily', 'lesson', 'review', 'analysis', 'dex', 'bot', 'pvp', 'deckmate', 'coord', 'knight', 'attack', 'rush') then raise exception 'invalid activity'; end if;
+  if public.rate_limit_hit('activity:' || auth.uid(), 40, 60) then return; end if;
+  insert into public.presence_activity(uid, kind, updated_at) values (auth.uid(), p_kind, now())
+  on conflict (uid) do update set kind = excluded.kind, updated_at = now();
+end; $$;
+revoke all on function public.set_presence_activity(text) from public, anon;
+grant execute on function public.set_presence_activity(text) to authenticated;
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'presence_activity') then
+    alter publication supabase_realtime add table public.presence_activity;
   end if;
 end $$;
 
@@ -4915,12 +4950,14 @@ begin
 end; $$;
 
 -- 퍼즐 라인을 처음 풀었다고 신고. XP는 서버가 정한다: {13~17 난수 × (기존 별 수+1.2)}. 같은 라인은 한 번만, 퍼즐의 실제 라인 수까지만, 하루 150라인·4초 간격.
--- p_share_msg: 채팅으로 공유받은 퍼즐을 열어 풀었을 때 그 메시지 id — 얻은 XP의 10%를 공유해 준 친구에게 서버가 직접 지급한다(금액을 클라이언트가 정하지 않는다).
+-- p_share_msg: 채팅으로 공유받은 퍼즐을 열어 풀었을 때 그 메시지 id — 얻은 XP의 10%를 공유해 준 친구와 푼 사람 모두에게 서버가 더 준다(v0.9.1부터 푼 사람도. 금액을 클라이언트가 정하지 않는다).
+--  알림은 공유 한 번에 채팅 메시지 하나다: 라인을 더 풀면 같은 메시지의 share_reward를 올린다.
+--  share_reward = { no: 퍼즐 번호, share: 공유 메시지 id, amount: 공유한 사람이 받은 합계, solver: 푼 사람이 받은 합계, lines: 푼 라인 수, pending: 공유한 사람이 아직 못 본 금액, applied: true }
 create or replace function public.economy_line_solved(p_no bigint, p_tag text, p_share_msg bigint default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_uid uuid := auth.uid(); v_count int; v_existing int; v_total int; v_stars int; v_gain bigint; v_ref text; v_res jsonb;
-  v_sharer uuid; v_reward bigint; v_cur public.economy; v_ins int;
+  v_sharer uuid; v_reward bigint; v_cur public.economy; v_ins int; v_bonus bigint := 0; v_first jsonb;
 begin
   if v_uid is null then raise exception 'auth required'; end if;
   if p_no is null or p_no <= 0 or p_tag is null or length(p_tag) = 0 or length(p_tag) > 200 then raise exception 'invalid'; end if;
@@ -4944,16 +4981,30 @@ begin
     select * into v_cur from public.economy where uid = v_uid;
     return jsonb_build_object('xp', v_cur.xp, 'coins', v_cur.coins, 'owned', to_jsonb(v_cur.owned_skins), 'gain', 0, 'duplicate', true);
   end if;
-  v_res := public._economy_apply(v_uid, v_gain, 0, 'line', v_ref);
   if p_share_msg is not null then
     select from_uid into v_sharer from public.chat_messages where id = p_share_msg and to_uid = v_uid and puzzle_no = p_no and from_uid <> v_uid;
+    -- 두 사람의 원장을 늘 같은 순서로 잠근다 — 서로가 보낸 퍼즐을 동시에 풀어도 교착이 생기지 않는다. 이 잠금이 아래 알림 합치기도 한 줄로 세운다.
     if v_sharer is not null then
-      v_reward := greatest(1, round(v_gain * 0.1));
-      perform public._economy_apply(v_sharer, v_reward, 0, 'share_reward', p_share_msg::text);
-      insert into public.chat_messages(from_uid, to_uid, share_reward) values (v_uid, v_sharer, jsonb_build_object('amount', v_reward, 'no', p_no, 'applied', true));
+      perform public._economy_ensure(v_sharer);
+      perform 1 from public.economy where uid in (v_uid, v_sharer) order by uid for update;
     end if;
   end if;
-  return v_res || jsonb_build_object('gain', v_gain, 'duplicate', false);
+  v_res := public._economy_apply(v_uid, v_gain, 0, 'line', v_ref);
+  if v_sharer is not null then
+    v_reward := greatest(1, round(v_gain * 0.1)); v_bonus := v_reward; v_first := v_res;
+    v_res := public._economy_apply(v_uid, v_bonus, 0, 'share_bonus', p_share_msg::text);
+    if v_res -> 'tierUp' = 'null'::jsonb then v_res := v_res || jsonb_build_object('tierUp', v_first -> 'tierUp'); end if;   -- 라인 XP로 이미 승급했으면 그 보상 표시를 살린다
+    perform public._economy_apply(v_sharer, v_reward, 0, 'share_reward', p_share_msg::text);
+    update public.chat_messages set read = false, share_reward = share_reward || jsonb_build_object(
+        'amount', (share_reward ->> 'amount')::bigint + v_reward, 'solver', (share_reward ->> 'solver')::bigint + v_bonus, 'lines', (share_reward ->> 'lines')::int + 1,
+        'pending', case when read then 0 else (share_reward ->> 'pending')::bigint end + v_reward)
+      where from_uid = v_uid and to_uid = v_sharer and share_reward ->> 'share' = p_share_msg::text;
+    if not found then
+      insert into public.chat_messages(from_uid, to_uid, share_reward) values (v_uid, v_sharer,
+        jsonb_build_object('no', p_no, 'share', p_share_msg, 'amount', v_reward, 'solver', v_bonus, 'lines', 1, 'pending', v_reward, 'applied', true));
+    end if;
+  end if;
+  return v_res || jsonb_build_object('gain', v_gain, 'shareBonus', v_bonus, 'duplicate', false);
 end; $$;
 
 -- 일일 퀘스트 보상. 슬롯: puzzle·dailypuzzle·cc_0~2(각 10코인), bonus(다섯 슬롯을 모두 받은 날 XP 20+코인 100 — v0.7.3에서 50→100). 하루(KST) 슬롯당 1회.
@@ -5348,7 +5399,7 @@ create trigger user_progress_strip_economy before insert or update on public.use
 -- 공개 프로필의 xp는 서버 원장에서만 온다 — 클라이언트가 보낸 값은 무시하고, 퍼즐 레이팅·풀이 수는 범위만 자른다(리더보드가 이 값을 정렬한다).
 create or replace function public._profiles_pub_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare v_xp bigint; v_pub jsonb := coalesce(new.pub, '{}'::jsonb);
+declare v_xp bigint; v_key text; v_pub jsonb := coalesce(new.pub, '{}'::jsonb);
 begin
   -- (v0.7.0 보안 BUG-125) 아이디는 가입 때 정해지면 바꿀 수 없다 — 예전에는 본인 프로필 update로 아이디를 마음대로 바꿀 수 있어, 개발자/공동개발자 판정(아이디 기준)을
   -- 노리고 아직 가입하지 않은 공동개발자 아이디로 바꾸는 식의 사칭이 가능했다. 클라이언트의 프로필 저장(publishProfile)은 같은 아이디를 그대로 다시 보내므로 영향이 없다.
@@ -5372,6 +5423,21 @@ begin
   end if;
   if jsonb_typeof(v_pub -> 'nickname') = 'string' then v_pub := v_pub || jsonb_build_object('nickname', left(v_pub ->> 'nickname', 60)); end if;
   if jsonb_typeof(v_pub -> 'bio') = 'string' then v_pub := v_pub || jsonb_build_object('bio', left(v_pub ->> 'bio', 600)); end if;
+  -- (v0.9.1 보안 BUG-336) 형식이 틀린 값은 저장하지 않는다. 글자 자리에 객체를 넣으면 그 사람이 나오는 남의 화면(대화 목록, 검색, 순위)이 멈춘다. 앱도 읽을 때 같은 규칙으로 거른다(src/lib/publicProfile.js).
+  foreach v_key in array array['nickname', 'displayId', 'bio', 'title', 'chesscom', 'photo'] loop
+    if v_pub ? v_key and jsonb_typeof(v_pub -> v_key) <> 'string' then v_pub := v_pub || jsonb_build_object(v_key, ''); end if;
+  end loop;
+  if jsonb_typeof(v_pub -> 'solvedCount') <> 'number' then v_pub := v_pub - 'solvedCount'; end if;
+  foreach v_key in array array['featuredTitles', 'featuredPick', 'lessonsDone', 'solvedNos'] loop
+    if v_pub ? v_key and (jsonb_typeof(v_pub -> v_key) <> 'array' or jsonb_path_exists(v_pub -> v_key, 'strict $[*] ? (@.type() != "string" && @.type() != "number")')) then v_pub := v_pub - v_key; end if;
+  end loop;
+  foreach v_key in array array['mainQuestSummary', 'achv'] loop
+    if v_pub ? v_key and (jsonb_typeof(v_pub -> v_key) <> 'object' or jsonb_path_exists(v_pub -> v_key, 'strict $.* ? (@.type() != "number")')) then v_pub := v_pub - v_key; end if;
+  end loop;
+  if v_pub ? 'firstMoves' and (jsonb_typeof(v_pub -> 'firstMoves') <> 'object'
+     or coalesce(jsonb_typeof(v_pub -> 'firstMoves' -> 'white'), 'string') not in ('string', 'null')
+     or coalesce(jsonb_typeof(v_pub -> 'firstMoves' -> 'black'), 'object') not in ('object', 'null')
+     or jsonb_path_exists(v_pub -> 'firstMoves', 'lax $.black.* ? (@.type() != "string" && @.type() != "null")')) then v_pub := v_pub - 'firstMoves'; end if;
   if length(v_pub::text) > 300000 then raise exception 'profile too large'; end if;
   -- (v0.8.7 6단계) 퍼즐 레이팅은 서버 값(puzzle_rating_state)만. 처음 쓰는 계정은 지금까지의 공개 값(바꾸기 전 old.pub)을 기준선으로 한 번 인정한다.
   if not exists (select 1 from public.puzzle_rating_state where uid = new.id) and exists (select 1 from auth.users where id = new.id) then
@@ -5405,6 +5471,10 @@ update public.profiles p set pub = p.pub || jsonb_build_object('xp', coalesce((s
 update public.chat_messages set read = true where share_reward is not null and not read;
 -- (BUG-118) 이미 저장된 외부 사진 주소를 정리한다: 가드 트리거가 no-op 갱신에도 실행되므로 사진이 있는 프로필만 한 번 갱신한다.
 update public.profiles set pub = pub where coalesce(pub ->> 'photo', '') <> '' and (pub ->> 'photo') !~ '^data:image/(png|jpeg|webp|gif);base64,';
+-- (v0.9.1 BUG-336) 이미 저장된 잘못된 형식도 가드를 한 번 거쳐 정리한다(글자 자리에 글자가 아닌 값이 있는 프로필만).
+update public.profiles set pub = pub where exists (select 1 from unnest(array['nickname', 'displayId', 'bio', 'title', 'chesscom', 'photo']) k where pub ? k and jsonb_typeof(pub -> k) <> 'string')
+  or jsonb_typeof(pub -> 'firstMoves') not in ('object', 'null') or jsonb_path_exists(pub -> 'firstMoves', 'lax $.white ? (@.type() == "object" || @.type() == "array")') or jsonb_path_exists(pub -> 'firstMoves', 'lax $.black.* ? (@.type() == "object" || @.type() == "array")')
+  or jsonb_typeof(pub -> 'mainQuestSummary') not in ('object', 'null') or jsonb_path_exists(pub -> 'mainQuestSummary', 'lax $.* ? (@.type() != "number")');
 update public.notifications set reward_amount = least(greatest(coalesce((payload ->> 'reward')::numeric, 0), 0), 10000)::bigint
   where kind = 'daily_puzzle_selected' and reward_amount is null and jsonb_typeof(payload -> 'reward') = 'number';
 
@@ -5735,7 +5805,7 @@ declare
     'pvp_rematch_offer', 'push_register', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
     'deckmate_view', 'deckmate_forfeit',
-    'touch_presence', 'user_report'
+    'touch_presence', 'set_presence_activity', 'user_report'
   ];
 begin
   for r in

@@ -16,7 +16,7 @@ eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&refresh_token=
 eq(parseDeepLink("kr.openchess.app://auth/callback#access_token=a&type=recovery"), { kind: "auth", hash: "", query: "" }, "앱 스킴으로는 비밀번호 재설정을 열 수 없음(BUG-310)");
 for (const u of ["https://openchess.kr//evil.example/x", "https://openchess.kr/\\\\evil.example/x", "kr.openchess.app:////evil.example/x", "https://openchess.kr///evil.example/x"]) eq(new URL(parseDeepLink(u).path, "https://localhost/").host, "localhost", "링크가 앱 밖 사이트로 나감(BUG-311): " + u);
 eq(parseDeepLink("https://openchess.kr/auth/callback#access_token=a")?.kind, "auth", "앱 링크 로그인 복귀");
-eq(parseDeepLink("https://openchess.kr/user/ABCDE1234?x=1"), { kind: "route", path: "/user/ABCDE1234?x=1" }, "앱 링크 경로");
+for (const h of ["www.openchess.kr", "openchess.kr"]) eq(parseDeepLink("https://" + h + "/user/ABCDE1234?x=1"), { kind: "route", path: "/user/ABCDE1234?x=1" }, "앱 링크 경로 " + h);
 eq(parseDeepLink("kr.openchess.app://puzzle/abcdef-12"), { kind: "route", path: "/puzzle/abcdef-12" }, "앱 스킴 경로");
 eq(parseDeepLink("https://evil.example/auth/callback#access_token=a"), null, "다른 도메인은 거부");
 eq(parseDeepLink("https://openchess.kr.evil.example/x"), null, "접두 일치 도메인은 거부");
@@ -61,7 +61,14 @@ eq(ed.engineDownloadState("full18").status, "error", "실패 상태"); eq(ed.eng
 eq(JSON.parse(ls.get("occ_engine_dl_v1") || "{}").full18, undefined, "실패는 완료로 기록되지 않음");
 corrupt = false; eq(await ed.downloadEngine("full18"), true, "정상 내려받기");
 eq(ed.engineUsable("full18"), true, "내려받은 뒤 사용 가능");
-eq(profiles.full18.urls, ["http://localhost/_capacitor_file_/data/engine/18/boot-single.js"], "워커 주소가 기기 저장소 파일로 바뀜");
+eq(profiles.full18.urls, ["/app-engine-boot.js?dir=" + encodeURIComponent("http://localhost/_capacitor_file_/data/engine/18/")], "워커는 앱 안의 시작 파일로 만들고 저장소 폴더를 넘김(BUG-331)");
+// (v0.9.1, BUG-331) 시작 파일: 엔진이 찾는 모든 파일을 저장소 폴더에서 읽고, 저장소가 아닌 폴더는 거절한다
+{
+  const { runInNewContext } = await import("node:vm"), src = read("public/app-engine-boot.js");
+  const boot = (dir) => { const got = [], self = { location: new URL(ed.localEngineUrl(dir, "sf.wasm"), "http://localhost"), fetch: (u) => got.push("f " + u), importScripts: (...u) => got.push(...u.map((x) => "i " + x)), addEventListener: () => { } }; runInNewContext(src, { self, URL, URLSearchParams, setTimeout, Error }); self.fetch("http://localhost/sf-part-0.wasm"); self.importScripts("./sf.js"); return got; };
+  const D = "http://localhost/_capacitor_file_/data/engine/17"; eq(boot(D), ["i " + D + "/boot-single.js", "f " + D + "/sf-part-0.wasm", "i " + D + "/sf.js"], "시작 파일이 저장소 폴더에서 읽음");
+  for (const bad of ["https://evil.example/_capacitor_file_/x", "http://localhost/other"]) { let threw = false; try { boot(bad); } catch { threw = true; } eq(threw, true, "저장소가 아닌 폴더 거절 " + bad); }
+}
 eq(profiles.full18.mtUrl, undefined, "앱은 멀티스레드 주소를 지움");
 eq(await ed.deleteDownloadedEngine("full18"), true, "삭제"); eq(ed.engineUsable("full18"), false, "삭제하면 다시 내려받기 필요");
 delete window.Capacitor; eq(ed.engineUsable("full18"), true, "웹은 항상 사용 가능(기존 동작)");
@@ -106,7 +113,7 @@ if (!/listenDeepLinks\(/.test(app) || !/initDownloadedEngines\(ENGINE_PROFILES\)
   const O = "capacitor://localhost";
   eq(classifyLinkClick("https://www.chess.com/register?x=1", null, O), { action: "external", url: "https://www.chess.com/register?x=1" }, "다른 출처 링크는 시스템 브라우저");
   eq(classifyLinkClick("https://openchess.kr/terms", "_blank", O), { action: "external", url: "https://openchess.kr/terms" }, "대표 사이트 주소도 앱 입장에서는 다른 출처");
-  eq(classifyLinkClick("/terms", "_blank", O), { action: "site", url: "https://openchess.kr/terms" }, "같은 출처 새 탭 링크는 대표 사이트 주소로");
+  eq(classifyLinkClick("/terms", "_blank", O), { action: "site", url: "https://www.openchess.kr/terms" }, "같은 출처 새 탭 링크는 대표 사이트 주소로");
   eq(classifyLinkClick("/faq", null, O), { action: "none" }, "같은 출처 일반 이동은 건드리지 않음");
   eq(classifyLinkClick("mailto:a@b.c?subject=x", null, O).action, "mail", "mailto는 메일 앱");
   eq(classifyLinkClick("tel:+8210", null, O).action, "mail", "tel은 전화 앱");

@@ -51,24 +51,26 @@ export default [
       const bad = none.ok || poor.ok || badCount.ok || neg.ok || e.coins !== 499 || (e.owned || []).length > 0 || !priceOk;
       return { breached: bad, evidence: `코인 0/499로 뽑기 거부(${none.err.split("\\n")[0].slice(0, 30)}) · 횟수 2/-5 거부 · 5연차: 비용 ${r && r.cost}, 환급 ${refund}, 남은 코인 ${r && r.coins}(기대 ${5000 - 2400 + refund})` };
     } },
-  { id: "BUG-113e", kind: "attack", title: "뽑기 확률·중복·보드 해금이 서버에서 정상 동작(5000번 뽑아 분포 확인, 기물 6종 수집 시 보드 해금)",
+  { id: "BUG-113e", kind: "attack", title: "뽑기 확률·중복·보드 해금이 서버에서 정상 동작(2500번 뽑아 분포 확인, 기물 6종 수집 시 보드 해금)",
     async run({ sb, U }) {
       give(sb, U.bob, 0, 2000000);
       const counts = {}; let boardUnlocks = 0, dupRefundOk = true, n = 0;
-      const sql = Array.from({ length: 40 }, () => `select public.gacha_pull(5);`).join("\n");
-      for (const q of sql.split("\n")) {
-        const r = J(call(sb, "authenticated", U.bob, q)); if (!r) continue;
+      // (BUG-337) 200번만 뽑으면 정상 확률인데도 허용 폭을 벗어날 때가 있어, 한도(분당 60회)를 비우며 50회씩 묶어 2500번 뽑는다.
+      const outs = [];
+      for (let k = 0; k < 10; k++) { outs.push(...call(sb, "authenticated", U.bob, "select public.gacha_pull(5);\n".repeat(50)).out.split("\n")); sb.admin(`delete from public.rate_limits where key = 'gacha:${U.bob}'`); }
+      for (const out of outs) {
+        const r = J({ out }); if (!r || !r.results) continue;
         for (const x of r.results) { counts[x.id] = (counts[x.id] || 0) + 1; n++; if (!x.isNew && x.refund !== 150) dupRefundOk = false; if (x.isNew && x.refund !== 0) dupRefundOk = false; }
         boardUnlocks += r.boardUnlocked.length;
       }
       const e = eco(sb, U.bob);
       const share = (id) => (counts[id] || 0) / n;
       const expected = { coral: .28, forest: .26, deco: .22, stars: .15, crystal: .09 };
-      const off = Object.keys(expected).filter((k) => Math.abs(share(k) - expected[k]) > 0.08);
+      const off = Object.keys(expected).filter((k) => Math.abs(share(k) - expected[k]) > 0.05);
       const owned = e.owned || [];
       const allSix = (set) => ["P", "N", "B", "R", "Q", "K"].every((p) => owned.includes(`pc:${set}:${p}`));
       const setsComplete = ["coral", "forest", "deco", "stars", "crystal"].filter(allSix).length;
-      return { breached: off.length > 0 || !dupRefundOk || boardUnlocks !== setsComplete || n !== 200, evidence: `200회 뽑기 분포 ${Object.entries(counts).map(([k, v]) => k + ":" + (100 * v / n).toFixed(0) + "%").join(" ")} · 중복 환급 ${dupRefundOk ? "정상(150)" : "오류"} · 보드 해금 ${boardUnlocks}회(완성 세트 ${setsComplete}개)` };
+      return { breached: off.length > 0 || !dupRefundOk || boardUnlocks !== setsComplete || n !== 2500, evidence: `${n}회 뽑기 분포 ${Object.entries(counts).map(([k, v]) => k + ":" + (100 * v / n).toFixed(0) + "%").join(" ")} · 중복 환급 ${dupRefundOk ? "정상(150)" : "오류"} · 보드 해금 ${boardUnlocks}회(완성 세트 ${setsComplete}개)` };
     } },
   { id: "BUG-113f", kind: "attack", title: "퍼즐 라인 XP 파밍: 같은 라인 반복 · 존재하지 않는 라인 이름 대량 신고 · 존재하지 않는 퍼즐 · 비로그인",
     async run({ sb, U }) {
@@ -103,6 +105,23 @@ export default [
       const expected = Math.max(1, Math.round(r.gain * 0.1));
       const mallorySharer = sb.admin(`select count(*) from public.economy_ledger where uid='${U.victim}' and kind='share_reward'`).out;
       return { breached: (after.xp - before.xp) !== expected || final.xp !== after.xp || mallorySharer !== "1", evidence: `bob의 XP ${r.gain} → victim에게 서버가 ${after.xp - before.xp}(기대 ${expected}) 지급 · 도용 청구·중복 청구로 추가 지급 ${final.xp - after.xp}` };
+    } },
+  { id: "SHARE-091", kind: "attack", title: "공유 보상(v0.9.1): 푼 사람도 10% · 공유 한 번에 알림 하나로 합산 · 공유마다 따로 · 푼 사람이 금액을 고치지 못함",
+    async run({ sb, U }) {
+      const share = () => sb.admin(`insert into public.chat_messages(from_uid,to_uid,puzzle_no) values ('${U.victim}','${U.bob}',111111) returning id`).out.split("\n")[0];
+      const m1 = share(), m2 = share(), b0 = eco(sb, U.bob).xp, v0 = eco(sb, U.victim).xp;
+      const solve = (tag, m) => J(call(sb, "authenticated", U.bob, `select public.economy_line_solved(111111, '${tag}', ${m});`));
+      const rows = () => JSON.parse(sb.admin(`select coalesce(json_agg(json_build_object('r', share_reward, 'read', read) order by id), '[]') from public.chat_messages where share_reward is not null and from_uid='${U.bob}'`).out);
+      const r1 = solve("a", m1), one = rows();
+      sb.admin(`update public.chat_messages set read = true where share_reward is not null`);
+      const r2 = solve("b", m1), two = rows(), r3 = solve("c", m2), three = rows();
+      const p = (r) => Math.max(1, Math.round(r.gain * 0.1)), R = [r1, r2, r3];
+      call(sb, "authenticated", U.bob, `update public.chat_messages set share_reward = '{"amount":99999}'::jsonb where share_reward is not null;`);
+      const forged = JSON.stringify(rows()) !== JSON.stringify(three);
+      const bob = eco(sb, U.bob).xp - b0, vic = eco(sb, U.victim).xp - v0;
+      const good = R.every((r) => r.shareBonus === p(r)) && bob === R.reduce((s, r) => s + r.gain + p(r), 0) && vic === R.reduce((s, r) => s + p(r), 0) && r3.xp === eco(sb, U.bob).xp
+        && one.length === 1 && two.length === 1 && three.length === 2 && two[0].read === false && two[0].r.lines === 2 && two[0].r.amount === p(r1) + p(r2) && two[0].r.solver === two[0].r.amount && two[0].r.pending === p(r2) && three[1].r.lines === 1;
+      return { breached: !good || forged, evidence: `푼 사람 +${bob}, 공유한 사람 +${vic}, 알림 ${three.length}개(${two[0] && two[0].r.lines}라인 합산 ${two[0] && two[0].r.amount} XP), 위조 ${forged ? "됨" : "막힘"}` };
     } },
   { id: "BUG-113i", kind: "attack", title: "티어 승급 코인: 서버가 XP로 티어를 계산해 승급 시 (새 티어×50) 코인 1회 지급 · 같은 티어에서 반복 지급 없음",
     async run({ sb, U }) {

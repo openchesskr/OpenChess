@@ -1,8 +1,8 @@
 // (v0.5.7, 사용자 요청 "채팅 명령어 체계 정리") 채팅 명령어의 단일 출처 — 목록(자동완성·도움말)과 해석(ChatPanel의 send)이
 // 모두 이 표를 쓴다. scripts/check-chat-commands.mjs가 해석 결과를 검사한다.
 //
-// 문법: /명령어 [종류] [값] — 예) /puzzle 123456, /review pgn 1.e4 e5, /play 15+10, /quiz, /roulette 6
-// 예전 형식(/puzzle -num 123456, /review -recent·-PGN·-FEN)도 그대로 받는다(이미 익숙한 사용자를 위해).
+// 문법: /명령어 [종류] [값] — 예) /puzzle 123456, /play 15+10
+// (v0.9.1, 사용자 요청) 버튼으로 할 수 있는 /legacy·/review(공유 버튼), /quiz·/roulette(+ 메뉴)와 옛 형식 /puzzle -num은 없앴다.
 // 결과: null(명령어가 아님 — 평범한 텍스트로 보냄) | { name, ...인자 } | { error, usage }(명령어는 맞는데 형식이 틀림 — 보내지 않음)
 
 import { sanSrc, startBoard, boardFromSans, gameEndState, stripSuffix } from "./chessRules.js";
@@ -37,10 +37,6 @@ export function chatPlayTimeArg(arg) {
 
 export const CHAT_COMMANDS = [
   { name: "puzzle", usage: t("/puzzle <번호>"), desc: t("그 번호의 퍼즐 공유"), group: t("공유"), example: "/puzzle 123456" },
-  { name: "legacy", usage: "/legacy <1~6>", desc: t("내 유산 공유 (1~3 기본 칸, 4~6 그랜드마스터 보너스 칸)"), group: t("공유"), example: "/legacy 1" },
-  { name: "review", usage: t("/review recent | pgn <코드> | fen <코드>"), desc: t("최근 chess.com 대국이나 PGN, FEN 리뷰 공유"), group: t("공유"), example: "/review recent" },
-  { name: "quiz", usage: "/quiz", desc: t("퀴즈 만들기: 입력한 PGN, FEN 포지션에서 최선의 수를 오지선다로 맞히기"), group: t("공유"), example: "/quiz" },
-  { name: "roulette", usage: t("/roulette [수]"), desc: t("정한 수까지의 오프닝을 도감에서 뽑는 룰렛 전송 (수를 비우면 고르는 창)"), group: t("공유"), example: "/roulette 6" },
   { name: "play", usage: t("/play <분>[+<초>] | <미니게임 이름>"), desc: t("상대에게 실시간 체스 대국이나 미니게임 대결 신청. 예: /play 10, /play 15+10, /play knight"), group: t("대국"), example: "/play 10",
     choices: [
       { value: "3", label: t("체스 3분") }, { value: "10", label: t("체스 10분") }, { value: "15+10", label: t("체스 15+10") },
@@ -80,20 +76,8 @@ export function parseChatCommand(body, ctx) {
     case "help": case "blind": case "resign": case "draw": case "eval":
       return rest ? err(name, t("이 명령어는 뒤에 아무것도 붙이지 않음")) : { name };
     case "puzzle": {
-      const pm = /^(?:-num\s+)?#?(\d{1,7})$/i.exec(rest);
+      const pm = /^#?(\d{1,7})$/.exec(rest);
       return pm ? { name, no: parseInt(pm[1], 10) } : err(name, t("퍼즐 번호(숫자) 입력 필요"));
-    }
-    case "legacy": {
-      const lm = /^([1-6])$/.exec(rest);
-      return lm ? { name, slot: parseInt(lm[1], 10) } : err(name, t("1~6 중 하나 입력 필요"));
-    }
-    case "review": {
-      const rm = /^-?(recent|pgn|fen)(?:\s+([\s\S]+))?$/i.exec(rest);
-      if (!rm) return err(name);
-      const kind = rm[1].toLowerCase(), code = (rm[2] || "").trim();
-      if (kind === "recent") return code ? err(name) : { name, kind };
-      if (!code) return err(name, t("{0} 코드 붙여넣기 필요", (kind === "pgn" ? "PGN" : "FEN")));
-      return { name, kind, code };
     }
     case "play": {
       // (예전 동작 유지, 사용자 제보로 고친 것) 인자가 올바른 시간 형식이 아니면 명령어로 보지 않고 평범한 문장으로 보낸다
@@ -107,13 +91,6 @@ export function parseChatCommand(body, ctx) {
       if (t_) return { name, arg: t_ };
       if (/\s/.test(rest)) return null;
       return err(name, t("\"{0}\" 알 수 없는 이름. 미니게임: {1}.", rest, CHAT_PLAY_GAMES.map((g) => g.key + "(" + g.label + ")").join(", ")));
-    }
-    case "quiz": return rest ? err(name, "") : { name };
-    case "roulette": {
-      // 수(ply) 1~19 — 오프닝 도감 트리가 20수 앞까지라 그 길이만 뽑을 수 있다(openingRoulette.js의 ROULETTE_MIN/MAX_PLY와 같은 값).
-      if (!rest) return { name, ply: null };
-      const n = /^\d{1,2}$/.test(rest) ? Number(rest) : 0;
-      return n >= 1 && n <= 19 ? { name, ply: n } : err(name, t("수는 1~19 사이로 입력."));
     }
     default:
       return null;

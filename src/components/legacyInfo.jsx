@@ -23,7 +23,7 @@ const castleSide = (sans, turn, white) => {
   const m = sans.find((san, i) => plyIsWhite(i, turn) === white && /^O-O/.test(san));
   return m ? (/^O-O-O/.test(m) ? t("퀸사이드") : t("킹사이드")) : t("없음");
 };
-export function LegacyInfo({ kind, entry, owner = "", onOwner, likes = null, reposts = null, style }) {
+export function LegacyInfo({ kind, entry, owner = "", onOwner, likes = null, reposts = null, footer = null, style }) {
   const isGame = kind === "game", root = useMemo(() => entryRoot(entry), [entry]), turn = root ? root.turn : "w";
   const { sans, moveIndex } = entry, m = entry.meta || {};
   const opening = useMemo(() => (root ? null : openingNameOf(sans)), [sans, root]);
@@ -84,6 +84,7 @@ export function LegacyInfo({ kind, entry, owner = "", onOwner, likes = null, rep
             })}
           </div>
         </>}
+        {footer}
       </div>
     </LegacyCard>
   );

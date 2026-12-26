@@ -38,6 +38,7 @@ import { playMoveSfx } from "../lib/prefs.js";
 import { kwSettled, AnimatedMove, BoardWithMaterial, CONTENT, ChesscomLogo, CircleBadge, FadeIn, ImageSourceMenu, Mascot, MaterialIcon, ReviewPromoPrompt, SNAP, SequenceBar, WinBar, _lichessCache, addsFor, analyzePoolSize, assignTiers, bootAnalysisWorker, callEvaluateMulti, containsBannedWord, devAddEntry, fetchLichess, lichessCachedFresh, findOpeningPathByFuzzyName, fmtFull, forceKindFor, getAnalysisPool, gradeMoveKindConfirmed, isBookMoveAt, isUnbooked, lichessFetchJson, moverEval, nameOverride, poolWorker, relTime, sacCheckSync, sacConfirmListeners, sacVerdict, scanImageFile, singleRecaptureCheck, snapNode, useBoardSize, useNarrow, useSacConfirmTick, usersProfiles } from "./common.jsx";
 
 import { t, tx, WORD_BREAK } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 import { LoadingRows } from "../components/motionKit.jsx";
 import UgcText from "../components/UgcText.jsx";
 import { useTabMemory } from "../lib/tabMemory.js";
@@ -1681,6 +1682,7 @@ function brilliantArrows(sans, san) {
   const before = boardFromSans(sans); const info = sanSrc(before, san, color);
   if (!info || info.castle) return [];
   const after = boardFromSans([...sans, san]); const [tr, tc] = info.to; const out = [];
+  if (after[tr][tc] && after[tr][tc].t === "P") return [];   // (v0.9.1, 사용자 지정) 폰은 희생한 기물이 아니므로 화살표를 그리지 않는다(common.jsx hangingPieceArrows와 같은 규칙)
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = after[r][c]; if (p && p.c === enemy && canMove(after, p.t, enemy, r, c, tr, tc, true)) out.push({ from: [r, c], to: [tr, tc], kind: "danger" }); }
   return out.slice(0, 6);
 }
@@ -3358,6 +3360,7 @@ function RestoreOfferCard({ offer, onLoad, onDismiss }) {
   );
 }
 export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engine, liveOn, onFocusActive, unlockOpening, chesscom, contentVer, canEdit, canAdd, bumpContent, sans, setSans, future, setFuture, extra, setExtra, focus, setFocus, puzzles, onOpenPuzzle, onOpenPuzzleWizard, onOpenReview, onOpenPlay, dailyQuest, uid, user, noteCap, onQuestBadgeClick, fenSeed, onConsumeFenSeed, restoreOffer = null, onLoadRestoreOffer, onDismissRestoreOffer }) {
+  useActivity(focus || fenRoot || (sans && sans.length) ? "analysis" : null);   // 처음 화면이기도 해서, 수를 두거나 포지션을 열었을 때만
   const tileWindowOn = !useNarrow(1023);   // (v0.7.6) 데스크톱 두 칼럼 배치에서만 다음 수 블록 6개 창(MoveTileWindow)
   const tileLatestRef = useRef(null);
   const tileActs = useMemo(() => ({ click: (x) => tileLatestRef.current.click(x), focus: (x) => tileLatestRef.current.focus(x), quest: (x) => tileLatestRef.current.quest(x), puzzle: (x) => tileLatestRef.current.puzzle(x) }), []);

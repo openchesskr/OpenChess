@@ -8,7 +8,7 @@ import React, { useRef, useState, useCallback, useEffect, useMemo, useLayoutEffe
 import { SB_ON, sbUpsert, sbRpc, sbSelect, sbInsert, SB_URL, SB_KEY, setSbToken, SB_TOKEN, sbHeaders, sbPatch } from "../lib/supabaseClient.js";
 import { oauthRedirectUrl, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
 import { apiUrl } from "../lib/siteConfig.js";
-import { engineUsable, isSameOriginUrl } from "../lib/engineDownload.js";
+import { engineBootTimeoutMs, engineUsable, isSameOriginUrl } from "../lib/engineDownload.js";
 import { K, KIT_CSS, Sys, Tag, AmbientLayer, Brackets } from "../components/AboutKit.jsx";
 import { useScramble, MONO } from "../components/OpenTextArt.jsx";
 import { isLite, engineLineGapMs } from "../lib/perfMode.js";
@@ -57,7 +57,7 @@ function engineBootList(profileId, threads) {
   // 버그(README v0.2.0)와 정확히 같은 종류로, 다 받기도 전에 타임아웃이 먼저 끝나 워커를 강제
   // 종료해 "연결 실패"로 보였다. profile에 개별 부팅 타임아웃을 지정할 수 있게 하고(bootTimeoutMs
   // 필드, 없으면 기존처럼 parts 여부로 45초/4초 결정), full18만 90초로 넉넉히 늘렸다.
-  const bootTimeoutMs = profile.bootTimeoutMs != null ? profile.bootTimeoutMs : (profile.parts ? 45000 : 4000);
+  const bootTimeoutMs = engineBootTimeoutMs(profile);
   const list = profile.urls.map((url) => ({ url, threads: 1, bootTimeoutMs }));
   if (profile.mtUrl && crossOriginIsolatedOK()) list.unshift({ url: profile.mtUrl, threads, bootTimeoutMs });
   return list;
@@ -914,7 +914,7 @@ export function DailyQuestClearedModal({ dailyQuest, chesscom, onOpenGameAnalyze
           <div className="flex items-center justify-center gap-2" style={{ marginBottom: 6 }}>
             <span style={{ width: 22, height: 1, background: "linear-gradient(90deg,transparent," + T.brass + ")", flexShrink: 0 }} />
             <Target size={14} style={{ color: T.brassHi, flexShrink: 0 }} />
-            <span style={{ fontFamily: SITE_FONT, fontSize: 19, fontWeight: 900, letterSpacing: ".01em", background: "linear-gradient(180deg,#FFF6DE,#F3DFAE 45%,#C49A50 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", filter: "drop-shadow(0 2px 1px rgba(0,0,0,.55))" }}>{t("오늘의 퀘스트 클리어")}</span>
+            <span style={{ fontFamily: SITE_FONT, fontSize: 19, fontWeight: 900, letterSpacing: ".01em", backgroundImage: "linear-gradient(180deg,#FFF6DE,#F3DFAE 45%,#C49A50 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", filter: "drop-shadow(0 2px 1px rgba(0,0,0,.55))" }}>{t("오늘의 퀘스트 클리어")}</span>
             <Target size={14} style={{ color: T.brassHi, flexShrink: 0 }} />
             <span style={{ width: 22, height: 1, background: "linear-gradient(90deg," + T.brass + ",transparent)", flexShrink: 0 }} />
           </div>
@@ -1770,7 +1770,7 @@ export function TierUpOverlay({ fromTierKey, fromDivision, toTierKey, toDivision
               <div aria-label={toLabel} style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "0 1px", fontFamily: MONO, fontStyle: "italic", fontWeight: 900, fontSize: "clamp(30px, 9vw, 46px)", lineHeight: 1.1, letterSpacing: ".04em", textTransform: "uppercase" }}>
                 {letters.map((ch, i) => (
                   <motion.span key={i} initial={lite ? false : { opacity: 0, y: -36, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ delay: 0.25 + i * 0.07, type: "spring", stiffness: 260, damping: 16 }}
-                    style={{ display: "inline-block", whiteSpace: "pre", background: tierGradientCss(toTierKey), WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 0 12px " + glow + "88) drop-shadow(0 2px 0 rgba(0,0,0,.7))" }}>{ch}</motion.span>
+                    style={{ display: "inline-block", whiteSpace: "pre", backgroundImage: tierGradientCss(toTierKey), WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 0 12px " + glow + "88) drop-shadow(0 2px 0 rgba(0,0,0,.7))" }}>{ch}</motion.span>
                 ))}
                 {roman && <motion.span initial={lite ? false : { opacity: 0, scale: 3.2 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3 + letters.length * 0.07, type: "spring", stiffness: 380, damping: 14 }} style={{ display: "inline-block", marginLeft: 12, padding: "0 12px", clipPath: "polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%)", background: "linear-gradient(180deg," + K.brassHi + "," + K.brass + ")", color: "#241509", WebkitTextFillColor: "#241509" }}>{roman}</motion.span>}
               </div>

@@ -40,5 +40,10 @@ function dfs(n) {
   stack.pop(); color.set(n, 2);
 }
 for (const n of graph.keys()) if (!color.get(n)) dfs(n);
+// (v0.9.1, 사용자 지정) 참여 개발자는 모든 버전에 같은 두 사람으로 적는다(README 개발 워크플로우 규칙)
+for (const n of ["app/changelog.js", "app/changelogHistory.js"]) for (const l of readFileSync(files[n], "utf8").split("\n")) {
+  const v = /^\s*version: "([\d.]+)"/.exec(l);
+  if (v && !l.includes('dev: ["openchesskr", "G13sus4"]')) fails.push(n + " v" + v[1] + ': 참여 개발자는 dev: ["openchesskr", "G13sus4"]로 적는다');
+}
 if (fails.length) { console.error("check-app-split 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-app-split: " + graph.size + "개 파일, import 순환 없음, common은 탭 파일을 import하지 않음, App.jsx " + readFileSync(files["App.jsx"], "utf8").split("\n").length + "줄");

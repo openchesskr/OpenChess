@@ -80,11 +80,11 @@ Facebook 로그인은 무료다. Meta 개발자 계정(본인 Facebook 계정으
      (`https://<project-ref>.supabase.co/auth/v1/callback`)을 넣고 저장. "클라이언트 OAuth 로그인"·"웹 OAuth 로그인"은 켜짐(기본값).
 3. **앱 설정(App settings) → 기본 설정(Basic)**:
    - **앱 ID**·**앱 시크릿 코드**(표시 버튼 → 비밀번호 확인) — Supabase에 넣을 값.
-   - **개인정보처리방침 URL**: `https://openchess.kr/privacy`
-   - **서비스 약관 URL**: `https://openchess.kr/terms`
-   - **사용자 데이터 삭제**: "데이터 삭제 안내 URL" 선택 → `https://openchess.kr/account-deletion`
+   - **개인정보처리방침 URL**: `https://www.openchess.kr/privacy`
+   - **서비스 약관 URL**: `https://www.openchess.kr/terms`
+   - **사용자 데이터 삭제**: "데이터 삭제 안내 URL" 선택 → `https://www.openchess.kr/account-deletion`
    - **앱 아이콘**(1024×1024)·**카테고리**(게임 또는 교육)·**앱 도메인**(`openchess.kr`)
-   - 맨 아래 **플랫폼 추가 → 웹사이트** → 사이트 URL `https://openchess.kr/`
+   - 맨 아래 **플랫폼 추가 → 웹사이트** → 사이트 URL `https://www.openchess.kr/`
 4. **게시(Publish)**: 개발 모드에서는 앱 관리자·테스터로 등록된 계정만 로그인된다. 3번 항목을 다 채우면 대시보드의 **게시(Publish)**(또는 앱 모드 "라이브")로
    전환한다. `email`·`public_profile`은 기본 권한(Standard Access)이라 보통 **앱 검수 없이** 게시만으로 모든 사용자가 쓸 수 있다. 화면이 검수·비즈니스 인증을 요구하면 그 안내를 따른다.
 
@@ -150,13 +150,13 @@ Google/Apple/Facebook으로 로그인을 시도해도 새 계정이 아니라 �
 - [x] (v0.9.0) 래퍼에 `@capacitor/app`·`@capacitor/browser` 설치. iOS는 URL Types에 스킴 `kr.openchess.app`, Android는 intent-filter(scheme `kr.openchess.app`) 등록.
 - Apple 로그인은 Google 등 외부 로그인과 함께 제공해야 심사를 통과한다(위 1번 항목).
 
-**앱 링크(https://openchess.kr/… 링크를 앱에서 열기)** — 파일은 `public/.well-known/`에 있고 배포 시 그대로 서빙된다(`vercel.json`이 `.well-known`을 index.html 재작성에서 제외하고 `application/json`으로 내려준다).
+**앱 링크(https://www.openchess.kr/… 링크를 앱에서 열기)** — 파일은 `public/.well-known/`에 있고 배포 시 그대로 서빙된다(`vercel.json`이 `.well-known`을 index.html 재작성에서 제외하고 `application/json`으로 내려준다).
 - [ ] `apple-app-site-association`의 `TEAMID`를 Apple 개발자 팀 ID(10자리)로 교체. iOS는 Associated Domains에 `applinks:openchess.kr` 추가.
 - [ ] `assetlinks.json`의 `REPLACE_WITH_RELEASE_KEY_SHA256`을 릴리스 서명 키의 SHA-256 지문으로 교체(Play 앱 서명을 쓰면 Play Console의 "앱 서명" 지문). Android는 intent-filter에 `autoVerify="true"`, host `openchess.kr`.
 - 두 파일의 자리표시자는 `npm run check:app-links`가 경고로 알려 준다(빌드를 막진 않음 — 출시 전에 반드시 교체).
 
 **엔진 내려받기**
-- `npm run build:app`이 `dist/engine/17`·`18`을 빼서 앱 번들에 Lite만 남긴다(약 154MB, Google Play 기본 한도 200MB). Stockfish 17.1(75MB)·18(108MB)은 설정 탭에서 고를 때 `https://openchess.kr/engine/…`(웹 배포본, CORS 허용 헤더 있음)에서 받아 기기 저장소(`Directory.Data/engine/`)에 둔다.
-- [x] (v0.9.0) 래퍼에 `@capacitor/filesystem` 설치. API 주소는 `npm run build:app`이 `https://openchess.kr`로 지정한다.
+- `npm run build:app`이 `dist/engine/17`·`18`을 빼서 앱 번들에 Lite만 남긴다(약 154MB, Google Play 기본 한도 200MB). Stockfish 17.1(75MB)·18(108MB)은 설정 탭에서 고를 때 `https://www.openchess.kr/engine/…`(웹 배포본, CORS 허용 헤더 있음)에서 받아 기기 저장소(`Directory.Data/engine/`)에 둔다.
+- [x] (v0.9.0) 래퍼에 `@capacitor/filesystem` 설치. API 주소는 `npm run build:app`이 `https://www.openchess.kr`로 지정한다.
 - 웹 배포본의 `engine/manifest.json`(`copy-engine` 스크립트가 빌드마다 생성)이 내려받을 파일 목록·크기다. 크기가 다르면 내려받기가 실패 처리된다.
 - [ ] 실기기 확인 필요: 내려받은 파일 주소(`convertFileSrc`)로 Worker가 뜨는지, 엔진이 연결되는지(iOS·Android 각각).

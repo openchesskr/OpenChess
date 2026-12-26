@@ -9,7 +9,7 @@ import { DM_BOOK_DATA } from "../src/data/deckmateBook.js";
 import { buildDeckmateBook } from "./build-deckmate-book.mjs";
 import {
   DM_WILD, DM_SEP, DM_BAN, DM_LOCK, DM_REWIND, DM_OPENING_PLIES, DM_SWAPS, DM_SPECIAL_SLOTS, DM_BOT_LEVELS, dmQuota, dmSlotKind, dmClass, dmIsSpecial, dmPhase, dmReadCombo, dmPlayable, dmWeights, dmTopMoves, dmDecentMoves,
-  dmBookMoves, dmBookSan, dmSpecialsFor, dmCardText, dmRng, dmInitState, dmSyncHand, dmStep, dmBotTurn, dmBanFor, dmCanMove, dmOutcome, dmUpgrade, DM_RULES_V, dmSwapsLeft,
+  dmBookMoves, dmBookSan, dmSpecialsFor, dmCardText, dmRng, dmInitState, dmSyncHand, dmStep, dmBotTurn, dmBanFor, dmCanMove, dmOutcome, dmUpgrade, DM_RULES_V, dmSwapsLeft, dmSwapInfo, DM_SWAP_CARDS,
 } from "../src/lib/deckmate.js";
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
@@ -42,7 +42,7 @@ ok(san(rd(KN, "N~d2", null, "Nbd2")) === "Nbd2" && san(rd(KN, "N~bd2")) === "Nbd
 ok(san(rd(START, "N~f3")) === "sep_use" && san(rd(KN, "Nbd2")) === "ambiguous", "구분이 필요 없는 수에 구분 카드가 먹히거나, 구분 카드 없이 출발 열을 넣어도 읽힘");
 { const FF = "5r1k/8/8/8/5R2/8/8/K4R2 w - - 0 1", r = rd("R4r1R/8/8/8/8/8/8/K6k w - - 0 1", "R~xf8"); ok(r.reason === "pick" && r.options.length === 2 && san(rd(FF, "Rf8")) === "Rxf8+", "Rff8처럼 같은 글자가 둘 필요한 수를 구분 카드로 둘 수 없음"); }
 const PX = "rnbqkbnr/ppp1pppp/8/3p4/2P1P3/8/PP1P1PPP/RNBQKBNR w KQkq - 0 2";
-ok(san(rd(PX, "d5")) === "ambiguous" && san(rd(PX, "ed5")) === "exd5" && san(rd(PX, "cxd5")) === "cxd5" && rd(PX, "~d5").reason === "pick", "두 폰이 잡을 수 있는 칸의 구분 오류");
+ok(san(rd(PX, "d5")) === "pawn_file" && rd(PX, "d5").files.join() === "c,e" && san(rd(PX, "ed5")) === "exd5" && san(rd(PX, "cxd5")) === "cxd5" && rd(PX, "~d5").reason === "pick", "두 폰이 잡을 수 있는 칸의 구분 오류");
 ok(san(rd(PX, "exd5")) === "exd5" && san(rd(PX, "xe5")) === "x" && san(rd(PX, "e5+")) === "plus" && san(rd(PX, "exxd5")) === "dup" && san(rd(RR, "Ra8+")) === "Ra8+", "x·+ 규칙 오류");
 ok(rd(START, ["N", DM_WILD, "3"]).reason === "pick" && san(rd(START, ["N", DM_WILD, "3"], null, "Nc3")) === "Nc3" && san(rd(START, [DM_WILD, "f", "3"], null, "Nf3")) === "Nf3" && san(rd(START, ["e", DM_WILD], ["4"])) === "e3", "조커 카드 읽기·고르기·금지 글자 오류");
 ok(san(rd(START, "e4", ["4"])) === "banned" && san(rd(START, [DM_BAN, "e"])) === "attack", "금지된 카드나 공격 카드가 기보로 읽힘");
@@ -52,15 +52,35 @@ ok(dmSpecialsFor(CA, "w").join() === "O-O,O-O-O" && dmSpecialsFor(CA, "b").join(
 ok(dmSpecialsFor(PR, "w").map(dmCardText).join() === "fxe8=,f8=" && san(rd(PR, ["=f8", "Q"])) === "f8=Q+" && san(rd(PR, ["=fxe8", "x", "N"])) === "fxe8=N" && san(rd(PR, ["=f8"])) === "promo_piece" && san(rd(PR, ["f", "8"])) === "promo_card" && rd(PR, ["=f8", DM_WILD], ["Q"]).move.promotion === "r", "프로모션 카드 오류");
 ok(dmSpecialsFor("7k/PPPP4/8/8/8/8/8/R3K2R w KQ - 0 40", "w").length === 3 && dmSpecialsFor(CA, "w", 1).join() === "O-O", "특수 카드가 자리 수(3)를 넘게 들어옴");
 
+// (BUG-340) 폰이 잡는 수는 출발 열 카드 없이 읽히지 않는다 — 잡을 수 있는 폰이 하나뿐이어도, 앙파상도
+{
+  const P1 = "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 30", EP = "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 30";
+  ok(["d5", "xd5", "dx5", "d5x"].every((s) => rd(P1, s).reason === "pawn_file") && rd(P1, "d5").files.join() === "e", "폰이 잡는 수가 출발 열 없이(d x 5) 둬짐");
+  ok(["ed5", "exd5", "edx5", "d5e"].every((s) => san(rd(P1, s)) === "exd5") && san(rd(P1, "e5")) === "e5" && san(rd(P1, "de5")) === "none_pawn" && san(rd(P1, "~d5")) === "pawn_file", "폰이 잡는 수(e d 5)나 미는 수를 잘못 읽음");
+  ok(san(rd(EP, "d6")) === "pawn_file" && san(rd(EP, "ed6")) === "exd6" && san(rd(P1, ["d", "5", DM_WILD])) === "exd5", "앙파상이나 조커로 잡는 폰 수를 잘못 읽음");
+}
+// 교체 기회 — 한 턴에 3번, 기회마다 5장. 5장을 채우면 저절로, 덜 채워도 swap_done이면 끝
+{
+  let st = dmInitState(dmRng(6)); const one = (s) => dmStep(s, 0, "w", "swap", [s.piles.w.hand[0].id], dmRng(7)), done = (s) => dmStep(s, 0, "w", "swap_done", [], dmRng(7)), info = () => { const i = dmSwapInfo(st.piles.w.swaps); return [i.rounds, i.cards, i.open].join(); };
+  ok(info() === "3,5,false" && done(st).error === "swaps", "처음 교체 기회가 3번, 5장이 아니거나 바꾸지 않고 끝내도 기회가 줄어듦");
+  st = one(one(st).state).state; ok(info() === "3,3,true", "교체 두 장 뒤 이번 기회에 남은 장수가 다름 " + info());
+  st = done(st).state; ok(info() === "2,5,false" && done(st).error === "swaps", "완료를 눌러도 교체 기회가 끝나지 않음 " + info());
+  for (let i = 0; i < 5; i++) st = one(st).state; ok(info() === "1,5,false", "다섯 장을 채워도 교체 기회가 저절로 끝나지 않음 " + info());
+  const r = dmStep(st, 0, "w", "swap", st.piles.w.hand.slice(0, 5).map((c) => c.id), dmRng(8)); st = r.state;
+  ok(r.ok && info() === "0,0,false" && one(st).error === "swaps" && dmCanMove(st), "세 번을 다 쓴 뒤 더 바꿀 수 있거나, 둘 수 있는 수가 없음");
+  ok(dmStep(dmStep(dmInitState(dmRng(6)), 0, "b", "swap", [dmInitState(dmRng(6)).piles.b.hand[0].id], dmRng(1)).state, 0, "b", "swap_done", [], dmRng(1)).ok, "상대 차례에 교체를 끝낼 수 없음");
+}
+
 // ③ 목록의 모든 수가 실제로 그 수로 읽힌다 + 무작위 포지션
 const fens = [];
 { const rng = dmRng(9); for (let g = 0; g < 10; g++) { const c = new Chess(); for (let i = 0; i < 48 && !c.isGameOver(); i++) { if (i % 6 === 5) fens.push([c.fen(), i]); const ms = c.moves(); c.move(ms[Math.floor(rng() * ms.length)]); } } }
 {
-  const rng = dmRng(4); let stuck = 0, seps = 0, sepNeed = 0, sepIdle = 0, idle = 0, wild = 0, comb = 0;
+  const rng = dmRng(4); let stuck = 0, seps = 0, sepNeed = 0, sepIdle = 0, idle = 0, wild = 0, comb = 0, pcaps = 0;
   for (const [fen, plies] of fens) {
     const color = fen.split(" ")[1], hand = dmSyncHand([], fen, color, plies, rng).hand, chess = new Chess(fen), f = handFault(hand, fen, plies);
     ok(!f, "무작위 포지션 손패: " + f);
     const ps = dmPlayable(chess, hand); if (!ps.length) stuck++;
+    for (const p of ps) if (p.move.piece === "p" && p.move.captured && !p.move.promotion && !dmIsSpecial(p.cards[0].ch)) { pcaps++; const cs = p.cards.map((c) => c.ch); ok([p.move.from[0], DM_SEP, DM_WILD].some((c) => cs.includes(c)), `(BUG-340) ${p.move.san}가 출발 열 없이 목록에 나옴(${cs.join(" ")})`); }
     for (const p of ps) { const r = dmReadCombo(chess, p.cards.map((c) => c.ch), null, null, p.pick); ok(r.ok && r.move.san === p.move.san, `목록의 수 ${p.move.san}가 카드 ${p.cards.map((c) => c.ch).join(" ")}로 읽히지 않음(${r.reason})`); }
     // ④ 등장 확률
     const w = dmWeights(fen, color, plies), need = dmTopMoves(fen, color).some((m) => m.piece !== "p" && /^[KQRBN][a-h1-8]x?[a-h][1-8]/.test(m.san)), has = hand.some((c) => c.ch === DM_SEP);
@@ -68,6 +88,7 @@ const fens = [];
     comb += hand.filter((c) => dmSlotKind(c.ch) === "comb").length; wild += hand.filter((c) => c.ch === DM_WILD).length;
     ok(w[DM_WILD] < w.x && w[DM_WILD] < w["+"], "조커 카드가 x·+보다 잘 나옴");
   }
+  ok(pcaps > 0, "폰이 잡는 수가 목록에 한 번도 없음");
   ok(stuck / fens.length < 0.3, `새 손패로 둘 수 있는 수가 없는 비율 ${(100 * stuck / fens.length).toFixed(0)}%(30% 미만이어야 함)`);
   // 구분 카드 — Nbd2가 이론 수인 포지션과 구분이 필요 없는 처음 포지션에서 새 손패 100번
   const NB = "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4";
@@ -124,7 +145,7 @@ ok(dmOutcome(new Chess("R5k1/5ppp/8/8/8/8/8/K7 b - - 0 1"), 10).winner === "w" &
     // 사람처럼 바꾼다 — 모자란 카드가 가장 적은 수를 골라, 그 종류에서 그 수에 안 쓰는 카드를 바꾼다
     for (let k = 0; k < 3; k++) {
       const have = new Set(s.piles[me].hand.map((c) => c.ch));
-      const goal = dmDecentMoves(fen).map(({ move: m }) => { const need = [...(m.piece === "p" ? "" : m.piece.toUpperCase()), ...m.to]; return { need, miss: need.filter((c) => !have.has(c)) }; }).filter((g) => g.miss.length).sort((a, b) => a.miss.length - b.miss.length)[0];
+      const goal = dmDecentMoves(fen).map(({ move: m }) => { const need = [...(m.piece === "p" ? (m.captured ? m.from[0] : "") : m.piece.toUpperCase()), ...m.to]; return { need, miss: need.filter((c) => !have.has(c)) }; }).filter((g) => g.miss.length).sort((a, b) => a.miss.length - b.miss.length)[0];
       const kind = goal ? dmSlotKind(goal.miss[0]) : "comb", out = s.piles[me].hand.find((c) => dmSlotKind(c.ch) === kind && !(goal && goal.need.includes(c.ch)));
       const t0 = performance.now(), r = dmStep(s, plies, me, "swap", [out.id], rng); ms += performance.now() - t0; calls++;
       s = r.state; if (can(s.piles[me].hand)) { good++; break; }
@@ -134,7 +155,7 @@ ok(dmOutcome(new Chess("R5k1/5ppp/8/8/8/8/8/K7 b - - 0 1"), 10).winner === "w" &
   // (BUG-274) 시간 검사는 빌드 기계 속도에 흔들리지 않게 — 큰 퇴행만 실패
   ok(calls === 0 || ms / calls < 200, `교체 한 번 계산이 평균 ${(ms / calls).toFixed(1)}ms(200ms 미만이어야 함)`);
   const st = dmInitState(dmRng(5)), ids = st.piles.w.hand.map((c) => c.id);
-  ok(dmStep(st, 0, "w", "swap", ids.slice(0, DM_SWAPS + 1)).error === "swaps" && dmStep(st, 0, "b", "swap", [st.piles.b.hand[0].id]).ok && dmStep(st, 0, "b", "play", [st.piles.b.hand[0].id]).error === "turn", "교체 횟수 한도나 상대 차례 교체 규칙 오류");
+  ok(dmStep(st, 0, "w", "swap", ids.slice(0, DM_SWAP_CARDS + 1)).error === "swaps" && dmStep(st, 0, "b", "swap", [st.piles.b.hand[0].id]).ok && dmStep(st, 0, "b", "play", [st.piles.b.hand[0].id]).error === "turn", "교체 횟수 한도나 상대 차례 교체 규칙 오류");
   const c0 = { ...st, fen: CA, piles: { ...st.piles, w: { ...st.piles.w, hand: dmSyncHand(st.piles.w.hand, CA, "w", 30, dmRng(2)).hand } } }, oo = c0.piles.w.hand.find((c) => c.ch === "O-O");
   ok(oo && dmStep(c0, 30, "w", "swap", [oo.id]).error === "special" && !c0.piles.w.hand.some((c) => c.ch[0] === "@"), "캐슬링 카드가 자동으로 들어오지 않거나 교체됨, 또는 오프닝 카드가 미들게임에 남음");
 }
@@ -157,7 +178,7 @@ for (let i = 0; i < 20; i++) { const st = dmInitState(dmRng(300 + i)), bw = st.p
   ok(/mode="pvp"/.test(play) && /forfeitRpc="deckmate_forfeit"/.test(hub) && /initialGame=\{initialGame\}/.test(hub), "로비에 실시간 대전 화면·기권·재접속이 연결되지 않음");
   ok((hub.match(/onReview=\{onOpenReview\}/g) || []).length === 3 && /<PlayResultModal copy=/.test(play) && /onReview\(\{ sans, fenRoot: null, color \}\)/.test(play), "대국 종료가 일반 대국과 같은 결과 카드·리뷰로 이어지지 않음(세 모드 모두)");
   // 카드 규칙이 바뀌면 이 값도 바꿔, 옛 화면과 새 화면이 같은 대전에 짝지어지지 않게 한다. 앞의 0은 대국 전체 시계가 없다는 뜻.
-  ok(/MG_TIME_CONTROL = \{ deckmate: "0-030" \}/.test(play), "데크메이트 대전 시간 값이 다름");
+  ok(/MG_TIME_CONTROL = \{ deckmate: "0-0030" \}/.test(play), "데크메이트 대전 시간 값이 다름");
   ok(/revoke all on public\.deckmate_games from anon, authenticated;/.test(sql) && /'deckmate_view', 'deckmate_forfeit',/.test(sql) && !/'deckmate_commit'|'deckmate_init'/.test(sql.slice(sql.indexOf("do $acl$"))), "손패 표나 서버 전용 함수가 브라우저에 열려 있음");
   ok(/new\.game_type in \([^)]*'deckmate'/.test(sql), "데크메이트 대전 결과가 레이팅 트리거에 들어가지 않음");
   ok(/dmStep\(/.test(api) && /cryptoRng/.test(api) && /dmStep\(/.test(dm.slice(dm.indexOf("export function DeckmateBotGame"), dm.indexOf("export function DeckmatePvpGame"))), "봇 대전과 서버가 같은 dmStep을 쓰지 않음");

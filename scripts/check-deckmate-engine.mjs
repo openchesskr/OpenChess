@@ -71,11 +71,11 @@ const CHECKED = "4k3/4Q3/8/8/8/8/8/4K3 b - - 0 1";   // 흑이 체크를 당함 
   for (const c of ["w", "b"]) ok(dmTopMoves(START, c, DM_START_TOP[c]).length === DM_START_TOP[c].length, "첫 포지션 상위 수 목록 오류");
 }
 
-// ④ 교체는 늘 5장 — x·+를 낸 뒤에도
+// ④ 교체는 늘 5장씩 3번 — x·+를 낸 뒤에도
 {
   const FEN = "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 30", s0 = dmInitState(dmRng(3));
   const st = { ...s0, fen: FEN, piles: { ...s0.piles, w: { ...s0.piles.w, hand: ["e", "x", "d", "5", "K", "Q", "R", "1", "2", "+", "~"].map((ch, i) => ({ id: "t" + i, ch })) } } };
-  const r = dmStep(st, 40, "w", "play", ["t0", "t1", "t2", "t3"], dmRng(1)); ok(DM_SWAPS === 5 && r.ok && r.move.san === "exd5" && dmSwapsLeft(r.state, "w") === 5 && !("bonus" in r), "x·+를 낸 뒤 교체가 5장이 아님");
+  const r = dmStep(st, 40, "w", "play", ["t0", "t1", "t2", "t3"], dmRng(1)); ok(DM_SWAPS === 15 && r.ok && r.move.san === "exd5" && dmSwapsLeft(r.state, "w") === 15 && !("bonus" in r), "수를 둔 뒤 교체 기회가 3번(5장씩)이 아님");
 }
 
 // ⑤ 연결

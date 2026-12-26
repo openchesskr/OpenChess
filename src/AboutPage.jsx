@@ -8,8 +8,7 @@ import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
 import { QCOLOR } from "./lib/moveKinds.js";
-import { DeckCardFace, DeckCardSlot, DeckSpecialFace } from "./components/deckmateAnim.jsx";
-import { DeckAttackFace, DeckJokerFace, RewindClock } from "./components/deckmateCards.jsx";
+import { DeckCardFace, DeckCardSlot } from "./components/deckmateAnim.jsx";
 import { PieceIcon, PIECE_TYPES, FacetPieceShape } from "./components/pieceIcons.jsx";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
 import { usePageTitle } from "./lib/pageTitle.js";
@@ -381,7 +380,7 @@ function GrandmasterCard() {
             <div style={{ flex: "1 1 300px", minWidth: 260 }}>
               <div className="flex items-center gap-2" style={{ marginBottom: 8 }}>
                 <Crown size={15} color="#E8C6FF" />
-                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em", background: GM_AURORA, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{t("최종 티어")}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em", backgroundImage: GM_AURORA, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{t("최종 티어")}</span>
               </div>
               <h3 className="ab-glitch" style={{ fontSize: 26, fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, margin: "0 0 10px", display: "inline-block" }}>{t("그랜드마스터")}</h3>
               <p style={{ fontSize: 13, color: T.inkSoft, lineHeight: 1.75, margin: "0 0 16px" }}>{t("아이언에서 시작해 여섯 단계를 모두 넘어야 도달하는 일곱 번째, 마지막 티어입니다")}</p>
@@ -484,87 +483,90 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.9.0) 이번 버전(최신)의 핵심: 상대의 수를 되돌리는 카드. 맨 위 넓은 카드: 시간 역행 — 흑 퀸이 룩을 잡으면 카드가 떠오르고, 보드 위 시계가 거꾸로 돌며 기물이 원래 자리로 돌아온다(오른쪽은 새 손패 배치대).
-//  왼쪽 위: 192단계가 차례로 켜지는 메인 퍼즐 지도. 왼쪽 아래: 넓은 화면의 두 열과 휴대폰의 두 페이지를 오가는 상세 화면. 오른쪽(두 칸 높이): 앱 알림이 쌓이는 휴대폰.
-const RW_HAND = [["Q", "R", "N", "e", "f", "h", "1", "4", "7"], ["x", "?", "", "!", "<", "&", "O-O", "", ""]], RW_PHASES = 7;
-const RW_PIECES = [["K", "w", 6, 3], ["P", "w", 5, 2], ["P", "w", 6, 2], ["P", "w", 7, 2], ["N", "w", 2, 2], ["K", "b", 6, 0], ["P", "b", 5, 1], ["P", "b", 7, 1]];
-const rwFace = (c) => (c === "O-O" ? <DeckSpecialFace kind="castle" label={c} /> : c === "?" ? <DeckJokerFace /> : "!<&".includes(c) ? <DeckAttackFace kind={{ "!": "ban", "<": "rewind", "&": "lock" }[c]} /> : <DeckCardFace label={c} />);
-function RewindDemo() {
-  const [k, cycRef] = useAutoCycle(RW_PHASES, 900), took = k >= 1 && k < 5, lift = k === 2 || k === 3, clock = k === 3 || k === 4;   // 1: 흑 퀸이 룩을 잡음, 2: 카드, 3: 시계, 4~5: 제자리로
+// (v0.9.1) 이번 버전(최신)의 핵심: 채팅방. 왼쪽 두 줄 높이: 이름 아래 상태가 바뀌고 메시지가 쌓이는 대화 창. 오른쪽 위 두 칸: 하루 두 번 순위가 새로 정해지는 랭킹판.
+//  오른쪽 아래 두 카드: 출발 열 카드가 있어야 완성되는 exd5와 교체 기회 3개, 보낸 사람과 푼 사람이 함께 받는 XP.
+const CHAT_ACTS = [[Puzzle, t("퍼즐 푸는 중")], [Swords, t("실시간 대국 중")], [GraduationCap, t("레슨 배우는 중")], [BookOpen, t("도감 보는 중")]];
+const CHAT_MSGS = [[0, t("오늘 퍼즐 풀었어?")], [1, t("방금 풀었어. 하나 보낼게")], [1, null], [0, t("좋아, 바로 풀어 볼게")]];
+function ChatRoomDemo() {
+  const [k, cycRef] = useAutoCycle(8, 1100), lite = isLite(), [Icon, act] = CHAT_ACTS[Math.floor(k / 2)];
   return (
-    <div ref={cycRef} aria-hidden="true" className="about-kit" style={{ display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(0,1fr)", gap: 18, alignItems: "center", marginTop: 20 }}>
-      <style>{"@keyframes abHandBack{to{transform:rotate(-360deg)}}.ab-rw .dm-hand-m{animation:abHandBack .7s linear infinite}.ab-rw .dm-hand-h{animation:abHandBack 2.6s linear infinite}"}</style>
-      <div className="ab-rw" style={{ position: "relative", width: "100%", aspectRatio: "2 / 1", overflow: "hidden", clipPath: octagon(12), backgroundImage: "conic-gradient(#7A4B2A 25%, #EAD6AE 0 50%, #7A4B2A 0 75%, #EAD6AE 0)", backgroundSize: "25% 50%" }}>
-        {RW_PIECES.map(([p, c, x, y], i) => <span key={i} style={{ position: "absolute", left: x * 12.5 + "%", top: y * 25 + "%", width: "12.5%", height: "25%" }}><PieceIcon type={p} color={c} size="100%" /></span>)}
-        <motion.span initial={false} animate={{ opacity: took ? 0 : 1 }} transition={{ duration: 0.25, delay: took ? 0.35 : 0.2 }} style={{ position: "absolute", left: "0%", top: "75%", width: "12.5%", height: "25%" }}><PieceIcon type="R" color="w" size="100%" /></motion.span>
-        <motion.span initial={false} animate={{ left: took ? "0%" : "37.5%", top: took ? "75%" : "0%" }} transition={{ duration: took ? 0.45 : 0.8, ease: [0.4, 0, 0.2, 1] }} style={{ position: "absolute", width: "12.5%", height: "25%", zIndex: 2, background: took ? "rgba(232,196,106,.5)" : "none" }}><PieceIcon type="Q" color="b" size="100%" /></motion.span>
-        <motion.div initial={false} animate={{ opacity: clock ? 1 : 0 }} transition={{ duration: 0.35 }} style={{ position: "absolute", inset: 0, zIndex: 3, background: "radial-gradient(circle, rgba(46,24,74,.45), rgba(10,5,14,.72))", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <motion.span initial={false} animate={{ scale: clock ? 1 : 0.5 }} transition={{ duration: 0.4 }} style={{ height: "76%", aspectRatio: "1 / 1" }}><RewindClock spin={clock && !isLite()} /></motion.span>
-        </motion.div>
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, background: "#F4E9D4", clipPath: octagon(14), color: "#3A2516" }}>
+      <div className="flex items-center" style={{ gap: 10, padding: "13px 16px", background: "linear-gradient(170deg,#6E4527,#3E2412)" }}>
+        <span style={{ width: 38, height: 38, flexShrink: 0, clipPath: octagon(9), background: "#EAD6AE", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><PieceIcon type="N" color="b" size={30} /></span>
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 13.5, fontWeight: 900, color: "#FAF2E2" }}>KOKOA</span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span key={act} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }} className="flex items-center" style={{ gap: 5, marginTop: 2, fontSize: 11.5, fontWeight: 800, color: GOLD.l1 }}><Icon size={14} color={GOLD.l1} />{act}</motion.span>
+          </AnimatePresence>
+        </span>
       </div>
-      <div style={{ padding: "12px 10px", background: "linear-gradient(170deg,#6E4527,#3E2412)", clipPath: octagon(10) }}>
-        {RW_HAND.map((row, r) => (
-          <div key={r} style={{ display: "grid", gridTemplateColumns: "repeat(9, minmax(0,1fr))", gap: "3%", marginTop: r ? 10 : 0 }}>
-            {row.map((c, i) => <motion.span key={i} initial={false} animate={c === "<" ? { y: lift ? -12 : 0, scale: lift ? 1.35 : 1 } : { opacity: lift ? 0.55 : 1 }} transition={{ duration: 0.35 }} style={{ position: "relative", aspectRatio: "25 / 33", zIndex: c === "<" ? 2 : 1 }}>{c ? rwFace(c) : <DeckCardSlot dark={r > 0 && i > 5} />}</motion.span>)}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-// 메인 퍼즐 지도 — 가로 테마 24개 × 세로 단계 8개. 예전 150문제 자리만 켜져 있다가 전부 켜진다.
-function PathMapDemo() {
-  const [k, cycRef] = useAutoCycle(4, 1300), all = k > 0;
-  return (
-    <div ref={cycRef} style={{ marginTop: 18 }}>
-      <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: "repeat(24, minmax(0,1fr))", gap: 3 }}>
-        {Array.from({ length: 192 }, (_, i) => {
-          const x = i % 24, y = Math.floor(i / 24), on = all || (x < 5 && y > 1);
-          return <span key={i} style={{ aspectRatio: "1 / 1", clipPath: "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)", background: "linear-gradient(135deg," + GOLD.hi + " 0 35%," + GOLD.l2 + " 35% 50%," + GOLD.l4 + " 50%)", opacity: on ? 1 : 0.14, transition: "opacity .35s ease " + (all ? (x + (7 - y)) * 0.03 : 0) + "s" }} />;
+      <div style={{ minHeight: "clamp(330px, 30vw, 400px)", padding: "18px 14px 20px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 9 }}>
+        {CHAT_MSGS.map(([mine, text], i) => {
+          const on = lite || k > i;
+          return (
+            <motion.div key={i} initial={false} animate={{ opacity: on ? 1 : 0, y: on ? 0 : 14, scale: on ? 1 : 0.94 }} transition={{ duration: 0.3, ease: [0.22, 0.9, 0.32, 1] }} className="flex items-end" style={{ gap: 6, flexDirection: mine ? "row-reverse" : "row" }}>
+              {text ? <span style={{ maxWidth: "76%", padding: "9px 12px", borderRadius: mine ? "13px 13px 4px 13px" : "13px 13px 13px 4px", background: mine ? "#6E4527" : "#fff", color: mine ? "#FAF2E2" : "#3A2516", fontSize: 12.5, fontWeight: 700, lineHeight: 1.5, wordBreak: WORD_BREAK }}>{text}</span>
+                : <img src="/emoji/milku_3.png" alt="" loading="lazy" style={{ width: 84, height: 84, objectFit: "contain" }} />}
+              <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: "#8A6B47", textAlign: mine ? "right" : "left", fontVariantNumeric: "tabular-nums" }}>{mine ? <span style={{ display: "block", color: "#A86E1F", opacity: lite || k > 3 ? 1 : 0, transition: "opacity .3s" }}>{t("읽음")}</span> : null}{"20:0" + (i + 1)}</span>
+            </motion.div>
+          );
         })}
       </div>
-      <div className="flex items-center" style={{ gap: 12, marginTop: 14, fontWeight: 900, fontStyle: "italic", fontVariantNumeric: "tabular-nums" }}>
-        <span style={{ fontSize: 18, color: T.inkSoft }}>150</span><ArrowRight size={18} color={GOLD.l2} /><span style={{ fontSize: 30, color: GOLD.l1, opacity: all ? 1 : 0.35, transition: "opacity .4s" }}>2,304</span>
+    </div>
+  );
+}
+// 랭킹판 — 정해진 시각이 켜질 때마다 줄이 미끄러져 새 순위로 선다(실제 선수 이름과 레이팅은 쓰지 않는다)
+const RANK_ORDERS = [["K", "Q", "R", "B", "N"], ["Q", "K", "R", "N", "B"], ["Q", "R", "K", "N", "B"], ["K", "Q", "N", "R", "B"]], RANK_H = 38;
+function RankingDemo() {
+  const [k, cycRef] = useAutoCycle(4, 1900), order = RANK_ORDERS[k];
+  return (
+    <div ref={cycRef} aria-hidden="true" className="about-kit" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "96px minmax(0,1fr)", gap: 18, alignItems: "center" }}>
+      <div className="flex" style={{ gap: 8, flexWrap: "wrap" }}>
+        {["6:17", "18:17"].map((h, i) => <span key={h} style={{ flex: "1 1 80px", padding: "11px 0", textAlign: "center", clipPath: octagon(8), background: k % 2 === i ? "linear-gradient(165deg," + GOLD.hi + "," + GOLD.l2 + " 45%," + GOLD.l4 + ")" : "#3A2516", color: k % 2 === i ? "#2A1A0C" : "#8F7A5C", fontSize: 18, fontWeight: 900, fontStyle: "italic", fontVariantNumeric: "tabular-nums", transition: "color .3s" }}>{h}</span>)}
+      </div>
+      <div style={{ position: "relative", height: RANK_H * 5 }}>
+        {["K", "Q", "R", "B", "N"].map((p) => {
+          const at = order.indexOf(p), top = at === 0;
+          return (
+            <motion.div key={p} initial={false} animate={{ y: at * RANK_H }} transition={{ duration: 0.55, ease: [0.4, 0, 0.2, 1] }} className="flex items-center" style={{ position: "absolute", left: 0, right: 0, top: 0, height: RANK_H - 5, gap: 10, padding: "0 12px", boxSizing: "border-box", clipPath: para(8), background: top ? "linear-gradient(90deg,#8A5F22,#4A3018)" : "linear-gradient(90deg,#4A3018,#2B1A0F)", zIndex: top ? 2 : 1 }}>
+              <span style={{ width: 20, textAlign: "center", fontSize: 15, fontWeight: 900, fontStyle: "italic", color: top ? GOLD.hi : "#C9AE7E" }}>{at + 1}</span>
+              <PieceIcon type={p} color="w" size={24} />
+              <span style={{ flex: 1, height: 8, background: "rgba(0,0,0,.3)", clipPath: para(3) }}><motion.span initial={false} animate={{ width: 96 - at * 11 + "%" }} transition={{ duration: 0.55 }} style={{ display: "block", height: "100%", background: "linear-gradient(180deg," + (top ? GOLD.l1 : "#A98552") + " 50%," + (top ? GOLD.l3 : "#7E5F38") + " 50%)" }} /></span>
+            </motion.div>
+          );
+        })}
       </div>
     </div>
   );
 }
-// 상세 화면 — 넓은 화면(두 열) → 휴대폰 1페이지(보드) → 휴대폰 2페이지(모식도)
-const TREE_ROWS = [["1.e4"], ["e5", "c5"], ["Nf3", "Bc4", "Nc3"]];
-function TwoPageDemo() {
-  const [k, cycRef] = useAutoCycle(4, 1400), wide = k === 0, shift = k >= 2;   // 0: 넓은 화면, 1: 1페이지, 2~3: 2페이지
-  const page = { width: "50%", flexShrink: 0, padding: 12, boxSizing: "border-box" };
+// exd5 — d와 5만으로는 어둡고, e가 앞에 들어와야 수가 켜진다. 아래 세 칸은 교체 기회.
+function PawnTakeDemo() {
+  const [k, cycRef] = useAutoCycle(4, 1200), on = k > 1 || isLite();
   return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 18, height: 190, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-      <motion.div initial={false} animate={{ width: wide ? 320 : 160 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }} style={{ maxWidth: "100%", overflow: "hidden", background: "linear-gradient(170deg,#FAF2E2,#E6D3AE)", clipPath: octagon(12) }}>
-        <motion.div initial={false} animate={{ x: shift ? -160 : 0 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }} style={{ display: "flex", width: 320 }}>
-          <div style={page}><div style={{ position: "relative", aspectRatio: "1 / 1", backgroundImage: "conic-gradient(#7A4B2A 25%, #EAD6AE 0 50%, #7A4B2A 0 75%, #EAD6AE 0)", backgroundSize: "50% 50%" }}>
-            {[["K", "b", 3, 0], ["P", "b", 2, 1], ["Q", "w", 1, 2], ["R", "w", 0, 3]].map(([p, c, x, y], i) => <span key={i} style={{ position: "absolute", left: x * 25 + "%", top: y * 25 + "%", width: "25%", height: "25%" }}><PieceIcon type={p} color={c} size="100%" /></span>)}
-          </div></div>
-          <div style={{ ...page, display: "flex", flexDirection: "column", justifyContent: "space-around" }}>
-            {TREE_ROWS.map((row, r) => <div key={r} style={{ display: "flex", justifyContent: "center", gap: 5 }}>{row.map((m, i) => <span key={m} style={{ padding: "6px 5px", clipPath: octagon(4), background: i ? "#C9AE7E" : "linear-gradient(180deg,#83542F,#5A3A22)", color: i ? "#3A2516" : "#FAF2E2", fontSize: 11, fontWeight: 900 }}>{m}</span>)}</div>)}
-          </div>
-        </motion.div>
-      </motion.div>
-      <div className="flex" style={{ gap: 6, marginTop: 10, opacity: wide ? 0 : 1, transition: "opacity .3s" }}>{[0, 1].map((i) => <span key={i} style={{ width: 9, height: 9, clipPath: "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)", background: (i === 1) === shift ? GOLD.l1 : "#6E4A2C" }} />)}</div>
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20 }}>
+      <div className="flex items-center justify-center" style={{ gap: 8, padding: "16px 10px", background: "linear-gradient(170deg,#6E4527,#3E2412)", clipPath: octagon(10) }}>
+        <span style={{ position: "relative", width: 44, aspectRatio: "25 / 33" }}><DeckCardSlot active={!on} /><motion.span initial={false} animate={{ y: on ? 0 : -46, opacity: on ? 1 : 0 }} transition={{ type: "spring", stiffness: 300, damping: 24 }} style={{ position: "absolute", inset: 0 }}><DeckCardFace label="e" /></motion.span></span>
+        {["d", "5"].map((c) => <span key={c} style={{ width: 44, aspectRatio: "25 / 33" }}><DeckCardFace label={c} /></span>)}
+        <span style={{ marginLeft: 6, minWidth: 58, fontSize: 21, fontWeight: 900, fontStyle: "italic", color: on ? "#BFE6A8" : "#8F7A5C", opacity: on ? 1 : 0.5, transition: "color .3s, opacity .3s" }}>exd5</span>
+      </div>
+      <div className="flex justify-center" style={{ gap: 6, marginTop: 12 }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 34, height: 7, clipPath: para(3), background: "linear-gradient(180deg," + GOLD.l1 + " 50%," + GOLD.l3 + " 50%)", opacity: 3 - k > i || isLite() ? 1 : 0.2, transition: "opacity .3s" }} />)}</div>
     </div>
   );
 }
-// 앱 알림 — 휴대폰 잠금 화면에 네 가지 알림이 하나씩 쌓인다.
-const NOTI = [[Puzzle, t("일일 퍼즐"), "#E8C46A"], [MessageCircle, t("채팅"), "#6FA8DC"], [Users, t("친구 요청"), "#8FB55E"], [Swords, t("대국 신청"), "#E0995F"]];
-function AppNotiDemo() {
-  const [k, cycRef] = useAutoCycle(6, 1000);
+// 퍼즐이 오른쪽 사람에게 건너가면 두 사람의 XP가 함께 오른다
+function ShareBothDemo() {
+  const [k, cycRef] = useAutoCycle(4, 1200), sent = k > 0, won = k > 1 || isLite();
+  const who = (p, c) => (
+    <span style={{ width: 62, textAlign: "center" }}>
+      <span style={{ width: 54, height: 54, clipPath: octagon(12), background: c, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><PieceIcon type={p} color="w" size={40} /></span>
+      <motion.span initial={false} animate={{ y: won ? 0 : 10, opacity: won ? 1 : 0 }} transition={{ duration: 0.3 }} style={{ display: "block", marginTop: 8, fontSize: 15, fontWeight: 900, fontStyle: "italic", color: GOLD.l1 }}>+XP</motion.span>
+    </span>
+  );
   return (
-    <div ref={cycRef} style={{ margin: "22px auto 0", width: "100%", maxWidth: 230, padding: 9, borderRadius: 30, boxSizing: "border-box", background: "linear-gradient(160deg,#5A3E27,#1F130B 55%,#3A2516)" }}>
-      <div style={{ minHeight: "clamp(380px, 42vw, 540px)", borderRadius: 22, padding: "26px 11px 16px", boxSizing: "border-box", background: "radial-gradient(90% 60% at 50% 0%, #6A4423, #24150B)" }}>
-        <div aria-hidden="true" style={{ textAlign: "center", fontSize: 34, fontWeight: 900, color: T.ivoryHi, fontVariantNumeric: "tabular-nums", marginBottom: 20 }}>20:00</div>
-        {NOTI.map(([Icon, label, c], i) => (
-          <motion.div key={i} initial={false} animate={{ opacity: k > i || isLite() ? 1 : 0, y: k > i || isLite() ? 0 : -14 }} transition={{ duration: 0.35, ease: [0.22, 0.9, 0.32, 1] }} className="flex items-center" style={{ gap: 9, padding: "9px 10px", marginTop: 8, borderRadius: 12, background: "#F4E9D4" }}>
-            <span style={{ width: 30, height: 30, flexShrink: 0, clipPath: octagon(7), background: "#3A2516", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Icon size={17} color={c} /></span>
-            <span style={{ minWidth: 0, color: "#3A2516", lineHeight: 1.35 }}><span style={{ display: "block", fontSize: 10, fontWeight: 700, opacity: 0.7 }}>OpenChess</span><span style={{ display: "block", fontSize: 12.5, fontWeight: 900, wordBreak: WORD_BREAK }}>{label}</span></span>
-          </motion.div>
-        ))}
-      </div>
+    <div ref={cycRef} aria-hidden="true" className="flex items-start justify-between" style={{ marginTop: 20, padding: "18px 12px 12px", background: "rgba(0,0,0,.22)", clipPath: octagon(10) }}>
+      {who("Q", "#6E4527")}
+      <span style={{ position: "relative", flex: 1, height: 54 }}><motion.span initial={false} animate={{ left: sent ? "100%" : "0%", opacity: k === 3 ? 0 : 1 }} transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }} style={{ position: "absolute", top: 12, marginLeft: sent ? -30 : 0, transition: "margin .6s" }}><Puzzle size={30} color={GOLD.l2} /></motion.span></span>
+      {who("N", "#4C6A34")}
     </div>
   );
 }
@@ -589,20 +591,12 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
 function WhatsNew({ version }) {
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("상대의 수를 되돌리는 카드")} desc={t("데크메이트의 카드를 새로 짜고, 메인 퍼즐을 2,304문제로 늘렸습니다. 앱도 준비하고 있습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("친구와 더 가까운 체스")} desc={t("채팅방을 새로 만들고, 마스터 도감이 스스로 최신 기록을 받아 옵니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={3} color="#B79BEA" Icon={History} tag={t("데크메이트")} title={t("시계를 거꾸로 돌립니다")} desc={t("시간 역행 카드를 내면 상대가 방금 둔 수가 원래 자리로 돌아갑니다. 금지 카드와 잠금 카드로 상대의 카드와 교체를 막을 수도 있습니다.")}>
-          <RewindDemo />
-        </NewPanel>
-        <NewPanel i={1} span={2} color="#E8C46A" Icon={Puzzle} tag={t("메인 퍼즐")} title={t("테마 24개, 단계 192개")} desc={t("단계마다 12문제가 있습니다. 예전 150문제와 푼 기록은 그대로 남아 있습니다.")}>
-          <PathMapDemo />
-        </NewPanel>
-        <NewPanel i={2} rows={2} color="#6FA8DC" Icon={Rocket} tag={t("앱 준비 중")} title={t("앱을 닫아도 소식을 받습니다")} desc={t("일일 퍼즐과 채팅, 친구 요청, 대국 신청을 알려 주는 앱을 준비하고 있습니다.")}>
-          <AppNotiDemo />
-        </NewPanel>
-        <NewPanel i={3} span={2} color="#8FB55E" Icon={BookOpen} tag={t("상세 화면")} title={t("보드 한 쪽, 정보 한 쪽")} desc={t("퍼즐, 유산, 대국이 같은 모양으로 열립니다. 휴대폰에서는 옆으로 넘기면 됩니다.")}>
-          <TwoPageDemo />
-        </NewPanel>
+        <NewPanel i={0} rows={2} color="#6FA8DC" Icon={MessageCircle} tag={t("채팅")} title={t("친구가 지금 하는 일이 보입니다")} desc={t("퍼즐을 푸는지, 대국을 두는지 이름 아래에 나옵니다. 날짜와 시각, 읽음 표시도 생겼습니다.")}><ChatRoomDemo /></NewPanel>
+        <NewPanel i={1} span={2} color="#E8C46A" Icon={Trophy} tag={t("마스터 도감")} title={t("하루 두 번 새로워지는 랭킹")} desc={t("세계 랭킹과 국제대회 기록을 자동으로 받아 옵니다. 사이트를 업데이트하지 않아도 최신 순위가 보입니다.")}><RankingDemo /></NewPanel>
+        <NewPanel i={2} color="#B79BEA" Icon={Swords} tag={t("데크메이트")} title={t("기보 그대로 잡고, 3번 교체")} desc={t("폰으로 잡을 때는 출발 열 카드도 냅니다. 교체는 한 턴에 3번, 한 번에 5장까지입니다.")}><PawnTakeDemo /></NewPanel>
+        <NewPanel i={3} color="#8FB55E" Icon={Share2} tag={t("퍼즐 공유")} title={t("공유하면 둘 다 받습니다")} desc={t("보낸 퍼즐을 친구가 풀면 두 사람 모두 추가 XP를 받습니다.")}><ShareBothDemo /></NewPanel>
       </div>
     </section>
   );
@@ -1006,7 +1000,7 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
                 <span style={{ background: "linear-gradient(180deg," + T.brassHi + "," + T.brass + ")", color: "#241509", clipPath: para(5), padding: "2px 12px", fontSize: 11, fontWeight: 900 }}>v{version}</span>
                 {"▸ "}{t("새 소식 보기")} <ArrowRight size={13} />
               </button></Reveal>
-              <Reveal delay={0.05}><h1 className="ab-burst-b" style={{ fontSize: "clamp(40px, 7vw, 66px)", fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, lineHeight: 1.05, margin: "0 0 12px", letterSpacing: "-.025em" }}>Open<span style={{ background: "linear-gradient(100deg," + T.brassHi + "," + T.brass + ")", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>Chess</span></h1></Reveal>
+              <Reveal delay={0.05}><h1 className="ab-burst-b" style={{ fontSize: "clamp(40px, 7vw, 66px)", fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, lineHeight: 1.05, margin: "0 0 12px", letterSpacing: "-.025em" }}>Open<span style={{ backgroundImage: "linear-gradient(100deg," + T.brassHi + "," + T.brass + ")", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>Chess</span></h1></Reveal>
               <Reveal delay={0.08}><p style={{ fontSize: "clamp(17px, 2.3vw, 21px)", fontWeight: 800, color: T.ivoryHi, lineHeight: 1.45, margin: "0 0 14px", maxWidth: 480 }}>{t("내 수를 보고, 익히고, 평가해서 다음 단계로 가는 체스 플랫폼")}</p></Reveal>
               <Reveal delay={0.1}><p style={{ fontSize: 14.5, color: T.ivory, opacity: 0.85, lineHeight: 1.85, margin: "0 0 20px", maxWidth: 480 }}>{t("OpenChess는 분석, 플레이, 소셜, 학습, 도감을 한곳에 모은 체스 플랫폼입니다. 이름의 네 글자 O, P, E, N이 실력을 키우는 순서입니다. 가입하지 않아도 쓸 수 있고 모두 무료입니다.")}</p></Reveal>
               <Reveal delay={0.12}><OpenInitials /></Reveal>
@@ -1175,6 +1169,32 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.9.1", date: "2026.12.26",
+    summary: t("채팅을 새로 다듬고, 마스터 도감이 스스로 최신 기록을 받아 옵니다. 데크메이트의 교체 규칙도 바뀌었습니다."),
+    highlight: { kind: "icon", Icon: MessageCircle, color: T.brassHi, label: t("친구가 지금 무엇을 하는지 보이는 채팅방.") },
+    sections: [
+      { cat: "feature", items: [
+        t("채팅 목록에서 이름으로 대화를 찾고 새 대화를 바로 시작할 수 있습니다. 새 메시지는 목록에 바로 나타납니다."),
+        t("친구가 지금 무엇을 하는지 채팅방에 보입니다. 퍼즐 푸는 중, 데크메이트 하는 중처럼 나오고, 하는 일이 없으면 온라인으로 표시됩니다."),
+        t("마스터 도감의 랭킹과 국제대회 기록이 하루 두 번 자동으로 갱신됩니다."),
+        t("퍼즐, 유산, 대국 화면에서 친구에게 바로 보낼 수 있습니다. 일일 퍼즐에는 푼 사람 수와 푼 친구가 보입니다."),
+        t("친구에게 공유한 퍼즐을 친구가 풀면 두 사람 모두 추가 XP를 받습니다."),
+        t("데크메이트의 교체 기회가 한 턴에 3번으로 바뀌었습니다. 기회마다 카드를 5장까지 바꿀 수 있습니다."),
+      ] },
+      { cat: "ui", items: [
+        t("채팅방에 날짜와 시각, 읽음 표시를 넣고 이어서 보낸 메시지를 한 묶음으로 보여 줍니다."),
+        t("이모티콘 창을 버튼에 붙는 작은 말풍선으로 바꿨습니다."),
+      ] },
+      { cat: "fix", items: [
+        t("데크메이트에서 폰이 잡는 수를 출발 열 카드 없이 둘 수 있던 문제를 고쳤습니다. exd5는 e, d, 5 카드로 둡니다."),
+        t("채팅에서 한글을 조합하는 중에 Enter를 누르면 메시지가 먼저 보내지던 문제를 고쳤습니다."),
+        t("탁월한 수의 빨간 화살표가 폰에도 그려지던 문제를 고쳤습니다."),
+        t("티어가 바뀔 때 티어 이름과 레이팅이 사각형으로 보이던 문제를 고쳤습니다."),
+        t("잘못 저장된 별명 때문에 채팅과 검색 화면이 멈추던 문제를 고쳤습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.9.0", date: "2026.12.26",
     summary: t("데크메이트에 시간 역행을 비롯한 새 카드가 생기고, 메인 퍼즐이 2,304문제로 늘었습니다."),
