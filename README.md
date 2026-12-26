@@ -88,17 +88,17 @@
    - (v0.6.4) 계정 탈퇴 점검(`/account-deletion` 안내 페이지, 탈퇴 시 대국 기권·퍼즐 삭제, `check:account-deletion`), 외부 링크 처리(앱에서는 시스템 브라우저·메일 앱·chess.com 앱으로 열기), 안드로이드 뒤로가기(히스토리 → 홈 탭 → 한 번 더 눌러 종료) 반영. 아직 남음: Sign in with Apple 사용자의 탈퇴 시 Apple 토큰 해지(Apple 요구, 0.9.0 로그인 설계와 함께)
 4. 개발자 계정·D-U-N-S·비공개 테스트 14일
 5. 0.9.0: 앱 틀(Capacitor 등), 푸시 알림, 진동, 뒤로가기 버튼 연결
-   - (v0.9.0 진행) 앱 틀(`android/`·`ios/`, Capacitor 8), 서버 허용(`api/_lib/cors.js`), 앱 로그인 PKCE, 진동(`src/lib/haptics.js`), 공유·클립보드, 앱 빌드(`npm run build:app`)와 Actions 시험 빌드. 빌드·설치 방법은 `APP_BUILD.md`
-   - (v0.9.0 진행) 일일 퍼즐 알림(`src/lib/dailyReminder.js`): 폰에 14일치를 미리 예약하고 푼 날은 뺀다. 설정 탭 퍼즐 설정 카드에서 켠다(기본 꺼짐)
-   - (v0.9.0 진행) 채팅, 친구, 대국 알림(`src/lib/pushNotify.js`, `api/_lib/push.js`, SQL N+3.2): DB 트리거가 보낼 알림을 적고, 행동한 사람의 앱이 서버를 깨우면 Firebase로 보낸다. 채팅 내용은 싣지 않는다. 설정 방법은 `APP_BUILD.md`
-   - (v0.9.0 진행) 상세 화면 통일(`src/components/twoPane.jsx`): 퍼즐, 일일 퍼즐, 유산, 대국은 데스크톱 좌우 두 열, 모바일 가로 넘김 2페이지. 새 상세 화면도 이 부품을 쓴다(`check-two-pane`이 검사)
-   - (v0.9.0 진행) 메인 퍼즐 확대: 테마 24개 × 단계 8개 × 12문제 = 2304문제(`src/lib/puzzlePathChapters.js`가 짜임의 기준). 예전 마스터 대국 150문제는 풀이 기록이 문제 id로 남아 있어 원래 단계에 그대로 두고, 나머지는 Lichess 공개 퍼즐 DB(CC0)에서 고른다. 다시 만들기: `zstd -dc lichess_db_puzzle.csv.zst | node scripts/build-puzzle-path.mjs`. 풀이 화면은 사용자 퍼즐과 같은 `PuzzleSolver`(`puzzle.main`)이고, 퍼즐 보드는 카드 폭을 거의 다 채운다
-   - (v0.9.0 진행) 데스크톱 소셜 피드: 신문식 엇갈린 2열(`src/lib/feedStagger.js`, 오른쪽 게시물 y = 왼쪽 이웃 두 게시물 y의 평균), 위에 붙는 검색·분류 머리와 페이드, 황동 스크롤 바(`brassScroll.jsx` `BrassPageBar`). 모바일은 한 줄 그대로
-   - (v0.9.0 진행) 오프닝 도감 전적 칩을 누르면 모식도 안에 그 수순의 최근 대국 말풍선 카드(`src/app/dexRecord.jsx`). 대국 줄은 집중 분석 유저 통계와 같은 부품(`check-dex-record`)
-   - (v0.9.0 진행) 추가 학습 퍼즐 은행을 새로 고름(1,093문제): 그 레슨까지 배운 것만으로 풀 수 있는 문제만. 기준과 만드는 순서는 `scripts/lessonPuzzleTools/README.md`, 검사는 `check-theme-puzzles`. "풀기"는 퍼즐 탭에서 열고, 닫으면 학습 탭의 같은 자리로 돌아온다(`src/lib/learnPlace.js`)
-   - (v0.9.0 진행) 데크메이트 카드 개편(`src/lib/deckmate.js`, 규칙 버전 `DM_RULES_V`): 덱과 버린 더미를 없애고 손패 구성을 고정했다. 일반 9장(기물·열·행 3장씩, 중복 없음), 결합 2장(오프닝) 또는 3장(x, +, 구분, 조커), 공격 3장(금지, 잠금, 시간 역행), 특수 최대 3장(오프닝, 캐슬링, 프로모션). 등장 확률은 엔진 상위 수의 글자로 정한다: 대국 내내 화면의 Stockfish가 포지션을 뒤에서 계산하고(`src/lib/deckmateEngine.js`), 실시간 대전은 그 목록을 요청의 `top { now, next }`로 보내 서버가 합법 수만 골라 보낸 사람의 새 카드에만 쓴다. 엔진 결과가 없으면 `dmTopMoves`의 얕은 평가가 대신한다. 교체는 한 턴 5장 고정(x·+ 보너스 없음), 상대 차례에도 가능. 서버는 `dm_play`·`dm_swap`·`dm_attack`·`dm_timeout`·`dm_emote`, 시간 역행은 `deckmate_commit`의 `{k:'undo'}`로 기록을 지운다. 매칭 시간 값은 `0-030`(옛 규칙 화면과 짝지어지지 않게). 끝나면 일반 대국과 같은 결과 카드와 리뷰. 검사 `check-deckmate`, `check-deckmate-special`, `check-deckmate-engine`, 모의 공격 DM-1~4
-   - (v0.9.0 진행) 레슨에서 같은 문제를 설명 없이 다시 풀게 하던 스텝을 없애고, 레슨마다 새 개념 두 가지(`curriculumDeep.js`)나 오프닝의 다음 수(`openingDeep.js`)를 넣음
-   - (v0.9.0 진행) 실수 기록과 추가 학습의 모든 블록에 보드 표시. 화면 가까이 온 것만 그린다(`src/lib/useNear.js`)
+   - (v0.9.0 완료) 앱 틀(`android/`·`ios/`, Capacitor 8), 서버 허용(`api/_lib/cors.js`), 앱 로그인 PKCE, 진동(`src/lib/haptics.js`), 공유·클립보드, 앱 빌드(`npm run build:app`)와 Actions 시험 빌드. 빌드·설치 방법은 `APP_BUILD.md`
+   - (v0.9.0 완료) 일일 퍼즐 알림(`src/lib/dailyReminder.js`): 폰에 14일치를 미리 예약하고 푼 날은 뺀다. 설정 탭 퍼즐 설정 카드에서 켠다(기본 꺼짐)
+   - (v0.9.0 완료) 채팅, 친구, 대국 알림(`src/lib/pushNotify.js`, `api/_lib/push.js`, SQL N+3.2): DB 트리거가 보낼 알림을 적고, 행동한 사람의 앱이 서버를 깨우면 Firebase로 보낸다. 채팅 내용은 싣지 않는다. 설정 방법은 `APP_BUILD.md`
+   - (v0.9.0 완료) 상세 화면 통일(`src/components/twoPane.jsx`): 퍼즐, 일일 퍼즐, 유산, 대국은 데스크톱 좌우 두 열, 모바일 가로 넘김 2페이지. 새 상세 화면도 이 부품을 쓴다(`check-two-pane`이 검사)
+   - (v0.9.0 완료) 메인 퍼즐 확대: 테마 24개 × 단계 8개 × 12문제 = 2304문제(`src/lib/puzzlePathChapters.js`가 짜임의 기준). 예전 마스터 대국 150문제는 풀이 기록이 문제 id로 남아 있어 원래 단계에 그대로 두고, 나머지는 Lichess 공개 퍼즐 DB(CC0)에서 고른다. 다시 만들기: `zstd -dc lichess_db_puzzle.csv.zst | node scripts/build-puzzle-path.mjs`. 풀이 화면은 사용자 퍼즐과 같은 `PuzzleSolver`(`puzzle.main`)이고, 퍼즐 보드는 카드 폭을 거의 다 채운다
+   - (v0.9.0 완료) 데스크톱 소셜 피드: 신문식 엇갈린 2열(`src/lib/feedStagger.js`, 오른쪽 게시물 y = 왼쪽 이웃 두 게시물 y의 평균), 위에 붙는 검색·분류 머리와 페이드, 황동 스크롤 바(`brassScroll.jsx` `BrassPageBar`). 모바일은 한 줄 그대로
+   - (v0.9.0 완료) 오프닝 도감 전적 칩을 누르면 모식도 안에 그 수순의 최근 대국 말풍선 카드(`src/app/dexRecord.jsx`). 대국 줄은 집중 분석 유저 통계와 같은 부품(`check-dex-record`)
+   - (v0.9.0 완료) 추가 학습 퍼즐 은행을 새로 고름(1,093문제): 그 레슨까지 배운 것만으로 풀 수 있는 문제만. 기준과 만드는 순서는 `scripts/lessonPuzzleTools/README.md`, 검사는 `check-theme-puzzles`. "풀기"는 퍼즐 탭에서 열고, 닫으면 학습 탭의 같은 자리로 돌아온다(`src/lib/learnPlace.js`)
+   - (v0.9.0 완료) 데크메이트 카드 개편(`src/lib/deckmate.js`, 규칙 버전 `DM_RULES_V`): 덱과 버린 더미를 없애고 손패 구성을 고정했다. 일반 9장(기물·열·행 3장씩, 중복 없음), 결합 2장(오프닝) 또는 3장(x, +, 구분, 조커), 공격 3장(금지, 잠금, 시간 역행), 특수 최대 3장(오프닝, 캐슬링, 프로모션). 등장 확률은 엔진 상위 수의 글자로 정한다: 대국 내내 화면의 Stockfish가 포지션을 뒤에서 계산하고(`src/lib/deckmateEngine.js`), 실시간 대전은 그 목록을 요청의 `top { now, next }`로 보내 서버가 합법 수만 골라 보낸 사람의 새 카드에만 쓴다. 엔진 결과가 없으면 `dmTopMoves`의 얕은 평가가 대신한다. 교체는 한 턴 5장 고정(x·+ 보너스 없음), 상대 차례에도 가능. 서버는 `dm_play`·`dm_swap`·`dm_attack`·`dm_timeout`·`dm_emote`, 시간 역행은 `deckmate_commit`의 `{k:'undo'}`로 기록을 지운다. 매칭 시간 값은 `0-030`(옛 규칙 화면과 짝지어지지 않게). 끝나면 일반 대국과 같은 결과 카드와 리뷰. 검사 `check-deckmate`, `check-deckmate-special`, `check-deckmate-engine`, 모의 공격 DM-1~4
+   - (v0.9.0 완료) 레슨에서 같은 문제를 설명 없이 다시 풀게 하던 스텝을 없애고, 레슨마다 새 개념 두 가지(`curriculumDeep.js`)나 오프닝의 다음 수(`openingDeep.js`)를 넣음
+   - (v0.9.0 완료) 실수 기록과 추가 학습의 모든 블록에 보드 표시. 화면 가까이 온 것만 그린다(`src/lib/useNear.js`)
    - Firebase 설정값 입력 완료(2026/12/25). 남은 일정은 아래 "v1.0.0까지의 계획"
    - 남음: 실기기 수신 확인, iOS 알림(Apple 개발자 계정 필요), 출시할 때 개인정보처리방침 시행일 갱신(`LegalPage.jsx` EFFECTIVE_ISO)
 
@@ -110,7 +110,7 @@
 
 | 버전 | 목표일 | 주제 | 할 일 |
 |---|---|---|---|
-| v0.9.0 | 12/26 | 앱 틀과 알림 | 버전 종료, 운영 DB와 서버 반영(알림이 실제로 나가려면 필요) |
+| v0.9.0 | 12/26 | 앱 틀과 알림 | 완료. 남은 일: 운영 DB에 `supabase-setup.sql` 실행(알림이 실제로 나가려면 필요) |
 | v0.9.1 | 12/26 | 설치와 서명 | 고정 서명 키, 스토어용 AAB 빌드, 설치 실패(BUG-315), 실제 폰에서 알림 수신과 큰 엔진 내려받기 확인 |
 | v0.9.2 | 12/27 | 법과 정책 | 오픈소스 라이선스 화면(BUG-316), 가입 때 약관 동의 체크박스, 개인정보처리방침 시행일 갱신, Play 데이터 보안과 콘텐츠 등급 답안 |
 | v0.9.3 | 12/27 | 스토어 자료 | 512×512 아이콘, 1024×500 대표 이미지, 스크린샷, 소개 글, 심사용 계정 안내. **계정 확인이 끝나는 대로 비공개 테스트 시작** |
@@ -136,6 +136,38 @@
 - 결제는 신고와 심사에 시간이 걸릴 수 있으므로 v1.0.0의 필수 조건으로 두지 않는다
 
 ## 버전 기록
+
+### OpenChess v0.9.0 - 2026/12/26
+
+테마: 앱 틀과 알림(Android·iOS, 출시 전), 데크메이트 카드 체계 개편과 Stockfish 상위 수, 메인 퍼즐 2,304문제, 상세 화면 두 페이지 통일, 레슨·추가 학습 개편. P1 7건(BUG-308~311·314·319·325) 포함 버그 19건(BUG-307~325) 기록, 17건 수정(BUG-315는 v0.9.1, BUG-316은 v0.9.2 예정).
+
+**기능**
+- 앱 틀: Capacitor 8 프로젝트(`android/`·`ios/`), `npm run build:app`, Actions 시험 빌드, 앱 로그인 PKCE, 진동(`src/lib/haptics.js`)과 공유·클립보드 플러그인. 방법은 `APP_BUILD.md`.
+- 앱 알림: 일일 퍼즐 예약 알림(`src/lib/dailyReminder.js`, 14일치), 채팅·친구·대국 푸시(`src/lib/pushNotify.js`, `api/_lib/push.js`, SQL N+3.2). 채팅 내용은 싣지 않음.
+- 데크메이트(`DM_RULES_V` 2): 덱과 버린 더미를 없애고 손패 구성 고정(일반 9, 결합 2~3, 공격 3, 특수 최대 3). 구분·조커·잠금·시간 역행 카드 추가, 금지는 2턴 유지, 상대 차례 교체, 이모티콘.
+- 데크메이트 등장 확률: 대국 내내 Stockfish가 뒤에서 포지션을 계산(`src/lib/deckmateEngine.js`)하고 그 상위 수의 글자로 정함. 실시간 대전은 요청의 `top`으로 보내고 서버는 합법 수만 골라 보낸 사람의 카드에만 사용. 교체는 한 턴 5장 고정.
+- 메인 퍼즐: 테마 24 × 단계 8 × 12문제 = 2,304문제(`src/lib/puzzlePathChapters.js`), 예전 150문제와 풀이 기록 유지. 풀이 화면은 `PuzzleSolver` 공용.
+- 오프닝 도감 전적 칩 → 모식도 안 최근 대국 카드(`src/app/dexRecord.jsx`).
+
+**UI**
+- 퍼즐, 일일 퍼즐, 유산, 대국 상세 화면을 `components/twoPane.jsx`로 통일(데스크톱 두 열, 모바일 가로 넘김 두 페이지). 퍼즐 보드 확대.
+- 데스크톱 소셜 피드 신문식 엇갈린 2열(`src/lib/feedStagger.js`)과 황동 스크롤 바, 사이트 바탕 단색 통일(BUG-321).
+- 데크메이트 배치대 9칸 2단과 카드 면 새 디자인(`deckmateCards.jsx`). 실수 기록과 추가 학습의 모든 블록에 보드(`src/lib/useNear.js`).
+
+**UX**
+- 데크메이트가 끝나면 일반 대국과 같은 결과 카드와 리뷰. 대국 정보의 캐슬링 방향 표시.
+- 추가 학습 퍼즐 은행을 새로 고름(1,093문제, 그 레슨까지 배운 것만으로 풀 수 있는 문제). 풀고 닫으면 떠나던 자리로 복귀(`src/lib/learnPlace.js`). 레슨의 반복 스텝을 새 개념(`curriculumDeep.js`)과 오프닝 다음 수(`openingDeep.js`)로 교체.
+
+**보안**
+- BUG-308(P1) 앱 출처 두 곳만 허용하는 `withCors`, BUG-309·310·311(P1) 앱 로그인 PKCE·비밀번호 재설정 창의 계정 표시·앱 링크의 다른 사이트 이동 차단, BUG-314(P1) 로그아웃한 폰의 알림 등록 삭제, BUG-319(P1) 일일 퍼즐을 캐시 내용이 아니라 원래 퍼즐에서 다시 만듦.
+
+**버그 수정**
+- P1: BUG-325 데크메이트 3회 반복 무승부 미판정.
+- P2: BUG-307(앱에 큰 엔진 포함), 312(안드로이드 엔진 내려받기), 313(엔진 계산 중 창이 열리지 않음), 317(FEN 퍼즐 다시 보기), 318(`[object Object]`), 320(흑 차례 퍼즐 수 번호), 321, 322(관심 없음 되돌리기), 323·324(추가 학습 문제 선정).
+
+**시스템**
+- 새 검사: `check-app-shell`, `check-push`, `check-two-pane`, `check-dex-record`, `check-theme-puzzles` 보강, `check-deckmate-engine`. 소개 페이지 스크린샷 전체 갱신.
+- 운영 DB: `supabase-setup.sql` 실행 필요(푸시 알림 N+3.2, 데크메이트).
 
 ### OpenChess v0.8.9 - 2026/12/25
 
