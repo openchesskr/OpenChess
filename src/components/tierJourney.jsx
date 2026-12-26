@@ -169,7 +169,7 @@ function TierMark({ tier, idx, done, total, status }) {
         {/* (v0.7.5, 사용자 요청) 장 표지는 사이트 공용 티어 로고(흰 십각형, components/pieces.jsx TierLogoDisc)로 */}
         <TierLogoDisc tierKey={tier.key} division={null} size={52} discSize={58} muted={status === "locked"} />
         <span style={{ fontFamily: SITE_FONT, fontSize: 11, fontWeight: 800, color: alpha(th.hi, 0.9), letterSpacing: ".04em" }}>{t("{0}번째 티어", idx + 1)}</span>
-        <span style={{ fontFamily: SITE_FONT, fontSize: 21, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.1, textAlign: "center", background: th.grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 2px 0 rgba(0,0,0,.55))" }}>{tier.label}</span>
+        <span style={{ fontFamily: SITE_FONT, fontSize: 21, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.1, textAlign: "center", backgroundImage: th.grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 2px 0 rgba(0,0,0,.55))" }}>{tier.label}</span>
         <span style={{ fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 600, color: "rgba(255,246,226,.62)", textAlign: "center" }}>
           {isGM ? tx("{0} XP마다 ★", fmt(GM_STAR_XP)) : tx("총 {0} XP", fmt(req))}{!isGM && <>, <b style={{ color: th.hi, fontVariantNumeric: "tabular-nums" }}>{done}/{total}</b></>}
         </span>

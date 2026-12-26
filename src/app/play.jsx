@@ -2978,7 +2978,7 @@ function CoordMultScore({ base, level }) {
     <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
         <motion.span key={phase >= 3 ? "fin" : "base"} initial={phase >= 3 ? { scale: 1.35 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 380, damping: 14 }}
-          style={{ fontSize: 32, color: phase >= 3 ? level.ink : T.ink, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums", ...(phase >= 3 && level.key !== "easy" ? { background: level.chip, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.25))" } : {}) }}>
+          style={{ fontSize: 32, color: phase >= 3 ? level.ink : T.ink, fontFamily: SITE_FONT, fontVariantNumeric: "tabular-nums", ...(phase >= 3 && level.key !== "easy" ? { backgroundImage: level.chip, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.25))" } : {}) }}>
           {phase >= 2 ? shown : base}{phase >= 3 ? t("점") : phase === 2 ? "" : t("개")}
         </motion.span>
         <AnimatePresence>

@@ -540,7 +540,7 @@ function TierProgressStrip({ totalXp, onOpen, puzzleRating }) {
           스트립 우측 끝에 자연스러운 간격을 두고 자리하게 한다. */}
       <div style={{ minWidth: 96, flex: 1, marginLeft: 9, marginRight: 4 }}>
         {/* 티어 이름 — 티어 여정 장 표지처럼 티어 그러데이션 글자 */}
-        <div style={{ fontSize: 14, fontWeight: 900, letterSpacing: "-.01em", whiteSpace: "nowrap", background: tierTheme(tier.key).grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.6))" }}>{tierDisplayLabelArabic(info)}</div>
+        <div style={{ fontSize: 14, fontWeight: 900, letterSpacing: "-.01em", whiteSpace: "nowrap", backgroundImage: tierTheme(tier.key).grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.6))" }}>{tierDisplayLabelArabic(info)}</div>
         {/* (사용자 요청) 그랜드마스터 별 개수가 티어 명칭 글자와 겹쳐 보이던 문제 — 명칭 줄이 아니라
             게이지 바와 같은 줄, 그 우측에 배치한다. */}
         <div className="flex items-center" style={{ gap: 5, marginTop: 3 }}>
@@ -548,7 +548,7 @@ function TierProgressStrip({ totalXp, onOpen, puzzleRating }) {
             <div style={{ width: pct + "%", height: "100%", background: isGM ? tierGradientCss("grandmaster") : "linear-gradient(90deg," + tierTheme(tier.key).lo + "," + tierTheme(tier.key).hi + ")", transition: "width 700ms cubic-bezier(.22,.9,.32,1)" }} />
           </div>
           {isGM && maxed && gmStars > 0 && (
-            <span style={{ fontSize: 11.5, fontWeight: 900, whiteSpace: "nowrap", flexShrink: 0, background: tierGradientCss("grandmaster"), WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>★{gmStars}</span>
+            <span style={{ fontSize: 11.5, fontWeight: 900, whiteSpace: "nowrap", flexShrink: 0, backgroundImage: tierGradientCss("grandmaster"), WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>★{gmStars}</span>
           )}
         </div>
         <div style={{ fontSize: 9.5, fontWeight: 600, color: "rgba(255,246,226,.62)", marginTop: 1 }}>{xpInDivision}/{xpForNextDivision} XP</div>
@@ -560,7 +560,7 @@ function TierProgressStrip({ totalXp, onOpen, puzzleRating }) {
         return (
           <span aria-label={t("퍼즐 레이팅 {0}", fmtFull(puzzleRating))} style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 10, padding: "4px 10px", borderRadius: 999, background: "rgba(0,0,0,.32)", border: "1px solid " + th.hi, boxShadow: "inset 0 0 0 1px rgba(255,255,255,.06)", flexShrink: 0 }}>
             <span style={{ display: "inline-flex", color: th.hi }}><MaterialIcon name="extension" size={11} /></span>
-            <span style={{ fontSize: 12, fontWeight: 900, fontFamily: SITE_FONT, background: th.grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent" }}>{fmtFull(puzzleRating)}</span>
+            <span style={{ fontSize: 12, fontWeight: 900, fontFamily: SITE_FONT, backgroundImage: th.grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent" }}>{fmtFull(puzzleRating)}</span>
           </span>
         );
       })()}

@@ -18,6 +18,7 @@
     "check-puzzle-solve",
     "check-daily-line",
     "check-two-pane",
+    "check-gradient-text",
     "check-tx-usage",
     "check-attendance",
     "check-analysis-pos",

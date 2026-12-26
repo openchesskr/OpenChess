@@ -381,7 +381,7 @@ function GrandmasterCard() {
             <div style={{ flex: "1 1 300px", minWidth: 260 }}>
               <div className="flex items-center gap-2" style={{ marginBottom: 8 }}>
                 <Crown size={15} color="#E8C6FF" />
-                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em", background: GM_AURORA, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{t("최종 티어")}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em", backgroundImage: GM_AURORA, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{t("최종 티어")}</span>
               </div>
               <h3 className="ab-glitch" style={{ fontSize: 26, fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, margin: "0 0 10px", display: "inline-block" }}>{t("그랜드마스터")}</h3>
               <p style={{ fontSize: 13, color: T.inkSoft, lineHeight: 1.75, margin: "0 0 16px" }}>{t("아이언에서 시작해 여섯 단계를 모두 넘어야 도달하는 일곱 번째, 마지막 티어입니다")}</p>
@@ -1006,7 +1006,7 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
                 <span style={{ background: "linear-gradient(180deg," + T.brassHi + "," + T.brass + ")", color: "#241509", clipPath: para(5), padding: "2px 12px", fontSize: 11, fontWeight: 900 }}>v{version}</span>
                 {"▸ "}{t("새 소식 보기")} <ArrowRight size={13} />
               </button></Reveal>
-              <Reveal delay={0.05}><h1 className="ab-burst-b" style={{ fontSize: "clamp(40px, 7vw, 66px)", fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, lineHeight: 1.05, margin: "0 0 12px", letterSpacing: "-.025em" }}>Open<span style={{ background: "linear-gradient(100deg," + T.brassHi + "," + T.brass + ")", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>Chess</span></h1></Reveal>
+              <Reveal delay={0.05}><h1 className="ab-burst-b" style={{ fontSize: "clamp(40px, 7vw, 66px)", fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, lineHeight: 1.05, margin: "0 0 12px", letterSpacing: "-.025em" }}>Open<span style={{ backgroundImage: "linear-gradient(100deg," + T.brassHi + "," + T.brass + ")", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>Chess</span></h1></Reveal>
               <Reveal delay={0.08}><p style={{ fontSize: "clamp(17px, 2.3vw, 21px)", fontWeight: 800, color: T.ivoryHi, lineHeight: 1.45, margin: "0 0 14px", maxWidth: 480 }}>{t("내 수를 보고, 익히고, 평가해서 다음 단계로 가는 체스 플랫폼")}</p></Reveal>
               <Reveal delay={0.1}><p style={{ fontSize: 14.5, color: T.ivory, opacity: 0.85, lineHeight: 1.85, margin: "0 0 20px", maxWidth: 480 }}>{t("OpenChess는 분석, 플레이, 소셜, 학습, 도감을 한곳에 모은 체스 플랫폼입니다. 이름의 네 글자 O, P, E, N이 실력을 키우는 순서입니다. 가입하지 않아도 쓸 수 있고 모두 무료입니다.")}</p></Reveal>
               <Reveal delay={0.12}><OpenInitials /></Reveal>

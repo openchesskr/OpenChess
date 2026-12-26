@@ -6438,7 +6438,7 @@ export function TierStatPill({ totalXp, size = 40, gaugeWidth = 92, gauge = true
             <span style={{ display: "block", width: pct + "%", height: "100%", background: isGM ? tierGradientCss("grandmaster") : "linear-gradient(90deg,#A87715,#F3D57A 55%," + T.brass + ")", boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)", transition: "width .6s ease" }} />
           </span>
           {isGM && maxed && gmStars > 0 && (
-            <span style={{ fontSize: size >= 40 ? 12.5 : 10.5, fontWeight: 900, flexShrink: 0, whiteSpace: "nowrap", background: tierGradientCss("grandmaster"), WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>★{gmStars}</span>
+            <span style={{ fontSize: size >= 40 ? 12.5 : 10.5, fontWeight: 900, flexShrink: 0, whiteSpace: "nowrap", backgroundImage: tierGradientCss("grandmaster"), WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>★{gmStars}</span>
           )}
         </span>
       )}
