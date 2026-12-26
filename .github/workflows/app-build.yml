@@ -89,8 +89,10 @@ jobs:
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin" IMG="system-images;android-35;google_apis;x86_64"
           (yes || true) | "$SDK/sdkmanager" --install emulator platform-tools "$IMG" > /dev/null
           echo no | "$SDK/avdmanager" create avd -n oc -k "$IMG" -d pixel_6
+          # 그래픽 카드가 없어 화면을 CPU로 그린다. 원래 해상도에서는 큰 엔진과 겹칠 때 에뮬레이터가 죽어 작은 화면(논리 크기는 휴대폰과 같은 360×800)을 쓴다
+          printf 'hw.lcd.width=360\nhw.lcd.height=800\nhw.lcd.density=160\nskin.name=360x800\nskin.path=_no_skin\nshowDeviceFrame=no\n' >> "$ANDROID_AVD_HOME/oc.avd/config.ini"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd oc -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd oc -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 > emulator.log 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent 82' || { df -h /; tail -50 emulator.log; exit 1; }
       - run: node scripts/check-app-server.mjs
       - timeout-minutes: 15
