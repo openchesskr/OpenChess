@@ -125,4 +125,25 @@ export default [
       const breached = dup.ok || n !== "1";
       return { breached, evidence: breached ? `짧은 중복 저장 ${dup.ok ? "허용됨" : "거부"}, 저장된 수 ${n}${longer.ok ? "" : " (긴 퍼즐 실패: " + (longer.err || "").split("\n")[0] + ")"}` : "같은 장면의 더 짧은 퍼즐은 거부(duplicate_mate), 더 긴 퍼즐은 저장" };
     } },
+  { id: "CONSENT", kind: "hold", title: "(v0.9.2) 약관 동의 기록: 가입 정보에서 옮겨 적고, 본인만 함수로 남기며, 직접 읽기·위조·미래 버전은 거부, 탈퇴하면 삭제",
+    async run({ sb, U }) {
+      const N = "77777777-7777-7777-7777-777777777777", B = "88888888-8888-8888-8888-888888888888", bad = [];
+      const val = (r) => (r.out || "").split("\n").pop().trim();
+      sb.admin(`insert into auth.users(id,email,raw_user_meta_data) values ('${N}','n@example.com','{"username":"consentnew","terms_version":"2026-01-01"}')`);
+      if (val(sb.as("authenticated", N, "select public.my_consent();")) !== "2026-01-01") bad.push("이메일 가입 동의가 기록되지 않음");
+      const junk = sb.admin(`insert into auth.users(id,email,raw_user_meta_data) values ('${B}','b@example.com','{"username":"consentbad","terms_version":"2099-01-01"}')`);
+      if (!junk.ok || val(sb.admin(`select count(*) from public.user_consents where uid='${B}'`)) !== "0") bad.push("잘못된 버전이 가입을 막거나 기록됨");
+      if (val(sb.as("authenticated", U.bob, "select coalesce(public.my_consent(),'none');")) !== "none") bad.push("동의한 적 없는 계정에 기록이 있음");
+      sb.as("authenticated", U.bob, "select public.record_consent('2026-02-02');"); sb.as("authenticated", U.bob, "select public.record_consent('2026-02-02');");
+      if (val(sb.as("authenticated", U.bob, "select public.my_consent();")) !== "2026-02-02") bad.push("재동의가 기록되지 않음");
+      if (sb.as("authenticated", U.bob, "select public.record_consent('2099-01-01');").ok) bad.push("미래 버전 허용");
+      if (sb.as("authenticated", U.bob, "select public.record_consent('x');").ok) bad.push("형식이 틀린 버전 허용");
+      if (sb.as("anon", null, "select public.record_consent('2026-02-02');").ok) bad.push("비로그인 기록 허용");
+      if (sb.as("authenticated", U.mallory, "select * from public.user_consents;").ok) bad.push("표 직접 읽기 허용");
+      if (sb.as("authenticated", U.mallory, `insert into public.user_consents(uid,version) values ('${U.victim}','2026-02-02');`).ok) bad.push("남의 동의 위조 허용");
+      sb.admin(`select public._erase_account('${N}')`);
+      if (val(sb.admin(`select count(*) from public.user_consents where uid='${N}'`)) !== "0") bad.push("탈퇴 뒤에도 남음");
+      sb.admin(`delete from auth.users where id='${B}'; delete from public.user_consents`);
+      return { breached: bad.length > 0, evidence: bad.length ? bad.join(", ") : "가입·재동의 기록, 위조 4가지 거부, 탈퇴 시 삭제 확인" };
+    } },
 ];

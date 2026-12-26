@@ -1171,6 +1171,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             { k: "faq", label: "FAQ", href: "/faq" },
             { k: "terms", label: t("이용약관"), href: "/terms" },
             { k: "privacy", label: t("개인정보처리방침"), href: "/privacy" },
+            { k: "licenses", label: t("오픈소스 라이선스"), href: "/licenses" },
             { k: "inquiry", label: t("문의하기"), onClick: () => openInquiryEmail(user) },
           ].map((l) => (
             <React.Fragment key={l.k}>

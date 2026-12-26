@@ -98,6 +98,7 @@
     "check-move-fx",
     "check-masters",
     "check-account-deletion",
+    "check-legal",
     "check-pvp-finish",
     "check-growth",
     "check-skins",

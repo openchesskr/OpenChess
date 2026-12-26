@@ -18,7 +18,7 @@ try {
   page.on("console", (m) => { const t = m.text(); if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(t)) out.consoleErrors.push(t.slice(0, 220)); if (/Content Security Policy|Refused to/.test(t)) out.violations.push(t.slice(0, 260)); });
   page.on("pageerror", (e) => out.consoleErrors.push("pageerror: " + String(e).slice(0, 200)));
   await page.addInitScript(() => { window.__v = []; document.addEventListener("securitypolicyviolation", (e) => window.__v.push(e.violatedDirective + " " + e.blockedURI)); });
-  for (const path of ["/", "/about", "/faq", "/analysis", "/puzzle", "/learn", "/play", "/setting", "/user", "/review", "/privacy", "/terms"]) {
+  for (const path of ["/", "/about", "/faq", "/analysis", "/puzzle", "/learn", "/play", "/setting", "/user", "/review", "/privacy", "/terms", "/licenses"]) {
     await page.goto(`http://localhost:${port}${path}`, { waitUntil: "load", timeout: 30000 }).catch(() => { });
     await page.waitForTimeout(2500);
     const txt = await page.evaluate(() => document.body.innerText.length);

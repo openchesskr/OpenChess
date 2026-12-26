@@ -1,0 +1,262 @@
+{
+ "engines": [
+  {
+   "name": "Stockfish.js 19.0.1",
+   "license": "GPL-3.0",
+   "version": "19.0.1",
+   "source": "https://github.com/nmrugg/stockfish.js/tree/v19.0.1",
+   "copyright": "Stockfish.js (c) 2026, Chess.com, LLC"
+  },
+  {
+   "name": "Stockfish.js 18.0.8",
+   "license": "GPL-3.0",
+   "version": "18.0.8",
+   "source": "https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918",
+   "copyright": "Stockfish.js (c) 2026, Chess.com, LLC"
+  },
+  {
+   "name": "Stockfish.js 17.1.0",
+   "license": "GPL-3.0",
+   "version": "17.1.0",
+   "source": "https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f",
+   "copyright": "Stockfish.js (c) 2025, Chess.com, LLC"
+  }
+ ],
+ "libraries": [
+  {
+   "name": "@capacitor/android",
+   "version": "8.7.2",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor"
+  },
+  {
+   "name": "@capacitor/app",
+   "version": "8.1.3",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-plugins"
+  },
+  {
+   "name": "@capacitor/app-launcher",
+   "version": "8.0.2",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-plugins"
+  },
+  {
+   "name": "@capacitor/browser",
+   "version": "8.0.6",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-plugins"
+  },
+  {
+   "name": "@capacitor/clipboard",
+   "version": "8.0.2",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-plugins"
+  },
+  {
+   "name": "@capacitor/core",
+   "version": "8.7.2",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor"
+  },
+  {
+   "name": "@capacitor/filesystem",
+   "version": "8.1.7",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-filesystem"
+  },
+  {
+   "name": "@capacitor/haptics",
+   "version": "8.0.3",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-haptics"
+  },
+  {
+   "name": "@capacitor/ios",
+   "version": "8.7.2",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor"
+  },
+  {
+   "name": "@capacitor/local-notifications",
+   "version": "8.3.2",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-local-notifications"
+  },
+  {
+   "name": "@capacitor/push-notifications",
+   "version": "8.1.4",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-plugins"
+  },
+  {
+   "name": "@capacitor/share",
+   "version": "8.0.4",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/capacitor-plugins"
+  },
+  {
+   "name": "@capacitor/synapse",
+   "version": "1.0.4",
+   "license": "ISC",
+   "url": "https://www.npmjs.com/package/@capacitor/synapse"
+  },
+  {
+   "name": "@supabase/auth-js",
+   "version": "2.110.3",
+   "license": "MIT",
+   "url": "https://github.com/supabase/supabase-js"
+  },
+  {
+   "name": "@supabase/functions-js",
+   "version": "2.110.3",
+   "license": "MIT",
+   "url": "https://github.com/supabase/supabase-js"
+  },
+  {
+   "name": "@supabase/phoenix",
+   "version": "0.4.4",
+   "license": "MIT",
+   "url": "https://github.com/supabase/phoenix"
+  },
+  {
+   "name": "@supabase/postgrest-js",
+   "version": "2.110.3",
+   "license": "MIT",
+   "url": "https://github.com/supabase/supabase-js"
+  },
+  {
+   "name": "@supabase/realtime-js",
+   "version": "2.110.3",
+   "license": "MIT",
+   "url": "https://github.com/supabase/supabase-js"
+  },
+  {
+   "name": "@supabase/storage-js",
+   "version": "2.110.3",
+   "license": "MIT",
+   "url": "https://github.com/supabase/supabase-js"
+  },
+  {
+   "name": "@supabase/supabase-js",
+   "version": "2.110.3",
+   "license": "MIT",
+   "url": "https://github.com/supabase/supabase-js"
+  },
+  {
+   "name": "chess.js",
+   "version": "1.4.0",
+   "license": "BSD-2-Clause",
+   "url": "https://github.com/jhlywa/chess.js"
+  },
+  {
+   "name": "framer-motion",
+   "version": "12.42.2",
+   "license": "MIT",
+   "url": "https://github.com/motiondivision/motion/"
+  },
+  {
+   "name": "iceberg-js",
+   "version": "0.8.1",
+   "license": "MIT",
+   "url": "https://github.com/supabase/iceberg-js"
+  },
+  {
+   "name": "lucide-react",
+   "version": "0.383.0",
+   "license": "ISC",
+   "url": "https://github.com/lucide-icons/lucide"
+  },
+  {
+   "name": "motion-dom",
+   "version": "12.42.2",
+   "license": "MIT",
+   "url": "https://github.com/motiondivision/motion"
+  },
+  {
+   "name": "motion-utils",
+   "version": "12.39.0",
+   "license": "MIT",
+   "url": "https://github.com/motiondivision/motion"
+  },
+  {
+   "name": "react",
+   "version": "18.3.1",
+   "license": "MIT",
+   "url": "https://github.com/facebook/react"
+  },
+  {
+   "name": "react-dom",
+   "version": "18.3.1",
+   "license": "MIT",
+   "url": "https://github.com/facebook/react"
+  },
+  {
+   "name": "scheduler",
+   "version": "0.23.2",
+   "license": "MIT",
+   "url": "https://github.com/facebook/react"
+  },
+  {
+   "name": "tslib",
+   "version": "2.8.1",
+   "license": "0BSD",
+   "url": "https://github.com/Microsoft/tslib"
+  }
+ ],
+ "android": [
+  {
+   "name": "AndroidX (AppCompat, Browser, Core, SplashScreen, WebKit)",
+   "license": "Apache-2.0",
+   "url": "https://developer.android.com/jetpack/androidx"
+  },
+  {
+   "name": "Apache Cordova Android",
+   "license": "Apache-2.0",
+   "url": "https://github.com/apache/cordova-android"
+  },
+  {
+   "name": "Firebase Cloud Messaging",
+   "license": "Apache-2.0",
+   "url": "https://github.com/firebase/firebase-android-sdk"
+  },
+  {
+   "name": "Kotlin Coroutines",
+   "license": "Apache-2.0",
+   "url": "https://github.com/Kotlin/kotlinx.coroutines"
+  },
+  {
+   "name": "ion-android-filesystem",
+   "license": "MIT",
+   "url": "https://github.com/ionic-team/ion-android-filesystem"
+  }
+ ],
+ "fonts": [
+  "Alfa Slab One",
+  "Black Ops One",
+  "Bodoni Moda",
+  "Cormorant Garamond",
+  "Gasoek One",
+  "IBM Plex Sans KR",
+  "Merriweather",
+  "Noto Sans",
+  "Noto Sans Devanagari",
+  "Noto Sans JP",
+  "Noto Sans KR",
+  "Noto Sans SC",
+  "Noto Serif KR",
+  "Playfair Display"
+ ],
+ "data": [
+  {
+   "name": "Lichess Puzzle Database",
+   "license": "CC0 1.0",
+   "url": "https://database.lichess.org/#puzzles"
+  },
+  {
+   "name": "lichess-org/chess-openings",
+   "license": "CC0 1.0",
+   "url": "https://github.com/lichess-org/chess-openings"
+  }
+ ]
+}

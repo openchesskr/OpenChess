@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+/** (v0.9.2, BUG-316·341 재발 방지) 법과 정책 화면이 실제 앱과 어긋나지 않는지 검사 — prebuild. 실행: npm run check:legal
+ *  ① 라이선스 목록·전문이 설치된 패키지와 같은지(패키지를 올리고 build:licenses를 잊는 일 방지), 배포하는 엔진과 글꼴이 모두 들어 있는지
+ *  ② 가입 경로(이메일, 소셜 첫 로그인)가 모두 필수 동의를 확인하고 동의 버전을 서버에 남기는지
+ *  ③ 코드가 접속하는 외부 서비스가 모두 개인정보처리방침에 적혀 있는지
+ *  ④ Play 답안(STORE_POLICY.md)의 동의 버전과 수집 권한이 앱과 같은지 */
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { buildLicenses, OUTPUTS } from "./lib/licenses.mjs";
+const rd = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8"), fails = [], ok = (c, m) => { if (!c) fails.push(m); };
+
+// ① 라이선스
+const b = buildLicenses(); fails.push(...b.errors);
+for (const [f, s] of Object.entries(OUTPUTS(b))) ok(existsSync(new URL("../" + f, import.meta.url)) && rd(f) === s, f + "가 설치된 패키지와 다름. npm run build:licenses를 실행할 것");
+const engineSrc = rd("scripts/copy-engine.mjs");
+for (const m of new Set([...engineSrc.matchAll(/require\.resolve\("(stockfish\w+)\/package\.json"\)/g)].map((x) => x[1]))) ok(b.data.engines.some((e) => e.name.endsWith(" " + JSON.parse(rd("node_modules/" + m + "/package.json")).version)), "배포하는 엔진 " + m + "의 소스 링크가 라이선스 목록에 없음");
+for (const e of b.data.engines) ok(/^https:\/\/github\.com\/nmrugg\/stockfish\.js\/tree\/(v\d|[0-9a-f]{40})/.test(e.source), e.name + ": 소스 링크가 특정 버전(태그나 커밋)을 가리키지 않음");
+const fonts = [...rd("index.html").matchAll(/family=([^:&"]+)/g), ...rd("src/lib/i18n.js").matchAll(/gf: ?"([^:"]+)/g)].map((m) => m[1].replace(/\+/g, " "));
+ok(fonts.length > 5, "글꼴 목록을 읽지 못함");
+for (const f of new Set(fonts)) ok(b.data.fonts.includes(f), "글꼴 " + f + "이 라이선스 목록(scripts/lib/licenses.mjs FONTS)에 없음");
+const main = rd("src/main.jsx"), settings = rd("src/app/settings.jsx"), legal = rd("src/LegalPage.jsx");
+ok(main.includes('"/licenses"') && settings.includes('"/licenses"'), "/licenses 화면이나 설정 탭 링크가 없음");
+
+// ② 동의
+const shell = rd("src/app/shell.jsx"), app = rd("src/App.jsx"), sql = rd("supabase-setup.sql");
+const part = (from, to) => { const i = shell.indexOf(from), j = shell.indexOf(to, i + 1); return i < 0 || j < 0 ? "" : shell.slice(i, j); };
+const setup = part("export function UsernameSetupModal", "export function AuthModal"), auth = part("export function AuthModal", "export function NewPasswordModal");
+for (const [n, s, call] of [["소셜 첫 로그인(UsernameSetupModal)", setup, "claimUsername("], ["이메일 가입(AuthModal)", auth, "authSignup("]]) {
+  const gate = s.indexOf("!allAgreed(agreed)"), act = s.indexOf(call);
+  ok(gate > 0 && act > gate, n + ": 필수 동의를 확인하기 전에 가입이 진행됨"); ok(s.includes("<ConsentChecks"), n + ": 동의 체크 목록이 없음");
+}
+ok(/const joining = !!needUser \|\| consentNeeded/.test(app) && ["attendCelebrate && !joining", "!joining && <AnnouncementModal", "!joining && todayPuzzle"].every((x) => app.includes(x)), "가입 중에 다른 창이 가입 창을 덮음(BUG-346)");
+for (const [n, s] of [["아이디 설정 창", setup], ["가입 창", auth]]) ok(/maxHeight: "100%", overflowY: "auto"/.test(s), n + "이 작은 화면에서 스크롤되지 않아 잘림");
+ok(setup.includes("recordConsent()") && /terms_version: TERMS_VERSION/.test(shell), "가입할 때 동의 버전을 서버에 보내지 않음");
+ok(app.includes("needsConsent()") && app.includes("<ConsentModal"), "동의 기록이 없는 계정에 다시 묻지 않음");
+const C = await import("../src/lib/consent.js").catch((e) => { fails.push("consent.js를 읽지 못함: " + e.message); return null; });
+if (C) {
+  ok(/^20\d\d-\d\d-\d\d$/.test(C.TERMS_VERSION) && !Number.isNaN(Date.parse(C.TERMS_VERSION)), "TERMS_VERSION이 날짜가 아님");
+  ok(C.consentOutdated(null) && C.consentOutdated("2020-01-01") && !C.consentOutdated(C.TERMS_VERSION), "재동의 판단이 틀림");
+  ok(!C.allAgreed({}) && !C.allAgreed({ age: true, terms: true }) && C.allAgreed({ age: true, terms: true, privacy: true }), "필수 동의 판단이 틀림");
+  ok(/EFFECTIVE_ISO = TERMS_VERSION/.test(legal), "방침의 시행일이 동의 버전과 따로 정해짐");
+}
+ok(/create table if not exists public\.user_consents/.test(sql) && /raw_user_meta_data->>'terms_version'/.test(sql), "SQL에 동의 기록 표나 가입 트리거가 없음");
+
+// ③ 외부 서비스: 주소 → 방침에 있어야 할 이름. 새 주소가 나오면 방침에 적은 뒤 여기에 추가한다.
+const SERVICES = [[/supabase\.co$/, "Supabase"], [/(^|\.)lichess\.(org|ovh)$/, "Lichess"], [/chess\.com$/, "chess.com"], [/^cdn\.jsdelivr\.net$/, "jsDelivr"], [/^raw\.githubusercontent\.com$/, "GitHub"], [/^fonts\.(googleapis|gstatic)\.com$/, "Google Fonts"],
+  [/^generativelanguage\.googleapis\.com$/, "Gemini"], [/^(fcm|oauth2)\.googleapis\.com$/, "Firebase"], [/^www\.googleapis\.com$/, "YouTube"], [/^i\.ytimg\.com$/, "YouTube"], [/^api\.tavily\.com$/, "Tavily"]];
+// 접속하지 않는 주소: 우리 사이트, 누르면 새 창으로 여는 링크, XML 이름공간. en.wikipedia.org는 부르는 곳이 없는 옛 코드(fetchWiki, BUG-345)
+const LINK_ONLY = new Set(["openchess.kr", "www.openchess.kr", "localhost", "www.w3.org", "x.com", "www.instagram.com", "www.facebook.com", "story.kakao.com", "play.google.com", "apps.apple.com", "discord.gg", "www.youtube.com", "en.wikipedia.org"]);
+const privacy = legal.slice(legal.indexOf("const PRIVACY"), legal.indexOf("const TERMS ="));
+const files = (d) => readdirSync(new URL("../" + d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "i18n" || e.name === "lessons" ? [] : files(d + "/" + e.name)) : /\.jsx?$/.test(e.name) ? [d + "/" + e.name] : []));
+const hosts = new Map();
+for (const f of [...files("api"), "src/App.jsx", ...files("src/app"), ...files("src/lib"), ...files("src/components")]) for (const m of rd(f).replace(/^\s*(\/\/|\*).*$/gm, "").matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]+)/g)) if (!hosts.has(m[1])) hosts.set(m[1], f);
+for (const m of rd("vercel.json").matchAll(/connect-src ([^;]+)/g)) for (const h of m[1].matchAll(/(?:https|wss):\/\/(?:\*\.)?([a-z0-9.-]+)/g)) if (!hosts.has(h[1])) hosts.set(h[1], "vercel.json");
+ok(hosts.size > 8, "외부 주소를 읽지 못함");
+for (const [h, f] of hosts) {
+  if (LINK_ONLY.has(h)) continue;
+  const s = SERVICES.find(([re]) => re.test(h));
+  if (!s) fails.push(f + ": " + h + "가 개인정보처리방침과 대조되지 않음. 이용자 정보가 가는 곳이면 LegalPage 4항에 적고 check-legal의 SERVICES에 추가할 것");
+  else ok(privacy.includes(s[1]), "개인정보처리방침에 " + s[1] + "이 없음(" + f + "가 " + h + "에 접속)");
+}
+
+// ④ 스토어 답안
+const store = rd("STORE_POLICY.md");
+if (C) ok(store.includes("동의 버전: " + C.TERMS_VERSION), "STORE_POLICY.md의 동의 버전이 다름. 방침이 바뀌었으면 데이터 보안 답안도 다시 확인할 것");
+if (fails.length) { console.error("✖ check-legal 실패:\n  " + fails.join("\n  ")); process.exit(1); }
+console.log("✔ check-legal: 엔진 " + b.data.engines.length + "개, 라이브러리 " + b.data.libraries.length + "개, 글꼴 " + b.data.fonts.length + "개의 라이선스가 최신, 가입 두 경로 모두 동의 확인, 외부 주소 " + hosts.size + "곳 확인");

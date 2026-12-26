@@ -33,6 +33,8 @@ import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
 import { clearLearnPlace } from "./lib/learnPlace.js";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
+import { needsConsent } from "./lib/consent.js";
+import { ConsentModal } from "./components/consentChecks.jsx";
 import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, dropLocalToken, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn, sessionFromCode } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
 import { PLAY_PVP_GAMES } from "./app/playSpecialGames.jsx";
@@ -267,6 +269,7 @@ export default function App() {
   const [deletionAt, setDeletionAt] = useState(null); // (v0.7.2) 탈퇴 유예 중이면 삭제 예정 시각(ISO)
   const [authOpen, setAuthOpen] = useState(false);
   const [recovery, setRecovery] = useState(null);
+  const [consentNeeded, setConsentNeeded] = useState(false);
   const [needUser, setNeedUser] = useState(null);   // 최초 구글 로그인 → 아이디 설정 대기
   const [authNotice, setAuthNotice] = useState("");   // 구글 콜백 오류 안내
   // (신규 기능) 사용자 요청 — Discord 스타일 초록 점으로 실시간 접속 여부를 보여주기 위해, 로그인해
@@ -1033,7 +1036,7 @@ export default function App() {
   const resetAccountState = useCallback(() => {
     setAccountCenterOpen(false); setProfileWinOpen(false); setFriendsOpen(false); setChatsOpen(false);
     setSavedLegacies([]); setPlayQuest(normalizePlayQuest(null)); setMgDangerOn(false); setMoveFxMode(DEFAULT_MOVE_FX_MODE); setPuzzleRating(800); setPuzzleMomentum(0.5);   // (v0.8.8, BUG-276) 로그아웃한 계정의 값이 게스트·다음 계정으로 넘어가지 않게
-    setUser(null); setUid(null); setDeletionAt(null); setDevOn(false); setConfirmLogout(false);
+    setUser(null); setUid(null); setDeletionAt(null); setConsentNeeded(false); setDevOn(false); setConfirmLogout(false);
     setUnlocked(new Set()); setPuzzles([]); setSolved(new Set()); setLikedPuzzles(new Set()); setRepostedPuzzles(new Set()); setLineSolves({}); prevTierIndexRef.current = null; setTotalXp(0); setOcCoins(0); setReviewUnlocked(new Set()); setDeletedPuzzles(new Set()); setArchivedPuzzles({});
     setEarnedTitles(new Set()); setSeenTitles(new Set()); setCurrentTitle(null); setOwnedSkins(new Set()); setBoardSkin("classic"); setPieceSkin("classic"); setProfile({ nickname: "", chesscom: "", displayId: "", photo: "", firstMoves: null, legacies: null }); setDevBonusGranted(false); setLineClearOn(true); setPuzzleClearOn(true); setCoachBubbleOn(false);
     setAnalysisSansStd([]); setAnalysisExtra({}); setTreeFocus([]); setDailyQuest(null); setLessonState(normalizeLessonState(null)); setBotWins({}); setRecentOpenings([]);
@@ -1098,8 +1101,9 @@ export default function App() {
   }, [profile, loaded, uid]);
   // (v0.7.2) 로그인하면 탈퇴 유예 중인 계정인지 서버에 묻고, 그렇다면 앱을 막고 탈퇴 취소·로그아웃만 고르게 한다.
   useEffect(() => {
-    if (!uid) { setDeletionAt(null); return; }
+    if (!uid) { setDeletionAt(null); setConsentNeeded(false); return; }
     let cancelled = false;
+    needsConsent().then((need) => { if (!cancelled) setConsentNeeded(need); });   // (v0.9.2) 약관 동의 기록이 없거나 예전 것이면 동의 창
     (async () => {
       try { const at = await sbRpc("my_account_deletion", {}); if (!cancelled) setDeletionAt(typeof at === "string" && at ? at : null); } catch { /* 조회 실패 시 막지 않음 */ }
     })();
@@ -2031,6 +2035,7 @@ export default function App() {
     if (to < 1) return;
     setAttendCelebrate({ from: to - 1, to, gainCoins: 0, today: attendDay });
   };
+  const joining = !!needUser || consentNeeded;   // (v0.9.2, BUG-346) 아이디 설정과 동의가 끝날 때까지 출석·공지·일일 퍼즐 창을 미룬다
   const closeAttendCelebrate = useCallback(() => { setAttendCelebrate(null); setAttendIgnite((n) => n + 1); }, []);
   // (v0.1.0) 채팅의 퍼즐 공유 카드 "풀러 가기" — 그 번호의 퍼즐을 서버에서 불러와 곧장 퍼즐 풀이
   // 화면으로 이동하고, 이 퍼즐을 푸는 동안 얻는 XP의 10%를 공유해 준 친구와 내가 함께 더 받도록 출처를 기록한다.
@@ -2244,12 +2249,12 @@ export default function App() {
       </AnimatePresence>
       {recovery && <NewPasswordModal recovery={recovery} onDone={(acc) => { setRecovery(null); if (acc) onAuth(acc); }} onClose={() => setRecovery(null)} />}
       {/* (v0.8.4) 하루 첫 접속 연속 출석 애니메이션: 다른 창(공지·오늘의 퍼즐)보다 위에 먼저 보이고, 닫으면 그 창들이 드러난다. */}
-      <AnimatePresence>{attendCelebrate && <AttendCelebration key="attend" {...attendCelebrate} onClose={closeAttendCelebrate} />}</AnimatePresence>
-      {announceOpen && !winPage && <AnnouncementModal onClose={() => { setAnnounceOpen(false); setDismissedAnnounceVersion(APP_VERSION); }} />}
+      <AnimatePresence>{attendCelebrate && !joining && <AttendCelebration key="attend" {...attendCelebrate} onClose={closeAttendCelebrate} />}</AnimatePresence>
+      {announceOpen && !winPage && !joining && <AnnouncementModal onClose={() => { setAnnounceOpen(false); setDismissedAnnounceVersion(APP_VERSION); }} />}
       {/* (사용자 요청) 기보의 수를 눌러 집중 분석으로 들어가면 이 팝업은 닫히지만(onOpenLearnFocus가
           호출 전에 기억해 둠), 집중 분석을 나가면 App.jsx가 puzzleNoticeOpen을 다시 true로 되돌려
           같은 팝업이 그대로 다시 뜬다. */}
-      {puzzleNoticeOpen && !winPage && todayPuzzle && <DailyPuzzleNoticeModal puzzle={todayPuzzle} solveCount={Math.max((solveCounts && solveCounts[puzzleNo(todayPuzzle.id)]) || 0, solved.has(todayPuzzle.id) ? 1 : 0)} onOpen={() => { openDailyPuzzle(); closePuzzleNotice(false); }} onClose={(hideToday) => closePuzzleNotice(hideToday)} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "dailypuzzle")} />}
+      {puzzleNoticeOpen && !winPage && !joining && todayPuzzle && <DailyPuzzleNoticeModal puzzle={todayPuzzle} solveCount={Math.max((solveCounts && solveCounts[puzzleNo(todayPuzzle.id)]) || 0, solved.has(todayPuzzle.id) ? 1 : 0)} onOpen={() => { openDailyPuzzle(); closePuzzleNotice(false); }} onClose={(hideToday) => closePuzzleNotice(hideToday)} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "dailypuzzle")} />}
       <AnimatePresence>{questClearOpen && <DailyQuestClearedModal key="questClearModal" dailyQuest={dailyQuest} chesscom={chesscom} onOpenGameAnalyze={onOpenGameAnalyze} onClose={() => setQuestClearOpen(false)} />}</AnimatePresence>
       {authNotice && <div onClick={() => setAuthNotice("")} style={{ position: "fixed", left: "50%", bottom: 90, transform: "translateX(-50%)", zIndex: 95, maxWidth: 340, width: "calc(100% - 32px)", background: "#241509", color: "#F2E8D5", border: "1px solid #C49A50", borderRadius: 12, padding: "12px 14px", fontSize: 13, lineHeight: 1.5, boxShadow: "0 12px 30px -8px rgba(0,0,0,.6)", cursor: "pointer" }}>{authNotice} <span style={{ opacity: .7, fontSize: 11 }}>{t("(탭하여 닫기)")}</span></div>}
       {needUser && <UsernameSetupModal account={needUser} onDone={(acc) => { setNeedUser(null); if (acc) onAuth(acc); }} onCancel={async () => { try { await authLogout(); } catch { } setNeedUser(null); setUser(null); setUid(null); }} />}
@@ -2306,6 +2311,7 @@ export default function App() {
         <ProfileEditSheet onClose={() => { setProfileWinOpen(false); popScreen("profile"); }} profile={profile} setProfile={setProfile} totalXp={totalXp} earnedTitles={earnedTitles} chesscom={chesscom} isDev={isDev} isCodev={isCodev} devOn={devOn} codevOn={codevOn} />
       )}
       {tierUpAnim && <TierUpOverlay fromTierKey={tierUpAnim.fromKey} fromDivision={tierUpAnim.fromDiv} toTierKey={tierUpAnim.toKey} toDivision={tierUpAnim.toDiv} reward={tierUpAnim.reward} onDone={() => setTierUpAnim(null)} />}
+      {consentNeeded && uid && !deletionAt && <ConsentModal onAgreed={() => setConsentNeeded(false)} onLogout={logout} />}
       {deletionAt && uid && <DeletionPendingModal scheduledAt={deletionAt} onCancelled={() => setDeletionAt(null)} onLogout={logout} />}
       <AnimatePresence>
         {accountCenterOpen && user && (

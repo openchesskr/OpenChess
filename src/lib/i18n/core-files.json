@@ -74,5 +74,6 @@
   "lib/lessons/openingSubs.js",
   "DeveloperLogPage.jsx",
   "app/windowPages.jsx",
-  "components/deskHeader.jsx"
+  "components/deskHeader.jsx",
+  "components/consentChecks.jsx"
 ]

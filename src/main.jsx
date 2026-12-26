@@ -28,6 +28,6 @@ window.addEventListener("unhandledrejection", (e) => { reloadOnceForChunkError(e
 initPerfMode(); // (v0.7.2) 저사양 기기 성능 모드(렉 방지) — 기기 성능만 본다
 createRoot(document.getElementById("root")).render(
   <AppErrorBoundary>
-    {path === "/about" ? <Suspense fallback={null}><AboutPage /></Suspense> : path === "/faq" ? <Suspense fallback={null}><FaqPage /></Suspense> : path === "/developer-log" ? <Suspense fallback={null}><DeveloperLogPage /></Suspense> : path === "/privacy" || path === "/terms" || path === "/account-deletion" ? <Suspense fallback={null}><LegalPage kind={path.slice(1)} /></Suspense> : <App />}
+    {path === "/about" ? <Suspense fallback={null}><AboutPage /></Suspense> : path === "/faq" ? <Suspense fallback={null}><FaqPage /></Suspense> : path === "/developer-log" ? <Suspense fallback={null}><DeveloperLogPage /></Suspense> : path === "/privacy" || path === "/terms" || path === "/account-deletion" || path === "/licenses" ? <Suspense fallback={null}><LegalPage kind={path.slice(1)} /></Suspense> : <App />}
   </AppErrorBoundary>
 );

@@ -64,13 +64,45 @@ grant execute on function public.my_deletion_pending() to anon, authenticated;
 -- Google OAuth 가입은 이 시점에 username이 없으므로 건너뛰고, 이후 claim_username()으로 확정한다.
 -- 이미 다른 시그니처/반환형으로 만들어져 있을 수 있으므로(예: 이전에 대시보드에서 직접 만든 경우),
 -- create or replace 가 "cannot change return type" 오류를 내지 않도록 먼저 지우고 새로 만든다.
+-- (v0.9.2) 약관·개인정보처리방침 동의 기록 — 버전(시행일)마다 한 줄, 처음 동의한 시각을 남긴다. 본인도 고치거나 지울 수 없고 함수로만 다룬다.
+--  이메일 가입은 가입 정보의 terms_version을 아래 트리거가 같은 트랜잭션에서 옮겨 적고, 소셜 가입과 재동의는 record_consent가 적는다. 탈퇴하면 함께 지워진다.
+create table if not exists public.user_consents (
+  uid uuid not null references auth.users(id) on delete cascade,
+  version text not null check (version ~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'),
+  agreed_at timestamptz not null default now(),
+  primary key (uid, version)
+);
+alter table public.user_consents enable row level security;
+revoke all on public.user_consents from public, anon, authenticated;
+create or replace function public.record_consent(p_version text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'auth required'; end if;
+  -- 아직 오지 않은 버전을 미리 적어 두면 다음 재동의를 건너뛸 수 있으므로 막는다(시간대 차이로 하루는 허용).
+  if p_version is null or p_version !~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' or p_version > to_char(now() + interval '1 day', 'YYYY-MM-DD') then raise exception 'bad version'; end if;
+  insert into public.user_consents(uid, version) values (auth.uid(), p_version) on conflict do nothing;
+end; $$;
+revoke all on function public.record_consent(text) from public, anon;
+grant execute on function public.record_consent(text) to authenticated;
+-- 내가 마지막으로 동의한 버전(없으면 null)
+create or replace function public.my_consent()
+returns text language sql stable security definer set search_path = public as $$
+  select max(version) from public.user_consents where uid = auth.uid();
+$$;
+revoke all on function public.my_consent() from public, anon;
+grant execute on function public.my_consent() to authenticated;
+
 drop function if exists public.handle_new_user() cascade;
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare v_uname text := lower(coalesce(new.raw_user_meta_data->>'username', ''));
+declare v_uname text := lower(coalesce(new.raw_user_meta_data->>'username', '')); v_terms text := new.raw_user_meta_data->>'terms_version';
 begin
   if v_uname <> '' then
     insert into public.profiles(id, username, pub) values (new.id, v_uname, '{}'::jsonb);
+  end if;
+  -- 형식이 틀린 값은 가입을 막지 않고 버린다(기록이 없으면 로그인할 때 동의 창이 뜬다)
+  if v_terms ~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' and v_terms <= to_char(now() + interval '1 day', 'YYYY-MM-DD') then
+    insert into public.user_consents(uid, version) values (new.id, v_terms) on conflict do nothing;
   end if;
   return new;
 end; $$;
@@ -5792,7 +5824,7 @@ declare
     'chat_clear_conversation', 'chat_edit_message', 'chat_rooms', 'claim_username',
     'coord_click', 'coord_finish', 'coord_forfeit', 'coord_reveal_next',
     'puzzle_rating_result', 'puzzle_difficulty_of',
-    'daily_puzzle_cache_put', 'daily_puzzle_pick_run', 'request_account_deletion', 'cancel_account_deletion', 'my_account_deletion', 'friend_accept', 'friend_remove',
+    'daily_puzzle_cache_put', 'daily_puzzle_pick_run', 'request_account_deletion', 'cancel_account_deletion', 'my_account_deletion', 'record_consent', 'my_consent', 'friend_accept', 'friend_remove',
     'friend_request', 'friend_request_by_mid', 'friend_suggestions', 'game_analysis_put',
     'knight_forfeit', 'knight_move_ping', 'knight_report',
     'knight_resolve_round', 'knight_start_round', 'minigame_my_best', 'legacy_like_toggle', 'legacy_repost_toggle', 'minigame_submit_best',

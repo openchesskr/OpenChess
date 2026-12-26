@@ -104,6 +104,8 @@
     "check:share-ui": "node scripts/check-share-ui.mjs",
     "check:move-fx": "node scripts/check-move-fx.mjs",
     "check:masters": "node scripts/check-masters.mjs",
+    "build:licenses": "node scripts/build-licenses.mjs",
+    "check:legal": "node scripts/check-legal.mjs",
     "check:account-deletion": "node scripts/check-account-deletion.mjs",
     "check:pvp-finish": "node scripts/check-pvp-finish.mjs",
     "check:release": "node scripts/check-release-ready.mjs",
