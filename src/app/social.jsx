@@ -661,7 +661,7 @@ function ChatLegacyShare({ lp, onOpen }) {
     </div>
   );
 }
-function PvpInviteChatCard({ msg, mine, otherUsername, otherPhoto, onAccepted }) {
+function PvpInviteChatCard({ msg, mine, otherUid, otherUsername, otherPhoto, onAccepted }) {
   const [inv, setInv] = useState(null);
   const load = useCallback(async () => {
     try { const rows = await sbSelect("pvp_invites?id=eq." + msg.pvp_invite_id + "&select=*"); setInv((rows && rows[0]) || null); } catch { }
@@ -714,8 +714,7 @@ function PvpInviteChatCard({ msg, mine, otherUsername, otherPhoto, onAccepted })
       <div style={{ padding: "8px 10px" }}><ChatCardHead icon={<Users size={14} color="#8A6C2F" />} label={t("대국 신청")} /></div>
       <ChatGoldPanel style={{ padding: "11px 13px" }}>
         <div className="flex items-center gap-2" style={{ marginBottom: 9 }}>
-          {otherPhoto ? <img src={otherPhoto} alt="" style={{ width: 26, height: 26, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
-            : <span style={{ width: 26, height: 26, borderRadius: "50%", background: T.brass, color: "#241509", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 12, flexShrink: 0 }}>{(otherUsername || "?")[0].toUpperCase()}</span>}
+          <PeerAvatar id={otherUid} name={otherUsername} photo={otherPhoto} size={26} radius={13} />
           <div style={{ minWidth: 0, fontSize: 12, fontWeight: 800, color: T.ivoryHi }}>
             {mine ? t("{0}님에게 {1} 신청함", (otherUsername), what) : t("{0}님이 {1} 신청함", (otherUsername), what)}
             <span style={{ display: "block", minHeight: 14, fontSize: 10.5, fontWeight: 700, color: "rgba(244,238,226,.6)", marginTop: 2 }}>{detail}</span>
@@ -801,7 +800,11 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
   const noticeTimerRef = useRef(null);
   const showNotice = useCallback((t) => { setNotice(t); clearTimeout(noticeTimerRef.current); noticeTimerRef.current = setTimeout(() => setNotice(""), 1600); }, []);
   const scrollModeRef = useRef("bottom");           // 다음 목록 변화 때 스크롤 처리: "bottom" | { keepFrom: 이전 scrollHeight } | { jumpTo: id }
-  const nameOf = useCallback((uid) => (uid === myUid ? (myUsername || t("나")) : otherUsername), [myUid, myUsername, otherUsername]);
+  // (v0.9.1, 사용자 확정) 대화방에서 상대는 대화 목록과 같이 별명으로 부른다. 아이디는 위쪽 이름 아래에만 작게 적는다(별명이 없으면 아이디).
+  const [otherPub, setOtherPub] = useState(null);
+  useEffect(() => { let off = false; setOtherPub(null); usersProfiles([otherUid]).then((pm) => { if (!off && pm[otherUid]) setOtherPub(pm[otherUid].pub || {}); }); return () => { off = true; }; }, [otherUid]);
+  const otherName = (otherPub && otherPub.nickname) || otherUsername;
+  const nameOf = useCallback((uid) => (uid === myUid ? (myUsername || t("나")) : otherName), [myUid, myUsername, otherName]);
   // (v0.4.8 기능) 지금 이 대화의 블라인드 대국 상태 — deriveBlindGame 참고(대화 기록 자체가 유일한
   // 진실 공급원이라 서버에 별도로 저장하지 않는다).
   const blindGame = useMemo(() => deriveBlindGame(msgs), [msgs]);
@@ -1097,7 +1100,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
   useEffect(() => { let off = false; chatBlocksFetch(myUid).then((l) => { if (!off) setBlockedByMe(l.includes(otherUid)); }); return () => { off = true; }; }, [myUid, otherUid]);
   const setBlocked = async (on) => {
     const ok = await chatBlockSet(myUid, otherUid, on);
-    if (ok) { setBlockedByMe(on); showNotice(on ? t("{0}님 차단됨", (otherUsername)) : t("차단 해제됨")); }
+    if (ok) { setBlockedByMe(on); showNotice(on ? t("{0}님 차단됨", (otherName)) : t("차단 해제됨")); }
     else showNotice(on ? t("차단 실패") : t("차단 해제 실패"));
     return ok;
   };
@@ -1431,7 +1434,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           const mine = m.from_uid === myUid;
           // (v0.4.3 기능) 실시간 대국 신청 카드 — pvp_invite_friend가 함께 남긴 메시지.
           if (m.pvp_invite_id != null) {
-            return <div key={m.id}><PvpInviteChatCard msg={m} mine={mine} otherUsername={otherUsername} otherPhoto={otherPhoto} onAccepted={onAcceptPvpInvite} /></div>;
+            return <div key={m.id}><PvpInviteChatCard msg={m} mine={mine} otherUid={otherUid} otherUsername={otherName} otherPhoto={otherPhoto} onAccepted={onAcceptPvpInvite} /></div>;
           }
           // (v0.9.1, 사용자 요청) 공유 보상 알림 — from_uid=퍼즐을 푼 사람, to_uid=공유한 사람. 두 사람 모두 추가 XP를 받는다(서버 economy_line_solved).
           if (m.share_reward) {
@@ -1481,8 +1484,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
               <div key={m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative" }}>
                 {!mine && (showAvatar
                   ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                      {otherPhoto ? <img src={otherPhoto} alt="" style={{ width: 26, height: 26, borderRadius: 8, objectFit: "cover", border: "1px solid #C9B58C" }} />
-                        : <span style={{ width: 26, height: 26, borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 11 }}>{(otherUsername || "?")[0].toUpperCase()}</span>}
+                      <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
                     </button>
                   : <div style={{ width: 26, flexShrink: 0 }} />)}
                 <div style={{ display: "flex", flexDirection: "column", flex: "0 1 auto", position: "relative" }}
@@ -1544,8 +1546,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
               <div key={m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative" }}>
                 {!mine && (showAvatar
                   ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                      {otherPhoto ? <img src={otherPhoto} alt="" style={{ width: 26, height: 26, borderRadius: 8, objectFit: "cover", border: "1px solid #C9B58C" }} />
-                        : <span style={{ width: 26, height: 26, borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 11 }}>{(otherUsername || "?")[0].toUpperCase()}</span>}
+                      <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
                     </button>
                   : <div style={{ width: 26, flexShrink: 0 }} />)}
                 <div style={{ display: "flex", flexDirection: "column", flex: "0 1 auto", position: "relative" }}
@@ -1655,8 +1656,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
               <div key={m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative" }}>
                 {!mine && (showAvatar
                   ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                      {otherPhoto ? <img src={otherPhoto} alt="" style={{ width: 26, height: 26, borderRadius: 8, objectFit: "cover", border: "1px solid #C9B58C" }} />
-                        : <span style={{ width: 26, height: 26, borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 11 }}>{(otherUsername || "?")[0].toUpperCase()}</span>}
+                      <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
                     </button>
                   : <div style={{ width: 26, flexShrink: 0 }} />)}
                 <div style={{ display: "flex", flexDirection: "column", flex: mine ? "0 1 auto" : "0 1 auto", position: "relative" }}
@@ -1697,8 +1697,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                 <div id={"chatmsg-" + m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative", borderRadius: 14, transition: "background-color .4s", background: flashId === m.id ? "rgba(236,203,134,.45)" : "transparent" }}>
                   {!mine && (showAvatarC
                     ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                        {otherPhoto ? <img src={otherPhoto} alt="" style={{ width: 26, height: 26, borderRadius: 8, objectFit: "cover", border: "1px solid #C9B58C" }} />
-                          : <span style={{ width: 26, height: 26, borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 11 }}>{(otherUsername || "?")[0].toUpperCase()}</span>}
+                        <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
                       </button>
                     : <div style={{ width: 26, flexShrink: 0 }} />)}
                   <div style={{ position: "relative" }} onContextMenu={(e) => { e.preventDefault(); openMenuC(e.currentTarget); }}
@@ -1718,7 +1717,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                         ? <RouletteCard msg={m} onOpen={(sans) => onOpenBoardSans && onOpenBoardSans(sans)} />
                         : m.poll
                           ? <PollCard Board={Board} msg={m} votes={pollVotes[m.id]} myUid={myUid} nameOf={nameOf} mine={mine} onVote={(san) => castVote(m, san)} engineBest={engine ? engineBest : null} />
-                          : <CoboCard msg={m} mine={mine} otherName={otherUsername} onJoin={() => setCoboMsg(m)} />}
+                          : <CoboCard msg={m} mine={mine} otherName={otherName} onJoin={() => setCoboMsg(m)} />}
                   </div>
                 </div>
               </React.Fragment>
@@ -1788,8 +1787,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
               <div id={"chatmsg-" + m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative", borderRadius: 12, transition: "background-color .4s", background: flashId === m.id ? "rgba(236,203,134,.45)" : "transparent" }}>
                 {!mine && (showAvatar
                   ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                      {otherPhoto ? <img src={otherPhoto} alt="" style={{ width: 26, height: 26, borderRadius: 8, objectFit: "cover", border: "1px solid #C9B58C" }} />
-                        : <span style={{ width: 26, height: 26, borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 11 }}>{(otherUsername || "?")[0].toUpperCase()}</span>}
+                      <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
                     </button>
                   : <div style={{ width: 26, flexShrink: 0 }} />)}
               <div className="flex items-center" style={{ gap: 4, position: "relative" }}
@@ -1846,15 +1844,15 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
             프로필로 이동한다(onOpenUserProfile이 이미 pushState로 히스토리를 쌓아 두므로 뒤로가기를
             누르면 popstate 핸들러가 이 채팅창 위의 프로필 오버레이만 닫고 채팅창으로 자연스럽게
             돌아온다 — 별도 배선 불필요). */}
-        <button onClick={() => setViewProfile(otherUsername)} aria-label={t("{0} 프로필 보기", (otherUsername))} className="press" style={{ position: "relative", display: "inline-flex", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer" }}>
-          <PeerAvatar id={otherUid} name={otherUsername} photo={otherPhoto} size={42} lastSeenMs={otherPresence[otherUid]} dot={13} />
+        <button onClick={() => setViewProfile(otherUsername)} aria-label={t("{0} 프로필 보기", (otherName))} className="press" style={{ position: "relative", display: "inline-flex", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer" }}>
+          <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={42} lastSeenMs={otherPresence[otherUid]} dot={13} />
         </button>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
           <button onClick={() => setViewProfile(otherUsername)} className="press" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", minWidth: 0, textAlign: "left" }}>
-            <span style={{ fontSize: 21, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block" }}>{otherUsername}</span>
+            <span style={{ fontSize: 19, lineHeight: 1.25, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block" }}>{otherName}</span>
           </button>
-          {/* (v0.6.1, 사용자 요청) 아이디 아래 작은 글씨로 마지막 접속 시각 */}
-          {!!otherPresence[otherUid] && <span style={{ fontSize: 10.5, fontWeight: 600, color: T.inkSoft, marginTop: 1, whiteSpace: "nowrap" }}>{t("최근 활동 : {0}", relTimeFromMs(otherPresence[otherUid]))}</span>}
+          {/* (v0.6.1, 사용자 요청) 이름 아래 작은 글씨로 아이디와 마지막 접속 시각 */}
+          <span style={{ fontSize: 11, fontWeight: 600, color: T.inkSoft, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[otherName !== otherUsername && "@" + otherUsername, !!otherPresence[otherUid] && t("최근 활동 : {0}", relTimeFromMs(otherPresence[otherUid]))].filter(Boolean).join(", ")}</span>
         </div>
         {/* (v0.5.7) 대화 검색·신고·차단 */}
         <ChatHeaderActions onSearch={() => setSearchOpen((v) => !v)} onReport={() => setReportFor({ msg: null })} blocked={blockedByMe} onToggleBlock={() => setBlocked(!blockedByMe)} />
@@ -1930,10 +1928,10 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
       </div>
       {/* (v0.5.7) 신고·포지션 고르기(투표/같이 보기)·같이 보기 화면 */}
       <AnimatePresence>
-        {reportFor && <ReportSheet key="report" targetName={otherUsername} snippet={reportFor.msg ? chatSnippet(reportFor.msg) : null} alreadyBlocked={blockedByMe} onSubmit={submitReport} onClose={() => setReportFor(null)} />}
+        {reportFor && <ReportSheet key="report" targetName={otherName} snippet={reportFor.msg ? chatSnippet(reportFor.msg) : null} alreadyBlocked={blockedByMe} onSubmit={submitReport} onClose={() => setReportFor(null)} />}
         {pickSheet === "quiz" && <QuizComposeSheet key="quiz" Board={Board} analyze={engine ? engineMulti : null} onClose={() => setPickSheet(null)} onSend={(quiz) => sendSpecial({ quiz })} />}
         {pickSheet === "roulette" && <RouletteComposeSheet key="roulette" tree={SNAP.tree} onClose={() => setPickSheet(null)} onSend={(roulette) => sendSpecial({ roulette })} />}
-        {coboMsg && <CoBoardScreen key="cobo" Board={Board} sbClient={sbClient} msg={coboMsg} myUid={myUid} myName={myUsername} otherName={otherUsername} onClose={() => setCoboMsg(null)}
+        {coboMsg && <CoBoardScreen key="cobo" Board={Board} sbClient={sbClient} msg={coboMsg} myUid={myUid} myName={myUsername} otherName={otherName} onClose={() => setCoboMsg(null)}
           onOpenAnalysis={(root, sans) => { setCoboMsg(null); const fen = fenOfRoot(root, sans); if (root || !sans.length) { onOpenBoardFen && onOpenBoardFen(fen); } else { onOpenBoardSans && onOpenBoardSans(sans); } }} />}
       </AnimatePresence>
       {forwardTarget && <PuzzleShareSheet puzzle={forwardTarget} myUid={myUid} onClose={() => setForwardTarget(null)} onShared={() => setForwardTarget(null)} />}
