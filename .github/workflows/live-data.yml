@@ -1,10 +1,11 @@
 # (v0.9.1) 마스터 도감의 FIDE 랭킹과 국제대회 자료를 매일 갱신해 live-data 브랜치에 올린다. 사이트와 앱이 실행 중에 읽으므로 배포는 하지 않는다.
 # main에서 돌 때만 올리고, 작업 브랜치(claude/**)에서는 만들어 보기만 한다(결과는 Artifacts).
-# 자료 검사에 걸리면 아무것도 올리지 않아 이전 자료가 그대로 남는다. FIDE나 중계 한쪽만 실패하면 받은 만큼 올리고 실패로 표시한다.
+# 자료 검사에 걸리면 아무것도 올리지 않아 이전 자료가 그대로 남는다. FIDE나 중계 일부를 못 받으면 받은 만큼 올리고 다음 실행이 채운다. 사흘 넘게 이어지면 실패로 표시한다.
 name: live-data
 on:
   schedule:
     - cron: "17 21 * * *"   # 한국 시각 매일 오전 6시 17분
+    - cron: "17 9 * * *"    # 오후 6시 17분 — 아침에 요청 제한으로 못 받은 것을 채운다. 이미 받은 대회는 다시 받지 않는다
   workflow_dispatch:
   push:
     branches: [main, "claude/**"]
@@ -49,4 +50,4 @@ jobs:
           for f in fide.json tournaments.json search.json $(ls t | sed 's|^|t/|'); do curl -sS -m 20 -o /dev/null "https://purge.jsdelivr.net/gh/openchesskr/openchess@live-data/$f" || true; done
       - name: 일부 실패 알림
         if: steps.update.outputs.code == '3'
-        run: echo "::error::FIDE 또는 대회 중계 자료를 받지 못했다. 위 갱신 단계의 기록을 볼 것(받은 자료는 이미 올렸다)"; exit 1
+        run: echo "::error::FIDE 또는 대회 중계 자료를 사흘 넘게 받지 못했다. 위 갱신 단계의 기록을 볼 것(받은 자료는 이미 올렸다)"; exit 1

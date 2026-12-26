@@ -30,10 +30,10 @@ const OUT = opt("out"); if (!OUT) { console.error("사용법: node scripts/updat
 const ROOT = new URL("../", import.meta.url).pathname, rj = (p, d = null) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : d);
 const problems = [], notes = []; const log = (s) => { notes.push(s); console.log(s); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function get(url) {   // curl — 프록시 환경 변수를 그대로 따른다. 요청 제한(429)이면 1분부터 점점 길게 쉬고 다시 한다
+async function get(url) {   // curl — 프록시 환경 변수를 그대로 따른다. 요청 제한(429)이면 1분 쉬고 다시 한다
   for (let i = 0; ; i++) {
     try { return (await run("curl", ["-sSfL", "-m", "120", "--connect-timeout", "15", "-A", "data-updater/1.0", url], { maxBuffer: 400e6 })).stdout; }
-    catch (e) { const busy = / 429/.test(String(e.stderr)); if (i >= (busy ? 4 : 2)) throw new Error(url + ": " + String(e.stderr || e.message).trim().slice(0, 200)); await wait(busy ? 61000 * (i + 1) : 5000); }
+    catch (e) { const busy = / 429/.test(String(e.stderr)); if (i >= 2) throw new Error(url + ": " + String(e.stderr || e.message).trim().slice(0, 200)); await wait(busy ? 61000 : 5000); }
   }
 }
 mkdirSync(join(OUT, "t"), { recursive: true });
@@ -41,7 +41,8 @@ mkdirSync(join(OUT, "t"), { recursive: true });
 // ── 1) FIDE 공식 순위 ──
 const bundled = rj(join(ROOT, "src/data/fideRankings.json")), oldFide = rj(join(OUT, "fide.json"));
 let fide = oldFide && validFide(oldFide) ? newerFide(bundled, oldFide) : bundled;
-if (!has("skip-fide")) {
+if (!has("skip-fide") && monthNo(fide.month) >= monthNo(new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", timeZone: "UTC" }))) log("FIDE: 이달 목록을 이미 가지고 있음(" + fide.month + ")");
+else if (!has("skip-fide")) {
   try {
     let f; try { f = await fetchFide(get); } catch (e) { log("FIDE 사이트에서 받지 못해 Lichess의 FIDE 목록을 씀: " + e.message); f = await fetchFideFromLichess(get, fide, wait); }
     if (!validFide(f)) throw new Error("순위표 형식이 맞지 않음");
@@ -91,26 +92,37 @@ if (!has("skip-api")) {
     // 끝났는지 모르는 회차는 목록에서 밀려났어도 이름으로 찾아 마무리한다
     const open = new Set([...buckets].filter(([, b]) => b.on).map(([k]) => k)), labels = new Set([...buckets.values()].filter((b) => b.on).map((b) => b.meta.label));
     for (const f of readdirSync(join(OUT, "t"))) for (const e of rj(join(OUT, "t", f)).eds) if (e.on) { open.add(f.slice(0, -5) + "/" + e.k); labels.add(e.ev); }
+    // 목록에 이미 보이는 대회는 찾지 않는다(요청 수를 줄인다)
+    const keyOf = (x) => { const m = x.dates && matchBroadcast(x.name, new Date(x.dates[0]).toISOString()); return m ? m.id + "/" + m.k : ""; }, shown = new Set([...seen.values()].map(keyOf));
+    for (const f of readdirSync(join(OUT, "t"))) for (const e of rj(join(OUT, "t", f)).eds) if (e.on && shown.has(f.slice(0, -5) + "/" + e.k)) labels.delete(e.ev);
+    for (const [k, b] of buckets) if (b.on && shown.has(k)) labels.delete(b.meta.label);
     for (const q of labels) try { (JSON.parse(await get("https://lichess.org/api/broadcast/search?q=" + encodeURIComponent(q.replace(/, (Rapid|Blitz)$/, "").slice(0, 100)))).currentPageResults || []).forEach(put); await wait(1000); } catch (e) { problems.push("대회 찾기: " + e.message); }
-    const isOpen = (x) => { const m = matchBroadcast(x.name, new Date(x.dates[0]).toISOString()); return !!m && open.has(m.id + "/" + m.k); };
+    const isOpen = (x) => open.has(keyOf(x));
+    // 이미 끝난 것으로 받아 둔 회차는 다시 받지 않는다
+    const stored = new Map(readdirSync(join(OUT, "t")).flatMap((f) => rj(join(OUT, "t", f)).eds.filter((e) => !e.on).map((e) => [f.slice(0, -5) + "/" + e.k, e.d1])));
+    const have = (k, end) => stored.has(k) && new Date(end).toISOString().slice(0, 10).replace(/-/g, ".") <= stored.get(k);
     const recent = [...seen.values()].filter((x) => x.dates && x.dates[0] <= Date.now() && (endOf(x) >= since || isOpen(x)));
     const known = new Set([...TOURNAMENTS.map((t) => t.id)]); let calls = 0; const missed = []; const done = new Set();
+    const lastEnd = new Map(); for (const x of recent) { const k = keyOf(x); lastEnd.set(k, Math.max(lastEnd.get(k) || 0, endOf(x))); }   // 결정전처럼 나중에 열린 중계까지 본 끝 날짜
+    let limited = 0;
     for (const x of recent) {
       const m = matchBroadcast(x.name, new Date(x.dates[0]).toISOString()) || autoSeries(x); if (!m && x.tier >= 5) missed.push(x.name); if (!m || done.has(m.id + "/" + m.k)) continue;
       if (!known.has(m.id) && !m.series) throw new Error("규칙의 대회가 도감 목록에 없음: " + m.id);
-      done.add(m.id + "/" + m.k);
+      done.add(m.id + "/" + m.k); if (have(m.id + "/" + m.k, lastEnd.get(keyOf(x)) || endOf(x))) continue;
+      try {
       // 같은 대회의 다른 중계(라운드·단계별)까지 모두 모아 회차 하나를 처음부터 다시 만든다
-      await wait(1000);
+      await wait(2000);
       const info = JSON.parse(await get("https://lichess.org/api/broadcast/" + x.id)), sib = [x, ...(info.group?.tours || []).filter((s) => s.id !== x.id)], parts = new Map();
       for (const s of sib) { const nm = (info.group?.name || "") + " | " + s.name, sm = s.id === x.id ? m : m.series ? null : matchBroadcast(nm, new Date(x.dates[0]).toISOString()); if (sm && sm.id === m.id && sm.k === m.k) parts.set(s.id, sm); }
       const fresh = { meta: m, on: false, games: [], api: true };
       for (const [id, sm] of parts) {
-        const d = id === x.id ? info : JSON.parse(await get("https://lichess.org/api/broadcast/" + id)); const end = Math.max(...(d.tour?.dates || [0]));
-        if ((d.rounds || []).some((r) => !r.finished) && end >= Date.now() - 2 * 864e5) fresh.on = true;
+        // 고른 중계는 라운드가 다 끝났는지, 묶인 다른 중계는 목록에 적힌 진행 여부로 본다(중계마다 다시 묻지 않는다)
+        if (id === x.id ? (info.rounds || []).some((r) => !r.finished) && endOf(info.tour) >= Date.now() - 2 * 864e5 : (sib.find((s) => s.id === id).active)) fresh.on = true;
         for (const g of parsePgn(await get("https://lichess.org/api/broadcast/" + id + ".pgn?clocks=false&comments=false"))) add(fresh, sm, g);
-        calls++; await wait(1000);
+        calls++; await wait(2000);
       }
       const old = buckets.get(m.id + "/" + m.k); if (!old || fresh.games.length >= old.games.length) buckets.set(m.id + "/" + m.k, fresh);
+      } catch (e) { problems.push(m.id + "/" + m.k + ": " + e.message); if (/ 429/.test(e.message) && ++limited >= 2) { problems.push("요청 제한이 풀리지 않아 나머지 대회는 다음 실행으로 미룸"); break; } }
     }
     if (missed.length) log("도감에 넣지 않은 최상위 중계(규칙은 scripts/lib/liveRules.mjs): " + missed.join(" / "));
     log("중계 API: 대회 " + seen.size + "개 중 최근 " + recent.length + "개, 도감에 넣을 회차 " + done.size + "개(중계 " + calls + "개)");
@@ -155,7 +167,9 @@ for (const id of st) {
   d.eds.forEach((e) => { const k = st.indexOf(id); e.pl.forEach((p) => { if (!p[2] && p[1] < 2300) return; (sp[p[0]] = sp[p[0]] || []); if (!sp[p[0]].some((x) => x[0] === k && x[1] === e.y)) sp[p[0]].push([k, e.y]); }); });
 }
 const sameIdx = oldIdx && JSON.stringify(oldIdx.byId) === JSON.stringify(byId);
-const index = { v: 1, dump, source: "https://lichess.org/broadcast", updated: sameIdx ? oldIdx.updated : new Date().toISOString().slice(0, 10), byId };
+// 하루이틀 못 받는 것은 다음 실행이 채우므로, 사흘 넘게 이어질 때만 실패로 알린다
+const today = new Date().toISOString().slice(0, 10), failSince = problems.length ? oldIdx?.failSince || today : undefined;
+const index = { v: 1, dump, failSince, source: "https://lichess.org/broadcast", updated: sameIdx ? oldIdx.updated : new Date().toISOString().slice(0, 10), byId };
 
 // ── 5) 검사를 통과한 것만 쓴다 ──
 const bad = []; if (!validFide(fide)) bad.push("fide.json"); if (!validIndex(index)) bad.push("tournaments.json");
@@ -170,4 +184,4 @@ writeFileSync(join(OUT, "vercel.json"), JSON.stringify({ git: { deploymentEnable
 writeFileSync(join(OUT, "README.md"), "# live-data\n\n마스터 도감의 FIDE 랭킹과 국제대회 자료. main의 `.github/workflows/live-data.yml`이 매일 만든다. 직접 고치지 않는다.\n\n출처: FIDE(ratings.fide.com), Lichess 중계(lichess.org/broadcast)\n");
 log("결과: 대회 " + data.size + "개, 회차 " + [...data.values()].reduce((a, d) => a + d.eds.length, 0) + "개, " + (bytes / 1e6).toFixed(1) + "MB, 바뀐 대회 " + changed.size + "개, FIDE " + fide.month);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, notes.concat(problems.map((p) => "**실패** " + p)).map((x) => "- " + x).join("\n") + "\n");
-if (problems.length) { problems.forEach((p) => console.error("✖ " + p)); process.exit(3); }   // 3 = 일부 실패(받은 만큼은 저장함)
+if (problems.length) { problems.forEach((p) => console.error("::warning::" + p)); if (Date.now() - new Date(failSince) > 3 * 864e5) process.exit(3); }   // 3 = 일부 실패가 사흘 넘게 이어짐(받은 만큼은 저장함)
