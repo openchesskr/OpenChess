@@ -47,7 +47,7 @@ const { mkdtempSync, writeFileSync, copyFileSync } = await import("node:fs"); co
 const dir = mkdtempSync(join(tmpdir(), "oc-pvp-"));
 const libSrc = readFileSync(new URL("../src/lib/supabaseClient.js", import.meta.url), "utf8").replaceAll("import.meta.env", '({ VITE_SUPABASE_URL: "http://sb.test", VITE_SUPABASE_ANON_KEY: "k" })');
 writeFileSync(join(dir, "supabaseClient.js"), libSrc);
-copyFileSync(new URL("../src/lib/siteConfig.js", import.meta.url), join(dir, "siteConfig.js"));
+for (const f of ["siteConfig.js", "publicProfile.js"]) copyFileSync(new URL("../src/lib/" + f, import.meta.url), join(dir, f));
 await import("node:fs").then((fs) => fs.symlinkSync(new URL("../node_modules", import.meta.url).pathname, join(dir, "node_modules")));
 const sc = await import(pathToFileURL(join(dir, "supabaseClient.js")).href);
 sc.setSbToken("t");

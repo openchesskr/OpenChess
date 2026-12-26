@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { apiUrl } from "./siteConfig.js";
+import { cleanPubRows } from "./publicProfile.js";
 
 /* ===== Supabase 백엔드 (선택) — Vite 환경변수로 주입, 미설정 시 자동으로 localStorage 폴백 =====
    VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 를 .env / 호스트 환경변수에 넣으면 활성화됨 */
@@ -51,7 +52,7 @@ export async function sbRpc(fn, args) {
   if (PUSH_RPCS.has(fn)) pokePush();
   if (r.status === 204) return null;
   const text = await r.text();
-  return text ? JSON.parse(text) : null;
+  return text ? cleanPubRows(JSON.parse(text)) : null;
 }
 // (v0.5.5 재발 방지, BUG-001) 테이블 한 행(returns public.xxx)을 돌려주는 RPC가 SQL NULL을 돌려주면 PostgREST는 null이 아니라
 // "모든 필드가 null인 객체"로 직렬화한다 — `if (row)`가 이를 실제 행으로 오인해 체스 PvP(v0.4.x)와 미니게임(v0.5.3~v0.5.4)에서
@@ -67,7 +68,7 @@ export async function sbRpcRow(fn, args) {
 // 기본 캐시 모드("default")는 서버가 명시적으로 no-store를 내려주지 않는 한 브라우저가 같은 URL의
 // 직전 응답을 그대로 재사용할 수 있다 — "쓰고 바로 읽기"에서 방금 쓴 값 대신 그 직전 값을 보여줄
 // 여지가 있었다. 이 클라이언트가 하는 모든 읽기는 항상 최신 상태를 봐야 하므로 캐시를 끈다.
-export async function sbSelect(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: sbHeaders(), cache: "no-store" }); if (!r.ok) throw new Error("sel " + r.status); return await r.json(); }
+export async function sbSelect(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: sbHeaders(), cache: "no-store" }); if (!r.ok) throw new Error("sel " + r.status); return cleanPubRows(await r.json()); }
 // (v0.9.1) 조건에 맞는 행의 정확한 개수만 — 목록은 최대 1,000줄까지만 와서 길이로 셀 수 없다
 export async function sbCount(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { method: "HEAD", headers: { ...sbHeaders(), Prefer: "count=exact" }, cache: "no-store" }); const n = parseInt((r.headers.get("content-range") || "").split("/")[1], 10); if (!r.ok || !(n >= 0)) throw new Error("count " + r.status); return n; }
 export async function sbUpsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) }); if (!r.ok) throw new Error("up " + r.status); }

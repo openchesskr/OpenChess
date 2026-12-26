@@ -11,6 +11,7 @@
     "check-tournament-data",
     "check-live-data",
     "check-chat-rooms",
+    "check-public-profile",
     "check-mec-strategy",
     "check-session-sync",
     "check-app-shell",

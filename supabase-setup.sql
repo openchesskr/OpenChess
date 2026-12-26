@@ -5364,7 +5364,7 @@ create trigger user_progress_strip_economy before insert or update on public.use
 -- 공개 프로필의 xp는 서버 원장에서만 온다 — 클라이언트가 보낸 값은 무시하고, 퍼즐 레이팅·풀이 수는 범위만 자른다(리더보드가 이 값을 정렬한다).
 create or replace function public._profiles_pub_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare v_xp bigint; v_pub jsonb := coalesce(new.pub, '{}'::jsonb);
+declare v_xp bigint; v_key text; v_pub jsonb := coalesce(new.pub, '{}'::jsonb);
 begin
   -- (v0.7.0 보안 BUG-125) 아이디는 가입 때 정해지면 바꿀 수 없다 — 예전에는 본인 프로필 update로 아이디를 마음대로 바꿀 수 있어, 개발자/공동개발자 판정(아이디 기준)을
   -- 노리고 아직 가입하지 않은 공동개발자 아이디로 바꾸는 식의 사칭이 가능했다. 클라이언트의 프로필 저장(publishProfile)은 같은 아이디를 그대로 다시 보내므로 영향이 없다.
@@ -5388,6 +5388,21 @@ begin
   end if;
   if jsonb_typeof(v_pub -> 'nickname') = 'string' then v_pub := v_pub || jsonb_build_object('nickname', left(v_pub ->> 'nickname', 60)); end if;
   if jsonb_typeof(v_pub -> 'bio') = 'string' then v_pub := v_pub || jsonb_build_object('bio', left(v_pub ->> 'bio', 600)); end if;
+  -- (v0.9.1 보안 BUG-336) 형식이 틀린 값은 저장하지 않는다. 글자 자리에 객체를 넣으면 그 사람이 나오는 남의 화면(대화 목록, 검색, 순위)이 멈춘다. 앱도 읽을 때 같은 규칙으로 거른다(src/lib/publicProfile.js).
+  foreach v_key in array array['nickname', 'displayId', 'bio', 'title', 'chesscom', 'photo'] loop
+    if v_pub ? v_key and jsonb_typeof(v_pub -> v_key) <> 'string' then v_pub := v_pub || jsonb_build_object(v_key, ''); end if;
+  end loop;
+  if jsonb_typeof(v_pub -> 'solvedCount') <> 'number' then v_pub := v_pub - 'solvedCount'; end if;
+  foreach v_key in array array['featuredTitles', 'featuredPick', 'lessonsDone', 'solvedNos'] loop
+    if v_pub ? v_key and (jsonb_typeof(v_pub -> v_key) <> 'array' or jsonb_path_exists(v_pub -> v_key, 'strict $[*] ? (@.type() != "string" && @.type() != "number")')) then v_pub := v_pub - v_key; end if;
+  end loop;
+  foreach v_key in array array['mainQuestSummary', 'achv'] loop
+    if v_pub ? v_key and (jsonb_typeof(v_pub -> v_key) <> 'object' or jsonb_path_exists(v_pub -> v_key, 'strict $.* ? (@.type() != "number")')) then v_pub := v_pub - v_key; end if;
+  end loop;
+  if v_pub ? 'firstMoves' and (jsonb_typeof(v_pub -> 'firstMoves') <> 'object'
+     or coalesce(jsonb_typeof(v_pub -> 'firstMoves' -> 'white'), 'string') not in ('string', 'null')
+     or coalesce(jsonb_typeof(v_pub -> 'firstMoves' -> 'black'), 'object') not in ('object', 'null')
+     or jsonb_path_exists(v_pub -> 'firstMoves', 'lax $.black.* ? (@.type() != "string" && @.type() != "null")')) then v_pub := v_pub - 'firstMoves'; end if;
   if length(v_pub::text) > 300000 then raise exception 'profile too large'; end if;
   -- (v0.8.7 6단계) 퍼즐 레이팅은 서버 값(puzzle_rating_state)만. 처음 쓰는 계정은 지금까지의 공개 값(바꾸기 전 old.pub)을 기준선으로 한 번 인정한다.
   if not exists (select 1 from public.puzzle_rating_state where uid = new.id) and exists (select 1 from auth.users where id = new.id) then
@@ -5421,6 +5436,10 @@ update public.profiles p set pub = p.pub || jsonb_build_object('xp', coalesce((s
 update public.chat_messages set read = true where share_reward is not null and not read;
 -- (BUG-118) 이미 저장된 외부 사진 주소를 정리한다: 가드 트리거가 no-op 갱신에도 실행되므로 사진이 있는 프로필만 한 번 갱신한다.
 update public.profiles set pub = pub where coalesce(pub ->> 'photo', '') <> '' and (pub ->> 'photo') !~ '^data:image/(png|jpeg|webp|gif);base64,';
+-- (v0.9.1 BUG-336) 이미 저장된 잘못된 형식도 가드를 한 번 거쳐 정리한다(글자 자리에 글자가 아닌 값이 있는 프로필만).
+update public.profiles set pub = pub where exists (select 1 from unnest(array['nickname', 'displayId', 'bio', 'title', 'chesscom', 'photo']) k where pub ? k and jsonb_typeof(pub -> k) <> 'string')
+  or jsonb_typeof(pub -> 'firstMoves') not in ('object', 'null') or jsonb_path_exists(pub -> 'firstMoves', 'lax $.white ? (@.type() == "object" || @.type() == "array")') or jsonb_path_exists(pub -> 'firstMoves', 'lax $.black.* ? (@.type() == "object" || @.type() == "array")')
+  or jsonb_typeof(pub -> 'mainQuestSummary') not in ('object', 'null') or jsonb_path_exists(pub -> 'mainQuestSummary', 'lax $.* ? (@.type() != "number")');
 update public.notifications set reward_amount = least(greatest(coalesce((payload ->> 'reward')::numeric, 0), 0), 10000)::bigint
   where kind = 'daily_puzzle_selected' and reward_amount is null and jsonb_typeof(payload -> 'reward') = 'number';
 

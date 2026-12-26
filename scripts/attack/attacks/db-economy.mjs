@@ -51,24 +51,26 @@ export default [
       const bad = none.ok || poor.ok || badCount.ok || neg.ok || e.coins !== 499 || (e.owned || []).length > 0 || !priceOk;
       return { breached: bad, evidence: `코인 0/499로 뽑기 거부(${none.err.split("\\n")[0].slice(0, 30)}) · 횟수 2/-5 거부 · 5연차: 비용 ${r && r.cost}, 환급 ${refund}, 남은 코인 ${r && r.coins}(기대 ${5000 - 2400 + refund})` };
     } },
-  { id: "BUG-113e", kind: "attack", title: "뽑기 확률·중복·보드 해금이 서버에서 정상 동작(5000번 뽑아 분포 확인, 기물 6종 수집 시 보드 해금)",
+  { id: "BUG-113e", kind: "attack", title: "뽑기 확률·중복·보드 해금이 서버에서 정상 동작(2500번 뽑아 분포 확인, 기물 6종 수집 시 보드 해금)",
     async run({ sb, U }) {
       give(sb, U.bob, 0, 2000000);
       const counts = {}; let boardUnlocks = 0, dupRefundOk = true, n = 0;
-      const sql = Array.from({ length: 40 }, () => `select public.gacha_pull(5);`).join("\n");
-      for (const q of sql.split("\n")) {
-        const r = J(call(sb, "authenticated", U.bob, q)); if (!r) continue;
+      // (BUG-337) 200번만 뽑으면 정상 확률인데도 허용 폭을 벗어날 때가 있어, 한도(분당 60회)를 비우며 50회씩 묶어 2500번 뽑는다.
+      const outs = [];
+      for (let k = 0; k < 10; k++) { outs.push(...call(sb, "authenticated", U.bob, "select public.gacha_pull(5);\n".repeat(50)).out.split("\n")); sb.admin(`delete from public.rate_limits where key = 'gacha:${U.bob}'`); }
+      for (const out of outs) {
+        const r = J({ out }); if (!r || !r.results) continue;
         for (const x of r.results) { counts[x.id] = (counts[x.id] || 0) + 1; n++; if (!x.isNew && x.refund !== 150) dupRefundOk = false; if (x.isNew && x.refund !== 0) dupRefundOk = false; }
         boardUnlocks += r.boardUnlocked.length;
       }
       const e = eco(sb, U.bob);
       const share = (id) => (counts[id] || 0) / n;
       const expected = { coral: .28, forest: .26, deco: .22, stars: .15, crystal: .09 };
-      const off = Object.keys(expected).filter((k) => Math.abs(share(k) - expected[k]) > 0.08);
+      const off = Object.keys(expected).filter((k) => Math.abs(share(k) - expected[k]) > 0.05);
       const owned = e.owned || [];
       const allSix = (set) => ["P", "N", "B", "R", "Q", "K"].every((p) => owned.includes(`pc:${set}:${p}`));
       const setsComplete = ["coral", "forest", "deco", "stars", "crystal"].filter(allSix).length;
-      return { breached: off.length > 0 || !dupRefundOk || boardUnlocks !== setsComplete || n !== 200, evidence: `200회 뽑기 분포 ${Object.entries(counts).map(([k, v]) => k + ":" + (100 * v / n).toFixed(0) + "%").join(" ")} · 중복 환급 ${dupRefundOk ? "정상(150)" : "오류"} · 보드 해금 ${boardUnlocks}회(완성 세트 ${setsComplete}개)` };
+      return { breached: off.length > 0 || !dupRefundOk || boardUnlocks !== setsComplete || n !== 2500, evidence: `${n}회 뽑기 분포 ${Object.entries(counts).map(([k, v]) => k + ":" + (100 * v / n).toFixed(0) + "%").join(" ")} · 중복 환급 ${dupRefundOk ? "정상(150)" : "오류"} · 보드 해금 ${boardUnlocks}회(완성 세트 ${setsComplete}개)` };
     } },
   { id: "BUG-113f", kind: "attack", title: "퍼즐 라인 XP 파밍: 같은 라인 반복 · 존재하지 않는 라인 이름 대량 신고 · 존재하지 않는 퍼즐 · 비로그인",
     async run({ sb, U }) {
