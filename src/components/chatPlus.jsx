@@ -296,7 +296,7 @@ export function ChatAttachMenu({ onQuiz, onRoulette, onClose, anchorStyle }) {
 export function AttachButton({ open, onClick }) {
   return (
     <button onClick={onClick} onMouseDown={stop} onTouchStart={stop} aria-label={t("더 보내기")} aria-expanded={open} className="press"
-      style={{ width: 36, height: 36, flexShrink: 0, borderRadius: 9, background: open ? T.brass : "#fff", color: open ? "#241509" : T.inkSoft, border: "1px solid #C9B58C", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+      style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, background: open ? T.brass : "rgba(196,154,80,.22)", color: open ? "#241509" : T.ink, border: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
       <Plus size={17} style={{ transform: open ? "rotate(45deg)" : "none", transition: "transform .15s" }} />
     </button>
   );
@@ -444,12 +444,12 @@ export function CoBoardScreen({ Board, sbClient, msg, myUid, myName, otherName, 
 
 // 헤더 우측 버튼(검색·신고·차단) — 작은 아이콘 버튼 묶음.
 export function ChatHeaderActions({ onSearch, onReport, blocked, onToggleBlock }) {
-  const b = { width: 30, height: 30, borderRadius: 8, border: "1px solid #C9B58C", background: "#fff", color: T.inkSoft, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
+  const b = { width: 36, height: 36, borderRadius: 10, border: "none", background: "transparent", color: T.inkSoft, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
   return (
     <div className="flex items-center gap-1" style={{ marginLeft: "auto" }}>
-      <button onClick={onSearch} aria-label={t("대화 검색")} title={t("대화 검색")} className="press" style={b}><Search size={14} /></button>
+      <button onClick={onSearch} aria-label={t("대화 검색")} title={t("대화 검색")} className="press" style={b}><Search size={17} /></button>
       {/* (v0.6.1, 사용자 요청) 신고·차단 버튼은 /user 페이지와 같은 점 3개 메뉴 하나로 */}
-      <UserSafetyMenu blocked={blocked} onReport={onReport} onToggleBlock={onToggleBlock} />
+      <UserSafetyMenu flat blocked={blocked} onReport={onReport} onToggleBlock={onToggleBlock} />
     </div>
   );
 }
@@ -514,17 +514,17 @@ export function ChatHelpCard({ commands, onPick, onClose }) {
 
 // ---- (v0.6.0, 스토어 심사 대비) 프로필 화면 신고·차단 메뉴 + 설정의 차단 목록 ----
 // 채팅 밖(프로필·차단 목록)에서도 같은 신고 시트(ReportSheet)·차단 동작을 쓴다.
-export function UserSafetyMenu({ blocked, onReport, onToggleBlock }) {
+export function UserSafetyMenu({ blocked, onReport, onToggleBlock, flat }) {
   const [open, setOpen] = useState(false);
   const item = { ...menuBtn, color: "#F4A0A0" };
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
       <button onClick={() => setOpen((v) => !v)} aria-label={t("신고, 차단")} aria-expanded={open} title={t("신고, 차단")} className="press"
-        style={{ width: 30, height: 30, borderRadius: 9, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><MoreVertical size={16} /></button>
+        style={{ width: flat ? 36 : 30, height: flat ? 36 : 30, borderRadius: flat ? 10 : 9, background: flat ? "transparent" : T.ebony2, color: flat ? T.inkSoft : T.ivory, border: flat ? "none" : "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><MoreVertical size={flat ? 18 : 16} /></button>
       {open && (
         <>
-          <span onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 20 }} />
-          <div role="menu" style={{ position: "absolute", right: 0, top: 36, zIndex: 21, width: 150, padding: 6, borderRadius: 12, background: T.ebony2, border: "1px solid #000", boxShadow: "0 10px 24px -8px rgba(0,0,0,.6)" }}>
+          <span onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 30 }} />
+          <div role="menu" style={{ position: "absolute", right: 0, top: 36, zIndex: 31, width: 150, padding: 6, borderRadius: 12, background: T.ebony2, border: "1px solid #000", boxShadow: "0 10px 24px -8px rgba(0,0,0,.6)" }}>
             <button onClick={() => { setOpen(false); onReport(); }} className="press" style={item}>{tx("{0}신고", <Flag size={14} />)}</button>
             <button onClick={() => { setOpen(false); onToggleBlock(); }} className="press" style={item}><Ban size={14} />{blocked ? t("차단 해제") : t("차단")}</button>
           </div>

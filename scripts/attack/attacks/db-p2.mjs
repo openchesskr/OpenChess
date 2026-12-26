@@ -158,6 +158,18 @@ export default [
       const bad = ext !== "" || svg !== "" || js !== "" || huge !== "" || !good.startsWith("data:image/jpeg") || bioLen !== "600/60";
       return { breached: bad, evidence: `외부 URL ${ext === "" ? "제거" : "저장됨!"} · svg ${svg === "" ? "제거" : "저장됨!"} · javascript: ${js === "" ? "제거" : "저장됨!"} · 25만 자 data ${huge === "" ? "제거" : "저장됨!"} · 정상 JPEG ${good ? "유지" : "삭제됨!"} · 소개글/닉네임 길이 ${bioLen}` };
     } },
+  { id: "ACT-1", kind: "attack", title: "지금 하는 일: 친구가 아닌 사람·비로그인·차단한 사이의 열람, 직접 쓰기, 목록에 없는 글 저장 · 친구는 볼 수 있음",
+    async run({ sb, U }) {
+      const set = sb.as("authenticated", U.victim, `select public.set_presence_activity('puzzle');`);
+      const see = (role, uid) => { const r = sb.as(role, uid, `select kind from public.presence_activity where uid='${U.victim}';`); return r.ok ? r.out.trim() : ""; };
+      const friend = see("authenticated", U.bob), stranger = see("authenticated", U.mallory), anon = see("anon", null);
+      const text = sb.as("authenticated", U.mallory, `select public.set_presence_activity('<b>hi</b>');`), direct = sb.as("authenticated", U.mallory, `insert into public.presence_activity(uid,kind) values ('${U.mallory}','x');`), other = sb.as("authenticated", U.mallory, `update public.presence_activity set kind='dex' where uid='${U.victim}';`);
+      sb.admin(`insert into public.user_blocks(blocker,blocked) values ('${U.victim}','${U.bob}');`);
+      const blocked = see("authenticated", U.bob);
+      sb.admin(`delete from public.user_blocks where blocker='${U.victim}' and blocked='${U.bob}';`);
+      const bad = !set.ok || friend !== "puzzle" || stranger || anon || text.ok || direct.ok || other.ok || blocked;
+      return { breached: !!bad, evidence: `친구 "${friend}", 남 "${stranger}", 비로그인 "${anon}", 차단 뒤 "${blocked}", 임의 글 ${text.ok ? "저장됨!" : "거부"}, 직접 쓰기 ${direct.ok || other.ok ? "됨!" : "거부"}${set.ok ? "" : ", 저장 실패 " + set.err}` };
+    } },
   { id: "BUG-336", kind: "attack", title: "공개 프로필의 글자 자리에 객체·배열을 넣어 그 사람을 보는 화면을 멈추게 하기 · 정상 값은 유지",
     async run({ sb, U }) {
       const put = (pub) => { sb.as("authenticated", U.mallory, `update public.profiles set pub = '${JSON.stringify(pub)}'::jsonb where id='${U.mallory}';`); return JSON.parse(sb.admin(`select pub from public.profiles where id='${U.mallory}'`).out); };

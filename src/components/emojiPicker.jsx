@@ -36,6 +36,6 @@ export function EmojiPicker({ pos, onPick, onClose }) {
   );
 }
 /** 이모티콘 버튼 — 누르면 부르는 쪽이 이 버튼의 위치를 재서 EmojiPicker를 버튼 바로 위에 연다 */
-export const EmojiButton = forwardRef(function EmojiButton({ open, onClick, size = 36 }, ref) {
-  return <button ref={ref} onClick={onClick} className="press" aria-label={t("이모티콘")} style={{ width: size, height: size, flexShrink: 0, borderRadius: 9, background: open ? T.brass : "#fff", color: open ? "#241509" : T.inkSoft, border: "1px solid #C9B58C", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Smile size={17} /></button>;
+export const EmojiButton = forwardRef(function EmojiButton({ open, onClick, size = 36, flat }, ref) {
+  return <button ref={ref} onClick={onClick} className="press" aria-label={t("이모티콘")} style={{ width: size, height: size, flexShrink: 0, borderRadius: flat ? 999 : 9, background: open ? T.brass : flat ? "transparent" : "#fff", color: open ? "#241509" : flat ? "#A8842F" : T.inkSoft, border: flat ? "none" : "1px solid #C9B58C", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Smile size={flat ? 19 : 17} /></button>;
 });

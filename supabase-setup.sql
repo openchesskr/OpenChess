@@ -1831,6 +1831,41 @@ begin
   end if;
 end $$;
 
+-- (v0.9.1, 사용자 요청) 지금 하는 일 — 채팅방 위쪽의 "퍼즐 푸는 중" 같은 상태. 접속 여부(presence)는 누구나 보지만, 무엇을 하는지는 본인과 친구만 본다(차단한 사이 제외).
+-- 종류는 아래 목록만 받는다(자유로운 글은 저장하지 않는다). 앱의 목록은 src/lib/myActivity.js ACTIVITY_KINDS이고 scripts/check-activity.mjs가 둘을 비교한다.
+create table if not exists public.presence_activity (
+  uid uuid primary key references auth.users(id) on delete cascade,
+  kind text,
+  updated_at timestamptz not null default now()
+);
+alter table public.presence_activity enable row level security;
+revoke all on public.presence_activity from public, anon, authenticated;
+grant select on public.presence_activity to authenticated;
+drop policy if exists "activity select friends" on public.presence_activity;
+create policy "activity select friends" on public.presence_activity for select using (
+  auth.uid() = uid
+  or (exists (select 1 from public.friend_edges fe where fe.status = 'accepted'
+        and ((fe.from_uid = auth.uid() and fe.to_uid = presence_activity.uid) or (fe.to_uid = auth.uid() and fe.from_uid = presence_activity.uid)))
+      and not public.chat_blocked_between(auth.uid(), presence_activity.uid))
+);
+create or replace function public.set_presence_activity(p_kind text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return; end if;
+  if p_kind is not null and p_kind not in ('puzzle', 'daily', 'lesson', 'review', 'analysis', 'dex', 'bot', 'pvp', 'deckmate', 'coord', 'knight', 'attack', 'rush') then raise exception 'invalid activity'; end if;
+  if public.rate_limit_hit('activity:' || auth.uid(), 40, 60) then return; end if;
+  insert into public.presence_activity(uid, kind, updated_at) values (auth.uid(), p_kind, now())
+  on conflict (uid) do update set kind = excluded.kind, updated_at = now();
+end; $$;
+revoke all on function public.set_presence_activity(text) from public, anon;
+grant execute on function public.set_presence_activity(text) to authenticated;
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'presence_activity') then
+    alter publication supabase_realtime add table public.presence_activity;
+  end if;
+end $$;
+
 -- ============================================================================
 -- N+1) pvp_queue / pvp_games — /play 페이지의 OpenChess 사용자 간 실시간 대국(빠른 매칭)
 -- ============================================================================
@@ -5770,7 +5805,7 @@ declare
     'pvp_rematch_offer', 'push_register', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
     'deckmate_view', 'deckmate_forfeit',
-    'touch_presence', 'user_report'
+    'touch_presence', 'set_presence_activity', 'user_report'
   ];
 begin
   for r in

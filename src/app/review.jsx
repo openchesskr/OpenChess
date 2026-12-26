@@ -23,6 +23,7 @@ import { BoardWithMaterial, CONTENT, CircleBadge, ExternalShareRow, FriendSendLi
 import { findPost, LEGACY_MAX_POSTS } from "../lib/legacyPosts.js";
 import { reviewResultStorageKey, loadCachedReviewResult, saveCachedReviewResult, reviewedAnalysisFetch, reviewedAnalysisShare, ocAnalysisShare } from "./reviewCache.js";
 import { t, tx, lcLatin } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 /* 실수/블런더 이후 N수 응징 라인 생성 (엔진 best 연쇄) */
 // (버그 수정) movetime 없이 "go depth 14"만 보내면 워커 큐의 기본 워치독(15000ms)에 걸릴 때까지
 // 걸릴 수 있어, 코치 카드에서 이 결과를 기다리는 UI가 몇 초씩(plies가 2면 최악 30초 가까이) 응답이
@@ -1433,6 +1434,7 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
 // (v0.3.5 기능) 사용자 요청 — 게임 리뷰도 이제 설정 탭에서 고른 분석 엔진(engine, App 루트의
 // useEngine(enginePref))을 그대로 prop으로 받아 쓴다(예전엔 항상 Stockfish 16으로 고정).
 export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, sharpOn, legacies, legacyGM, onSaveLegacy }) {
+  useActivity("review");
   // (v0.3.9 기능) 사용자 요청 — "더 정확하게"를 고르면 depth 상한을 20→25로 올린다(movetime은
   // 그대로 — 상한이 높아진 만큼 예전엔 depth 20에서 일찍 멈추던 쉬운 포지션들도 남은 시간을 더 써서
   // depth 25까지 파고들게 되므로, 그 자체로 이미 "더 오래 걸리지만 더 정확한" 리뷰가 된다).

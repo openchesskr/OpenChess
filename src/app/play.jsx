@@ -38,6 +38,7 @@ import { NavBtn } from "../components/uiPrimitives.jsx";
 import { Mascot, Board, COORD_GRID_CSS, COORD_NG_BG, COORD_OK_BG, DEFAULT_TIME_CONTROL, END_FX_GAP_MS, EngineContext, GAME_END_COLOR, GAME_END_MS, GameEndFx, MINIGAME_PLACEMENT, MgRatingChip, MOVE_FX_MS, moveFxKindOn, MgOppBadge, MinigamePrefsContext, MoveClassFx, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, TIME_CONTROLS, VisualPrefsContext, fetchMinigameStats, fmtClock, fmtFull, friendEdges, gradeMoveKindConfirmed, inviteFailText, minigameBestFromServer, minigameBestLabel, minigameRecordText, presenceLabel, singleRecaptureCheck, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, PIECE_KOR } from "./common.jsx";
 
 import { t, tx, lang, WORD_BREAK } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 import { PLAY_SPECIAL_GAMES, PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { STAGE_COLS, STAGE_ROWS, stageBlocked } from "../lib/hubStage.js";   // (v0.8.8) 미니게임 버튼에서 기물이 설 수 있는 칸
 import { ModeHero, ModeIcon, MODE_TAGS, modeHeading } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
@@ -2871,6 +2872,7 @@ function MinigameHub({ title, gameType, myUid, onExit, onOpenProfile, initialGam
   const start = (next) => { setLiveStatus(null); setRunKey((k) => k + 1); setMode(next); };
   const rematch = useCallback(() => { setLiveStatus(null); setRunKey((k) => k + 1); }, []);
   const inGame = !!m.game || !!mode;
+  useActivity(inGame ? gameType : null);
   const requestExit = () => {
     if (inGame && liveStatus === "active") { setConfirmForfeit(true); return; }
     if (inGame) { toLobby(); return; }
@@ -5585,6 +5587,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     onPvpActiveChange && onPvpActiveChange(active);
     return () => { onPvpActiveChange && onPvpActiveChange(false); };
   }, [mode, step, pvpGame, resultKey, onPvpActiveChange]);
+  useActivity(step === "playing" && !resultKey ? mode : null);   // "bot" | "pvp"
 
   // (v0.4.5 기능, 사용자 요청) 대국이 끝나면(봇·pvp 모두, 실제로 둔 수가 있을 때만) 매칭 대기 화면
   // 궤도 아이콘용으로 방금 대국의 탁월한 수·실수·블런더 개수를 백그라운드로 계산해 둔다 — 화면을

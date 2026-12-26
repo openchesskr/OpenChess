@@ -12,6 +12,7 @@
     "check-live-data",
     "check-chat-rooms",
     "check-public-profile",
+    "check-activity",
     "check-mec-strategy",
     "check-session-sync",
     "check-app-shell",

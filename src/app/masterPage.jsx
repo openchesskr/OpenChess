@@ -13,6 +13,7 @@ import { masterName, masterFlag } from "../data/masterNames.js";
 import { siteUrl } from "../lib/siteConfig.js";
 import { useNarrow } from "./common.jsx";
 import { t, WORD_BREAK } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 
 const pct = (a, n) => (n ? Math.round((a / n) * 100) : 0);
 
@@ -27,6 +28,7 @@ function Stat({ label, value, sub }) {
 }
 
 export function MasterPage({ slug, onClose, onOpenGame, onOpenGameAnalyze, onOpenTour }) {
+  useActivity("dex");
   const info = masterBySlug(slug);
   const [prof, setProf] = useState(undefined);
   const [copied, setCopied] = useState(false);

@@ -15,6 +15,7 @@ import { PIECE_IMG_SETS } from "../lib/theme.js";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { t } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 import { playSfx } from "../lib/prefs.js";
 import { Board, CoinIcon, Mascot, useBoardSize, useNarrow } from "./common.jsx";
 import { FacetDiamond, GOLD as GOLD_FACET, facetRamp } from "../components/facetIcons.jsx";
@@ -622,6 +623,7 @@ function DialogueBubble({ who, mood, text, latest, narrow, question }) {
 /* ============================================================ 학습 화면 ============================================================ */
 const sqList = (arr) => (arr || []).map(sqToRc);
 export function LessonPlayer({ lesson, lessonState, onClose, onComplete, onNext, coins, onOpenStudyPuzzle, solvedIds, startDone = false }) {
+  useActivity("lesson");
   const stage = stageOf(lesson.stage), th = stageTheme(stage);
   const steps = useMemo(() => lesson.steps(), [lesson]);
   // 열었을 때 이미 끝낸 레슨이었는지 — 완료 순간 진행 기록이 바뀌어도 "복습"으로 잘못 바뀌지 않게 처음 값을 고정한다(BUG-154)

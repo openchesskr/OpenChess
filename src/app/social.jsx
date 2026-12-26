@@ -11,6 +11,8 @@ import { Check, UserPlus, ArrowLeft, X, UserCheck, Clock, Search, Send, Gem, Cro
 import { chesscomChangeDaysLeft } from "../lib/chesscom.js";
 import { chatBlocksFetch, chatBlockSet, userReport, chatFetchPage, CHAT_PAGE, chatFetchByIds, chatReactionsFetch, chatPollVotesFetch, chatReactToggle, chatPollVote, chatQuizAnswersFetch, chatQuizAnswer, chatSendMessage, chatSearch, chatRoomsFetch } from "../lib/chatApi.js";
 import { AnimatePresence, motion } from "framer-motion";
+import { DayMark, GrowInput, MsgTime, PeerStatus, SendButton, ToBottomButton } from "../components/chatRoomKit.jsx";
+import { enterSends, msgPlace, roomPreview } from "../lib/chatRoomView.js";
 import { QuizCard, QuizComposeSheet, RouletteCard, RouletteComposeSheet } from "../components/chatCards.jsx";
 import { ReportSheet, ChatHeaderActions, ChatSearchPanel, CHAT_MENU_W, ChatMsgMenu, PollCard, CoboCard, ReactionChips, ReplyQuote, chessSnippetOf, ChessSnippetCard, ChatCommandPalette, ChatHelpCard, ReplyBar, AttachButton, ChatAttachMenu, chatSnippet, CoBoardScreen } from "../components/chatPlus.jsx";
 import { FriendPicker, ListEmpty, ListSearch, listTime, NewChatButton, PeerAvatar, peerName, RoomPreview } from "../components/chatRooms.jsx";   // (v0.9.1) 대화 목록 부품
@@ -33,7 +35,7 @@ import { kindOfPost } from "../lib/legacyPosts.js";
 import { AccountChessStats, LegacyRevealScreen, ProfileStatsPanel, PublicProfileStats, TierRatingRow } from "./profile.jsx";
 import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 
-import { t, tx } from "../lib/i18n.js";
+import { t, WORD_BREAK, tx } from "../lib/i18n.js";
 import UgcText from "../components/UgcText.jsx";
 import { lessonSummary } from "../lib/lessons/state.js";
 // (v0.2.6 버그 수정) 수 체계 설명 말풍선·채팅 롱프레스 메뉴·알림 카드가 화면 가장자리 근처의 기준
@@ -771,6 +773,7 @@ function formatBlindEval(ev) {
   const cp = ev.cp || 0;
   return (cp >= 0 ? "+" : "") + (cp / 100).toFixed(2) + "(depth=" + depth + ")";
 }
+const touchOnly = () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, otherPhoto, onBack, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, fillNarrow, onOpenBoardFen, onOpenBoardSans, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   // (v0.8.6, 사용자 요청) 채팅에 공유된 퍼즐은 PuzzleCard 대신 소셜 게시물과 같은 금색 배경 카드(ChatPuzzleShare)로 보인다.
   // (사용자 요청) 모바일 전체 화면 모드(ChatsModal이 narrow일 때만 fillNarrow=true로 넘겨준다)에서는
@@ -800,7 +803,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
   const noticeTimerRef = useRef(null);
   const showNotice = useCallback((t) => { setNotice(t); clearTimeout(noticeTimerRef.current); noticeTimerRef.current = setTimeout(() => setNotice(""), 1600); }, []);
   const scrollModeRef = useRef("bottom");           // 다음 목록 변화 때 스크롤 처리: "bottom" | { keepFrom: 이전 scrollHeight } | { jumpTo: id }
-  // (v0.9.1, 사용자 확정) 대화방에서 상대는 대화 목록과 같이 별명으로 부른다. 아이디는 위쪽 이름 아래에만 작게 적는다(별명이 없으면 아이디).
+  // (v0.9.1, 사용자 확정) 대화방에서 상대는 대화 목록과 같이 별명으로 부른다. 별명이 없으면 아이디.
   const [otherPub, setOtherPub] = useState(null);
   useEffect(() => { let off = false; setOtherPub(null); usersProfiles([otherUid]).then((pm) => { if (!off && pm[otherUid]) setOtherPub(pm[otherUid].pub || {}); }); return () => { off = true; }; }, [otherUid]);
   const otherName = (otherPub && otherPub.nickname) || otherUsername;
@@ -1029,7 +1032,21 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
     setLoadingOlder(false);
     return visible;
   }, [loadingOlder, hasOlder, msgs, myUid, otherUid]);
-  const onListScroll = (e) => { if (e.currentTarget.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder(); };
+  // (v0.9.1, 사용자 확정) 지난 대화를 보는 동안에는 새 메시지가 와도 자리를 지키고, 버튼으로 내려간다. 맨 아래를 보고 있으면 늦게 그려진 카드나 커진 입력 칸에도 맨 아래를 지킨다.
+  const listInnerRef = useRef(null), atEndRef = useRef(true), lastIdRef = useRef(null);
+  const [away, setAway] = useState(false), [unseen, setUnseen] = useState(0);
+  const scrollToEnd = useCallback((smooth) => { const el = listRef.current; if (!el) return; if (!smooth) atEndRef.current = true; el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" }); }, []);
+  useEffect(() => {
+    const el = listRef.current; if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => { if (atEndRef.current) el.scrollTop = el.scrollHeight; });
+    ro.observe(el); if (listInnerRef.current) ro.observe(listInnerRef.current);
+    return () => ro.disconnect();
+  }, []);
+  const onListScroll = (e) => {
+    const b = e.currentTarget, end = b.scrollHeight - b.scrollTop - b.clientHeight < 60;
+    atEndRef.current = end; setAway(!end); if (end) setUnseen(0);
+    if (e.currentTarget.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder();
+  };
   // 답장 인용·검색 결과로 원문 메시지까지 이동 — 아직 안 불러온 옛 메시지면 거기까지 이전 페이지를 이어서 불러온다.
   const jumpTo = useCallback(async (id, createdAt) => {
     if (id == null) return;
@@ -1166,10 +1183,14 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
     const el = listRef.current; if (!el) return;
     const mode = scrollModeRef.current;
     scrollModeRef.current = "bottom";
-    if (mode && mode.keepFrom != null) { el.scrollTop = el.scrollHeight - mode.keepFrom; return; }
+    if (mode && mode.keepFrom != null) { lastIdRef.current = msgs.length ? msgs[msgs.length - 1].id : null; el.scrollTop = el.scrollHeight - mode.keepFrom; return; }
     if (mode && mode.jumpTo != null) { const t = document.getElementById("chatmsg-" + mode.jumpTo); if (t) { t.scrollIntoView({ block: "center" }); return; } }
-    el.scrollTop = el.scrollHeight;
-  }, [msgs.length, otherTyping]);
+    // 새로 온 것이 있는지는 마지막 메시지로 본다. 내가 방금 보냈거나 맨 아래를 보고 있었으면 내려가고, 아니면 온 수만 센다.
+    const last = msgs[msgs.length - 1], prevId = lastIdRef.current, fresh = !!last && last.id !== prevId;
+    lastIdRef.current = last ? last.id : null;
+    if (atEndRef.current || (fresh && last.from_uid === myUid && Date.now() - new Date(last.created_at) < 60000)) { atEndRef.current = true; el.scrollTop = el.scrollHeight; return; }
+    if (fresh) { const at = msgs.findIndex((m) => m.id === prevId); if (at >= 0) setUnseen((n) => n + msgs.slice(at + 1).filter((m) => m.from_uid !== myUid).length); }
+  }, [msgIdsKey, otherTyping]);
   // (v0.1.4 기능) 메시지 바깥을 클릭/터치하면 열려 있던 수정/삭제 메뉴를 닫는다(NotificationBell과 동일 패턴).
   useEffect(() => {
     if (menuFor == null) return;
@@ -1326,7 +1347,8 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
     setCmdError("");
   };
   const onInputKeyDown = (e) => {
-    const listOpen = cmdSugg.mode === "list" && cmdSugg.items.length > 0;
+    const composing = e.nativeEvent.isComposing || e.keyCode === 229;   // 한글 조합 중의 Enter로 보내면 마지막 글자가 한 번 더 남는다
+    const listOpen = !composing && cmdSugg.mode === "list" && cmdSugg.items.length > 0;
     if (listOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
       setCmdIdx((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + cmdSugg.items.length) % cmdSugg.items.length);
@@ -1340,7 +1362,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
       pickCommand(cmdSugg.items[Math.min(cmdIdx, cmdSugg.items.length - 1)]);
       return;
     }
-    if (e.key === "Enter") send(text.trim(), null);
+    if (enterSends({ key: e.key, shift: e.shiftKey, composing, touch: touchOnly(), text })) { e.preventDefault(); if (text.trim()) send(text.trim(), null); }
   };
   const startEdit = (m) => { setMenuFor(null); setEditingId(m.id); setText(m.body || ""); };
   const cancelEdit = () => { setEditingId(null); setText(""); };
@@ -1386,8 +1408,9 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
     setTimeout(() => setHeartPop((p) => (p && p.k === now ? null : p)), 900);
     toggleReaction(m, "❤️", true);
   };
-  const wrapMsg = (m, el) => {
+  const wrapMsg = (m, place, el) => {
     const mine = m.from_uid === myUid;
+    const inline = ["text", "emoji"].includes(roomPreview(m, myUid).kind);   // 말풍선은 옆에, 카드는 아래에 시각을 적는다
     const rx = reactions[m.id];
     const generic = m.pvp_invite_id != null || !!m.share_reward;
     const myReacts = new Set((rx || []).filter((r) => r.uid === myUid).map((r) => r.emoji));
@@ -1409,7 +1432,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
     };
     if (generic) handlers.onContextMenu = (e) => { e.preventDefault(); openMsgMenu(m.id, e.currentTarget, mine, CHAT_MENU_W, 60); };
     return (
-      <div key={m.id} {...handlers} style={{ position: "relative", display: "flex", flexDirection: "column", gap: 6 }}>
+      <div {...handlers} style={{ position: "relative", display: "flex", flexDirection: "column", gap: 6, marginTop: place.newDay ? 0 : place.first ? 11 : 3 }}>
         {el}
         {generic && menuFor === m.id && (
           <ChatMsgMenu style={{ [mine ? "right" : "left"]: 8, top: 0, transform: "none" }} myReacts={myReacts}
@@ -1423,14 +1446,19 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
         </AnimatePresence>
         {/* 반응 칩 — 말풍선 아래에 바짝 붙여(겹쳐) 표시한다. 상대 말풍선은 프로필 사진 폭만큼 들여 쓴다. */}
         {rx && rx.length > 0 && (
-          <div style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start", paddingLeft: mine ? 0 : 26 + 6 + 6, paddingRight: mine ? 6 : 0, marginTop: -13, position: "relative", zIndex: 2 }}>
+          <div style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start", paddingLeft: mine ? 0 : 30 + 6 + 6, paddingRight: mine ? 6 : 0, marginTop: -13, position: "relative", zIndex: 2 }}>
             <ReactionChips list={rx} myUid={myUid} align={mine ? "flex-end" : "flex-start"} dense onToggle={(emoji, on) => toggleReaction(m, emoji, on)} />
           </div>
         )}
+        {!inline && place.last && !m.share_reward && <div style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start", paddingLeft: mine ? 0 : 40, paddingRight: mine ? 4 : 0, marginTop: -2 }}><MsgTime iso={m.created_at} read={mine && m.read} row /></div>}
       </div>
     );
   };
-  const renderMsg = (m, i) => {
+  // 상대가 이어 보낸 묶음의 마지막 메시지 옆에만 사진을 둔다.
+  const avatarCell = (place) => (place.last
+    ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}><PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={30} /></button>
+    : <span style={{ width: 30, flexShrink: 0 }} />);
+  const renderMsg = (m, place) => {
           const mine = m.from_uid === myUid;
           // (v0.4.3 기능) 실시간 대국 신청 카드 — pvp_invite_friend가 함께 남긴 메시지.
           if (m.pvp_invite_id != null) {
@@ -1479,14 +1507,9 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
             };
             const onUp = () => { clearTimeout(longPressTimerRef.current); dragRef.current = null; setDrag(null); };
             const onContext = (e) => { e.preventDefault(); clearTimeout(longPressTimerRef.current); dragRef.current = null; setDrag(null); openMsgMenu(m.id, e.currentTarget, mine, CHAT_MENU_W, 60); };
-            const showAvatar = !mine && (i === 0 || msgs[i - 1].from_uid !== m.from_uid);
             return (
               <div key={m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative" }}>
-                {!mine && (showAvatar
-                  ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                      <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
-                    </button>
-                  : <div style={{ width: 26, flexShrink: 0 }} />)}
+                {!mine && avatarCell(place)}
                 <div style={{ display: "flex", flexDirection: "column", flex: "0 1 auto", position: "relative" }}
                   onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
                   onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp} onContextMenu={onContext}>
@@ -1541,14 +1564,9 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
             };
             const onUp = () => { clearTimeout(longPressTimerRef.current); dragRef.current = null; setDrag(null); };
             const onContext = (e) => { e.preventDefault(); clearTimeout(longPressTimerRef.current); dragRef.current = null; setDrag(null); openMsgMenu(m.id, e.currentTarget, mine, CHAT_MENU_W, 60); };
-            const showAvatar = !mine && (i === 0 || msgs[i - 1].from_uid !== m.from_uid);
             return (
               <div key={m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative" }}>
-                {!mine && (showAvatar
-                  ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                      <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
-                    </button>
-                  : <div style={{ width: 26, flexShrink: 0 }} />)}
+                {!mine && avatarCell(place)}
                 <div style={{ display: "flex", flexDirection: "column", flex: "0 1 auto", position: "relative" }}
                   onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
                   onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp} onContextMenu={onContext}>
@@ -1650,15 +1668,9 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
             // 메뉴를 열 수 있게 한다 — 브라우저 기본 컨텍스트 메뉴는 막고, 같은 openMsgMenu(안전한
             // 중앙 쪽 배치 계산까지 그대로 재사용)로 연다.
             const onContext = (e) => { e.preventDefault(); clearTimeout(longPressTimerRef.current); dragRef.current = null; setDrag(null); openMsgMenu(m.id, e.currentTarget, mine, CHAT_MENU_W, 120); };
-            // (v0.2.6 기능) 상대 말풍선 묶음 중 가장 위에만 프로필 사진을 왼쪽에 표시.
-            const showAvatar = !mine && (i === 0 || msgs[i - 1].from_uid !== m.from_uid);
             return (
               <div key={m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative" }}>
-                {!mine && (showAvatar
-                  ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                      <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
-                    </button>
-                  : <div style={{ width: 26, flexShrink: 0 }} />)}
+                {!mine && avatarCell(place)}
                 <div style={{ display: "flex", flexDirection: "column", flex: mine ? "0 1 auto" : "0 1 auto", position: "relative" }}
                   onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
                   onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp} onContextMenu={onContext}>
@@ -1689,17 +1701,12 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           // (v0.5.7 기능) 수 투표·같이 보기 카드 — 다른 공유 카드처럼 보낸 사람 쪽으로 정렬한다. 꾹 누르기/오른쪽 클릭 메뉴는 반응·답장·삭제·신고.
           // 카드 안(보드)은 자기 조작을 위해 mousedown/touchstart를 막으므로, 꾹 누르기 타이머는 캡처 단계에서 건다.
           if (m.poll || m.cobo || m.quiz || m.roulette) {
-            const showAvatarC = !mine && (i === 0 || msgs[i - 1].from_uid !== m.from_uid);
             const openMenuC = (el) => openMsgMenu(m.id, el, mine, CHAT_MENU_W, 190);
             const cancelPress = () => clearTimeout(longPressTimerRef.current);
             return (
               <React.Fragment key={m.id}>
                 <div id={"chatmsg-" + m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative", borderRadius: 14, transition: "background-color .4s", background: flashId === m.id ? "rgba(236,203,134,.45)" : "transparent" }}>
-                  {!mine && (showAvatarC
-                    ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                        <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
-                      </button>
-                    : <div style={{ width: 26, flexShrink: 0 }} />)}
+                  {!mine && avatarCell(place)}
                   <div style={{ position: "relative" }} onContextMenu={(e) => { e.preventDefault(); openMenuC(e.currentTarget); }}
                     onTouchStartCapture={(e) => { const el = e.currentTarget; cancelPress(); longPressTimerRef.current = setTimeout(() => openMenuC(el), 520); }}
                     onTouchMoveCapture={cancelPress} onTouchEndCapture={cancelPress}>
@@ -1723,10 +1730,6 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
               </React.Fragment>
             );
           }
-          // (18차 UX7) 3분 이내 연속 전송된 내 메시지 묶음에서는 마지막 메시지에만 읽음 여부를 표시한다.
-          const next = msgs[i + 1];
-          const groupEnd = !next || next.from_uid !== m.from_uid || (new Date(next.created_at) - new Date(m.created_at)) > 3 * 60e3;
-          const showRead = mine && m.read && groupEnd;
           const d = new Date(m.created_at);
           const hh = d.getHours(); const ampm = hh < 12 ? "AM" : "PM"; const h12 = String(hh % 12 === 0 ? 12 : hh % 12).padStart(2, "0");
           const timeTxt = String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0") + " " + ampm + " " + h12 + ":" + String(d.getMinutes()).padStart(2, "0");
@@ -1778,22 +1781,15 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           // (사용자 요청) 컴퓨터(마우스) 환경에서는 꾹 누르기 대신 오른쪽 클릭으로도 수정/삭제 메뉴를
           // 열 수 있게 한다 — 내가 보낸 메시지만(꾹 누르기와 동일한 제약), 같은 openMsgMenu로 연다.
           const onContext = (e) => { e.preventDefault(); clearTimeout(longPressTimerRef.current); dragRef.current = null; setDrag(null); openMsgMenu(m.id, e.currentTarget, mine, CHAT_MENU_W, 220); };
-          // (v0.2.6 기능) 상대 말풍선 묶음 중 가장 위에만 프로필 사진을 왼쪽에 표시.
-          const showAvatar = !mine && (i === 0 || msgs[i - 1].from_uid !== m.from_uid);
           return (
             <React.Fragment key={m.id}>
               {/* (v0.1.4 기능) 읽음 표시와 달리 말풍선 상단에 별도 줄로 "수정됨"을 표시한다. */}
               {m.edited && <div style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start" }}><span style={{ fontSize: 9, color: T.inkSoft, fontWeight: 700, opacity: .75 }}>{t("수정됨")}</span></div>}
               <div id={"chatmsg-" + m.id} className="flex items-end" style={{ justifyContent: mine ? "flex-end" : "flex-start", gap: 6, position: "relative", borderRadius: 12, transition: "background-color .4s", background: flashId === m.id ? "rgba(236,203,134,.45)" : "transparent" }}>
-                {!mine && (showAvatar
-                  ? <button onClick={() => setViewProfile(otherUsername)} className="press" aria-label={t("프로필 보기")} style={{ flexShrink: 0, padding: 0, border: "none", background: "none", cursor: "pointer" }}>
-                      <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={26} />
-                    </button>
-                  : <div style={{ width: 26, flexShrink: 0 }} />)}
+                {!mine && avatarCell(place)}
               <div className="flex items-center" style={{ gap: 4, position: "relative" }}
                 onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
                 onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp} onContextMenu={onContext}>
-                {mine && showRead && Math.abs(dx) < 4 && <span style={{ fontSize: 9, color: T.inkSoft, fontWeight: 700, flexShrink: 0 }}>{t("읽음")}</span>}
                 {/* (18차 보충 UX7 → 19차 선행) 드래그로 생긴 공간에 보낸 시각 표시 — 내 메시지는 오른쪽, 상대 메시지는 왼쪽.
                     래퍼를 inline-block으로 두어 transform이 정상 적용(말풍선 왜곡 해소)되고, overflow 미적용으로 시각이 가려지지 않는다. */}
                 {Math.abs(dx) > 6 && <span style={{ position: "absolute", [mine ? "right" : "left"]: 2, fontSize: 10, fontWeight: 700, fontFamily: SITE_FONT, color: T.inkSoft, whiteSpace: "nowrap", pointerEvents: "none" }}>{timeTxt}</span>}
@@ -1812,9 +1808,13 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                 )}
                 <span style={{ display: "inline-flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", position: "relative", transform: "translateX(" + dx + "px)", transition: dx === 0 ? "transform .18s ease" : "none", userSelect: "none", WebkitUserSelect: "none", touchAction: "pan-y" }}>
                   {m.reply_to != null && (() => { const t_ = replyTargetOf(m.reply_to); return <ReplyQuote target={t_} authorName={t_ ? nameOf(t_.from_uid) : t("답장")} mine={mine} onJump={() => jumpTo(m.reply_to, t_ && t_.created_at)} />; })()}
+                  {/* 시각은 말풍선 바로 옆 — 답장 인용이 더 넓어도 말풍선에 붙는다 */}
+                  <span style={{ display: "flex", flexDirection: mine ? "row-reverse" : "row", alignItems: "flex-end", gap: 7 }}>
                   {m.emoji ? <img src={"/emoji/" + m.emoji + ".png"} alt="" draggable={false} style={{ display: "block", width: 72, height: 72 }} />
                     : blindGame.moveColors[m.id] ? <BlindMoveBubble body={m.body} color={blindGame.moveColors[m.id]} />
-                    : <span style={{ display: "inline-block", maxWidth: "min(50vw, 320px)", padding: "7px 11px", borderRadius: 12, fontSize: 12.5, lineHeight: 1.4, background: mine ? "linear-gradient(180deg," + T.brass + ",#A8842F)" : "#fff", color: mine ? "#241509" : T.ink, border: mine ? "none" : "1px solid #E4D5B6", wordBreak: "break-word", whiteSpace: "pre-wrap" }}>{renderMentionText(m.body)}</span>}
+                    : <span style={{ display: "inline-block", maxWidth: "min(" + (narrow ? "56vw" : "50vw") + ", 420px)", padding: "9px 13px", fontSize: 14.5, lineHeight: 1.45, borderRadius: 17, [mine ? "borderBottomRightRadius" : "borderBottomLeftRadius"]: 5, [mine ? "borderTopRightRadius" : "borderTopLeftRadius"]: place.first ? 17 : 5, background: mine ? "linear-gradient(160deg,#D2AA5E,#B58A38)" : "#fff", color: mine ? "#241509" : T.ink, border: mine ? "none" : "1px solid #E4D5B6", wordBreak: WORD_BREAK, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{renderMentionText(m.body)}</span>}
+                  {place.last && <span style={{ opacity: Math.abs(dx) < 4 ? 1 : 0 }}><MsgTime iso={m.created_at} read={mine && m.read} /></span>}
+                  </span>
                 </span>
               </div>
               </div>
@@ -1823,7 +1823,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                 const snip = m.body ? chessSnippetOf(m.body) : null;
                 if (!snip) return null;
                 return (
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", paddingLeft: mine ? 0 : 32, marginTop: -2 }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", paddingLeft: mine ? 0 : 36, marginTop: 4 }}>
                     <ChessSnippetCard Board={Board} snippet={snip} onOpen={() => (snip.kind === "fen" ? onOpenBoardFen && onOpenBoardFen(snip.fen) : onOpenBoardSans && onOpenBoardSans(snip.sans))} />
                   </div>
                 );
@@ -1832,12 +1832,12 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           );
   };
   return (
-    <div style={{ padding: 18, display: narrow ? "flex" : undefined, flexDirection: narrow ? "column" : undefined, height: narrow ? "100%" : undefined, boxSizing: "border-box" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: narrow ? "100%" : undefined, minHeight: 0, boxSizing: "border-box" }}>
       {/* (v0.3.3 UI) 채팅창 자체가 "채팅"+닫기(X) 헤더를 따로 갖는 곳(ChatsModal)에서는 대화를
           선택하면 그 헤더를 숨기므로, 이 헤더 하나가 뒤로가기(←)·닫기 역할을 모두 겸한다 —
           ←·상대 프로필 사진·아이디를 좌상단에 순서대로 배치한다. */}
-      <div className="flex items-center gap-2" style={{ marginBottom: 12, flexShrink: 0 }}>
-        {!hideBack && <button onClick={onBack} aria-label={t("뒤로")} className="press" style={{ width: 28, height: 28, borderRadius: 8, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ArrowLeft size={15} /></button>}
+      <div className="flex items-center gap-2" style={{ padding: "11px 14px", borderBottom: "1px solid #E4D5B6", flexShrink: 0 }}>
+        {!hideBack && <button onClick={onBack} aria-label={t("뒤로")} className="press" style={{ width: 34, height: 34, borderRadius: 10, background: T.ebony2, color: T.ivory, border: "1px solid #000", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ArrowLeft size={15} /></button>}
         {/* (버그 수정, 사용자 요청) 프로필 사진의 Discord식 접속 표시(OnlineDot)를 채팅창에도 —
             지금 이 대화 상대 한 명의 접속 여부만 필요하므로 usePresenceMap([otherUid])로 가볍게 구독.
             (사용자 요청) 사진·아이디 크기를 1.5배(28→42, 14→21)로 키우고, 둘 다 누르면 그 유저의
@@ -1847,20 +1847,22 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
         <button onClick={() => setViewProfile(otherUsername)} aria-label={t("{0} 프로필 보기", (otherName))} className="press" style={{ position: "relative", display: "inline-flex", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer" }}>
           <PeerAvatar id={otherUid} name={otherName} photo={otherPhoto} size={42} lastSeenMs={otherPresence[otherUid]} dot={13} />
         </button>
-        <div style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column" }}>
           <button onClick={() => setViewProfile(otherUsername)} className="press" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", minWidth: 0, textAlign: "left" }}>
-            <span style={{ fontSize: 19, lineHeight: 1.25, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block" }}>{otherName}</span>
+            <span style={{ fontSize: 17.5, lineHeight: 1.25, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block" }}>{otherName}</span>
           </button>
-          {/* (v0.6.1, 사용자 요청) 이름 아래 작은 글씨로 아이디와 마지막 접속 시각 */}
-          <span style={{ fontSize: 11, fontWeight: 600, color: T.inkSoft, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[otherName !== otherUsername && "@" + otherUsername, !!otherPresence[otherUid] && t("최근 활동 : {0}", relTimeFromMs(otherPresence[otherUid]))].filter(Boolean).join(", ")}</span>
+          {/* (v0.9.1, 사용자 요청) 이름 아래에는 아이디 없이 상태만 — 하는 일(아이콘과 함께), 없으면 온라인, 접속 중이 아니면 최근 활동 */}
+          <PeerStatus uid={otherUid} lastSeenMs={otherPresence[otherUid]} />
         </div>
         {/* (v0.5.7) 대화 검색·신고·차단 */}
         <ChatHeaderActions onSearch={() => setSearchOpen((v) => !v)} onReport={() => setReportFor({ msg: null })} blocked={blockedByMe} onToggleBlock={() => setBlocked(!blockedByMe)} />
       </div>
-      {searchOpen && <ChatSearchPanel onSearch={(q) => chatSearch(myUid, otherUid, q)} nameOf={nameOf} onClose={() => setSearchOpen(false)} onPick={(m) => { setSearchOpen(false); jumpTo(m.id, m.created_at); }} />}
+      {searchOpen && <div style={{ padding: "10px 14px 2px", flexShrink: 0, borderBottom: "1px solid #E4D5B6" }}><ChatSearchPanel onSearch={(q) => chatSearch(myUid, otherUid, q)} nameOf={nameOf} onClose={() => setSearchOpen(false)} onPick={(m) => { setSearchOpen(false); jumpTo(m.id, m.created_at); }} /></div>}
       {/* (사용자 요청) 위 사진·아이디가 1.5배 커진 만큼(28→42px, 대략 14px 차이), 그 여백을 대화 목록
           높이에서 그대로 빼 전체 카드 크기는 늘어나지 않도록 한다. */}
-      <div ref={listRef} onScroll={onListScroll} style={{ height: narrow ? undefined : 306, flex: narrow ? "1 1 auto" : undefined, minHeight: narrow ? 0 : undefined, overflowY: "auto", background: "#FBF5E8", border: "1px solid #E4D5B6", borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+      <div style={{ position: "relative", height: narrow ? undefined : 340, flex: narrow ? "1 1 auto" : undefined, minHeight: narrow ? 0 : undefined, background: "#FBF5E8" }}>
+      <div ref={listRef} onScroll={onListScroll} style={{ height: "100%", overflowY: "auto", overflowX: "hidden", boxSizing: "border-box" }}>
+      <div ref={listInnerRef} style={{ padding: "8px 12px 14px", display: "flex", flexDirection: "column" }}>
         {msgs.length === 0 && <div style={{ fontSize: 12, color: T.inkSoft, textAlign: "center", marginTop: 20 }}>{t("대화 없음. 첫 메시지 보내기")}</div>}
         {/* (v0.5.7) 위로 스크롤하면 이전 메시지를 이어서 불러온다(버튼으로도) */}
         {hasOlder && msgs.length > 0 && (
@@ -1869,12 +1871,12 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
               : <button onClick={loadOlder} className="press" style={{ fontSize: 10.5, fontWeight: 800, color: T.inkSoft, background: "#fff", border: "1px solid #E4D5B6", borderRadius: 999, padding: "3px 10px", cursor: "pointer" }}>{t("이전 메시지 더 보기")}</button>}
           </div>
         )}
-        {msgs.map((m, i) => wrapMsg(m, renderMsg(m, i)))}
+        {msgs.map((m, i) => { const place = msgPlace(msgs, i); return <React.Fragment key={m.id}>{place.newDay && <DayMark iso={m.created_at} />}{wrapMsg(m, place, renderMsg(m, place))}</React.Fragment>; })}
         {/* (v0.1.4 기능) 실시간 타이핑 표시 — 3-dot 바운스 모션 + "입력 중" 텍스트. */}
         <AnimatePresence>
         {otherTyping && (
           // (v0.2.6 버그 수정) 입력 중 말풍선은 투명도 50%로 표시해 "아직 확정된 메시지가 아님"을 시각적으로 구분한다.
-          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 0.5, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.15 }} style={{ display: "flex", justifyContent: "flex-start" }}>
+          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 0.5, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.15 }} style={{ display: "flex", justifyContent: "flex-start", marginTop: 8, paddingLeft: 36 }}>
             <div className="flex items-center" style={{ gap: 6, padding: "7px 11px", borderRadius: 12, background: "#fff", border: "1px solid #E4D5B6" }}>
               <span style={{ fontSize: 10.5, color: T.inkSoft, fontWeight: 700 }}>{t("입력 중")}</span>
               <span className="flex items-center" style={{ gap: 3 }}>
@@ -1885,7 +1887,10 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
         )}
         </AnimatePresence>
       </div>
-      <div style={{ position: "relative", flexShrink: 0 }}>
+      </div>
+      {away && <ToBottomButton count={unseen} onClick={() => scrollToEnd(true)} />}
+      </div>
+      <div style={{ position: "relative", flexShrink: 0, padding: "10px 12px", borderTop: "1px solid #E4D5B6" }}>
         {pickerOpen && pickerPos && <EmojiPicker pos={pickerPos} onPick={(code) => send(null, code)} onClose={() => setPickerOpen(false)} />}
         {editingId != null && (
           <div className="flex items-center justify-between" style={{ marginBottom: 6, padding: "5px 10px", borderRadius: 8, background: "rgba(196,154,80,.15)", border: "1px solid " + T.brass }}>
@@ -1916,13 +1921,14 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
             <button onClick={() => setBlocked(false)} className="press" style={{ flexShrink: 0, padding: "6px 10px", borderRadius: 8, border: "1px solid #C9B58C", background: "transparent", color: T.ink, fontWeight: 800, fontSize: 11.5, cursor: "pointer" }}>{t("차단 해제")}</button>
           </div>
         ) : (
-        <div className="flex items-center gap-2" style={{ position: "relative" }}>
-          {/* (v0.5.7) "+" — 수 투표·같이 보기 보드 */}
+        <div style={{ position: "relative", display: "flex", alignItems: "flex-end", gap: 8 }}>
+          {/* (v0.5.7) "+" — 퀴즈·오프닝 룰렛 */}
           <AttachButton open={attachOpen} onClick={() => setAttachOpen((v) => !v)} />
           {attachOpen && <ChatAttachMenu onClose={() => setAttachOpen(false)} onQuiz={() => { setAttachOpen(false); setPickSheet("quiz"); }} onRoulette={() => { setAttachOpen(false); setPickSheet("roulette"); }} />}
-          <EmojiButton ref={pickerAnchorRef} open={pickerOpen} onClick={togglePicker} />
-          <input value={text} onChange={onTextChange} onKeyDown={onInputKeyDown} placeholder={editingId != null ? t("수정할 내용 입력…") : t("메시지 입력…")} style={{ flex: 1, minWidth: 0, padding: "9px 12px", borderRadius: 9, border: "1px solid #C9B58C", background: "#fff", color: T.ink, fontSize: 13, boxSizing: "border-box" }} />
-          <button onClick={() => send(text.trim(), null)} disabled={!text.trim() || sending} className="press" style={{ padding: "9px 14px", borderRadius: 9, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: text.trim() ? "pointer" : "default", opacity: text.trim() ? 1 : 0.5, fontSize: 12 }}>{editingId != null ? t("수정") : t("전송")}</button>
+          <GrowInput value={text} onChange={onTextChange} onKeyDown={onInputKeyDown} placeholder={editingId != null ? t("수정할 내용 입력…") : t("메시지 입력…")}>
+            <EmojiButton ref={pickerAnchorRef} open={pickerOpen} onClick={togglePicker} flat />
+          </GrowInput>
+          <SendButton editing={editingId != null} disabled={!text.trim() || sending} onClick={() => send(text.trim(), null)} />
         </div>
         )}
       </div>

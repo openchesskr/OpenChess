@@ -32,6 +32,7 @@ import { PUZZLE_THEME_KEYS, PUZZLE_THEME_SHOWN, puzzleThemeLabel, puzzleShareSen
 import { PostComposer, NewPostButton, PostGamePicker } from "./postComposer.jsx";
 
 import { t, tx } from "../lib/i18n.js";
+import { useActivity } from "../lib/myActivity.js";
 import { FacetDiamond } from "../components/facetIcons.jsx";
 import { treeHasQuiz, autoMoveAt, matchUserMove, quizProgress, whyLines, whyHint, NOTE_MAX, quizStatusText, setQuizNote as quizTreeSetNote, setQuizOn as quizTreeSetOn, quizTreeStats, quizPublishBlock } from "../lib/puzzleQuiz.js";
 import { useSchematicFullscreen, SchematicFsButton } from "../components/schematicFullscreen.jsx";
@@ -1259,6 +1260,7 @@ function PuzzleQuizStrip({ width, prog, why, hint, notice }) {
 
 const BOARD_BLEED = 12;   // 보드와 카드 테두리 사이에 남는 여백 = 16 - 12 = 4px
 export function PuzzleSolver({ puzzle, onClose, onLineSolved, onPuzzleSolveEvent, onPuzzleRatingEvent, solveCount, solvedTags, friendSolverNames, isLiked, likeCount, onToggleLike, isReposted, repostCount, onToggleRepost, shareCount, onShare, myUid, myPuzzleRating, engine, liveOn, canEdit, bumpContent, initialLineNo, onLineChange, onOpenAnalysis, lineClearOn, puzzleClearOn, coachBubbleOn, onDeletePuzzle, onPuzzleRenamed, onOpenProfile, onOpenAnalysisFen, daily = false, head = null, rightPane = null, onProgress, next = null, onFriendShared }) {
+  useActivity(daily ? "daily" : "puzzle");
   // (v0.9.0, 사용자 요청) 메인 퍼즐도 이 화면을 쓴다 — puzzle.main: 서버에 없는 퍼즐이라 생성자·서버 트리·풀이 시간·소셜 줄이 없고, head가 머리 정보를 대신하며, 풀면 next({ label, onClick }) 버튼이 두 페이지에 나온다.
   const local = daily || !!puzzle.main;
   // (v0.9.0, 사용자 요청) daily: 일일 퍼즐 — 같은 보드·애니메이션·수 아이콘·힌트로 풀되, 퍼즐 머리 정보·코치·설명 글·서버 기록(생성자·풀이 시간)은 없고 오른쪽(2페이지)은 rightPane(일일 퍼즐 정보)이다.
