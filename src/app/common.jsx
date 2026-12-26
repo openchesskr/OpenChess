@@ -3543,11 +3543,12 @@ export function AnimatedMove({ sans, san, size = 140, extraArrows = [], loopMs =
 // 적으면(수비자<공격자, 즉 다 막아도 결국 하나는 뚫려 진짜로 위험한 상태) 공격하는 모든 기물에서
 // 화살표를 그리고, 그렇지 않으면(수비자가 충분해 동가 이상 교환은 막히는 상태) 희생한 기물보다 값이
 // 낮은 공격자에서만 화살표를 그린다(더 싼 기물로 잡아도 이득이라는 뜻이라 여전히 위험하기 때문).
+// (v0.9.1, 사용자 지정) 잡힐 수 있는 폰에는 그리지 않는다. 탁월한 수는 폰만 희생해서는 나오지 않으므로(moveQuality.js isSacrifice) 폰은 희생한 기물이 아니다.
 export function hangingPieceArrows(board, color) {
   const enemy = color === "w" ? "b" : "w";
   const out = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-    const p = board[r][c]; if (!p || p.c !== color || p.t === "K") continue;
+    const p = board[r][c]; if (!p || p.c !== color || p.t === "K" || p.t === "P") continue;
     if (!(seeSquare(board, r, c, enemy) > 0 && canCaptureSquareLegally(board, r, c, enemy))) continue;
     const attackers = [];
     const dir = enemy === "w" ? -1 : 1;

@@ -1681,6 +1681,7 @@ function brilliantArrows(sans, san) {
   const before = boardFromSans(sans); const info = sanSrc(before, san, color);
   if (!info || info.castle) return [];
   const after = boardFromSans([...sans, san]); const [tr, tc] = info.to; const out = [];
+  if (after[tr][tc] && after[tr][tc].t === "P") return [];   // (v0.9.1, 사용자 지정) 폰은 희생한 기물이 아니므로 화살표를 그리지 않는다(common.jsx hangingPieceArrows와 같은 규칙)
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = after[r][c]; if (p && p.c === enemy && canMove(after, p.t, enemy, r, c, tr, tc, true)) out.push({ from: [r, c], to: [tr, tc], kind: "danger" }); }
   return out.slice(0, 6);
 }
