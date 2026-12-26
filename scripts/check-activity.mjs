@@ -23,5 +23,6 @@ eq([dayGapOf(at(23, 0, 25), new Date(2026, 11, 26, 1)), dayGapOf(new Date(2025, 
 const E = (o) => enterSends({ key: "Enter", shift: false, composing: false, touch: false, text: "hi", ...o });
 eq([E({}), E({ shift: true }), E({ composing: true }), E({ touch: true }), E({ touch: true, text: "/help" }), E({ touch: true, text: "/a\nb" }), E({ key: "a" })], [true, false, false, false, true, false, false], "Enter");
 const soc = rd("src/app/social.jsx"); for (const x of ["<PeerStatus", "<DayMark", "<GrowInput", "<ToBottomButton", "atEndRef.current"]) if (!soc.includes(x)) fails.push("채팅방에 없음: " + x);
+{ const em = rd("src/components/emojiPicker.jsx"); if (!/BUBBLE_W = \d{3},/.test(em) || /left: 0, right: 0/.test(em)) fails.push("이모티콘 판이 화면 전체 폭으로 펼쳐진다(BUG-339)"); }
 if (fails.length) { console.error("✖ check-activity 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-activity: 하는 일 종류가 앱과 서버에서 같고, 메시지 묶음·날짜·Enter 규칙이 유지된다");

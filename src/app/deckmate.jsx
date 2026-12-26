@@ -495,13 +495,12 @@ function DmEmote({ emote, style, from = "bottom" }) {
   );
 }
 function DmEmoteButton({ onEmote, mine }) {
-  const [pos, setPos] = useState(null), ref = useRef(null);
-  const toggle = () => setPos((p) => (p ? null : { bottom: window.innerHeight - ref.current.getBoundingClientRect().top + 8 }));
+  const [open, setOpen] = useState(false), ref = useRef(null);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
-      <EmojiButton ref={ref} open={!!pos} onClick={toggle} size={44} />
+      <EmojiButton ref={ref} open={open} onClick={() => setOpen((v) => !v)} size={44} />
       <DmEmote emote={mine} style={{ left: 0, bottom: 52 }} />
-      {pos && createPortal(<div onClick={() => setPos(null)} style={{ position: "fixed", inset: 0, zIndex: 700 }}><EmojiPicker pos={pos} onPick={(code) => { setPos(null); onEmote(code); }} onClose={() => setPos(null)} /></div>, document.body)}
+      {open && <EmojiPicker anchorRef={ref} onPick={onEmote} onClose={() => setOpen(false)} />}
     </span>
   );
 }

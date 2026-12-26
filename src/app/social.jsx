@@ -854,17 +854,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
   // 자체가 화면 어디에 떠 있든(데스크톱 플로팅 카드 포함) 이모티콘 버튼 바로 위에 딱 붙도록 그
   // 버튼의 실제 화면 좌표를 열 때 한 번 재서 bottom 값을 넘긴다.
   const pickerAnchorRef = useRef(null);
-  const [pickerPos, setPickerPos] = useState(null);
-  const togglePicker = () => {
-    setPickerOpen((v) => {
-      const next = !v;
-      if (next && pickerAnchorRef.current) {
-        const rect = pickerAnchorRef.current.getBoundingClientRect();
-        setPickerPos({ bottom: window.innerHeight - rect.top + 8 });
-      }
-      return next;
-    });
-  };
+  const togglePicker = () => setPickerOpen((v) => !v);
   const [sending, setSending] = useState(false);
   // (v0.2.7 버그 수정) "/puzzle 000000" 명령어가 존재하지 않는 번호를 그대로 공유 카드로 보내버려,
   // 받는 쪽에는 빈/깨진 미리보기만 남는 문제가 있었다 — 전송 전 그 번호가 실제로 존재하는지 확인해,
@@ -1891,7 +1881,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
       {away && <ToBottomButton count={unseen} onClick={() => scrollToEnd(true)} />}
       </div>
       <div style={{ position: "relative", flexShrink: 0, padding: "10px 12px", borderTop: "1px solid #E4D5B6" }}>
-        {pickerOpen && pickerPos && <EmojiPicker pos={pickerPos} onPick={(code) => send(null, code)} onClose={() => setPickerOpen(false)} />}
+        {pickerOpen && <EmojiPicker anchorRef={pickerAnchorRef} onPick={(code) => send(null, code)} onClose={() => setPickerOpen(false)} />}
         {editingId != null && (
           <div className="flex items-center justify-between" style={{ marginBottom: 6, padding: "5px 10px", borderRadius: 8, background: "rgba(196,154,80,.15)", border: "1px solid " + T.brass }}>
             <span style={{ fontSize: 10.5, color: T.brass, fontWeight: 800 }}>{t("메시지 수정 중")}</span>

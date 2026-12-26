@@ -1,41 +1,54 @@
 // 이모티콘 고르기 — 채팅(social.jsx)과 데크메이트 대국(deckmate.jsx, v0.9.0)이 같은 버튼과 판을 쓴다.
-import { forwardRef } from "react";
+import { forwardRef, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { T } from "../lib/theme.js";
 import { t } from "../lib/i18n.js";
 import { Smile } from "./ocIcons.jsx";
 // (17차) 이모티콘 24종(MILKU/KOKOA 각 12종) — 정사각형으로 잘라 public/emoji에 미리 저장해둔 것을 사용.
 // (20차 UI3) 한 번에 24개를 다 보여주면 아이콘이 너무 작아 잘 안 보이던 문제 — MILKU/KOKOA를
 // 각각 한 페이지씩 좌우로 넘겨보도록 나눠, 페이지당 12개만 훨씬 크게 표시했었다.
-// (버그 수정, 사용자 요청) 이 박스가 이제 뷰포트 전체 폭을 쓰도록 넓어져 24개를 한 번에 큼직하게
-// 보여줄 자리가 충분해졌다 — 페이지 넘기기를 없애고, 6열×4행 한 판에 위 두 줄(6×2=12)은 MILKU,
-// 아래 두 줄은 KOKOA가 오도록 순서 그대로 나열한다(grid가 행 우선으로 채우므로 별도 계산 없이
-// MILKU 12개 다음 KOKOA 12개를 그대로 이어 붙이면 된다).
+// 지금은 24개를 6열×4행 한 판에 보인다. 위 두 줄은 MILKU, 아래 두 줄은 KOKOA.
 const EMOJI_GROUPS = [
   { label: "MILKU", codes: Array.from({ length: 12 }, (_, i) => "milku_" + (i + 1)) },
   { label: "KOKOA", codes: Array.from({ length: 12 }, (_, i) => "kokoa_" + (i + 1)) },
 ];
 export const EMOJI_CODES = EMOJI_GROUPS.flatMap((g) => g.codes);
-// (버그 수정, 사용자 요청) 예전엔 채팅 패널 안쪽 기준 position:absolute라 채팅 패널 자체 폭(데스크톱
-// 플로팅 카드 등)에 갇혀 있었다 — position:fixed + left:0/right:0으로 어떤 조상의 폭과도 무관하게
-// 항상 뷰포트 전체 폭을 채우게 한다. bottom은 ChatPanel이 이모티콘 버튼의 실제 화면 좌표를 열 때
-// 한 번 재서 넘겨준 값(pos.bottom)을 그대로 써 버튼 바로 위에 붙는다.
-export function EmojiPicker({ pos, onPick, onClose }) {
-  return (
-    <div onClick={(e) => e.stopPropagation()} style={{ position: "fixed", left: 0, right: 0, bottom: pos.bottom, background: T.paper, borderTop: "1px solid #DCCBA8", borderBottom: "1px solid #DCCBA8", boxShadow: "0 -12px 30px -8px rgba(0,0,0,.5), 0 12px 30px -8px rgba(0,0,0,.5)", padding: "10px 16px", zIndex: 95 }}>
-      <div style={{ maxWidth: 720, margin: "0 auto" }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: T.brass, textAlign: "center", marginBottom: 8 }}>MILKU&amp;KOKOA</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 8 }}>
-          {EMOJI_CODES.map((code) => (
-            <button key={code} onClick={() => { onPick(code); onClose(); }} className="press" style={{ padding: 4, border: "none", background: "transparent", cursor: "pointer", borderRadius: 8 }}>
-              <img src={"/emoji/" + code + ".png"} alt={code} style={{ width: "100%", display: "block" }} />
-            </button>
-          ))}
-        </div>
+const BUBBLE_W = 324, EDGE = 8, TAIL = 9;
+/** (v0.9.1 BUG-339, 사용자 요청) 이모티콘 버튼에 꼬리가 달린 작은 말풍선. 예전엔 화면 전체 폭이라 데스크톱에서 화면을 덮었다.
+ *  버튼(anchorRef) 위에 열고, 위가 좁으면 아래에 연다. body에 그려 채팅 창이나 대국 화면의 폭에 잘리지 않는다. 바깥을 누르거나 Esc로 닫힌다. */
+export function EmojiPicker({ anchorRef, onPick, onClose }) {
+  const box = useRef(null), closeRef = useRef(onClose), [at, setAt] = useState(null);
+  closeRef.current = onClose;
+  useLayoutEffect(() => {
+    const place = () => {
+      const a = anchorRef.current; if (!a) return;
+      const r = a.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = Math.min(BUBBLE_W, vw - EDGE * 2);
+      const cx = r.left + r.width / 2, left = Math.max(EDGE, Math.min(vw - EDGE - w, cx - w / 2));
+      const above = r.top, below = vh - r.bottom, up = above >= 270 || above >= below;
+      setAt({ w, left, up, y: up ? vh - r.top + TAIL + 2 : r.bottom + TAIL + 2, max: (up ? above : below) - TAIL - 2 - EDGE, tail: Math.max(18, Math.min(w - 18, cx - left)) });
+    };
+    const outside = (e) => { if (!(box.current && box.current.contains(e.target)) && !(anchorRef.current && anchorRef.current.contains(e.target))) closeRef.current(); };
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); closeRef.current(); } };
+    place();
+    window.addEventListener("resize", place); window.addEventListener("scroll", place, true); document.addEventListener("pointerdown", outside, true); document.addEventListener("keydown", esc, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", esc, true); };
+  }, [anchorRef]);
+  if (!at) return null;
+  const stop = (e) => e.stopPropagation();
+  return createPortal(
+    <div ref={box} role="dialog" aria-label={t("이모티콘")} data-emoji-bubble="" onClick={stop} onMouseDown={stop} onTouchStart={stop}
+      style={{ position: "fixed", left: at.left, width: at.w, [at.up ? "bottom" : "top"]: at.y, zIndex: 700, filter: "drop-shadow(0 10px 18px rgba(0,0,0,.4))" }}>
+      <div style={{ maxHeight: at.max, overflowY: "auto", boxSizing: "border-box", padding: 8, borderRadius: 18, background: T.paper, display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 2 }}>
+        {EMOJI_CODES.map((code) => (
+          <button key={code} onClick={() => { onPick(code); onClose(); }} className="press" style={{ padding: 3, border: "none", background: "transparent", cursor: "pointer", borderRadius: 10 }}>
+            <img src={"/emoji/" + code + ".png"} alt={code} style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "contain", display: "block" }} />
+          </button>
+        ))}
       </div>
-    </div>
-  );
+      <span aria-hidden="true" style={{ position: "absolute", left: at.tail - TAIL, [at.up ? "top" : "bottom"]: "calc(100% - 1px)", width: TAIL * 2, height: TAIL, background: T.paper, clipPath: at.up ? "polygon(0 0,100% 0,50% 100%)" : "polygon(50% 0,100% 100%,0 100%)" }} />
+    </div>, document.body);
 }
-/** 이모티콘 버튼 — 누르면 부르는 쪽이 이 버튼의 위치를 재서 EmojiPicker를 버튼 바로 위에 연다 */
+/** 이모티콘 버튼 — ref를 EmojiPicker의 anchorRef로 넘기면 말풍선이 이 버튼에 붙는다 */
 export const EmojiButton = forwardRef(function EmojiButton({ open, onClick, size = 36, flat }, ref) {
-  return <button ref={ref} onClick={onClick} className="press" aria-label={t("이모티콘")} style={{ width: size, height: size, flexShrink: 0, borderRadius: flat ? 999 : 9, background: open ? T.brass : flat ? "transparent" : "#fff", color: open ? "#241509" : flat ? "#A8842F" : T.inkSoft, border: flat ? "none" : "1px solid #C9B58C", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Smile size={flat ? 19 : 17} /></button>;
+  return <button ref={ref} onClick={onClick} className="press" aria-label={t("이모티콘")} aria-expanded={!!open} style={{ width: size, height: size, flexShrink: 0, borderRadius: flat ? 999 : 9, background: open ? T.brass : flat ? "transparent" : "#fff", color: open ? "#241509" : flat ? "#A8842F" : T.inkSoft, border: flat ? "none" : "1px solid #C9B58C", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Smile size={flat ? 19 : 17} /></button>;
 });
