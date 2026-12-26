@@ -3,7 +3,7 @@
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
 import { SB_ON, sbInsert, sbRpc, sbSelect, SB_URL, sbHeaders, sbUpsert, sbClient } from "../lib/supabaseClient.js";
 import React, { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
-import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_DEPTH, fenOfRoot, pvUciToSans, parseFenFull, looksLikeFen, gameEndState, drawKindLabel, applySan, moveNumber, plyIsWhite } from "../lib/chessRules.js";
+import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_DEPTH, fenOfRoot, pvUciToSans, parseFenFull, gameEndState, drawKindLabel, applySan, moveNumber, plyIsWhite } from "../lib/chessRules.js";
 import { T, MOTION_EASE } from "../lib/theme.js";
 import { gmPhotoRingStyle, tierFromXp } from "../lib/tierSystem.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
@@ -11,13 +11,12 @@ import { Check, UserPlus, ArrowLeft, X, UserCheck, Clock, Search, Send, Gem, Cro
 import { chesscomChangeDaysLeft } from "../lib/chesscom.js";
 import { chatBlocksFetch, chatBlockSet, userReport, chatFetchPage, CHAT_PAGE, chatFetchByIds, chatReactionsFetch, chatPollVotesFetch, chatReactToggle, chatPollVote, chatQuizAnswersFetch, chatQuizAnswer, chatSendMessage, chatSearch, chatRoomsFetch } from "../lib/chatApi.js";
 import { AnimatePresence, motion } from "framer-motion";
-import { makeRoulette } from "../lib/openingRoulette.js";
 import { QuizCard, QuizComposeSheet, RouletteCard, RouletteComposeSheet } from "../components/chatCards.jsx";
 import { ReportSheet, ChatHeaderActions, ChatSearchPanel, CHAT_MENU_W, ChatMsgMenu, PollCard, CoboCard, ReactionChips, ReplyQuote, chessSnippetOf, ChessSnippetCard, ChatCommandPalette, ChatHelpCard, ReplyBar, AttachButton, ChatAttachMenu, chatSnippet, CoBoardScreen } from "../components/chatPlus.jsx";
 import { PieceGlyph } from "../components/pieces.jsx";
 import { ShareRewardCard } from "../components/shareRewardCard.jsx";
 import { deriveBlindGame, parseChatCommand, blindMoveToken, chatCommandSuggestions, CHAT_COMMANDS as CHAT_CMD_LIST, chatCommandAvailable } from "../lib/chatCommands.js";
-import { parsePgnSans, sanSequenceValid, sansToPgnText, parsePgnMoves } from "../lib/pgn.js";
+import { sansToPgnText, parsePgnMoves } from "../lib/pgn.js";
 import { BestMoveJumpButton } from "../components/uiPrimitives.jsx";
 import { SEARCH_BLOCK, SearchBlock, MasterResultInner } from "../components/searchResultRow.jsx";
 import {} from "../lib/moveKinds.js";
@@ -26,7 +25,7 @@ import { ChatShareCard, ChatGoldMat, ChatGoldPanel, ChatCardHead, CHAT_CARD, cha
 import { DeskHeader } from "../components/deskHeader.jsx";
 import { EmojiPicker, EmojiButton } from "../components/emojiPicker.jsx";
 import { StatsViewToggle } from "../components/statsViewToggle.jsx";
-import { SeriesGlyph, AnimatedMove, sortedThemesOf, themeAccentColor, puzzleThemeLabel, legacyRootOf, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewedGameFetch, reviewedGameShare, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, userProfile } from "./common.jsx";
+import { SeriesGlyph, AnimatedMove, sortedThemesOf, themeAccentColor, puzzleThemeLabel, legacyRootOf, livePuzzleName, ALL_TITLE_IDS, seriesLabelText, titleNameText, ExternalShareRow, Board, CONTENT, SNAP, TitleBadge, TITLE_SCALE, titleDef, ChesscomLogo, DEV_ACCOUNT, FadeIn, FriendSendList, InviteLinkBox, LEGACY_TYPES, postTypeInfo, gamePostTitle, MoveLongPressPreview, ONLINE_WINDOW_MS, OnlineDot, PVP_GAME_TYPE, ShareSheetFrame, PuzzleCard, PuzzleShareSheet, REVIEW_DEPTH, REVIEW_MOVETIME_MS, SolvedPuzzlesBlock, TIME_CLASS_LABEL, TierStatPill, analyzeGame, chatConvPrefsFetch, chatFetchAll, chatMarkRead, fetchChesscomProfile, fmtClock, fmtFull, friendAccept, friendEdges, friendRemove, getAnalysisPool, inviteFailText, isPuzzlePlayable, legacyBaseKey, legacyMoveLabel, notifyCreate, notifySetResult, openingNameOf, poolWorker, presenceLabel, puzzleFetch, puzzleNo, puzzleShareSend, relTime, relTimeFromMs, resolveReviewIdentifier, reviewPlayerInfo, reviewedGameFetch, roleIcon, timeControlFromKey, useNarrow, usePresenceMap, useRealtimeTable, usersProfiles, tcCatLabel, userProfile } from "./common.jsx";
 import { kindOfPost } from "../lib/legacyPosts.js";
 import { AccountChessStats, LegacyRevealScreen, ProfileStatsPanel, PublicProfileStats, TierRatingRow } from "./profile.jsx";
 import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
@@ -770,7 +769,7 @@ function formatBlindEval(ev) {
   const cp = ev.cp || 0;
   return (cp >= 0 ? "+" : "") + (cp / 100).toFixed(2) + "(depth=" + depth + ")";
 }
-function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, otherPhoto, onBack, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, fillNarrow, onOpenBoardFen, onOpenBoardSans, myLegacies, myIsGM, myChesscomGames, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
+function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, otherPhoto, onBack, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, fillNarrow, onOpenBoardFen, onOpenBoardSans, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   // (v0.8.6, 사용자 요청) 채팅에 공유된 퍼즐은 PuzzleCard 대신 소셜 게시물과 같은 금색 배경 카드(ChatPuzzleShare)로 보인다.
   // (사용자 요청) 모바일 전체 화면 모드(ChatsModal이 narrow일 때만 fillNarrow=true로 넘겨준다)에서는
   // 메시지 목록이 고정 320px가 아니라 남은 세로 공간을 채우도록(flex:1) 바꾼다 — 이 루트가 height:100%로
@@ -1246,38 +1245,6 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           const ok = await puzzleShareSend(cmd.no, myUid, otherUid);
           setSending(false); finish(ok, t("퍼즐 전송 실패. 잠시 후 다시 시도")); return;
         }
-        case "legacy": {
-          const slotKey = LEGACY_SLOT_ORDER[cmd.slot - 1];
-          if (cmd.slot >= 4 && !myIsGM) { setCmdError(t("추가 유산은 그랜드마스터 티어부터 설정 가능")); return; }
-          if (!myLegacies || !myLegacies[slotKey]) { setCmdError(t("#{0}번 유산 미등록", cmd.slot)); return; }
-          setSending(true);
-          const ok = await legacyShareSend(myUid, otherUid, slotKey);
-          setSending(false); finish(ok, t("유산 전송 실패. 잠시 후 다시 시도")); return;
-        }
-        case "review": {
-          // 코드가 실제로 재생 가능한지(sanSequenceValid)부터 확인하고 보낸다 — 틀린 /review는 평범한 텍스트로 흘려보내지 않는다(사용자 요청).
-          let game = null;
-          if (cmd.kind === "recent") {
-            if (!myChesscomGames || !myChesscomGames.length) { setCmdError(t("연동된 chess.com 계정의 최근 대국 없음")); return; }
-            const g = [...myChesscomGames].sort((x, y) => (y.endTime || 0) - (x.endTime || 0))[0];
-            game = { sans: g.moves, color: g.color, result: g.result, rating: g.rating, timeClass: g.timeClass, opening: g.opening, endTime: g.endTime, white: g.white, black: g.black, id: g.id };
-          } else if (cmd.kind === "pgn") {
-            const fenTagMatch = /\[FEN\s+"([^"]+)"\]/.exec(cmd.code);
-            const fenRoot = fenTagMatch ? parseFenFull(fenTagMatch[1]) : null;
-            const sans = parsePgnSans(cmd.code);
-            if ((fenTagMatch && !fenRoot) || !sans.length || !sanSequenceValid(sans, fenRoot)) { setCmdError(t("유효하지 않은 PGN 코드. 사용법: /review pgn <코드>")); return; }
-            game = { sans, fenRoot: fenTagMatch ? fenTagMatch[1] : null };
-          } else {
-            if (!looksLikeFen(cmd.code) || !parseFenFull(cmd.code)) { setCmdError(t("유효하지 않은 FEN 코드. 사용법: /review fen <코드>")); return; }
-            game = { sans: [], fenRoot: cmd.code };
-          }
-          setSending(true);
-          const rid = await reviewGameIdentifier(game);
-          if (!rid) { setSending(false); setCmdError(t("유효하지 않은 코드")); return; }
-          if (game.id) reviewedGameShare(game.id, game).catch(() => { });
-          const ok = await reviewShareSend(myUid, otherUid, rid);
-          setSending(false); finish(ok, t("리뷰 전송 실패. 잠시 후 다시 시도")); return;
-        }
         case "play": {
           // (v0.5.7, 사용자 요청) 미니게임 대결 — 친구 로스터의 도전장과 같은 RPC(p_game_type만 다름)라, 수락되면 두 사람 모두 그 미니게임 대전으로 들어간다.
           if (cmd.gameType) {
@@ -1293,16 +1260,6 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           try { await sbRpc("pvp_invite_friend", { p_to_uid: otherUid, p_time_control: tc.key, p_game_type: PVP_GAME_TYPE }); finish(true); }
           catch (e) { setCmdError(inviteFailText(e, t("대국"))); }
           setSending(false); return;
-        }
-        case "quiz": setText(""); setPickSheet("quiz"); return;
-        case "roulette": {
-          // 수를 비우면 고르는 창(+ 메뉴와 같은 창), 수가 있으면 바로 뽑아 보낸다.
-          setText("");
-          if (cmd.ply == null) { setPickSheet("roulette"); return; }
-          const r = makeRoulette(SNAP.tree, cmd.ply);
-          if (!r) { setCmdError(t("이 길이의 오프닝이 도감에 없음")); return; }
-          await sendSpecial({ roulette: r });
-          return;
         }
         default: break;
       }
@@ -1985,9 +1942,6 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
     </div>
   );
 }
-// (사용자 요청) 채팅 명령어 "/legacy N"(1~6)이 가리키는 슬롯 순서 — 1~3은 기본 칸(최선/유일/탁월),
-// 4~6은 그랜드마스터 보너스 칸(같은 순서로 다시).
-const LEGACY_SLOT_ORDER = ["best", "only", "brilliant", "best2", "only2", "brilliant2"];
 // (사용자 요청) 유산 공유 — 퍼즐 공유(PuzzleShareSheet)와 같은 패턴의 친구 선택 시트. 위쪽에 공유할
 // 유산 미리보기(등급 배지+새겨진 수)를 보여주고, 아래 친구 목록에서 보낼 대상을 고른다.
 export function LegacyShareSheet({ slotKey, typeInfo, entry, myUid, ownerUid, zIndex, link, onClose, onShared }) {
@@ -2380,7 +2334,7 @@ function PeerInfoPane({ pane, peer, pub, onProfile }) {
   );
 }
 // (18차 UX7) 채팅 모아보기 모달 — 대화가 있었던 상대를 최근 메시지와 함께 나열, 클릭하면 해당 채팅으로.
-export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, myLegacies, myIsGM, myChesscomGames, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
+export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   const [rows, setRows] = useState(null);
   // (버그 수정, 사용자 요청) 프로필 사진의 Discord식 접속 표시(OnlineDot)를 채팅 목록에도.
   const chatPresence = usePresenceMap(useMemo(() => (rows || []).map((r) => r.uid), [rows]));
@@ -2570,7 +2524,7 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
   </div>
   );
   const panel = chatWith && (
-    <ChatPanel key={chatWith.uid} hideBack={!!page && !pageNarrow} onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={myUid} myUsername={me} otherUid={chatWith.uid} otherUsername={chatWith.username} otherPhoto={chatWith.photo} onBack={() => { closeChatWith(); if (page && onPeer) onPeer(null); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow={narrow || !!page} myLegacies={myLegacies} myIsGM={myIsGM} myChesscomGames={myChesscomGames} engine={engine}
+    <ChatPanel key={chatWith.uid} hideBack={!!page && !pageNarrow} onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={myUid} myUsername={me} otherUid={chatWith.uid} otherUsername={chatWith.username} otherPhoto={chatWith.photo} onBack={() => { closeChatWith(); if (page && onPeer) onPeer(null); }} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow={narrow || !!page} engine={engine}
     mySolved={mySolved} myLineSolves={myLineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
   );
   const clearDialog = confirmClear && (
@@ -2642,10 +2596,10 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
 }
 // (v0.6.5) 도킹 채팅 창 — 한 대화 상대와의 ChatPanel 하나를 창 안에 그린다(창 제목·닫기는 DockWindows 틀이 맡으므로 뒤로가기 버튼은 감춘다).
 //  채팅 목록(ChatsModal)·친구 창에서 대화를 누르면 이 창이 따로 열려, 여러 사람과 동시에 대화하며 다른 창·화면을 같이 쓸 수 있다.
-export function ChatWindow({ me, myUid, other, onClose, onOpenBoardFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, myLegacies, myIsGM, myChesscomGames, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
+export function ChatWindow({ me, myUid, other, onClose, onOpenBoardFen, onOpenBoardSans, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenUserProfile, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   return (
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: T.paper }}>
-      <ChatPanel hideBack onBack={onClose} onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={myUid} myUsername={me} otherUid={other.uid} otherUsername={other.username} otherPhoto={other.photo} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow myLegacies={myLegacies} myIsGM={myIsGM} myChesscomGames={myChesscomGames} engine={engine}
+      <ChatPanel hideBack onBack={onClose} onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={myUid} myUsername={me} otherUid={other.uid} otherUsername={other.username} otherPhoto={other.photo} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow engine={engine}
         mySolved={mySolved} myLineSolves={myLineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
     </div>
   );
@@ -2771,7 +2725,7 @@ function PvpSpectateModal({ gameId, onClose }) {
     </div>
   );
 }
-export function FriendsModal({ docked, onOpenChat, startTab, page, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenOpening, onOpenGame, onOpenGameAnalyze, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenPuzzle, onOpenUserProfile, mySolved, myLineSolves, myLegacies, myIsGM, myChesscomGames, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
+export function FriendsModal({ docked, onOpenChat, startTab, page, me, myUid, onClose, onOpenBoardFen, onOpenBoardSans, onOpenOpening, onOpenGame, onOpenGameAnalyze, onOpenSharedPuzzle, onOpenSharedReview, onOpenSharedReviewOnBoard, onAcceptPvpInvite, onOpenPuzzle, onOpenUserProfile, mySolved, myLineSolves, solveCounts, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, engine }) {
   const meId = myUid || "";
   const [tab, setTab] = useState(startTab || "friends");
   const [edges, setEdges] = useState([]);
@@ -3019,7 +2973,7 @@ export function FriendsModal({ docked, onOpenChat, startTab, page, me, myUid, on
 
         {chatWith ? (
           <div style={{ flex: narrow ? "1 1 auto" : undefined, minHeight: narrow ? 0 : undefined, display: narrow ? "flex" : undefined, flexDirection: narrow ? "column" : undefined }}>
-            <ChatPanel onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={meId} myUsername={me} otherUid={chatWith.uid} otherUsername={chatWith.username} otherPhoto={chatWith.photo} onBack={() => setChatWith(null)} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow={narrow} myLegacies={myLegacies} myIsGM={myIsGM} myChesscomGames={myChesscomGames} engine={engine}
+            <ChatPanel onOpenBoardFen={onOpenBoardFen} onOpenBoardSans={onOpenBoardSans} myUid={meId} myUsername={me} otherUid={chatWith.uid} otherUsername={chatWith.username} otherPhoto={chatWith.photo} onBack={() => setChatWith(null)} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={onAcceptPvpInvite} onOpenUserProfile={onOpenUserProfile} fillNarrow={narrow} engine={engine}
               mySolved={mySolved} myLineSolves={myLineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
           </div>
         ) : (

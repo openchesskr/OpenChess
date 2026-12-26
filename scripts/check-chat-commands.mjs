@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** (v0.5.7, 사용자 요청 "채팅 명령어 체계 정리") src/lib/chatCommands.js의 해석 결과를 고정한다.
- *   · parseChatCommand — 문법(/puzzle 123, /review pgn …)이 맞는 결과를 내는지, 없앤 예전 문법(-num·-recent·-PGN·-FEN)은 사용법을 안내하는지,
+ *   · parseChatCommand — 문법(/puzzle 123 …)이 맞는 결과를 내는지, 없앤 명령어(/legacy·/review·/quiz·/roulette)가 되살아나지 않는지,
  *     형식이 틀리면 보내지 않고 사용법을 돌려주는지, "/play 아무개랑…"·"/ㅅ/" 같은 평범한 문장은 명령어로 잡지 않는지.
  *   · chatCommandSuggestions — 자동완성 목록·힌트, 블라인드 대국 전용 명령어가 상황에 맞게만 뜨는지.
  *   · deriveBlindGame — /blind 준비(armed) 뒤의 첫 수로만 시작, 옛 메시지는 예전 규칙, 무승부 합의·기권·연속 수 무시,
@@ -29,17 +29,7 @@ isErr("/puzzle -num 없앤 문법", P("/puzzle -num 42", IDLE));
 eq("/puzzle #번호", P("/Puzzle #7", IDLE), { name: "puzzle", no: 7 });
 isErr("/puzzle 숫자 아님", P("/puzzle abc", IDLE));
 isErr("/puzzle 빈 값", P("/puzzle", IDLE));
-eq("/legacy 3", P("/legacy 3", IDLE), { name: "legacy", slot: 3 });
-isErr("/legacy 7", P("/legacy 7", IDLE));
-eq("/review recent", P("/review recent", IDLE), { name: "review", kind: "recent" });
-isErr("/review -recent 없앤 문법", P("/review -recent", IDLE));
-eq("/review pgn", P("/review pgn 1.e4 e5", IDLE), { name: "review", kind: "pgn", code: "1.e4 e5" });
-isErr("/review -PGN 없앤 문법", P("/review -PGN 1.e4 e5", IDLE));
 const FEN0 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
-eq("/review FEN", P("/review FEN " + FEN0, IDLE), { name: "review", kind: "fen", code: FEN0 });
-isErr("/review pgn 코드 없음", P("/review pgn", IDLE));
-isErr("/review recent 뒤 군더더기", P("/review recent 123", IDLE));
-isErr("/review 종류 모름", P("/review xyz", IDLE));
 eq("/play 10", P("/play 10", IDLE), { name: "play", arg: "10" });
 eq("/play 15+10", P("/play 15+10", IDLE), { name: "play", arg: "15+10" });
 eq("/play 뒤 문장은 평범한 텍스트", P("/play 아무개랑 하고 싶다", IDLE), null);
@@ -72,15 +62,8 @@ isErr("/play 한 단어 모르는 이름은 조용히 보내지 않고 안내", 
   eq("/play 미니게임 목록 = PLAY_SPECIAL_GAMES", CHAT_PLAY_GAMES.map((g) => g.gameType).sort(), appTypes);
 }
 isErr("/play 빈 값", P("/play", IDLE));
-eq("/quiz", P("/quiz", IDLE), { name: "quiz" });
-isErr("/quiz 뒤 군더더기", P("/quiz 1.e4", IDLE));
-eq("/roulette 비우면 고르는 창", P("/roulette", IDLE), { name: "roulette", ply: null });
-eq("/roulette 6", P("/roulette 6", IDLE), { name: "roulette", ply: 6 });
-eq("/roulette 19(상한)", P("/roulette 19", IDLE), { name: "roulette", ply: 19 });
-isErr("/roulette 0", P("/roulette 0", IDLE));
-isErr("/roulette 20(상한 초과)", P("/roulette 20", IDLE));
-isErr("/roulette 숫자 아님", P("/roulette abc", IDLE));
 eq("예전 /poll·/board는 명령어가 아니라 평범한 문장", [P("/poll", IDLE), P("/board " + FEN0, IDLE)], [null, null]);
+eq("v0.9.1에서 없앤 명령어는 평범한 문장", ["/legacy 1", "/review recent", "/quiz", "/roulette 6"].map((s) => P(s, IDLE)), [null, null, null, null]);
 eq("/help", P("/help", IDLE), { name: "help" });
 isErr("/help 뒤 군더더기", P("/help me", IDLE));
 eq("/blind (대기 중)", P("/blind", IDLE), { name: "blind" });
@@ -95,8 +78,8 @@ for (const c of CHAT_COMMANDS) if (!c.usage || !c.desc || !c.group) fails.push("
 
 // ── 자동완성 ──
 eq("'/' 아님", S("hi", IDLE).mode, "none");
-eq("'/' 전체 목록(대기 중)", S("/", IDLE).items.map((c) => c.name), ["puzzle", "legacy", "review", "quiz", "roulette", "play", "blind", "help"]);
-eq("'/' 전체 목록(대국 중)", S("/", ACTIVE).items.map((c) => c.name), ["puzzle", "legacy", "review", "quiz", "roulette", "play", "resign", "draw", "eval", "help"]);
+eq("'/' 전체 목록(대기 중)", S("/", IDLE).items.map((c) => c.name), ["puzzle", "play", "blind", "help"]);
+eq("'/' 전체 목록(대국 중)", S("/", ACTIVE).items.map((c) => c.name), ["puzzle", "play", "resign", "draw", "eval", "help"]);
 eq("'/p' 좁히기", S("/p", IDLE).items.map((c) => c.name), ["puzzle", "play"]);
 eq("'/play' 정확히 일치", S("/play", IDLE).exact, true);
 eq("'/pla' 아직 일치 아님", S("/pla", IDLE).exact, false);
