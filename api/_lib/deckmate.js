@@ -4,7 +4,7 @@
 //  · 카드·수 검증과 반영은 브라우저 봇 대전과 같은 src/lib/deckmate.js dmStep 하나 — 규칙이 두 곳으로 갈라지지 않는다.
 //  · 섞기는 crypto 난수(브라우저가 덱 순서를 예측할 수 없게).
 //  · 동시 요청은 seq로 막는다: 읽은 seq와 DB의 seq가 다르면 deckmate_commit이 거부('stale state')하고 409로 돌려준다.
-//  actions: dm_sync(상태가 없으면 만든다, 옛 규칙 상태면 새 손패로) | dm_play(pick: 여러 수로 읽힐 때 고른 SAN) | dm_swap(상대 차례에도) | dm_attack(금지·잠금·시간 역행)
+//  actions: dm_sync(상태가 없으면 만든다, 옛 규칙 상태면 새 손패로) | dm_play(pick: 여러 수로 읽힐 때 고른 SAN) | dm_swap(상대 차례에도) | dm_swap_done(교체 기회를 다 채우지 않고 끝냄) | dm_attack(금지·잠금·시간 역행)
 //   | dm_timeout(제한 시간이 지난 차례를 자동으로 진행 — 두 참가자 누구나, 시각은 서버가 판정) | dm_emote(code: 채팅과 같은 이모티콘)   — 요청 { action, game_id, cards: [카드 id …], pick, code, top }
 //  top { now, next }: 요청한 사람의 화면에서 Stockfish가 계산한 상위 수(uci). 그 사람의 새 카드 확률에만 쓰고, 합법 수가 아니면 버린다(lib/deckmate.js engineMoves).
 //  반환의 view는 deckmate_view와 같은 모양(내 손패와 공개 정보만) — 화면이 다시 읽으러 가지 않아 새 카드가 바로 보인다.
@@ -32,7 +32,7 @@ const rpc = (env, name, args) => rest(env, "/rest/v1/rpc/" + name, { method: "PO
 export const LATE_GRACE_MS = 3000;
 const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/, uciList = (a) => (Array.isArray(a) ? a.slice(0, DM_TOP_N).filter((u) => typeof u === "string" && UCI_RE.test(u)) : null);
 const EMOTE_GAP_MS = 1000, EMOTE_RE = /^(milku|kokoa)_([1-9]|1[0-2])$/;
-const ACTIONS = ["dm_sync", "dm_play", "dm_swap", "dm_attack", "dm_timeout", "dm_emote"];
+const ACTIONS = ["dm_sync", "dm_play", "dm_swap", "dm_swap_done", "dm_attack", "dm_timeout", "dm_emote"];
 const validClock = (c) => !!c && Number.isFinite(c.at) && Number.isFinite(c.ms) && c.ms > 0;
 const viewOf = (state, color, seq, now) => ({ ...dmView(state, color), seq, clock: state.piles.clock || null, emote: state.piles.emote || {}, now });
 

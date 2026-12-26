@@ -4,7 +4,7 @@
 //  (v0.9.0, 사용자 요청)
 //   · 배치대(DmRack)는 9칸 × 2단. 칸마다 카드 한 장이고 끌어서 자리를 자유롭게 바꾼다(상대 차례에도). 우하단 세 자리는 더 어두운 특수 카드 자리로 고정.
 //   · 카드는 눌러서도, 끌어서도 낸다: 카드 칸에 놓으면 그 자리에 들어가고, 체스판에 놓으면 완성된 수를 바로 둔다(useCardDrag).
-//   · 교체는 교체 버튼을 먼저 누르고(버튼이 완료로 바뀜) 바꿀 카드를 누른다. 상대 차례에도 된다.
+//   · 교체는 교체 버튼을 먼저 누르고(버튼이 완료로 바뀜) 바꿀 카드를 누른다. 상대 차례에도 된다. (v0.9.1) 한 턴에 기회 3번, 기회마다 5장까지 — 완료를 누르거나 5장을 채우면 그 기회가 끝난다.
 //   · 금지·잠금·시간 역행 카드의 연출은 DmReveal·DmRewind. 대국이 끝나면 일반 대국과 같은 결과 카드(Result, play.jsx)와 리뷰.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -25,7 +25,7 @@ import { EngineContext, useRealtimeTable } from "./common.jsx";
 import { createDmEngine } from "../lib/deckmateEngine.js";
 import { sbRpc, sbSelect, deckmateAction } from "../lib/supabaseClient.js";
 import {
-  DM_PLY_LIMIT, DM_BAN, DM_LOCK, DM_REWIND, DM_SEP, DM_WILD, DM_SPECIAL_SLOTS, DM_BAN_TURNS, dmBanFor, dmReadAttack, dmBookSan, dmSwapsLeft, dmPhase, dmPlayable, dmCardKind, dmSlotKind, dmClass, dmCanSwap, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial, dmIsSpecial, dmCardText, dmTimeout, dmTurnMs, DM_STUCK_MS,
+  DM_PLY_LIMIT, DM_BAN, DM_LOCK, DM_REWIND, DM_SEP, DM_WILD, DM_SPECIAL_SLOTS, DM_BAN_TURNS, dmBanFor, dmReadAttack, dmBookSan, dmSwapInfo, DM_SWAP_ROUNDS, DM_SWAP_CARDS, dmPhase, dmPlayable, dmCardKind, dmSlotKind, dmClass, dmCanSwap, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial, dmIsSpecial, dmCardText, dmTimeout, dmTurnMs, DM_STUCK_MS,
 } from "../lib/deckmate.js";
 
 const BOT = "b";   // 봇 대전에서 나는 늘 백
@@ -40,6 +40,7 @@ const REASON = {
   none: () => t("그 기보로 둘 수 있는 수가 없음"),
   none_pawn: () => t("그 칸으로 갈 수 있는 폰이 없음: 다른 기물은 기물 카드와 함께"),
   ambiguous: () => t("갈 수 있는 기물이 둘 이상: 구분 카드를 더하세요"),
+  pawn_file: (r) => t("폰이 잡는 수: 출발 열 카드({0})를 더하세요", r.files.join(", ")),
   sep_use: () => t("구분 카드는 같은 칸으로 갈 기물이 둘 이상일 때만"),
   pick: () => t("둘 수를 고르세요"),
   x: () => t("x 카드는 잡는 수에만"),
@@ -355,7 +356,7 @@ function useCardDrag({ sel, setSel, myTurn, turned, trayRef, boardRef, rackRef, 
 const bevel = (edge = "rgba(232,196,106,.34)") => ({ border: "1px solid " + edge, boxShadow: "inset 0 1px 0 rgba(255,246,222,.12), inset 0 -2px 0 rgba(0,0,0,.35), 0 6px 14px -8px rgba(0,0,0,.8)" });
 // (v0.9.0, 사용자 요청) 카드 도움말 — 카드 칸 우상단의 ? 버튼을 누르면 왼쪽으로 말풍선이 펼쳐진다
 const HELP = [
-  [["N", "e", "4"], () => t("기물, 열, 행 카드로 기보 완성. 폰은 열과 행만")],
+  [["N", "e", "4"], () => t("기물, 열, 행 카드로 기보 완성. 폰은 열과 행, 잡을 때는 출발 열도(e d 5)")],
   [["x", "+"], () => t("잡는 수에 x, 체크에 + 추가. 없어도 둘 수 있음")],
   [[DM_SEP], () => t("같은 칸으로 갈 기물이 둘 이상일 때 추가")],
   [[DM_WILD], () => t("일반 카드 아무 글자나 대신")],
@@ -399,7 +400,7 @@ function DmHelp() {
 }
 // 카드 칸 — (v0.8.7, 사용자 요청) 카드 모양으로 파인 빈칸들. 고른 카드가 순서대로 들어가고 다음 칸은 금빛으로 빛난다.
 //  칸 수: 고른 카드 + 1(다음 자리), 최소 4칸·최대 7칸(N 구분 b x d 2 +처럼 가장 긴 기보)
-function DmTray({ selCards, read, myTurn, slotW: slotMax, hint, flat, toggle, dnd, trayRef, onPick, swapMode, oppTurn, locked }) {
+function DmTray({ selCards, read, myTurn, slotW: slotMax, hint, flat, toggle, dnd, trayRef, onPick, swapMode, swapCards, oppTurn, locked }) {
   const [boxRef, box] = useBoxSize({ w: 360, h: 60 });
   const nSlots = Math.min(7, Math.max(4, selCards.length + 1)), slotW = Math.min(slotMax, (box.w - 150) / (nSlots * 1.08));
   const good = !!(read && read.ok), over = dnd.drag && dnd.drag.over === "tray";
@@ -428,11 +429,11 @@ function DmTray({ selCards, read, myTurn, slotW: slotMax, hint, flat, toggle, dn
           })}
         </div>
         <div style={{ minWidth: 0, flex: 1, fontSize: 12, fontWeight: 800, lineHeight: 1.35, wordBreak: WORD_BREAK, color: !selCards.length || building || promoting || asking ? "rgba(250,242,226,.7)" : good ? "#BFE6A8" : "#F2B8A8" }}>
-          {swapMode ? t("바꿀 카드를 누르세요") : !myTurn ? (oppTurn ? (locked ? t("상대 차례: 카드 자리 옮기기 가능") : t("상대 차례: 자리 옮기기와 교체 가능")) : null) : hint && (!selCards.length || hint.active) ? <DmHintBox hint={hint} read={read} />
+          {swapMode ? t("바꿀 카드를 누르세요, {0}장 남음", swapCards) : !myTurn ? (oppTurn ? (locked ? t("상대 차례: 카드 자리 옮기기 가능") : t("상대 차례: 자리 옮기기와 교체 가능")) : null) : hint && (!selCards.length || hint.active) ? <DmHintBox hint={hint} read={read} />
             : read && read.reason === "pick" ? <span style={{ display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center" }}>{read.options.slice(0, 8).map((m) => <button key={m.san} type="button" data-dm-pick={m.san} className="press" onClick={() => onPick(m.san)} style={chip}>{m.san}</button>)}</span>
               : promoting ? t("프로모션할 기물 카드를 더하세요 (Q, R, B, N)") : building ? t("이어서 도착 칸 카드를 고르세요")
                 : good && read.attack ? <span style={{ fontSize: 14, fontWeight: 900 }}>{attackText(read)}</span>
-                  : good ? <><span style={{ fontSize: 18, fontWeight: 900 }}>{read.move.san}</span></> : read ? REASON[read.reason]() : null}
+                  : good ? <><span style={{ fontSize: 18, fontWeight: 900 }}>{read.move.san}</span></> : read ? REASON[read.reason](read) : null}
         </div>
         <DmHelp />
       </div>
@@ -506,10 +507,11 @@ function DmEmoteButton({ onEmote, mine }) {
 }
 // 카드 칸 + 배치대 + 버튼 — 세 모드(봇·한 기기로 둘이·실시간 대전)가 함께 쓴다. flat: 화면이 돌아가는 모드(카드 이동을 제자리 연출로), turned: 지금 180도 돌아 있음
 //  owner: 손패 주인(한 기기로 둘이는 두 사람의 카드 자리를 따로 기억), canSwap: 지금 교체할 수 있는 상황인가(내 수를 두는 연출 중이 아님), locked: 상대의 잠금 카드
-function DmHandArea({ owner, hand, sel, setSel, setPick, myTurn, cardW, read, onPlay, onSwapCard, swapsLeft, canSwap, locked, bans, hint, flat, turned, boardRef, waiting, onEmote, myEmote, oppTurn }) {
+function DmHandArea({ owner, hand, sel, setSel, setPick, myTurn, cardW, read, onPlay, onSwapCard, onSwapDone, swap, canSwap, locked, bans, hint, flat, turned, boardRef, waiting, onEmote, myEmote, oppTurn }) {
   const trayRef = useRef(null), rackRef = useRef(null);
-  const [mode, setMode] = useState(false), swapMode = mode && canSwap && !locked && swapsLeft > 0;
+  const [mode, setMode] = useState(false), swapsLeft = swap.rounds, swapMode = mode && canSwap && !locked && swapsLeft > 0;
   useEffect(() => { if (mode && (locked || swapsLeft <= 0)) setMode(false); }, [mode, locked, swapsLeft]);
+  const swapOne = (c) => { if (swap.cards <= 1) setMode(false); onSwapCard(c); };   // 다섯 장째면 이 기회가 저절로 끝난다
   useEffect(() => { setMode(false); }, [owner]);
   const { ids: cells, move: moveCell } = useRackCells(hand, owner);
   const selCards = sel.map((id) => hand.find((c) => c.id === id)).filter(Boolean);
@@ -526,13 +528,13 @@ function DmHandArea({ owner, hand, sel, setSel, setPick, myTurn, cardW, read, on
   const swapOn = canSwap && !locked && swapsLeft > 0;
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 7 }}>
-      <DmTray selCards={selCards} read={read} myTurn={myTurn} slotW={cardW * 0.8} hint={hint} flat={flat} toggle={toggle} dnd={dnd} trayRef={trayRef} onPick={(san) => { fx("card"); setPick(sel, san); }} swapMode={swapMode} oppTurn={oppTurn} locked={locked} />
-      <DmRack hand={hand} cells={cells} sel={sel} myTurn={myTurn} cardW={cardW} dealing={dealing} bans={bans} flat={flat} toggle={toggle} dnd={dnd} rackRef={rackRef} swapMode={swapMode} onSwapCard={onSwapCard} waiting={waiting} muted={!myTurn && !swapMode} />
+      <DmTray selCards={selCards} read={read} myTurn={myTurn} slotW={cardW * 0.8} hint={hint} flat={flat} toggle={toggle} dnd={dnd} trayRef={trayRef} onPick={(san) => { fx("card"); setPick(sel, san); }} swapMode={swapMode} swapCards={swap.cards} oppTurn={oppTurn} locked={locked} />
+      <DmRack hand={hand} cells={cells} sel={sel} myTurn={myTurn} cardW={cardW} dealing={dealing} bans={bans} flat={flat} toggle={toggle} dnd={dnd} rackRef={rackRef} swapMode={swapMode} onSwapCard={swapOne} waiting={waiting} muted={!myTurn && !swapMode} />
       <div style={{ display: "flex", alignItems: "center", gap: 9, width: "100%" }}>
         <span style={{ flex: 1, minWidth: 0, display: "flex" }}>{onEmote && <DmEmoteButton onEmote={onEmote} mine={myEmote} />}</span>
-        <DmButton Icon={swapMode ? Check : RefreshCw} active={swapMode} width={112} disabled={!swapOn} onClick={() => { fx("tap"); if (!swapMode) { if (hint) hint.stop(); setSel([]); } setMode(!swapMode); }} data-dm-swap={swapMode ? "done" : "start"}
+        <DmButton Icon={swapMode ? Check : RefreshCw} active={swapMode} width={112} disabled={!swapOn} onClick={() => { fx("tap"); if (!swapMode) { if (hint) hint.stop(); setSel([]); } else if (swap.open) onSwapDone(); setMode(!swapMode); }} data-dm-swap={swapMode ? "done" : "start"}
           label={locked ? t("교체 잠김") : swapMode ? t("교체 완료") : t("교체, 남은 횟수 {0}", swapsLeft)}
-          foot={locked ? null : <span aria-hidden="true" style={{ display: "flex", gap: 3 }}>{Array.from({ length: Math.max(5, swapsLeft) }, (_, i) => <span key={i} style={{ width: 9, height: 4, borderRadius: 2, background: i < swapsLeft ? T.brassHi : "rgba(255,246,222,.16)" }} />)}</span>}
+          foot={locked ? null : <span aria-hidden="true" style={{ display: "flex", gap: 3 }}>{Array.from({ length: swapMode ? DM_SWAP_CARDS : DM_SWAP_ROUNDS }, (_, i) => <span key={i} style={{ width: swapMode ? 9 : 16, height: 4, borderRadius: 2, background: i < (swapMode ? swap.cards : swapsLeft) ? T.brassHi : "rgba(255,246,222,.16)" }} />)}</span>}
           mark={locked ? <LockMark size={24} /> : null}>{swapMode ? t("완료") : t("교체")}</DmButton>
         <DmButton Icon={PlayIcon} primary width={132} onClick={() => onPlay(sel)} disabled={!myTurn || !read || !read.ok}>{t("내기")}</DmButton>
       </div>
@@ -790,6 +792,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
   };
   const canSwap = !g.outcome && busy !== me && !turning && !rew;
   const swapCard = (card) => { if (!canSwap) return; fx("card"); setNote(null); applyResult(step(me, "swap", [card.id])); };
+  const swapDone = () => applyResult(step(me, "swap_done", []));
   // (v0.8.9, 사용자 요청) 시간 초과 — 둘 수 있는 수 중 하나를 무작위로 두거나, 없으면 손패를 자동으로 바꾸고 15초를 더 준다. 카드를 낸 뒤(연출 중)에는 시계가 멈춰 있어 낸 수가 그대로 둬진다.
   const onExpire = () => {
     if (!myTurn) return;
@@ -836,18 +839,18 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
   const boardRef = useRef(null);
   const fit = useTableFit();
   const ended = g.outcome && !reveal, o = g.outcome;
-  const kingSq = kingSqOf(chess), canPlay = !myTurn || playable.length > 0, swapsLeft = dmSwapsLeft(g, me);
+  const kingSq = kingSqOf(chess), canPlay = !myTurn || playable.length > 0, swap = dmSwapInfo(mine.swaps, g.piles.lock[me]);
   const sideName = (c) => (c === "w" ? t("백") : t("흑"));
   const table = (
     <DmLayout fit={fit} log={g.sans.map((e) => e.san)}
       opp={{ name: local ? sideName(foe) : t("봇") + (levelLabel ? " " + levelLabel : ""), color: foe, active: turn === foe && !g.outcome, count: g.piles[foe].hand.length, bans: g.piles.bans[foe], lock: g.piles.lock[foe], emote: local ? null : emotes[BOT] }}
       me={{ name: local ? sideName(me) : t("나"), color: me, active: turn === me && !g.outcome, clock: turn === me ? clock : null }}
       info={{ phase, moveNo: Math.floor(g.plies / 2) + 1, warn: !!note || (!!kingSq && turn === me) || !canPlay,
-        msg: note || (g.outcome ? "" : turn === me ? dmTurnHint({ inCheck: !!kingSq, swapsLeft, locked: g.piles.lock[me], canPlay, myBan, attacked: mine.attacked }) : local ? "" : t("봇이 카드를 고르는 중")) }}
+        msg: note || (g.outcome ? "" : turn === me ? dmTurnHint({ inCheck: !!kingSq, swapsLeft: swap.rounds, locked: g.piles.lock[me], canPlay, myBan, attacked: mine.attacked }) : local ? "" : t("봇이 카드를 고르는 중")) }}
       banner={turn === me && !reveal && !rew && !g.outcome ? { key: "t" + g.tk, text: local ? t("{0} 차례", sideName(me)) : mine.attacked ? t("추가 턴") : t("내 차례") } : null}
       board={<div ref={boardRef}><DmBoard sfx pieces={pieces} size={fit.board} flip={me === "b"} last={last} checkSq={rew ? null : kingSq} preview={previewOf(read, hint.done)} slow={!!rew} /><DmReveal reveal={reveal} cardW={fit.cardW} /><DmRewind rew={rew} cardW={fit.cardW} board={fit.board} /></div>}
       hand={ended ? <Result mode={local ? "local" : "bot"} color={local ? o.winner || "w" : "w"} winner={o.winner} reason={o.reason} detail={o.reason === "limit" ? limitText(g.fen) : null} botLabel={levelLabel} sans={g.sans.map((e) => e.san)} onReview={onReview} onExit={onExit} onRematch={onRematch} />
-        : <DmHandArea owner={me} hand={hand} sel={sel} setSel={setSel} setPick={setPick} myTurn={myTurn} cardW={fit.cardW} read={read} onPlay={playMine} onSwapCard={swapCard} swapsLeft={swapsLeft} canSwap={canSwap} locked={g.piles.lock[me]} oppTurn={turn !== me}
+        : <DmHandArea owner={me} hand={hand} sel={sel} setSel={setSel} setPick={setPick} myTurn={myTurn} cardW={fit.cardW} read={read} onPlay={playMine} onSwapCard={swapCard} onSwapDone={swapDone} swap={swap} canSwap={canSwap} locked={g.piles.lock[me]} oppTurn={turn !== me}
           bans={banMap(g, me)} hint={hint} flat={local} turned={me === "b"} boardRef={boardRef} waiting={NO_WAIT} onEmote={local ? null : emote} myEmote={emotes.w} />} />
   );
   if (!local) return table;
@@ -1030,15 +1033,25 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
     });
     return true;
   };
-  const swapsLeft = st ? dmSwapsLeft(st, myColor) - waiting.size : 0, locked = !!(view && view.lock && view.lock[myColor]);
-  const canSwap = !!view && !finished && !busy && !rew && !(playing && turn === myColor);
+  const locked = !!(view && view.lock && view.lock[myColor]), swap = dmSwapInfo(view ? (view.swaps || 0) + waiting.size : Infinity, locked);
+  const swapReqs = useRef(new Set()), [ending, setEnding] = useState(false);   // ending: 완료를 서버에 알리는 중 — 그동안은 새 교체를 시작하지 않는다
+  const canSwap = !!view && !ending && !finished && !busy && !rew && !(playing && turn === myColor);
   const swapCard = (card) => {
-    if (!canSwap || swapsLeft <= 0) return;
+    if (!canSwap || swap.cards <= 0) return;
     fx("card"); setWaiting((w) => new Set([...w, card.id]));
-    deckmateAction("dm_swap", id, [card.id], { top: { now: eng.peek(view.fen, myColor) } }).then((r) => {
+    const req = deckmateAction("dm_swap", id, [card.id], { top: { now: eng.peek(view.fen, myColor) } }).then((r) => {
       setWaiting((w) => new Set([...w].filter((x) => x !== card.id)));
       if (r.ok && r.body && r.body.view) present(r.body.view, r.body.game); else failed(r);
-    });
+    }).finally(() => swapReqs.current.delete(req));
+    swapReqs.current.add(req);
+  };
+  // 완료 — 보내 둔 교체가 모두 반영된 뒤에 알린다(완료가 먼저 닿으면 늦은 교체가 다음 기회를 쓴다)
+  const swapDone = async () => {
+    setEnding(true);
+    await Promise.allSettled([...swapReqs.current]);
+    const r = await deckmateAction("dm_swap_done", id, [], { top: { now: eng.peek(view.fen, myColor) } });
+    setEnding(false);
+    if (r.ok && r.body && r.body.view) present(r.body.view, r.body.game); else pull();
   };
   const emoteAt = useRef(0);
   const emote = (code) => { if (Date.now() - emoteAt.current < 1100) return; emoteAt.current = Date.now(); setMyEmote((e) => ({ code, n: ((e && e.n) || 0) + 1 })); deckmateAction("dm_emote", id, [], { code }); };
@@ -1056,14 +1069,14 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
       opp={{ name: (opp && opp.name) || t("상대"), photo: opp && opp.photo, color: oppColor, active: !!view && !mineNow && !finished, clock: mineNow ? null : clock, count: view ? view.opp_hand : 15, bans: view && view.bans && view.bans[oppColor], lock: !!(view && view.lock && view.lock[oppColor]), emote: view && view.emote && view.emote[oppColor] }}
       me={{ name: t("나"), color: myColor, active: mineNow, clock: mineNow ? clock : null }}
       info={{ phase: view ? dmPhase(view.fen, plyOf(view.fen)) : "opening", moveNo: Math.floor((view ? plyOf(view.fen) : 0) / 2) + 1, warn: !!msg || (!!kingSq && mineNow) || !canPlay,
-        msg: msg || (mineNow ? dmTurnHint({ inCheck: !!kingSq, swapsLeft, locked, canPlay, myBan, attacked: view.attacked }) : view && !finished ? t("상대 차례") : "") }}
+        msg: msg || (mineNow ? dmTurnHint({ inCheck: !!kingSq, swapsLeft: swap.rounds, locked, canPlay, myBan, attacked: view.attacked }) : view && !finished ? t("상대 차례") : "") }}
       banner={mineNow && !playing && !reveal ? { key: "t" + plyOf(view.fen) + (view.attacked ? "x" : ""), text: view.attacked ? t("추가 턴") : t("내 차례") } : null}
       board={<div ref={boardRef}>
         {pieces ? <DmBoard sfx pieces={pieces} size={fit.board} flip={myColor === "b"} last={last} checkSq={rew ? null : kingSq} preview={previewOf(read, hint.done)} slow={!!rew} />
           : <div style={{ width: fit.board, height: fit.board, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(250,242,226,.7)", fontWeight: 800, fontSize: 13 }}>{t("카드를 섞는 중…")}</div>}
         <DmReveal reveal={reveal} cardW={fit.cardW} /><DmRewind rew={rew} cardW={fit.cardW} board={fit.board} /></div>}
       hand={ended ? <Result mode="pvp" color={myColor} winner={winner} aborted={game.status === "aborted"} reason={reason} detail={reason === "limit" && view ? limitText(view.fen) : null} game={game} opp={opp} sans={sans.map((e) => e.san)} onReview={onReview} onExit={onExit} />
-        : <DmHandArea owner={myColor} hand={hand} sel={sel} setSel={setSel} setPick={setPick} myTurn={myTurn} cardW={fit.cardW} read={read} onPlay={playMine} onSwapCard={swapCard} swapsLeft={swapsLeft} canSwap={canSwap} locked={locked} oppTurn={!!view && turn !== myColor}
+        : <DmHandArea owner={myColor} hand={hand} sel={sel} setSel={setSel} setPick={setPick} myTurn={myTurn} cardW={fit.cardW} read={read} onPlay={playMine} onSwapCard={swapCard} onSwapDone={swapDone} swap={swap} canSwap={canSwap} locked={locked} oppTurn={!!view && turn !== myColor}
           bans={st ? banMap(st, myColor) : {}} hint={hint} boardRef={boardRef} waiting={waiting} onEmote={emote} myEmote={myEmote} />} />
   );
 }

@@ -95,7 +95,7 @@ export default [
           if ((plies % 2 === 0) !== (turn === "w")) { errs.push("기록과 차례가 어긋남"); break; }
           if (n % 25 === 3) {   // 상대 차례의 교체·이모티콘
             const o = turn === "w" ? "b" : "w", ou = o === "w" ? U.mallory : U.victim;
-            const s = await call(ou, { action: "dm_swap", game_id: id, cards: [st.piles[o].hand[0].id] }); if (s.code === 200) { swaps++; if (!s.body.view || s.body.view.hand.some((c) => c.id === st.piles[o].hand[0].id)) errs.push("교체 응답에 새 손패가 없음"); } else if (!["locked", "swaps", "special"].includes(s.body.error)) errs.push("상대 차례 교체 " + JSON.stringify(s.body));
+            const s = await call(ou, { action: "dm_swap", game_id: id, cards: [st.piles[o].hand[0].id] }); if (s.code === 200) { swaps++; const d = await call(ou, { action: "dm_swap_done", game_id: id }), used = d.body.view && d.body.view.swaps; if (d.code === 200 ? used % 5 : d.body.error !== "swaps") errs.push("교체 기회 완료 " + JSON.stringify(d.body).slice(0, 80)); if (!s.body.view || s.body.view.hand.some((c) => c.id === st.piles[o].hand[0].id)) errs.push("교체 응답에 새 손패가 없음"); } else if (!["locked", "swaps", "special"].includes(s.body.error)) errs.push("상대 차례 교체 " + JSON.stringify(s.body));
             const e = await call(ou, { action: "dm_emote", game_id: id, code: "milku_3" }); if (e.code !== 200 && e.code !== 429) errs.push("이모티콘 " + e.code);
             continue;
           }
