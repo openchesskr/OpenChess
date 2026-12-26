@@ -11,10 +11,12 @@ import { SERVER_URL } from "../src/lib/siteConfig.js";
 const args = process.argv.slice(2), [debugApk, updateApk] = args.filter((a) => !a.startsWith("--"));
 const APP = "kr.openchess.app", PORT = 9333, SHOTS = "device-shots";
 if (!debugApk) { console.error("✖ app-device-test: APK 경로가 필요하다"); process.exit(1); }
-const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28 });
+const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28, timeout: 120000 });
 const sh = (...a) => adb("shell", ...a).toString().trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (what, fn, sec, gap = 1000) => { const end = Date.now() + sec * 1000; let last; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch (e) { last = e; } await sleep(gap); } throw new Error(what + " (" + sec + "초 안에 되지 않음)" + (last ? ": " + last.message : "")); };
+const within = (p, sec, what) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(what + " 응답 없음(" + sec + "초)")), sec * 1000); })]).finally(() => clearTimeout(t)); };
+let stage = "설치"; const step = (s) => { stage = s; console.log("[" + new Date().toISOString().slice(11, 19) + "] " + s); };
 const pid = () => { try { return sh("pidof", APP); } catch { return ""; } };
 mkdirSync(SHOTS, { recursive: true });
 const shot = (name) => writeFileSync(SHOTS + "/" + name + ".png", adb("exec-out", "screencap", "-p"));
@@ -28,9 +30,9 @@ if (sh("pm", "list", "packages", APP).includes(APP)) {
 async function connect() {
   const p = await until("앱 실행", () => pid(), 30);
   adb("forward", "tcp:" + PORT, "localabstract:webview_devtools_remote_" + p);
-  const page = await until("웹뷰 연결", async () => (await (await fetch("http://127.0.0.1:" + PORT + "/json")).json()).find((x) => x.type === "page" && x.url.startsWith("https://localhost")), 90);
+  const page = await until("웹뷰 연결", async () => (await (await fetch("http://127.0.0.1:" + PORT + "/json", { signal: AbortSignal.timeout(5000) })).json()).find((x) => x.type === "page" && x.url.startsWith("https://localhost")), 90);
   const ws = new WebSocket(page.webSocketDebuggerUrl.replace(/\/\/[^/]*/, "//127.0.0.1:" + PORT)), wait = new Map(); let n = 0;
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("웹뷰 소켓 오류")); });
+  await within(new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("웹뷰 소켓 오류")); }), 15, "웹뷰 소켓");
   ws.onmessage = (m) => { const d = JSON.parse(m.data), w = wait.get(d.id); if (w) { wait.delete(d.id); w(d); } };
   const js = async (expression) => {
     const d = await new Promise((res, rej) => { const id = ++n, t = setTimeout(() => { wait.delete(id); rej(new Error("응답 없음")); }, 120000); wait.set(id, (v) => { clearTimeout(t); res(v); }); ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } })); });
@@ -39,23 +41,25 @@ async function connect() {
   };
   return { js, close: () => ws.close() };
 }
-const open = () => adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity");
+const open = () => adb("shell", "am", "start", "-n", APP + "/.MainActivity");
 const drawn = (w) => until("첫 화면 그리기", () => w.js("document.readyState==='complete'&&document.querySelectorAll('#root button').length>3"), 90);
 
+// 어디에서 멈춰도 원인을 남기고 끝나게 전체 시간을 제한한다
+setTimeout(() => { console.error("✖ app-device-test: 12분을 넘김. 멈춘 곳: " + stage); process.exit(1); }, 12 * 60000).unref();
 try {
   // ①
-  adb("install", debugApk); adb("logcat", "-c"); open();
+  step("처음 설치하고 켜기"); adb("install", debugApk); adb("logcat", "-c"); open();
   let w = await connect(); await drawn(w); await sleep(4000); shot("1-first-run");
   console.log("✔ 설치하고 켜짐: " + sh("getprop", "ro.build.version.release") + " / 웹뷰 " + await w.js("navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]"));
 
   // 기본 엔진(Lite)이 켜지는 시간. 앱을 막 켠 때가 가장 느리다. 앱이 기다리는 시간(engineBootTimeoutMs, 20초)을 넘으면 분석이 꺼진다(BUG-329)
-  const lite = await w.js(`(async()=>{const t0=performance.now();const k=new Worker('/engine/lite/stockfish-18-lite-single.js');return await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('Lite 엔진 응답 없음(60초)')),60000);k.onerror=e=>{clearTimeout(t);rej(new Error('Lite 엔진 오류 '+e.message))};k.onmessage=e=>{if(String(e.data).includes('uciok')){clearTimeout(t);k.terminate();res(Math.round(performance.now()-t0))}};k.postMessage('uci')})})()`);
+  step("Lite 엔진"); const lite = await w.js(`(async()=>{const t0=performance.now();const k=new Worker('/engine/lite/stockfish-18-lite-single.js');return await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('Lite 엔진 응답 없음(60초)')),60000);k.onerror=e=>{clearTimeout(t);rej(new Error('Lite 엔진 오류 '+e.message))};k.onmessage=e=>{if(String(e.data).includes('uciok')){clearTimeout(t);k.terminate();res(Math.round(performance.now()-t0))}};k.postMessage('uci')})})()`);
   if (lite > 20000) throw new Error("Lite 엔진이 켜지는 데 " + lite + "ms"); console.log("✔ Lite 엔진 켜짐 " + lite + "ms");
   // 서버 호출이 막히지 않는지(BUG-328): 앱 화면 안에서 실제로 부른다. 허용되지 않으면 fetch가 실패한다
-  console.log("✔ 앱에서 서버 응답 " + await w.js("fetch('" + SERVER_URL + "/api/auth-login',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status)"));
+  step("서버 호출"); console.log("✔ 앱에서 서버 응답 " + await w.js("fetch('" + SERVER_URL + "/api/auth-login',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status)"));
 
   // ②
-  await w.js("localStorage.setItem('occ_lang','ko');localStorage.removeItem('occ_lang_auto');localStorage.setItem('oc_device_test','kept');setTimeout(()=>location.replace('/setting'),50);1");
+  step("설정에서 큰 엔진 내려받기"); await w.js("localStorage.setItem('occ_lang','ko');localStorage.removeItem('occ_lang_auto');localStorage.setItem('oc_device_test','kept');setTimeout(()=>location.replace('/setting'),50);1");
   w.close(); await sleep(3000); w = await connect(); await drawn(w);
   const BTN = "[...document.querySelectorAll('button')].find(b=>/^108MB 내려받기/.test(b.textContent.trim()))";
   await until("엔진 내려받기 버튼", () => w.js("!!" + BTN), 60);
@@ -64,7 +68,7 @@ try {
   await until("큰 엔진 내려받기", async () => { if (await w.js("/내려받기 실패/.test(document.body.innerText)")) { downloadFailed = true; return true; } return w.js("!!(JSON.parse(localStorage.getItem('occ_engine_dl_v1')||'{}').full18)"); }, 300, 3000);
   if (downloadFailed) throw new Error("화면에 내려받기 실패가 표시됨");
   console.log("✔ Stockfish 18 내려받기 " + Math.round((Date.now() - t0) / 1000) + "초"); shot("3-engine-ready");
-  const best = await w.js(`(async()=>{const F=Capacitor.Plugins.Filesystem;const{uri}=await F.getUri({path:'engine/18/boot-single.js',directory:'DATA'});const k=new Worker(Capacitor.convertFileSrc(uri));
+  step("내려받은 엔진으로 계산"); const best = await w.js(`(async()=>{const F=Capacitor.Plugins.Filesystem;const{uri}=await F.getUri({path:'engine/18/boot-single.js',directory:'DATA'});const k=new Worker(Capacitor.convertFileSrc(uri));
     return await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('엔진 응답 없음')),110000);k.onerror=e=>{clearTimeout(t);rej(new Error('엔진 오류 '+e.message))};k.onmessage=e=>{const s=String(e.data);if(s==='uciok'){k.postMessage('position startpos');k.postMessage('go depth 6')}if(s.startsWith('bestmove')){clearTimeout(t);k.terminate();res(s)}};k.postMessage('uci')})})()`);
   if (!/^bestmove [a-h][1-8][a-h][1-8]/.test(best)) throw new Error("엔진이 수를 답하지 않음: " + best);
   console.log("✔ 내려받은 엔진이 답함: " + best);
@@ -75,11 +79,12 @@ try {
   // ③ 같은 키로 서명한 앱을 덮어 설치. release는 웹뷰에 붙을 수 없어(디버그 불가) 화면과 프로세스로 확인하고, 다시 debug를 덮어 기록이 남았는지 본다
   for (const [f, name] of [[updateApk, "스토어용"], [debugApk, "시험용"]]) {
     if (!f) continue;
+    step("덮어 설치: " + name);
     adb("install", "-r", f); open(); await until(name + " 앱 실행", () => pid(), 30); await sleep(12000);
     if (!pid()) throw new Error(name + " 앱이 켠 뒤 종료됨");
     shot("4-update-" + (f === debugApk ? "debug" : "release")); console.log("✔ 덮어 설치하고 켜짐: " + name);
   }
-  w = await connect(); await drawn(w);
+  step("기록 확인"); w = await connect(); await drawn(w);
   if (await w.js("localStorage.getItem('oc_device_test')") !== "kept") throw new Error("업데이트 뒤 앱의 기록이 사라짐");
   console.log("✔ 업데이트 뒤에도 기록이 남음"); w.close();
   const log = adb("logcat", "-d", "Capacitor/Console:V", "*:S").toString().split("\n");
@@ -91,6 +96,6 @@ try {
   try { shot("error"); writeFileSync(SHOTS + "/logcat.txt", adb("logcat", "-d", "-t", "3000")); } catch { }
   // 결과 파일을 받지 않아도 원인을 볼 수 있게 앱의 콘솔과 오류를 작업 로그에 남긴다
   try { console.error(adb("logcat", "-d", "-t", "4000", "Capacitor/Console:V", "AndroidRuntime:E", "chromium:W", "*:S").toString().split("\n").slice(-40).map((l) => l.slice(0, 400)).join("\n")); } catch { }
-  console.error("✖ app-device-test 실패: " + e.message + (e.stderr ? "\n" + e.stderr : "")); process.exit(1);
+  console.error("✖ app-device-test 실패(" + stage + "): " + e.message + (e.stderr ? "\n" + e.stderr : "")); process.exit(1);
 }
 process.exit(0);
