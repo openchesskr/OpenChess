@@ -492,7 +492,7 @@ const DM_SCENES = [
   { hand: ["R", "g", "f8=", "Q", "6"], play: [2, 3], pieces: [["P", "w", 5, 1, 5, 0, "Q"], ["K", "w", 2, 2], ["K", "b", 7, 2], ["P", "b", 6, 2], ["R", "b", 0, 1]] },
 ];
 const DM_CARD_W = 11.5, DM_PHASES = 6;
-const dmFace = (c) => (c === "O-O" || c === "f8=" ? <DeckSpecialFace kind={c === "O-O" ? "castle" : "promo"} label={c} /> : <DeckCardFace label={c} tone={c === "x" ? "gold" : "ivory"} />);
+const dmFace = (c) => (c === "O-O" || c === "f8=" ? <DeckSpecialFace kind={c === "O-O" ? "castle" : "promo"} label={c} /> : <DeckCardFace label={c} />);
 function DeckTableDemo() {
   const [k, cycRef] = useAutoCycle(DM_SCENES.length * DM_PHASES, 720);
   const si = Math.floor(k / DM_PHASES), ph = k % DM_PHASES, sc = DM_SCENES[si], put = Math.min(ph, sc.play.length), moved = ph > sc.play.length;

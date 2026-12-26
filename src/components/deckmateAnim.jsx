@@ -28,33 +28,48 @@ const DEAL_STEP = 190, FAN_AT = 1150, LINE_AT = 2350, GLOW_AT = 3450, BOARD_AT =
 const SQ_STEP = 13, PIECE_STEP = 55;
 const OUT_AFTER_MOVE = 2100, OUT_MS = 650;
 
-const DECK_IVORY = facetRamp("#E9D8B4");
-const pts = (x, y, w, h, c) => [[x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c]];
-const pathOf = (p) => "M" + p.map((q) => q[0].toFixed(2) + " " + q[1].toFixed(2)).join("L") + "Z";
-// (v0.8.6) 데크메이트 게임(app/deckmate.jsx)도 같은 카드 면을 쓴다 — tone: 면 색(ivory 기본, gold 기호 카드, lilac 만능 카드), ink: 글자 색.
-const DECK_TONES = { ivory: DECK_IVORY, gold: facetRamp("#E8C46A"), lilac: facetRamp("#CDB4EA") };
-export function DeckCardFace({ label, front, tone = "ivory", ink = "#3A2516", accent = "#8A6322" }) {
-  const w = 22, h = 31, c = 2.6, R = DECK_TONES[tone] || DECK_IVORY, x = 0, y = 0;
-  const face = pts(x, y, w, h, c);
-  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
-  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
+const DECK_IVORY = facetRamp("#EBD6A6"), DECK_INK = facetRamp("#7A4E2A");
+export const pts = (x, y, w, h, c) => [[x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c]];
+export const pathOf = (p) => "M" + p.map((q) => q[0].toFixed(2) + " " + q[1].toFixed(2)).join("L") + "Z";
+export const DECK_W = 22, DECK_H = 31, DECK_C = 2.6;
+/** 카드 몸통 — 두께 면(오른쪽 아래) 위에 왼쪽 위 밝은 면 / 오른쪽 아래 어두운 면. 모든 카드 앞뒷면이 함께 쓴다. */
+export function DeckBody({ R, hi = "hi", lo = "l1" }) {
+  const w = DECK_W, h = DECK_H, face = pts(0, 0, w, h, DECK_C);
   return (
-    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
-      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
-      <path d={pathOf(upper)} fill={R.hi} />
-      <path d={pathOf(lower)} fill={R.l1} />
-      <text x={3.4} y={10.5} fontSize="9.5" fontWeight="900" fontFamily={SITE_FONT} fill={ink}>{label}</text>
-      <text x={w / 2} y={h * 0.72} textAnchor="middle" fontSize="15" fontWeight="900" fontFamily={SITE_FONT} fill={accent}>{label}</text>
-      {front && <FacetDiamond cx={w - 4} cy={4.5} r={2.6} />}
-    </svg>
+    <g>
+      <path d={pathOf(pts(1.1, 1.3, w, h, DECK_C))} fill={R.base} />
+      <path d={pathOf([face[7], face[0], face[1], face[2], [w, h * 0.42], [0, h * 0.78], face[6]])} fill={R[hi]} />
+      <path d={pathOf([[0, h * 0.78], [w, h * 0.42], face[3], face[4], face[5], face[6]])} fill={R[lo]} />
+    </g>
+  );
+}
+export const DeckSvg = ({ children }) => <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>{children}</svg>;
+// (v0.9.0, 사용자 요청) 일반 카드 좌상단 아이콘 — 기물은 나이트, 열은 좌우 화살표, 행은 위아래 화살표. 빛은 왼쪽 위라 화살표의 위(왼쪽) 반이 밝다.
+function DeckCorner({ label }) {
+  const k = "KQRBN".includes(label) ? "piece" : "abcdefgh".includes(label) ? "file" : "rank", x = 5.6, y = 6;
+  if (k === "piece") return <FacetPieceAt type="N" cx={x} cy={y} h={7.6} R={DECK_INK} />;
+  const half = (s) => pathOf([[-4, 0], [-1.7, 2.5 * s], [-1.7, 1 * s], [1.7, 1 * s], [1.7, 2.5 * s], [4, 0]]);
+  return <g transform={"translate(" + x + " " + y + ")" + (k === "rank" ? " rotate(90)" : "")}><path d={half(k === "rank" ? 1 : -1)} fill={DECK_INK.l2} /><path d={half(k === "rank" ? -1 : 1)} fill={DECK_INK.base} /></g>;
+}
+// (v0.8.6) 데크메이트 게임(app/deckmate.jsx)도 같은 카드 면을 쓴다. (v0.9.0) 일반 카드(기물·열·행)는 크림색 한 가지, x·+ 같은 결합 카드는 금색이고 좌상단 아이콘이 없다.
+export function DeckCardFace({ label, front, tone }) {
+  const gold = tone ? tone === "gold" : label === "x" || label === "+";
+  return (
+    <DeckSvg>
+      <DeckBody R={gold ? GOLD : DECK_IVORY} hi="l1" lo="l2" />
+      {!gold && label && <DeckCorner label={label} />}
+      <text x={DECK_W / 2} y={gold ? DECK_H * 0.68 : DECK_H * 0.78} textAnchor="middle" fontSize={gold ? 19 : 17} fontWeight="900" fontFamily={SITE_FONT} fill={gold ? "#4A3208" : "#3A2516"}>{label}</text>
+      {front && <FacetDiamond cx={DECK_W - 4} cy={4.5} r={2.6} />}
+    </DeckSvg>
   );
 }
 // (v0.8.7, 사용자 요청) 카드를 놓는 빈칸 — 테이블 펠트에 카드 모양으로 파인 자리. 카드와 같은 모서리 깎인 윤곽, 파인 자리라
 //  빛(왼쪽 위)을 못 받는 위·왼쪽 안벽은 가장 어둡고, 빛을 받는 아래·오른쪽 안벽은 밝다. 바닥은 가운데 톤.
 //  active(다음에 카드가 들어갈 자리)면 바닥이 금빛으로 데워지고 가운데에 금빛 마름모 하나(하이라이트).
-const SLOT_FELT = facetRamp("#4A2E18"), SLOT_WARM = facetRamp("#7A5426");
-export function DeckCardSlot({ active }) {
-  const w = 22, h = 31, c = 2.6, x = 0, y = 0, R = active ? SLOT_WARM : SLOT_FELT, d = 1.5;
+const SLOT_FELT = facetRamp("#4A2E18"), SLOT_WARM = facetRamp("#7A5426"), SLOT_DARK = facetRamp("#2B190C");
+// (v0.9.0) dark: 우하단 특수 카드 세 자리(다른 자리보다 어두운 바닥)
+export function DeckCardSlot({ active, dark = false }) {
+  const w = 22, h = 31, c = 2.6, x = 0, y = 0, R = active ? SLOT_WARM : dark ? SLOT_DARK : SLOT_FELT, d = 1.5;
   const o = pts(x, y, w, h, c), i = pts(x + d, y + d, w - 2 * d, h - 2 * d, c * 0.7);
   // 바깥 윤곽(o)과 바닥(i) 사이 띠를 둘로: 위·왼쪽 안벽(그늘)과 아래·오른쪽 안벽(빛)
   const shade = [o[6], o[7], o[0], o[1], o[2], i[2], i[1], i[0], i[7], i[6]];
@@ -69,83 +84,25 @@ export function DeckCardSlot({ active }) {
     </svg>
   );
 }
-// (v0.8.7, 사용자 요청) 이론 카드 — 수 분류 "이론" 배지(살구색 원 위 펼친 책)를 카드로 옮긴 모양. 살구색 카드 면 위쪽에 펼친 책 엠블럼,
-//  아래에 정해진 수(SAN). 책은 왼쪽 쪽(밝음)·오른쪽 쪽(조금 어두움)·받침(가장 어두운 톤) 세 면, 왼쪽 쪽 위 작은 반사면 하나가 하이라이트.
-//  san이 비면(내 차례가 오면 정해짐) 가운데에 "…".
-const DECK_BOOK = facetRamp("#D5A47D");
-export function DeckBookFace({ san }) {
-  const w = 22, h = 31, c = 2.6, R = DECK_BOOK, x = 0, y = 0;
-  const face = pts(x, y, w, h, c);
-  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
-  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
-  const PAGE = facetRamp("#F6EEE2");
-  const cx = w / 2, top = 4.2, bot = 13.6;
-  const label = san || "…";
-  const fs = label.length <= 2 ? 10.5 : label.length === 3 ? 8.6 : label.length === 4 ? 7 : 5.8;
-  return (
-    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
-      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
-      <path d={pathOf(upper)} fill={R.l1} />
-      <path d={pathOf(lower)} fill={R.l2} />
-      <path d={pathOf([[cx - 7.4, top + 1.4], [cx, top + 2.2], [cx + 7.4, top + 1.4], [cx + 7.4, bot + 1.6], [cx, bot + 2.4], [cx - 7.4, bot + 1.6]])} fill={R.base} />
-      <path d={pathOf([[cx - 6.8, top], [cx - 0.35, top + 1.1], [cx - 0.35, bot + 0.9], [cx - 6.8, bot - 0.2]])} fill={PAGE.hi} />
-      <path d={pathOf([[cx + 0.35, top + 1.1], [cx + 6.8, top], [cx + 6.8, bot - 0.2], [cx + 0.35, bot + 0.9]])} fill={PAGE.l3} />
-      <path d={pathOf([[cx - 5.6, top + 1.2], [cx - 4.4, top + 0.6], [cx - 3.9, top + 1.5], [cx - 5.1, top + 2.1]])} fill={PAGE.gem} />
-      <text x={cx} y={h * 0.79} textAnchor="middle" fontSize={fs} fontWeight="900" fontFamily={SITE_FONT} fill="#4A2A12">{label}</text>
-    </svg>
-  );
+// (v0.8.9, 사용자 요청) 특수 카드 — 프로모션(금빛 왕관, "f8=")·캐슬링(상아 룩과 금빛 킹, "O-O"). (v0.9.0) 특수 카드는 모두 갈색 면으로 통일(오프닝 카드는 deckmateCards.jsx).
+export const DECK_BROWN = facetRamp("#83542F");
+const DECK_PIECE = facetRamp("#F1E4C8");
+/** 특수 카드 아래쪽 글자판 */
+export function DeckPlate({ label }) {
+  const fs = label.length <= 2 ? 10 : label.length === 3 ? 9 : label.length === 4 ? 7.4 : 6;
+  return <g><path d={pathOf([[1.4, DECK_H * 0.6], [DECK_W - 1.4, DECK_H * 0.6], [DECK_W - 1.4, DECK_H * 0.86], [1.4, DECK_H * 0.86]])} fill={DECK_BROWN.base} />
+    <text x={DECK_W / 2} y={DECK_H * 0.73 + fs * 0.35} textAnchor="middle" fontSize={fs} fontWeight="900" fontFamily={SITE_FONT} fill="#FFF6DE">{label}</text></g>;
 }
-// (v0.8.7, 사용자 요청) 금지 카드 — 진홍 카드 면(왼쪽 위 밝음 / 오른쪽 아래 어두움) 위에 상아색 금지 표시:
-//  고리는 대각선으로 나눈 두 면(왼쪽 위 밝음, 오른쪽 아래 어두움), 빗금도 두 면, 하이라이트는 고리 왼쪽 위의 작은 보석 하나. 선 없이 채운 면만.
-const DECK_BAN = facetRamp("#B8463C");
-export function DeckBanFace() {
-  const w = 22, h = 31, c = 2.6, R = DECK_BAN, x = 0, y = 0;
-  const face = pts(x, y, w, h, c);
-  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
-  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
-  const IV = facetRamp("#F6EEE2");
-  const cx = w / 2, cy = h * 0.46, Ro = 7.2, Ri = 5, k = Math.SQRT1_2;
-  const P = (r, sx, sy) => (cx + sx * r * k).toFixed(2) + " " + (cy + sy * r * k).toFixed(2);
-  // 고리 반쪽: 왼쪽 아래(BL) ↔ 오른쪽 위(TR)로 나눈다
-  const ringUL = "M" + P(Ro, -1, 1) + " A" + Ro + " " + Ro + " 0 0 1 " + P(Ro, 1, -1) + " L" + P(Ri, 1, -1) + " A" + Ri + " " + Ri + " 0 0 0 " + P(Ri, -1, 1) + "Z";
-  const ringLR = "M" + P(Ro, 1, -1) + " A" + Ro + " " + Ro + " 0 0 1 " + P(Ro, -1, 1) + " L" + P(Ri, -1, 1) + " A" + Ri + " " + Ri + " 0 0 0 " + P(Ri, 1, -1) + "Z";
-  // 빗금(왼쪽 위 → 오른쪽 아래): 가운데 선을 따라 위쪽 면(밝음) / 아래쪽 면(어두움)
-  const a0 = [cx - (Ri + 0.4) * k, cy - (Ri + 0.4) * k], a1 = [cx + (Ri + 0.4) * k, cy + (Ri + 0.4) * k], t = 1.35;
-  const slashUp = pathOf([[a0[0] + t * k, a0[1] - t * k], [a1[0] + t * k, a1[1] - t * k], a1, a0]);
-  const slashDn = pathOf([a0, a1, [a1[0] - t * k, a1[1] + t * k], [a0[0] - t * k, a0[1] + t * k]]);
-  const gx = cx - 5.9 * k, gy = cy - 5.9 * k;
-  return (
-    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
-      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
-      <path d={pathOf(upper)} fill={R.l1} />
-      <path d={pathOf(lower)} fill={R.l2} />
-      <path d={ringUL} fill={IV.l1} />
-      <path d={ringLR} fill={IV.l3} />
-      <path d={slashUp} fill={IV.l2} />
-      <path d={slashDn} fill={IV.l4} />
-      <path d={pathOf([[gx, gy - 1.1], [gx + 1.1, gy], [gx, gy + 1.1], [gx - 1.1, gy]])} fill={IV.gem} />
-    </svg>
-  );
-}
-// (v0.8.9, 사용자 요청) 특수 카드 — 승진(에메랄드 면 + 금빛 왕관, "f8=")·캐슬링(사파이어 면 + 상아 룩과 금빛 킹, "O-O"). 면 분할·광원은 다른 카드와 같다.
-const DECK_PROMO = facetRamp("#2F8068"), DECK_CASTLE = facetRamp("#4568A6"), DECK_PIECE = facetRamp("#F1E4C8");
 export function DeckSpecialFace({ kind, label }) {
-  const w = 22, h = 31, c = 2.6, R = kind === "castle" ? DECK_CASTLE : DECK_PROMO, x = 0, y = 0, cx = w / 2;
-  const face = pts(x, y, w, h, c);
-  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
-  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
-  const fs = label.length <= 3 ? 9.4 : label.length === 4 ? 7.4 : 6.2;
+  const cx = DECK_W / 2;
   return (
-    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
-      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
-      <path d={pathOf(upper)} fill={R.l1} />
-      <path d={pathOf(lower)} fill={R.l2} />
-      <path d={pathOf([[x + 1.4, h * 0.6], [x + w - 1.4, h * 0.6], [x + w - 1.4, h * 0.86], [x + 1.4, h * 0.86]])} fill={R.base} />
+    <DeckSvg>
+      <DeckBody R={DECK_BROWN} hi="l2" lo="l3" />
       {kind === "castle"
         ? <g><FacetPieceAt type="R" cx={cx - 4.4} cy={9.6} h={10} R={DECK_PIECE} /><FacetPieceAt type="K" cx={cx + 3.8} cy={8.8} h={12.4} R={GOLD} /></g>
         : <FacetCrown x={cx} y={9.8} s={12.5} />}
-      <text x={cx} y={h * 0.73 + fs * 0.35} textAnchor="middle" fontSize={fs} fontWeight="900" fontFamily={SITE_FONT} fill="#FFF6DE">{label}</text>
-    </svg>
+      <DeckPlate label={label} />
+    </DeckSvg>
   );
 }
 // (v0.8.6) 카드 뒷면 — 흑단 면(왼쪽 위 밝음 / 오른쪽 아래 어두움).
@@ -157,21 +114,16 @@ const DECK_POP_CSS = `@keyframes deckPop{0%{opacity:0;transform:translateY(5px)}
 .deck-pop{animation:deckPop 4.2s ease infinite}.deck-glow{animation:deckGlow 4.2s ease infinite}
 html[data-perf="lite"] .deck-pop,html[data-perf="lite"] .deck-glow{animation:none}`;
 export function DeckCardBack({ live = false }) {
-  const w = 22, h = 31, c = 2.6, R = DECK_EBONY, x = 0, y = 0;
-  const face = pts(x, y, w, h, c);
-  const upper = [face[7], face[0], face[1], face[2], [x + w, y + h * 0.42], [x, y + h * 0.78], face[6]];
-  const lower = [[x, y + h * 0.78], [x + w, y + h * 0.42], face[3], face[4], face[5], face[6]];
+  const w = DECK_W, h = DECK_H, R = DECK_EBONY, x = 0, y = 0;
   const inner = pts(x + 2.4, y + 2.4, w - 4.8, h - 4.8, 1.6);
   return (
-    <svg viewBox="-1 -0.5 25 33" width="100%" height="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+    <DeckSvg>
       {live && <style>{DECK_POP_CSS}</style>}
-      <path d={pathOf(pts(x + 1.1, y + 1.3, w, h, c))} fill={R.base} />
-      <path d={pathOf(upper)} fill={R.l2} />
-      <path d={pathOf(lower)} fill={R.l3} />
+      <DeckBody R={R} hi="l2" lo="l3" />
       <path d={pathOf(inner)} fill={R.base} />
       {live && <ellipse className="deck-glow" cx={w / 2} cy={h / 2 + 1} rx={7.6} ry={9.6} fill={GOLD.base} opacity=".4" />}
       <g className={live ? "deck-pop" : undefined}><FacetPieceAt type="N" cx={w / 2} cy={h / 2} h={16} R={GOLD} /></g>
-    </svg>
+    </DeckSvg>
   );
 }
 

@@ -5588,13 +5588,13 @@ grant execute on function public.theme_puzzle_read(text, int) to service_role;
 -- (v0.8.7, 사용자 요청) 데크메이트 실시간 대전 — 덱·손패는 서버만 안다
 -- ============================================================================
 -- 데크메이트는 상대 손패가 숨겨진 카드 게임이라 pvp_games(두 참가자가 행 전체를 읽음)에 손패를 둘 수 없다. 그래서:
---  · deckmate_games: 대국별 비공개 상태(FEN, 양쪽 덱·손패·버린 더미, 이번 차례 교체 횟수, seq). 브라우저 역할에는 어떤 권한도 주지 않는다.
---  · deckmate_view(로그인): 참가자에게 자기 손패와 장수만(상대는 장수만) 돌려준다.
+--  · deckmate_games: 대국별 비공개 상태(FEN, 양쪽 손패·교체 횟수·금지·잠금·되돌리기 재료·차례 시계, seq). 브라우저 역할에는 어떤 권한도 주지 않는다.
+--  · deckmate_view(로그인): 참가자에게 자기 손패와 공개 정보만(상대 손패는 장수만) 돌려준다. src/lib/deckmate.js dmView와 같은 모양.
 --  · deckmate_init / deckmate_commit(service_role 전용): api/pvp-finish.js의 데크메이트 경로(api/_lib/deckmate.js)가 chess.js와
 --    src/lib/deckmate.js로 카드·수를 검증한 뒤에만 부른다. seq가 맞을 때만 쓰므로 두 요청이 겹쳐도 한쪽만 반영된다.
---  · 공개 기록은 pvp_games.sans에 "차례가 끝난 것"만 한 칸씩: {c, k:'play', san, cards, bonus, from, to, flags, captured, promotion}
---    또는 {c, k:'pass', n}(교체하며 차례 넘김). 그래서 sans 길이의 홀짝이 곧 차례라 시계·시간 초과(_pvp_resolve_timeout)를 그대로 쓴다.
---    차례를 넘기지 않는 무료 교체는 sans에 넣지 않고 deckmate_games.swaps만 올린다(상대 화면은 view의 opp_swaps로 본다).
+--  · 공개 기록은 pvp_games.sans에 둔 수만 한 칸씩: {c, k:'play', san, cards, bonus, from, to, flags, captured, promotion}.
+--    (v0.9.0) 시간 역행 카드는 p_turn {k:'undo'}로 와서 마지막 칸을 지운다. 그래서 sans 길이의 홀짝이 늘 차례와 같다.
+--    교체·금지·잠금·이모티콘은 sans에 넣지 않고 updated_at만 올려 상대 화면이 deckmate_view를 다시 읽게 한다.
 create table if not exists public.deckmate_games (
   game_id bigint primary key references public.pvp_games(id) on delete cascade,
   fen text not null,
@@ -5618,13 +5618,15 @@ begin
   select * into v_st from public.deckmate_games where game_id = p_game_id;
   if not found then return null; end if;
   return jsonb_build_object(
-    'seq', v_st.seq, 'fen', v_st.fen, 'swaps', v_st.swaps, 'color', v_my,
+    'seq', v_st.seq, 'fen', v_st.fen, 'color', v_my,
     'hand', v_st.piles #> array[v_my, 'hand'],
-    'deck', jsonb_array_length(v_st.piles #> array[v_my, 'deck']), 'discard', jsonb_array_length(v_st.piles #> array[v_my, 'discard']),
-    'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']), 'opp_deck', jsonb_array_length(v_st.piles #> array[v_op, 'deck']),
-    'opp_discard', jsonb_array_length(v_st.piles #> array[v_op, 'discard']),
-    -- (v0.8.7 금지 카드) 양쪽에 걸린 금지 글자 — 공개 정보(상대가 무엇을 막았는지 둘 다 본다)
-    'bans', coalesce(v_st.piles -> 'bans', '{}'::jsonb),
+    'swaps', coalesce(v_st.piles #> array[v_my, 'swaps'], '0'::jsonb), 'bonus', coalesce(v_st.piles #> array[v_my, 'bonus'], '0'::jsonb),
+    'attacked', coalesce(v_st.piles #> array[v_my, 'attacked'], 'false'::jsonb), 'rewound', coalesce(v_st.piles #> array[v_my, 'rewound'], 'false'::jsonb),
+    'can_rewind', coalesce(v_st.piles #>> '{undo,by}' = v_op, false),
+    'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']),
+    -- 양쪽에 걸린 금지 글자와 남은 턴·교체 잠금·마지막 공격 카드·이모티콘 — 공개 정보
+    'bans', coalesce(v_st.piles -> 'bans', '{}'::jsonb), 'lock', coalesce(v_st.piles -> 'lock', '{}'::jsonb),
+    'ev', v_st.piles -> 'ev', 'emote', coalesce(v_st.piles -> 'emote', '{}'::jsonb),
     -- (v0.8.9) 차례 시계 { at, ms }와 서버 시각(ms) — 브라우저 시계가 틀려도 남은 시간이 맞게
     'clock', v_st.piles -> 'clock', 'now', floor(extract(epoch from clock_timestamp()) * 1000));
 end; $$;
@@ -5639,7 +5641,7 @@ begin
   update public.pvp_games set white_ms = null, black_ms = null where id = p_game_id and white_ms is not null;
 end; $$;
 
--- 검증된 한 동작 반영 — p_turn이 있으면 차례가 끝난 것(sans에 한 칸 + 시계), 없으면 무료 교체. p_status가 있으면 대국 종료.
+-- 검증된 한 동작 반영 — p_turn이 수면 sans에 한 칸, {k:'undo'}면 마지막 칸을 지움(시간 역행), 없으면 교체·금지·잠금·이모티콘. p_status가 있으면 대국 종료.
 create or replace function public.deckmate_commit(p_game_id bigint, p_seq int, p_fen text, p_piles jsonb, p_swaps int, p_turn jsonb, p_status text, p_reason text)
 returns public.pvp_games language plpgsql security definer set search_path = public as $$
 declare v_game public.pvp_games; v_st public.deckmate_games; v_white_turn boolean; v_inc_sec int; v_elapsed_ms bigint; v_mover_ms int; v_remaining_ms int;
@@ -5652,7 +5654,10 @@ begin
   select * into v_st from public.deckmate_games where game_id = p_game_id for update;
   if not found or v_st.seq <> p_seq then raise exception 'stale state'; end if;
   update public.deckmate_games set fen = p_fen, piles = p_piles, swaps = p_swaps, seq = seq + 1, updated_at = now() where game_id = p_game_id;
-  if p_turn is not null then
+  if p_turn ->> 'k' = 'undo' then
+    if jsonb_array_length(v_game.sans) = 0 then raise exception 'nothing to undo'; end if;
+    update public.pvp_games set sans = sans - (-1), updated_at = now() where id = p_game_id returning * into v_game;
+  elsif p_turn is not null then
     v_white_turn := (jsonb_array_length(v_game.sans) % 2) = 0;
     if v_game.white_ms is not null and v_game.black_ms is not null then
       v_inc_sec := coalesce(nullif(split_part(v_game.time_control, '-', 2), '')::int, 0);
@@ -5668,7 +5673,7 @@ begin
       update public.pvp_games set sans = sans || jsonb_build_array(p_turn), updated_at = now() where id = p_game_id returning * into v_game;
     end if;
   else
-    update public.pvp_games set updated_at = now() where id = p_game_id returning * into v_game;   -- 상대 화면이 무료 교체를 알아채게
+    update public.pvp_games set updated_at = now() where id = p_game_id returning * into v_game;   -- 상대 화면이 교체·금지·잠금을 알아채게
   end if;
   if p_status is not null then
     update public.pvp_games set status = p_status, result_reason = p_reason, updated_at = now() where id = p_game_id returning * into v_game;

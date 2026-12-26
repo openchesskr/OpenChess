@@ -96,6 +96,7 @@
    - (v0.9.0 진행) 데스크톱 소셜 피드: 신문식 엇갈린 2열(`src/lib/feedStagger.js`, 오른쪽 게시물 y = 왼쪽 이웃 두 게시물 y의 평균), 위에 붙는 검색·분류 머리와 페이드, 황동 스크롤 바(`brassScroll.jsx` `BrassPageBar`). 모바일은 한 줄 그대로
    - (v0.9.0 진행) 오프닝 도감 전적 칩을 누르면 모식도 안에 그 수순의 최근 대국 말풍선 카드(`src/app/dexRecord.jsx`). 대국 줄은 집중 분석 유저 통계와 같은 부품(`check-dex-record`)
    - (v0.9.0 진행) 추가 학습 퍼즐 은행을 새로 고름(1,093문제): 그 레슨까지 배운 것만으로 풀 수 있는 문제만. 기준과 만드는 순서는 `scripts/lessonPuzzleTools/README.md`, 검사는 `check-theme-puzzles`. "풀기"는 퍼즐 탭에서 열고, 닫으면 학습 탭의 같은 자리로 돌아온다(`src/lib/learnPlace.js`)
+   - (v0.9.0 진행) 데크메이트 카드 개편(`src/lib/deckmate.js`, 규칙 버전 `DM_RULES_V`): 덱과 버린 더미를 없애고 손패 구성을 고정했다. 일반 9장(기물·열·행 3장씩, 중복 없음), 결합 2장(오프닝) 또는 3장(x, +, 구분, 조커), 공격 3장(금지, 잠금, 시간 역행), 특수 최대 3장(오프닝, 캐슬링, 프로모션). 등장 확률은 `dmTopMoves`(얕은 자체 평가의 상위 수)의 글자로 정한다. 교체는 한 턴 5장, 상대 차례에도 가능. 서버는 `dm_play`·`dm_swap`·`dm_attack`·`dm_timeout`·`dm_emote`, 시간 역행은 `deckmate_commit`의 `{k:'undo'}`로 기록을 지운다. 매칭 시간 값은 `0-030`(옛 규칙 화면과 짝지어지지 않게). 끝나면 일반 대국과 같은 결과 카드와 리뷰. 검사 `check-deckmate`, `check-deckmate-special`, 모의 공격 DM-1~4
    - (v0.9.0 진행) 레슨에서 같은 문제를 설명 없이 다시 풀게 하던 스텝을 없애고, 레슨마다 새 개념 두 가지(`curriculumDeep.js`)나 오프닝의 다음 수(`openingDeep.js`)를 넣음
    - (v0.9.0 진행) 실수 기록과 추가 학습의 모든 블록에 보드 표시. 화면 가까이 온 것만 그린다(`src/lib/useNear.js`)
    - Firebase 설정값 입력 완료(2026/12/25). 남은 일정은 아래 "v1.0.0까지의 계획"

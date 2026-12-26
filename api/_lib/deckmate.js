@@ -4,9 +4,11 @@
 //  · 카드·수 검증과 반영은 브라우저 봇 대전과 같은 src/lib/deckmate.js dmStep 하나 — 규칙이 두 곳으로 갈라지지 않는다.
 //  · 섞기는 crypto 난수(브라우저가 덱 순서를 예측할 수 없게).
 //  · 동시 요청은 seq로 막는다: 읽은 seq와 DB의 seq가 다르면 deckmate_commit이 거부('stale state')하고 409로 돌려준다.
-//  actions: dm_sync(상태가 없으면 만든다) | dm_play | dm_swap | dm_ban(금지 카드, piles.bans에 저장) | dm_timeout(제한 시간이 지난 차례를 자동으로 진행 — 두 참가자 누구나, 시각은 서버가 판정)  — 요청 { action, game_id, cards: [카드 id …] }
+//  actions: dm_sync(상태가 없으면 만든다, 옛 규칙 상태면 새 손패로) | dm_play(pick: 여러 수로 읽힐 때 고른 SAN) | dm_swap(상대 차례에도) | dm_attack(금지·잠금·시간 역행)
+//   | dm_timeout(제한 시간이 지난 차례를 자동으로 진행 — 두 참가자 누구나, 시각은 서버가 판정) | dm_emote(code: 채팅과 같은 이모티콘)  — 요청 { action, game_id, cards: [카드 id …], pick, code }
+//  반환의 view는 deckmate_view와 같은 모양(내 손패와 공개 정보만) — 화면이 다시 읽으러 가지 않아 새 카드가 바로 보인다.
 import { randomInt } from "node:crypto";
-import { dmInitState, dmStep, dmTimeout, dmNextClock } from "../../src/lib/deckmate.js";
+import { DM_RULES_V, dmInitState, dmStep, dmTimeout, dmNextClock, dmUpgrade, dmView } from "../../src/lib/deckmate.js";
 import { authUser, rateLimited } from "./server.js";
 
 export const cryptoRng = () => randomInt(0, 2 ** 32) / 2 ** 32;
@@ -25,67 +27,80 @@ async function rest(env, path, init = {}) {
 }
 const rpc = (env, name, args) => rest(env, "/rest/v1/rpc/" + name, { method: "POST", body: JSON.stringify(args) });
 
-// 제시간에 낸 카드가 통신 지연으로 늦게 닿는 만큼만 봐준다(상대 화면이 dm_timeout을 대신 청하는 2초와 같다)
-const LATE_GRACE_MS = 2000;
+// 제시간에 낸 카드가 통신 지연으로 늦게 닿는 만큼 봐준다. (v0.9.0, 사용자 요청) 그동안은 상대가 dm_timeout으로 차례를 넘겨 버릴 수 없다 — 제한 시간 안에 정한 수는 그대로 둬진다.
+export const LATE_GRACE_MS = 3000;
+const EMOTE_GAP_MS = 1000, EMOTE_RE = /^(milku|kokoa)_([1-9]|1[0-2])$/;
+const ACTIONS = ["dm_sync", "dm_play", "dm_swap", "dm_attack", "dm_timeout", "dm_emote"];
 const validClock = (c) => !!c && Number.isFinite(c.at) && Number.isFinite(c.ms) && c.ms > 0;
+const viewOf = (state, color, seq, now) => ({ ...dmView(state, color), seq, clock: state.piles.clock || null, emote: state.piles.emote || {}, now });
 
 export async function handleDeckmate(req, res, env) {
-  const { action, game_id, cards } = req.body || {};
+  const { action, game_id, cards, pick, code } = req.body || {};
   const gameId = Number(game_id);
-  if (!["dm_sync", "dm_play", "dm_swap", "dm_ban", "dm_timeout"].includes(action) || !Number.isSafeInteger(gameId) || gameId <= 0) { res.status(400).json({ error: "bad request" }); return; }
+  if (!ACTIONS.includes(action) || !Number.isSafeInteger(gameId) || gameId <= 0 || (action === "dm_emote" && !EMOTE_RE.test(String(code)))) { res.status(400).json({ error: "bad request" }); return; }
   const user = await authUser(env, req);
   if (!user) { res.status(401).json({ error: "login required" }); return; }
   if (await rateLimited(env, [["dm:" + user.id, 240, 60]])) { res.status(429).json({ error: "rate limited" }); return; }
-
+  // 교체는 상대 차례에도 되므로 두 사람의 요청이 자주 겹친다 — 다른 요청이 먼저 반영됐으면(stale) 새 상태를 읽어 다시 판정한다
+  for (let i = 0; i < 4; i++) {
+    const out = await attempt(env, { action, gameId, uid: user.id, cards: Array.isArray(cards) ? cards.map(String) : [], pick: typeof pick === "string" ? pick : null, code });
+    if (out.body.error !== "stale" || i === 3) { res.status(out.status).json(out.body); return; }
+  }
+}
+const fail = (status, error) => ({ status, body: { error } });
+async function attempt(env, { action, gameId, uid, cards, pick, code }) {
   const g = await rest(env, "/rest/v1/pvp_games?id=eq." + gameId + "&select=id,white_uid,black_uid,sans,status,game_type");
   const game = g.ok && g.body && g.body[0];
-  if (!game) { res.status(404).json({ error: "game not found" }); return; }
-  if (game.game_type !== "deckmate") { res.status(400).json({ error: "wrong game type" }); return; }
-  const color = user.id === game.white_uid ? "w" : user.id === game.black_uid ? "b" : null;
-  if (!color) { res.status(403).json({ error: "not a participant" }); return; }
+  if (!game) return fail(404, "game not found");
+  if (game.game_type !== "deckmate") return fail(400, "wrong game type");
+  const color = uid === game.white_uid ? "w" : uid === game.black_uid ? "b" : null;
+  if (!color) return fail(403, "not a participant");
 
-  let s = await rest(env, "/rest/v1/deckmate_games?game_id=eq." + gameId + "&select=fen,piles,swaps,seq");
-  let st = s.ok && s.body && s.body[0];
+  const read = async () => { const s = await rest(env, "/rest/v1/deckmate_games?game_id=eq." + gameId + "&select=fen,piles,seq"); return s.ok && s.body && s.body[0]; };
+  let st = await read();
   if (!st) {
-    if (game.status !== "active") { res.status(200).json({ ok: true, finished: true }); return; }
+    if (game.status !== "active") return { status: 200, body: { ok: true, finished: true } };
     const init = dmInitState(cryptoRng);
-    init.piles.clock = dmNextClock(null, init, Date.now());   // (v0.8.9) 차례 시계는 비공개 상태(piles.clock)에 함께 — deckmate_view가 돌려준다
+    init.piles.clock = dmNextClock(null, init, Date.now());   // 차례 시계는 비공개 상태(piles.clock)에 함께 — deckmate_view가 돌려준다
     const r = await rpc(env, "deckmate_init", { p_game_id: gameId, p_fen: init.fen, p_piles: init.piles });
-    if (!r.ok) { res.status(502).json({ error: "init failed" }); return; }
-    s = await rest(env, "/rest/v1/deckmate_games?game_id=eq." + gameId + "&select=fen,piles,swaps,seq");
-    st = s.ok && s.body && s.body[0];
-    if (!st) { res.status(502).json({ error: "init failed" }); return; }
+    if (!r.ok || !(st = await read())) return fail(502, "init failed");
   }
-  // (v0.8.9 BUG-302) 시계가 없거나 망가진 상태를 "시간이 지났다"로 보지 않는다 — 지금부터 새로 재도록 저장하고 끝낸다
-  const now = Date.now(), clock = validClock(st.piles.clock) ? st.piles.clock : null;
-  if (!clock && game.status === "active" && (action === "dm_sync" || action === "dm_timeout")) {
-    const piles = { ...st.piles, clock: null };
-    piles.clock = dmNextClock(null, { fen: st.fen, piles, swaps: st.swaps }, now);
-    const c = await rpc(env, "deckmate_commit", { p_game_id: gameId, p_seq: st.seq, p_fen: st.fen, p_piles: piles, p_swaps: st.swaps, p_turn: null, p_status: null, p_reason: null });
-    if (action === "dm_timeout") { res.status(409).json({ error: "not expired" }); return; }
-    if (!c.ok && !/stale state/.test(JSON.stringify(c.body || ""))) { res.status(502).json({ error: "commit failed" }); return; }
+  const plies = Array.isArray(game.sans) ? game.sans.length : 0, now = Date.now();
+  const commit = async (state, turn = null, status = null, reason = null) => {
+    const c = await rpc(env, "deckmate_commit", { p_game_id: gameId, p_seq: st.seq, p_fen: state.fen, p_piles: state.piles, p_swaps: 0, p_turn: turn, p_status: status, p_reason: reason });
+    return c.ok ? { game: c.body } : fail(/stale state/.test(JSON.stringify(c.body || "")) ? 409 : 502, /stale state/.test(JSON.stringify(c.body || "")) ? "stale" : "commit failed");
+  };
+  // 옛 규칙(덱) 상태로 진행 중이던 대국은 새 손패로, (BUG-302) 시계가 없거나 망가진 상태는 "시간이 지났다"로 보지 않고 지금부터 새로 잰다
+  let state = { fen: st.fen, piles: st.piles };
+  if (game.status === "active" && (st.piles.v !== DM_RULES_V || !validClock(st.piles.clock))) {
+    state = dmUpgrade(state, plies, cryptoRng);
+    state = { ...state, piles: { ...state.piles, clock: null } }; state.piles.clock = dmNextClock(null, state, now);
+    const c = await commit(state); if (!c.game) return c;
+    st = { ...st, seq: st.seq + 1 };
+    if (action === "dm_timeout") return fail(409, "not expired");
   }
-  if (action === "dm_sync") { res.status(200).json({ ok: true }); return; }
-  if (game.status !== "active") { res.status(409).json({ error: "game over" }); return; }
+  if (action === "dm_sync") return { status: 200, body: { ok: true } };
+  if (game.status !== "active") return fail(409, "game over");
 
-  const plies = Array.isArray(game.sans) ? game.sans.length : 0;
-  const state = { fen: st.fen, piles: st.piles, swaps: st.swaps }, turn = st.fen.split(" ")[1];
+  const clock = state.piles.clock, turn = state.fen.split(" ")[1], over = now - (clock.at + clock.ms);
+  if (action === "dm_emote") {
+    const prev = (state.piles.emote || {})[color];
+    if (prev && now - prev.at < EMOTE_GAP_MS) return fail(429, "too fast");
+    state = { ...state, piles: { ...state.piles, emote: { ...(state.piles.emote || {}), [color]: { code, at: now, n: ((prev && prev.n) || 0) + 1 } } } };
+    const c = await commit(state);
+    return c.game ? { status: 200, body: { ok: true, game: c.game, view: viewOf(state, color, st.seq + 1, now) } } : c;
+  }
   let step;
   if (action === "dm_timeout") {
-    if (now < clock.at + clock.ms) { res.status(409).json({ error: "not expired" }); return; }
+    if (over < (color === turn ? 0 : LATE_GRACE_MS)) return fail(409, "not expired");
     step = dmTimeout(state, plies, turn, cryptoRng);
-  } else if (clock && color === turn && now >= clock.at + clock.ms + LATE_GRACE_MS) { res.status(409).json({ error: "expired" }); return; }   // (BUG-302) 제한 시간이 지난 뒤의 내기·교체·금지는 받지 않는다 — 화면이 dm_timeout을 청한다
-  else step = dmStep(state, plies, color, action.slice(3), Array.isArray(cards) ? cards.map(String) : [], cryptoRng);
-  if (!step.ok) { res.status(422).json({ error: step.error }); return; }
-  if (!step.outcome) step.state.piles.clock = dmNextClock(state, step.state, now);
+  } else if (color === turn && over >= LATE_GRACE_MS) return fail(409, "expired");   // (BUG-302) 제한 시간이 지난 뒤의 동작은 받지 않는다 — 화면이 dm_timeout을 청한다
+  else step = dmStep(state, plies, color, action.slice(3), cards, cryptoRng, { pick });
+  if (!step.ok) return fail(422, step.error);
+  const next = { ...step.state, piles: { ...step.state.piles } };
+  next.piles.clock = step.outcome ? null : dmNextClock(state, next, now, step.fresh);
   const { status, reason } = dmStatusOf(step.outcome);
-  const c = await rpc(env, "deckmate_commit", {
-    p_game_id: gameId, p_seq: st.seq, p_fen: step.state.fen, p_piles: step.state.piles, p_swaps: step.state.swaps,
-    p_turn: step.turn, p_status: status, p_reason: reason,
-  });
-  if (!c.ok) {
-    const stale = c.body && /stale state/.test(JSON.stringify(c.body));
-    res.status(stale ? 409 : 502).json({ error: stale ? "stale" : "commit failed" }); return;
-  }
-  res.status(200).json({ ok: true, game: c.body, drawn: action === "dm_timeout" && turn !== color ? [] : step.drawn, bonus: step.bonus, auto: step.auto || null });
+  const c = await commit(next, step.turn, status, reason);
+  if (!c.game) return c;
+  return { status: 200, body: { ok: true, game: c.game, view: viewOf(next, color, st.seq + 1, now), drawn: action === "dm_timeout" && turn !== color ? [] : step.drawn, auto: step.auto || null } };
 }

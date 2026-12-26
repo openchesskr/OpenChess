@@ -555,8 +555,9 @@ function playResultCopy(result, activeColor) {
 }
 // (v0.7.1 디자인) 대국 종료 정산 카드 — 승·패·무가 색으로 한눈에 보이게(머리 칸 글로우·제목 색), 쓰이지 않던 마스코트(copy.mascot)를 얹고, 승자 표시(왕관)·
 // 내 진영(백/흑)·수 수·시간 규정을 칩으로 정리했다. 승리하면 화면 전체로 금빛 조각이 흩날린다. 버튼·핸들러는 이전과 같다.
-function PlayResultModal({ result, activeColor, mode, botTier, opponentPub, myPhoto, myName, oppName, timeControl, moveCount, onClose, onReview, onRematch, rematchOfferedByMe, rematchOfferedByOpp }) {
-  const copy = playResultCopy(result, activeColor);
+// (v0.9.0, 사용자 요청) 데크메이트도 같은 카드를 쓴다 — copy(제목·사유·마스코트를 직접), note(칩 아래 설명), ratingNode(레이팅 변화), rematchText(재대결 버튼 글자)
+function PlayResultModal({ copy: copyIn, note, ratingNode, rematchText, result, activeColor, mode, botTier, opponentPub, myPhoto, myName, oppName, timeControl, moveCount, onClose, onReview, onRematch, rematchOfferedByMe, rematchOfferedByOpp }) {
+  const copy = copyIn || playResultCopy(result, activeColor);
   if (!copy) return null;
   const win = copy.kind === "win", loss = copy.kind === "loss";
   const kindColor = win ? T.best : loss ? T.blunder : T.brassHi;
@@ -618,6 +619,8 @@ function PlayResultModal({ result, activeColor, mode, botTier, opponentPub, myPh
               {moveCount > 0 && chip(tx("{0}수", moveCount))}
             </motion.div>
           )}
+          {note && <div style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: T.inkSoft, lineHeight: 1.5, margin: "-6px 0 14px", wordBreak: WORD_BREAK }}>{note}</div>}
+          {ratingNode && <div style={{ textAlign: "center" }}>{ratingNode}</div>}
           <motion.div {...rise(2)}>
             {/* (리디자인, 사용자 요청) 리뷰 버튼은 리뷰 기능을 상징하는 연두색(T.best)·별 아이콘 — 이 버튼이 결과 팝업이 아니라 리뷰 기능으로 이어진다는 걸 색만으로도 알 수 있게 한다. */}
             {onReview && <button onClick={onReview} className="press" style={{ width: "100%", padding: "13px 0", borderRadius: 12, border: "none", background: "linear-gradient(180deg," + T.best + ",#2C5A29)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.25), 0 8px 16px -10px rgba(44,90,41,.9)", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", marginBottom: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>{tx("{0}대국 리뷰 보기", <Star size={15} fill="#fff" color="#fff" />)}</button>}
@@ -625,7 +628,7 @@ function PlayResultModal({ result, activeColor, mode, botTier, opponentPub, myPh
               {/* (사용자 요청) 봇 대국은 누르면 곧장 같은 조건으로 재시작한다. 실시간 대국은 상대에게 제안을 보내야 하므로, 내가 이미 보내 응답을 기다리는 중이면 취소(재클릭으로 토글)로,
                   상대가 먼저 보내 뒀으면 "수락"으로 라벨이 바뀐다 — onRematch 하나가 서버 쪽에서 제안/수락을 함께 처리하므로(pvp_rematch_offer) 클릭 핸들러 자체는 항상 그대로다. */}
               <button onClick={rematchOfferedByMe ? onClose : onRematch} className="press" disabled={rematchOfferedByMe} style={{ flex: 1, padding: "11px 0", borderRadius: 12, border: "1px solid " + T.brass, background: rematchOfferedByMe ? "rgba(196,154,80,.05)" : "rgba(196,154,80,.14)", color: rematchOfferedByMe ? T.inkSoft : T.ink, fontWeight: 800, fontSize: 12.5, cursor: rematchOfferedByMe ? "default" : "pointer" }}>
-                {mode !== "pvp" ? t("재대결") : rematchOfferedByMe ? t("상대 응답 기다리는 중…") : rematchOfferedByOpp ? t("재대결 수락") : t("재대결 신청")}
+                {rematchText || (mode !== "pvp") ? rematchText || t("재대결") : rematchOfferedByMe ? t("상대 응답 기다리는 중…") : rematchOfferedByOpp ? t("재대결 수락") : t("재대결 신청")}
               </button>
               <button onClick={onClose} className="press" style={{ flex: 1, padding: "11px 0", borderRadius: 12, border: "1px solid #C9B58C", background: "transparent", color: T.inkSoft, fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}>{t("닫기")}</button>
             </div>
@@ -642,7 +645,7 @@ function PlayResultModal({ result, activeColor, mode, botTier, opponentPub, myPh
 // 다르게 넘기면 pvp_invite_friend/pvp_invite_respond/pvp_invite_cancel이 기존 체스 대국과 똑같이
 // 동작한다(둘 다 애초에 game_type을 몰라도 되게 일반화돼 있다).
 // (v0.8.7) 미니게임 실시간 대전의 시계 — 대부분 라운드제라 시계가 없고("0-0"), 데크메이트는 한 차례 30초(v0.8.9 — 대국 전체 시계 없음, 서버 dm_timeout이 판정). 값은 규칙이 바뀐 판과 옛 화면이 서로 짝지어지지 않게 구분하는 역할도 한다.
-const MG_TIME_CONTROL = { deckmate: "0-30" };
+const MG_TIME_CONTROL = { deckmate: "0-030" };   // (v0.9.0) 카드 규칙이 새로 바뀌어 값도 바꿈(0-30 → 0-030)
 const mgTimeControl = (gameType) => MG_TIME_CONTROL[gameType] || "0-0";
 function useFriendPvpInvite({ myUid, gameType, onMatched }) {
   const [friendList, setFriendList] = useState([]);
@@ -2789,8 +2792,10 @@ function useMgOpponent(game, myUid) {
 // 실시간 대전 결과 화면의 재대국 — 체스와 같은 pvp_rematch_offer(제안·수락이 한 함수, 새 대전은 같은 game_type)를 쓴다. 내가 먼저 누르면
 // "상대 응답 기다리는 중"(다시 누르면 취소), 상대가 먼저 제안해 뒀으면 "재대국 수락". 새 대전이 만들어지면(rematch_game_id) 양쪽 모두
 // 곧장 그 대전으로 넘어간다 — 받은 쪽이 결과 화면을 떠나 있으면 App의 GlobalMinigameRematchBanner가 화면 위에 수락/거절 알림을 띄운다.
-function MgPvpRematch({ pvp }) {
-  const { game: g0, myUid, startNewGame } = pvp;
+//  (v0.9.0) 로직은 훅으로 — 미니게임 결과 화면(MgPvpRematch)과 데크메이트 결과 카드(DeckmateResult)가 함께 쓴다. pvp가 없으면(봇·한 기기) 아무 일도 하지 않는다.
+const NO_PVP = { game: { id: 0 }, myUid: null, startNewGame: () => { } };
+function useMgRematch(pvp) {
+  const { game: g0, myUid, startNewGame } = pvp || NO_PVP;
   const [game, setGame] = useState(g0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -2808,13 +2813,13 @@ function MgPvpRematch({ pvp }) {
     setGame(row);
     if (row.rematch_game_id) go(row.rematch_game_id);
     else if (offeredRef.current && !row.rematch_offered_by) { offeredRef.current = false; setNote(t("상대가 재대국 거절")); }
-  }, [g0.id, go]), true, 4000);
+  }, [g0.id, go]), !!pvp, 4000);
   // 제안해 둔 채 결과 화면을 떠나면 제안을 거둔다 — 안 그러면 상대가 나중에 수락했을 때 상대만 빈 대전에 들어간다.
   const gameIdRef = useRef(g0.id);
   useEffect(() => () => { if (offeredRef.current && !startedRef.current) sbRpc("pvp_rematch_decline", { p_game_id: gameIdRef.current }).catch(() => { }); }, []);
   const mine = game.rematch_offered_by === myUid, theirs = !!game.rematch_offered_by && !mine;
   const onClick = async () => {
-    if (busy) return;
+    if (busy || !pvp) return;
     setBusy(true); setNote("");
     try {
       if (mine) { await sbRpc("pvp_rematch_decline", { p_game_id: game.id }); offeredRef.current = false; setGame((g) => ({ ...g, rematch_offered_by: null })); }
@@ -2826,6 +2831,10 @@ function MgPvpRematch({ pvp }) {
     } catch (e) { setNote(t("재대국 신청 실패")); }
     setBusy(false);
   };
+  return { mine, theirs, busy, note, onClick };
+}
+function MgPvpRematch({ pvp }) {
+  const { mine, theirs, busy, note, onClick } = useMgRematch(pvp);
   const label = mine ? t("상대 응답 대기 중… (취소)") : theirs ? t("재대국 수락") : t("재대국 신청");
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
@@ -5127,43 +5136,82 @@ function DeckmateStats({ tick }) {
 }
 function DeckmateRules() {
   return <>
-    <div>{t("체스 기보를 한 글자씩 자른 카드 덱으로 두는 체스입니다. 손패 8장에서 카드를 골라 기물, 출발 칸, 도착 칸 순서로 기보를 만들면 그 수를 둡니다. 폰은 기물 카드 없이 좌표 카드만으로 둡니다(e 4, 잡을 때는 d 5 또는 e d 5)")}</div>
-    <div>{t("같은 칸으로 갈 수 있는 기물이 둘 이상이면 출발 파일이나 랭크 카드를 더합니다. 캐슬링은 할 수 있을 때 자동으로 들어오는 O-O, O-O-O 카드로 둡니다. 승진은 자동으로 들어오는 승진 카드(f8=)에 Q, R, B, N 카드 중 하나를 더합니다")}</div>
-    <div>{t("x 카드는 잡는 수, + 카드는 체크하는 수에만 넣을 수 있고, 맞게 넣으면 카드를 1장 더 뽑습니다. ? 카드는 아무 글자 하나를 대신합니다")}</div>
-    <div>{t("오프닝 손패는 늘 이론 카드 2장, 기물 2장, 파일 2장, 랭크 2장입니다. 이론 카드는 한 장이 수 하나입니다. x, +, ?, 금지 카드는 미들게임부터 나옵니다")}</div>
-    <div>{t("카드 교체는 차례마다 3번까지, 한 번에 원하는 만큼 할 수 있고 차례가 넘어가지 않습니다. 금지 카드는 다른 카드와 함께 내면 상대가 다음 수에 그 글자를 쓸 수 없습니다")}</div>
-    <div>{t("한 차례는 30초입니다. 시간이 지나면 둘 수 있는 수 중 하나를 무작위로 둡니다. 둘 수 있는 수가 없으면 15초 뒤 손패가 자동으로 교체되고 15초가 더 주어집니다")}</div>
+    <div>{t("카드로 기보를 만들어 두는 체스입니다. 기물, 열, 행 카드를 순서대로 놓으면 그 수를 둡니다. 폰은 열과 행 카드만으로 둡니다")}</div>
+    <div>{t("일반 카드는 기물, 열, 행이 3장씩 늘 손패에 있습니다. 결합 카드는 잡는 수의 x, 체크의 +, 같은 칸으로 갈 기물이 둘 이상일 때 쓰는 구분 카드, 일반 카드를 대신하는 조커 카드입니다")}</div>
+    <div>{t("특수 카드는 우하단 세 자리에 자동으로 들어옵니다. 오프닝 카드는 한 장이 이론 수 하나이고, 캐슬링과 프로모션 카드는 그 수를 둘 수 있을 때 나옵니다")}</div>
+    <div>{t("공격 카드는 한 차례에 한 장 씁니다. 금지 카드는 함께 낸 카드를 상대가 2턴 동안 못 쓰게 하고, 잠금 카드는 상대의 다음 교체를 막습니다. 둘 다 수를 둘 턴이 한 번 더 생깁니다. 시간 역행 카드는 상대의 직전 수를 되돌립니다")}</div>
+    <div>{t("교체 버튼을 누르고 바꿀 카드를 누르면 새 카드가 들어옵니다. 한 턴에 5장까지, 상대 차례에도 할 수 있습니다. x, + 카드를 맞게 쓰면 다음 교체가 1장씩 늘어납니다")}</div>
+    <div>{t("한 차례는 30초입니다. 시간이 지나면 둘 수 있는 수 중 하나를 무작위로 둡니다. 둘 수 있는 수가 없으면 15초 뒤 손패가 자동으로 교체됩니다")}</div>
     <div>{t("체크메이트로 승리합니다. 40수가 지나면 남은 기물 점수가 높은 쪽이 이깁니다. 한 기기로 둘이 둘 때는 차례가 바뀔 때마다 화면이 다음 사람 쪽으로 돌아갑니다")}</div>
   </>;
 }
+// (v0.9.0, 사용자 요청) 데크메이트 대국 종료 — 일반 대국과 같은 결과 카드(PlayResultModal)와 대국 리뷰. 카드를 닫으면 배치대 자리에 리뷰·재대결·나가기 버튼이 남아 끝난 보드를 볼 수 있다.
+const DM_REASON = {
+  mate: () => t("체크메이트"), stalemate: () => t("스테일메이트"), material: () => t("기물 부족"), draw: () => t("무승부 규칙"), limit: () => t("40수 제한"), timeout: () => t("시간 초과"),
+  nomove: () => t("둘 수 있는 수 없음"), nomove_check: () => t("체크를 막지 못함"),
+};
+function DeckmateResult({ mode, color, winner, aborted, reason, detail, botLabel, game, opp, sans, me, myUid, onReview, onRematch, onExit }) {
+  const [open, setOpen] = useState(true);
+  const rm = useMgRematch(useContext(MgPvpContext)), pvp = mode === "pvp", local = mode === "local";
+  const outcome = !winner ? "draw" : winner === color ? "win" : "loss";
+  useEffect(() => { if (outcome === "win") { fx("win"); buzz([40, 60, 40, 60, 120]); } else if (outcome === "loss") { fx("lose"); buzz(200); } else fx("roundDraw"); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const why = reason === "deckmate_forfeit" ? (outcome === "win" ? t("상대가 대전 포기") : t("대전 포기")) : aborted ? "" : (DM_REASON[reason] || (() => ""))();
+  const copy = outcome === "win" ? { kind: "win", title: local ? (winner === "w" ? t("백 승리") : t("흑 승리")) : t("승리"), subtitle: why, mascot: "kokoa", emotion: "celebrate" }
+    : outcome === "loss" ? { kind: "loss", title: t("패배"), subtitle: why, mascot: "milku", emotion: "sad" } : { kind: "draw", title: aborted ? t("대국 중단") : t("무승부"), subtitle: why, mascot: "milku", emotion: "think" };
+  const rating = pvp && game ? minigameRatingOf(game, myUid) : null;
+  const review = onReview && sans.length ? () => { setOpen(false); onReview({ sans, fenRoot: null, color }); } : null;
+  const rematch = pvp ? rm.onClick : onRematch;
+  const rematchText = pvp ? (rm.mine ? t("상대 응답 대기 중… (취소)") : rm.theirs ? t("재대결 수락") : t("재대결 신청")) : t("재대결");
+  const sideName = (c) => (c === "w" ? t("백") : t("흑"));
+  const btn = (primary) => ({ flex: 1, minHeight: 46, borderRadius: 12, border: "1px solid " + (primary ? "#2C5A29" : T.brass), background: primary ? "linear-gradient(180deg," + T.best + ",#2C5A29)" : "rgba(196,154,80,.16)", color: primary ? "#fff" : T.ivoryHi, fontWeight: 900, fontSize: 14, cursor: "pointer", fontFamily: SITE_FONT });
+  return (
+    <div data-dm-result={outcome} style={{ width: "100%", display: "flex", flexDirection: "column", gap: 10, padding: "12px 0 6px" }}>
+      <button type="button" onClick={() => setOpen(true)} className="press" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", background: "none", cursor: "pointer", color: T.brassHi, fontFamily: SITE_FONT, fontSize: 20, fontWeight: 900 }}>{copy.title}{why && <span style={{ fontSize: 13, fontWeight: 800, color: "rgba(250,242,226,.75)" }}>{why}</span>}</button>
+      <div style={{ display: "flex", gap: 8 }}>
+        {review && <button type="button" onClick={review} className="press" style={btn(true)}>{t("대국 리뷰")}</button>}
+        {rematch && <button type="button" onClick={rematch} className="press" style={btn(false)}>{rematchText}</button>}
+        <button type="button" onClick={onExit} className="press" style={btn(false)}>{t("목록으로")}</button>
+      </div>
+      {rm.note && <div style={{ textAlign: "center", fontSize: 12, fontWeight: 800, color: "rgba(250,242,226,.75)" }}>{rm.note}</div>}
+      {createPortal(<AnimatePresence>{open && (
+        <PlayResultModal copy={copy} note={detail} activeColor={color} mode={mode === "bot" ? "bot" : "pvp"} botTier={{ label: botLabel ? t("봇") + " " + botLabel : t("봇") }} opponentPub={opp}
+          myPhoto={local ? null : me && me.photo} myName={local ? sideName(color) : (me && me.name) || t("나")} oppName={local ? sideName(color === "w" ? "b" : "w") : (opp && opp.name) || t("상대")} moveCount={Math.ceil(sans.length / 2)}
+          ratingNode={rating ? (rating.unrated ? <div style={{ fontSize: 11.5, fontWeight: 700, color: T.inkSoft, marginBottom: 12 }}>{t("친선전: 전적만 기록, 레이팅 변동 없음")}</div> : <MinigameRatingChange rating={rating} />) : null}
+          onClose={() => setOpen(false)} onReview={review} onRematch={rematch} rematchText={rematchText} />
+      )}</AnimatePresence>, document.body)}
+    </div>
+  );
+}
 // (v0.8.7) 실시간 대전 화면 — 상대 프로필(MgOppContext)을 읽어 지연 로딩한 데크메이트 화면에 넘긴다.
-function DeckmatePvpMount({ p, myUid, fallback, onDone }) {
+function DeckmatePvpMount({ p, myUid, fallback, onDone, onReview, Result }) {
   const opp = useContext(MgOppContext);
   return (
     <LazyBoundary fallback={fallback}>
       <DeckmateScreen key={p.runKey} mode="pvp" game={p.game} myUid={myUid} opp={opp} onExit={() => { onDone(); p.onExit(); }} onStatusChange={p.onStatusChange}
-        Result={MinigameResult} ratingOf={(g) => minigameRatingOf(g, myUid)} />
+        Result={Result} onReview={onReview} />
     </LazyBoundary>
   );
 }
-function DeckmateHub({ myUid, onExit, onOpenProfile, initialGame }) {
+function DeckmateHub({ myUid, onExit, onOpenProfile, initialGame, onOpenReview, me }) {
   const [tick, setTick] = useState(0);
+  const meRef = useRef(me); meRef.current = me;
+  const Result = useCallback((p) => <DeckmateResult {...p} me={meRef.current} myUid={myUid} />, [myUid]);
   const fallback = <div style={{ padding: 40, textAlign: "center", color: T.ink, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>;
   return (
     <MinigameHub title={t("데크메이트")} gameType="deckmate" myUid={myUid} onExit={onExit} onOpenProfile={onOpenProfile} initialGame={initialGame} forfeitRpc="deckmate_forfeit" noQuest spec={DECKMATE_SPEC}
       soloStats={myUid ? null : <DeckmateStats tick={tick} />} rules={<DeckmateRules />}
       soloLabel={t("한 기기로 둘이 플레이하기")} SoloIcon={Users} soloSub={t("차례마다 화면이 상대 쪽으로 회전")} botSub={t("카드 체스 한 판")} botOptions={DM_BOT_OPTIONS}
-      renderPvp={(p) => <DeckmatePvpMount p={p} myUid={myUid} fallback={fallback} onDone={() => setTick((k) => k + 1)} />}
+      renderPvp={(p) => <DeckmatePvpMount p={p} myUid={myUid} fallback={fallback} Result={Result} onReview={onOpenReview} onDone={() => setTick((k) => k + 1)} />}
       renderBot={(p) => (
         <LazyBoundary fallback={fallback}>
           <DeckmateScreen key={p.runKey} mode="bot" level={DM_BOT_LEVELS_BY_KEY[p.opt ? p.opt.key : "normal"]} levelLabel={p.opt ? p.opt.label : null}
             onResult={(res) => { addDmBotRecord(res); setTick((k) => k + 1); }}
-            onExit={() => { setTick((k) => k + 1); p.onExit(); }} onStatusChange={p.onStatusChange} onRematch={p.onRematch} Result={MinigameResult} />
+            onExit={() => { setTick((k) => k + 1); p.onExit(); }} onStatusChange={p.onStatusChange} onRematch={p.onRematch} onReview={onOpenReview} Result={Result} />
         </LazyBoundary>
       )}
       renderSolo={(p) => (
         <LazyBoundary fallback={fallback}>
-          <DeckmateScreen key={p.runKey} mode="local" onExit={p.onExit} onStatusChange={p.onStatusChange} onRematch={p.onRematch} Result={MinigameResult} />
+          <DeckmateScreen key={p.runKey} mode="local" onExit={p.onExit} onStatusChange={p.onStatusChange} onRematch={p.onRematch} onReview={onOpenReview} Result={Result} />
         </LazyBoundary>
       )} />
   );
@@ -5976,7 +6024,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                 </div>
               );
             })()}
-            {deckmateOpen && <DeckmateHub key={deckmateResume ? "resume-" + deckmateResume.id : "lobby"} myUid={myUid} initialGame={deckmateResume} onExit={() => { setDeckmateOpen(false); setDeckmateResume(null); }} onOpenProfile={onOpenProfile} />}
+            {deckmateOpen && <DeckmateHub onOpenReview={onOpenReview} me={{ name: myName, photo: myPhoto }} key={deckmateResume ? "resume-" + deckmateResume.id : "lobby"} myUid={myUid} initialGame={deckmateResume} onExit={() => { setDeckmateOpen(false); setDeckmateResume(null); }} onOpenProfile={onOpenProfile} />}
             {puzzleOpen && (
               <MinigameScreen title={t("퍼즐")} onBack={() => setPuzzleOpen(false)}>
                 <LazyBoundary fallback={<div style={{ padding: 40, textAlign: "center", color: T.ivory, fontFamily: SITE_FONT }}>{t("불러오는 중…")}</div>}>
