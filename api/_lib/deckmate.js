@@ -5,10 +5,11 @@
 //  · 섞기는 crypto 난수(브라우저가 덱 순서를 예측할 수 없게).
 //  · 동시 요청은 seq로 막는다: 읽은 seq와 DB의 seq가 다르면 deckmate_commit이 거부('stale state')하고 409로 돌려준다.
 //  actions: dm_sync(상태가 없으면 만든다, 옛 규칙 상태면 새 손패로) | dm_play(pick: 여러 수로 읽힐 때 고른 SAN) | dm_swap(상대 차례에도) | dm_attack(금지·잠금·시간 역행)
-//   | dm_timeout(제한 시간이 지난 차례를 자동으로 진행 — 두 참가자 누구나, 시각은 서버가 판정) | dm_emote(code: 채팅과 같은 이모티콘)  — 요청 { action, game_id, cards: [카드 id …], pick, code }
+//   | dm_timeout(제한 시간이 지난 차례를 자동으로 진행 — 두 참가자 누구나, 시각은 서버가 판정) | dm_emote(code: 채팅과 같은 이모티콘)   — 요청 { action, game_id, cards: [카드 id …], pick, code, top }
+//  top { now, next }: 요청한 사람의 화면에서 Stockfish가 계산한 상위 수(uci). 그 사람의 새 카드 확률에만 쓰고, 합법 수가 아니면 버린다(lib/deckmate.js engineMoves).
 //  반환의 view는 deckmate_view와 같은 모양(내 손패와 공개 정보만) — 화면이 다시 읽으러 가지 않아 새 카드가 바로 보인다.
 import { randomInt } from "node:crypto";
-import { DM_RULES_V, dmInitState, dmStep, dmTimeout, dmNextClock, dmUpgrade, dmView } from "../../src/lib/deckmate.js";
+import { DM_RULES_V, DM_TOP_N, dmInitState, dmStep, dmTimeout, dmNextClock, dmUpgrade, dmView } from "../../src/lib/deckmate.js";
 import { authUser, rateLimited } from "./server.js";
 
 export const cryptoRng = () => randomInt(0, 2 ** 32) / 2 ** 32;
@@ -29,13 +30,14 @@ const rpc = (env, name, args) => rest(env, "/rest/v1/rpc/" + name, { method: "PO
 
 // 제시간에 낸 카드가 통신 지연으로 늦게 닿는 만큼 봐준다. (v0.9.0, 사용자 요청) 그동안은 상대가 dm_timeout으로 차례를 넘겨 버릴 수 없다 — 제한 시간 안에 정한 수는 그대로 둬진다.
 export const LATE_GRACE_MS = 3000;
+const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/, uciList = (a) => (Array.isArray(a) ? a.slice(0, DM_TOP_N).filter((u) => typeof u === "string" && UCI_RE.test(u)) : null);
 const EMOTE_GAP_MS = 1000, EMOTE_RE = /^(milku|kokoa)_([1-9]|1[0-2])$/;
 const ACTIONS = ["dm_sync", "dm_play", "dm_swap", "dm_attack", "dm_timeout", "dm_emote"];
 const validClock = (c) => !!c && Number.isFinite(c.at) && Number.isFinite(c.ms) && c.ms > 0;
 const viewOf = (state, color, seq, now) => ({ ...dmView(state, color), seq, clock: state.piles.clock || null, emote: state.piles.emote || {}, now });
 
 export async function handleDeckmate(req, res, env) {
-  const { action, game_id, cards, pick, code } = req.body || {};
+  const { action, game_id, cards, pick, code, top } = req.body || {};
   const gameId = Number(game_id);
   if (!ACTIONS.includes(action) || !Number.isSafeInteger(gameId) || gameId <= 0 || (action === "dm_emote" && !EMOTE_RE.test(String(code)))) { res.status(400).json({ error: "bad request" }); return; }
   const user = await authUser(env, req);
@@ -43,12 +45,12 @@ export async function handleDeckmate(req, res, env) {
   if (await rateLimited(env, [["dm:" + user.id, 240, 60]])) { res.status(429).json({ error: "rate limited" }); return; }
   // 교체는 상대 차례에도 되므로 두 사람의 요청이 자주 겹친다 — 다른 요청이 먼저 반영됐으면(stale) 새 상태를 읽어 다시 판정한다
   for (let i = 0; i < 4; i++) {
-    const out = await attempt(env, { action, gameId, uid: user.id, cards: Array.isArray(cards) ? cards.map(String) : [], pick: typeof pick === "string" ? pick : null, code });
+    const out = await attempt(env, { action, gameId, uid: user.id, cards: Array.isArray(cards) ? cards.map(String) : [], pick: typeof pick === "string" ? pick : null, code, top: { now: uciList(top && top.now), next: uciList(top && top.next) } });
     if (out.body.error !== "stale" || i === 3) { res.status(out.status).json(out.body); return; }
   }
 }
 const fail = (status, error) => ({ status, body: { error } });
-async function attempt(env, { action, gameId, uid, cards, pick, code }) {
+async function attempt(env, { action, gameId, uid, cards, pick, code, top }) {
   const g = await rest(env, "/rest/v1/pvp_games?id=eq." + gameId + "&select=id,white_uid,black_uid,sans,status,game_type");
   const game = g.ok && g.body && g.body[0];
   if (!game) return fail(404, "game not found");
@@ -93,9 +95,9 @@ async function attempt(env, { action, gameId, uid, cards, pick, code }) {
   let step;
   if (action === "dm_timeout") {
     if (over < (color === turn ? 0 : LATE_GRACE_MS)) return fail(409, "not expired");
-    step = dmTimeout(state, plies, turn, cryptoRng);
+    step = dmTimeout(state, plies, turn, cryptoRng, color === turn ? top : {});
   } else if (color === turn && over >= LATE_GRACE_MS) return fail(409, "expired");   // (BUG-302) 제한 시간이 지난 뒤의 동작은 받지 않는다 — 화면이 dm_timeout을 청한다
-  else step = dmStep(state, plies, color, action.slice(3), cards, cryptoRng, { pick });
+  else step = dmStep(state, plies, color, action.slice(3), cards, cryptoRng, { pick, top });
   if (!step.ok) return fail(422, step.error);
   const next = { ...step.state, piles: { ...step.state.piles } };
   next.piles.clock = step.outcome ? null : dmNextClock(state, next, now, step.fresh);

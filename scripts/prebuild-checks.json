@@ -7,6 +7,7 @@
     "check-mec-tactics",
     "check-deckmate",
     "check-deckmate-special",
+    "check-deckmate-engine",
     "check-tournament-data",
     "check-mec-strategy",
     "check-session-sync",

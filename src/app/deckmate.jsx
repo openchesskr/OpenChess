@@ -21,7 +21,8 @@ import { FacetPieceAt } from "../components/pieceIcons.jsx";
 import { facetRamp } from "../components/facetIcons.jsx";
 import { RefreshCw, Play as PlayIcon, Lightbulb, Check } from "../components/ocIcons.jsx";
 import { fx, fxSeq, buzz } from "../lib/minigameFx.js";
-import { useRealtimeTable } from "./common.jsx";
+import { EngineContext, useRealtimeTable } from "./common.jsx";
+import { createDmEngine } from "../lib/deckmateEngine.js";
 import { sbRpc, sbSelect, deckmateAction } from "../lib/supabaseClient.js";
 import {
   DM_PLY_LIMIT, DM_BAN, DM_LOCK, DM_REWIND, DM_SEP, DM_WILD, DM_SPECIAL_SLOTS, DM_BAN_TURNS, dmBanFor, dmReadAttack, dmBookSan, dmSwapsLeft, dmPhase, dmPlayable, dmCardKind, dmSlotKind, dmClass, dmCanSwap, dmReadCombo, dmBotTurn, DM_BOT_LEVELS, dmInitState, dmStep, dmMaterial, dmIsSpecial, dmCardText, dmTimeout, dmTurnMs, DM_STUCK_MS,
@@ -355,7 +356,7 @@ const bevel = (edge = "rgba(232,196,106,.34)") => ({ border: "1px solid " + edge
 // (v0.9.0, 사용자 요청) 카드 도움말 — 카드 칸 우상단의 ? 버튼을 누르면 왼쪽으로 말풍선이 펼쳐진다
 const HELP = [
   [["N", "e", "4"], () => t("기물, 열, 행 카드로 기보 완성. 폰은 열과 행만")],
-  [["x", "+"], () => t("잡는 수와 체크에 더하면 다음 교체 +1")],
+  [["x", "+"], () => t("잡는 수에 x, 체크에 + 추가. 없어도 둘 수 있음")],
   [[DM_SEP], () => t("같은 칸으로 갈 기물이 둘 이상일 때 추가")],
   [[DM_WILD], () => t("일반 카드 아무 글자나 대신")],
   [["@Nf3"], () => t("적힌 이론 수를 한 장으로. 오프닝에만")],
@@ -431,7 +432,7 @@ function DmTray({ selCards, read, myTurn, slotW: slotMax, hint, flat, toggle, dn
             : read && read.reason === "pick" ? <span style={{ display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center" }}>{read.options.slice(0, 8).map((m) => <button key={m.san} type="button" data-dm-pick={m.san} className="press" onClick={() => onPick(m.san)} style={chip}>{m.san}</button>)}</span>
               : promoting ? t("프로모션할 기물 카드를 더하세요 (Q, R, B, N)") : building ? t("이어서 도착 칸 카드를 고르세요")
                 : good && read.attack ? <span style={{ fontSize: 14, fontWeight: 900 }}>{attackText(read)}</span>
-                  : good ? <><span style={{ fontSize: 18, fontWeight: 900 }}>{read.move.san}</span>{read.bonus ? <span style={{ color: "#F8E2A0" }}> {t("다음 교체 +{0}", read.bonus)}</span> : null}</> : read ? REASON[read.reason]() : null}
+                  : good ? <><span style={{ fontSize: 18, fontWeight: 900 }}>{read.move.san}</span></> : read ? REASON[read.reason]() : null}
         </div>
         <DmHelp />
       </div>
@@ -701,6 +702,17 @@ const NO_WAIT = new Set();
 // (v0.8.9, 사용자 요청) local: 한 기기를 사이에 두고 두 사람이 번갈아 둔다. 수가 놓이면 화면 전체가 반 바퀴 돌아 다음 사람 쪽을 향하고, 손패·안내가 그 사람 것으로 바뀐다
 //  (상대 손패는 위쪽에 뒷면으로만). 보드는 둘이 마주 앉은 실제 판처럼 늘 같은 방향에 있다. 규칙은 봇 대전·실시간 대전과 같은 dmStep.
 //  (v0.9.0) 상태는 gRef에 두고, 연출이 끝나 실제로 반영하는 순간에 dmStep을 부른다 — 봇이 두는 연출 중에 내가 바꾼 카드가 덮이지 않는다.
+/** (v0.9.0, 사용자 요청) 대국 내내 뒤에서 도는 Stockfish — 새 카드의 등장 확률에 쓰는 상위 수. jobs: 지금 필요한 포지션 [{ fen, color }] 급한 순서대로 */
+function useDmEngine(jobs) {
+  const engine = useContext(EngineContext), ref = useRef(engine); ref.current = engine;
+  const [dm] = useState(() => createDmEngine(() => ref.current));
+  useEffect(() => { dm.resume(); return () => dm.stop(); }, [dm]);
+  const key = jobs.map((j) => j.color + j.fen).join("|"), jobsRef = useRef(jobs); jobsRef.current = jobs;
+  useEffect(() => { dm.focus(jobsRef.current); }, [dm, key, engine && engine.status]);
+  return dm;
+}
+/** 읽힌 수를 둔 뒤의 포지션 — 수가 아니면 null */
+const fenAfter = (fen, read) => { if (!read || !read.ok || !read.move) return null; const c = new Chess(fen); c.move(read.move.san); return c.fen(); };
 export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local = false, onExit, onStatusChange, onRematch, onResult, onReview, Result }) {
   const level = DM_BOT_LEVELS.find((l) => l.key === levelKey) || DM_BOT_LEVELS[1];
   const [g, setGState] = useState(() => { const st = dmInitState(); return { ...st, plies: 0, sans: [], outcome: null, tk: 0, acts: 0 }; });
@@ -724,6 +736,11 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
   const read = readOf(sel);
   const playable = useMemo(() => (myTurn ? dmPlayable(chess, hand, myBan) : []), [myTurn, chess, hand, myBan]);
   const hint = useDmHint({ playable, sel, setSel, setPick, myTurn });
+  // 엔진: 만든 수를 둔 뒤의 포지션(새 카드) → 지금 포지션의 내 쪽(교체) → 상대 쪽(봇의 새 카드, 둘이 하기의 상대 교체)
+  const [ahead, setAhead] = useState(null);   // 연출 중인 동작 뒤의 포지션 { fen, color }
+  const after = useMemo(() => fenAfter(g.fen, read), [g.fen, read && read.ok && read.move ? read.move.san : null]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const eng = useDmEngine(g.outcome ? [] : [...(ahead ? [ahead] : after && myTurn ? [{ fen: after, color: me }] : []), { fen: g.fen, color: turn }, { fen: g.fen, color: turn === "w" ? "b" : "w" }]);
+  const topFor = (side, next) => ({ now: eng.peek(gRef.current.fen, side), next: next ? eng.peek(next, side) : null });
   useEffect(() => { onStatusChange && onStatusChange(g.outcome ? "finished" : "active"); }, [g.outcome, onStatusChange]);
   const timers = useRef([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -736,16 +753,18 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
     if (r.turn && movePieces) { setPieces((cur) => retarget(cur, r.state.fen)); setLast(lastOf(sans)); }
     setG({ ...p, fen: r.state.fen, piles: r.state.piles, sans, plies: sans.length, outcome: r.outcome, tk: p.tk + (r.turn || r.fresh ? 1 : 0), acts: p.acts + 1 });
   };
-  const step = (side, kind, ids, opts) => dmStep(gRef.current, gRef.current.plies, side, kind, ids, Math.random, opts);
+  const step = (side, kind, ids, opts) => dmStep(gRef.current, gRef.current.plies, side, kind, ids, Math.random, { ...opts, top: topFor(side, opts && opts.next) });
   // 낸 카드의 연출 → 반영. spec: { kind, ids, pick, cards, attack, banned, text, sub }
   const perform = (side, spec) => {
     const by = local || side !== BOT ? "me" : "bot", key = side + gRef.current.acts;
     setBusy(side); setNote(null);
     setReveal({ key, by, cards: spec.cards, text: spec.text, sub: spec.sub, attack: spec.attack, swap: spec.swap });
     fx("whoosh");
+    const next = spec.pick ? fenAfter(gRef.current.fen, { ok: true, move: { san: spec.pick } }) : spec.attack === "rewind" ? gRef.current.piles.undo.fen : null;
+    if (next) setAhead({ fen: next, color: side });
     if (spec.attack !== "rewind") {
-      later(REVEAL_MS * 0.6, () => { if (spec.attack) { fx("warn"); buzz(40); } applyResult(spec.run ? spec.run() : step(side, spec.kind, spec.ids, { pick: spec.pick })); });
-      later(REVEAL_MS, () => { setReveal(null); setBusy(null); });
+      later(REVEAL_MS * 0.6, () => { if (spec.attack) { fx("warn"); buzz(40); } applyResult(spec.run ? spec.run() : step(side, spec.kind, spec.ids, { pick: spec.pick, next })); });
+      later(REVEAL_MS, () => { setReveal(null); setBusy(null); setAhead(null); });
       return;
     }
     const u = gRef.current.piles.undo, victim = side === "w" ? "b" : "w", rw = { side: local ? "bot" : victim === me ? "me" : "bot", chars: u.cards };
@@ -753,14 +772,14 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
     later(RW.piece, () => { setPieces((cur) => retarget(cur, u.fen)); setLast(lastOf(gRef.current.sans.slice(0, -1))); });
     later(RW.cards, () => { setRew({ ...rw, stage: "cards" }); fx("whoosh"); });
     later(RW.shatter, () => {
-      const before = new Set(gRef.current.piles[victim].hand.map((c) => c.id)), r = step(side, "attack", spec.ids);
-      const next = r.ok && rw.side === "me" ? r.state.piles[victim].hand.filter((c) => !before.has(c.id)).map((c) => c.ch) : null;
-      setRew({ ...rw, stage: "shatter", next }); fx("capture"); buzz(60); applyResult(r, false);
+      const before = new Set(gRef.current.piles[victim].hand.map((c) => c.id)), r = step(side, "attack", spec.ids, { next });
+      const fresh = r.ok && rw.side === "me" ? r.state.piles[victim].hand.filter((c) => !before.has(c.id)).map((c) => c.ch) : null;
+      setRew({ ...rw, stage: "shatter", next: fresh }); fx("capture"); buzz(60); applyResult(r, false);
     });
-    later(RW.end, () => { setRew(null); setBusy(null); });
+    later(RW.end, () => { setRew(null); setBusy(null); setAhead(null); });
   };
   const specOf = (rd, ids, cards, isMine) => (rd.attack ? { kind: "attack", ids, cards, attack: rd.attack, banned: rd.banned, text: attackText(rd), sub: attackSub(rd, isMine) }
-    : { kind: "play", ids, cards, pick: rd.move.san, text: rd.move.san, sub: rd.bonus ? t("다음 교체 +{0}", rd.bonus) : null });
+    : { kind: "play", ids, cards, pick: rd.move.san, text: rd.move.san, sub: null });
 
   // 내기 — ids(고른 카드)로 수나 공격이 되면 내고 true, 아니면 false(체스판에 끌어다 놓은 카드가 아직 수가 안 되면 칸에 들어간다)
   const playMine = (ids) => {
@@ -775,7 +794,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
   // (v0.8.9, 사용자 요청) 시간 초과 — 둘 수 있는 수 중 하나를 무작위로 두거나, 없으면 손패를 자동으로 바꾸고 15초를 더 준다. 카드를 낸 뒤(연출 중)에는 시계가 멈춰 있어 낸 수가 그대로 둬진다.
   const onExpire = () => {
     if (!myTurn) return;
-    const r = dmTimeout(gRef.current, gRef.current.plies, me);
+    const r = dmTimeout(gRef.current, gRef.current.plies, me, Math.random, topFor(me));
     if (!r.ok) return;
     setSel([]); fx("warn");
     if (r.auto === "swap") { applyResult(r); setNote(t("시간 초과: 손패를 자동으로 교체함")); return; }
@@ -798,7 +817,7 @@ export function DeckmateBotGame({ level: levelKey = "normal", levelLabel, local 
   useEffect(() => {
     if (botKey == null) return undefined;
     const id = setTimeout(() => {
-      const st = gRef.current, bt = dmBotTurn(st, st.plies, level), ids = bt.cards.map((c) => c.id);
+      const st = gRef.current, bt = dmBotTurn(st, st.plies, level, Math.random, { now: eng.peek(st.fen, BOT), opp: eng.peek(st.fen, "w") }), ids = bt.cards.map((c) => c.id);
       if (bt.kind === "swap") perform(BOT, { run: () => step(BOT, "swap", ids), cards: bt.cards.map((c) => ({ id: c.id, ch: "e" })), text: t("교체 {0}장", ids.length), swap: true });
       else perform(BOT, bt.kind === "attack" ? specOf({ attack: bt.attack, banned: bt.banned }, ids, bt.cards, false) : { kind: "play", ids, cards: bt.cards, pick: bt.pick, text: bt.move.san });
     }, BOT_THINK_MS);
@@ -967,6 +986,9 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
   useEffect(() => { setSel((s) => (s.every((cid) => hand.some((c) => c.id === cid)) ? s : s.filter((cid) => hand.some((c) => c.id === cid)))); }, [hand]);
   const playable = useMemo(() => (myTurn ? dmPlayable(chess, hand, myBan) : []), [myTurn, chess, hand, myBan]);
   const hint = useDmHint({ playable, sel, setSel, setPick, myTurn });
+  // 엔진: 만든 수를 둔 뒤의 포지션 → 지금 포지션, 둘 다 내 쪽만(상대 손패의 확률은 상대 화면이 보낸다). 서버에는 상위 수 목록만 보낸다.
+  const after = useMemo(() => (view ? fenAfter(view.fen, read) : null), [view && view.fen, read && read.ok && read.move ? read.move.san : null]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const eng = useDmEngine(!view || finished ? [] : [...(after ? [{ fen: after, color: myColor }] : []), { fen: view.fen, color: myColor }]);
 
   // (v0.8.9, 사용자 요청) 차례 시계 — 서버가 정한 { at, ms }를 서버 시각과의 차이로 옮겨 센다. 0이 되면 서버에 자동 진행(dm_timeout)을 청한다: 내 차례면 바로, 상대 차례면
   //  서버의 유예(LATE_GRACE_MS 3초)가 지난 뒤(상대가 화면을 닫았거나 연결이 끊겼을 때 대신). (v0.9.0, 사용자 요청) 내가 카드를 낸 뒤(busy)나 연출 중에는 청하지 않는다 — 제한 시간 안에 정한 수가 그대로 둬진다.
@@ -979,7 +1001,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
     if (!expired || now - askedAt.current < 3000) return;
     askedAt.current = now;
     const mine = turn === myColor;
-    deckmateAction("dm_timeout", id).then((r) => {
+    deckmateAction("dm_timeout", id, [], mine ? { top: { now: eng.peek(view.fen, myColor) } } : null).then((r) => {
       if (r.ok && r.body && r.body.view) { if (mine) { setSel([]); fx("warn"); if (r.body.auto === "swap") say(t("시간 초과: 손패를 자동으로 교체함")); } present(r.body.view, r.body.game); }
       else pull();
     });
@@ -991,8 +1013,14 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
     if (!rd || !rd.ok) return false;
     const cards = ids.map((cid) => hand.find((c) => c.id === cid)), gone = sans[sans.length - 1], t0 = Date.now();
     begin(); setBusy(true); setSel([]); setMsg(null); fx("whoosh");
-    setReveal(rd.attack ? { key: "m" + view.seq, by: "me", cards, text: attackText(rd), sub: attackSub(rd, true), attack: rd.attack } : { key: "m" + view.seq, by: "me", cards, text: rd.move.san, sub: rd.bonus ? t("다음 교체 +{0}", rd.bonus) : null });
-    deckmateAction(rd.attack ? "dm_attack" : "dm_play", id, ids, rd.attack ? null : { pick: rd.move.san }).then((r) => {
+    setReveal(rd.attack ? { key: "m" + view.seq, by: "me", cards, text: attackText(rd), sub: attackSub(rd, true), attack: rd.attack } : { key: "m" + view.seq, by: "me", cards, text: rd.move.san, sub: null });
+    const back = new Chess();
+    if (rd.attack === "rewind") for (const e of sans.slice(0, -1)) back.move(e.san);
+    const now = eng.peek(view.fen, myColor), next = rd.attack === "rewind" ? back.fen() : fenAfter(view.fen, rd);
+    // 둔 뒤 포지션의 첫 결과를 잠깐만 기다린다(보통은 카드를 고르는 동안 이미 끝나 있다). 남은 시간이 2초 안쪽이면 기다리지 않는다(낸 수가 시간 초과로 넘어가지 않게).
+    const wait = Math.min(600, view.endAt ? view.endAt - Date.now() - 2000 : 600);
+    Promise.resolve(next ? (wait > 0 ? eng.ready(next, myColor, wait) : eng.peek(next, myColor)) : null)
+      .then((top) => deckmateAction(rd.attack ? "dm_attack" : "dm_play", id, ids, { ...(rd.attack ? {} : { pick: rd.move.san }), top: { now, next: top } })).then((r) => {
       const ok = r.ok && r.body && r.body.view, wait = (ms) => Math.max(0, ms - (Date.now() - t0));
       setBusy(false);
       if (!ok) { finish(); failed(r); return; }
@@ -1008,7 +1036,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
   const swapCard = (card) => {
     if (!canSwap || swapsLeft <= 0) return;
     fx("card"); setWaiting((w) => new Set([...w, card.id]));
-    deckmateAction("dm_swap", id, [card.id]).then((r) => {
+    deckmateAction("dm_swap", id, [card.id], { top: { now: eng.peek(view.fen, myColor) } }).then((r) => {
       setWaiting((w) => new Set([...w].filter((x) => x !== card.id)));
       if (r.ok && r.body && r.body.view) present(r.body.view, r.body.game); else failed(r);
     });

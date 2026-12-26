@@ -43,13 +43,13 @@ ok(san(rd(START, "N~f3")) === "sep_use" && san(rd(KN, "Nbd2")) === "ambiguous", 
 { const FF = "5r1k/8/8/8/5R2/8/8/K4R2 w - - 0 1", r = rd("R4r1R/8/8/8/8/8/8/K6k w - - 0 1", "R~xf8"); ok(r.reason === "pick" && r.options.length === 2 && san(rd(FF, "Rf8")) === "Rxf8+", "Rff8처럼 같은 글자가 둘 필요한 수를 구분 카드로 둘 수 없음"); }
 const PX = "rnbqkbnr/ppp1pppp/8/3p4/2P1P3/8/PP1P1PPP/RNBQKBNR w KQkq - 0 2";
 ok(san(rd(PX, "d5")) === "ambiguous" && san(rd(PX, "ed5")) === "exd5" && san(rd(PX, "cxd5")) === "cxd5" && rd(PX, "~d5").reason === "pick", "두 폰이 잡을 수 있는 칸의 구분 오류");
-ok(rd(PX, "exd5").bonus === 1 && san(rd(PX, "xe5")) === "x" && san(rd(PX, "e5+")) === "plus" && san(rd(PX, "exxd5")) === "dup" && rd(RR, "Ra8+").bonus === 1, "x·+ 규칙 오류");
+ok(san(rd(PX, "exd5")) === "exd5" && san(rd(PX, "xe5")) === "x" && san(rd(PX, "e5+")) === "plus" && san(rd(PX, "exxd5")) === "dup" && san(rd(RR, "Ra8+")) === "Ra8+", "x·+ 규칙 오류");
 ok(rd(START, ["N", DM_WILD, "3"]).reason === "pick" && san(rd(START, ["N", DM_WILD, "3"], null, "Nc3")) === "Nc3" && san(rd(START, [DM_WILD, "f", "3"], null, "Nf3")) === "Nf3" && san(rd(START, ["e", DM_WILD], ["4"])) === "e3", "조커 카드 읽기·고르기·금지 글자 오류");
 ok(san(rd(START, "e4", ["4"])) === "banned" && san(rd(START, [DM_BAN, "e"])) === "attack", "금지된 카드나 공격 카드가 기보로 읽힘");
 ok(san(rd(START, ["@e4"])) === "e4" && san(rd(START, ["@e4", "e"])) === "book" && san(rd(START, ["@Nf6"])) === "book_gone", "오프닝 카드 읽기 오류");
 const CA = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", PR = "4r2k/5P2/8/8/8/8/8/K7 w - - 0 40";
 ok(dmSpecialsFor(CA, "w").join() === "O-O,O-O-O" && dmSpecialsFor(CA, "b").join() === "O-O,O-O-O" && san(rd(CA, ["O-O"])) === "O-O" && san(rd(CA, "Kg1")) === "castle_card" && san(rd(CA, ["O-O", "e"])) === "castle", "캐슬링 카드 오류");
-ok(dmSpecialsFor(PR, "w").map(dmCardText).join() === "fxe8=,f8=" && san(rd(PR, ["=f8", "Q"])) === "f8=Q+" && rd(PR, ["=fxe8", "x", "N"]).bonus === 1 && san(rd(PR, ["=f8"])) === "promo_piece" && san(rd(PR, ["f", "8"])) === "promo_card" && rd(PR, ["=f8", DM_WILD], ["Q"]).move.promotion === "r", "프로모션 카드 오류");
+ok(dmSpecialsFor(PR, "w").map(dmCardText).join() === "fxe8=,f8=" && san(rd(PR, ["=f8", "Q"])) === "f8=Q+" && san(rd(PR, ["=fxe8", "x", "N"])) === "fxe8=N" && san(rd(PR, ["=f8"])) === "promo_piece" && san(rd(PR, ["f", "8"])) === "promo_card" && rd(PR, ["=f8", DM_WILD], ["Q"]).move.promotion === "r", "프로모션 카드 오류");
 ok(dmSpecialsFor("7k/PPPP4/8/8/8/8/8/R3K2R w KQ - 0 40", "w").length === 3 && dmSpecialsFor(CA, "w", 1).join() === "O-O", "특수 카드가 자리 수(3)를 넘게 들어옴");
 
 // ③ 목록의 모든 수가 실제로 그 수로 읽힌다 + 무작위 포지션

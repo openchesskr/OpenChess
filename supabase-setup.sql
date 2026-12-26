@@ -5592,7 +5592,7 @@ grant execute on function public.theme_puzzle_read(text, int) to service_role;
 --  · deckmate_view(로그인): 참가자에게 자기 손패와 공개 정보만(상대 손패는 장수만) 돌려준다. src/lib/deckmate.js dmView와 같은 모양.
 --  · deckmate_init / deckmate_commit(service_role 전용): api/pvp-finish.js의 데크메이트 경로(api/_lib/deckmate.js)가 chess.js와
 --    src/lib/deckmate.js로 카드·수를 검증한 뒤에만 부른다. seq가 맞을 때만 쓰므로 두 요청이 겹쳐도 한쪽만 반영된다.
---  · 공개 기록은 pvp_games.sans에 둔 수만 한 칸씩: {c, k:'play', san, cards, bonus, from, to, flags, captured, promotion}.
+--  · 공개 기록은 pvp_games.sans에 둔 수만 한 칸씩: {c, k:'play', san, cards, from, to, flags, captured, promotion}.
 --    (v0.9.0) 시간 역행 카드는 p_turn {k:'undo'}로 와서 마지막 칸을 지운다. 그래서 sans 길이의 홀짝이 늘 차례와 같다.
 --    교체·금지·잠금·이모티콘은 sans에 넣지 않고 updated_at만 올려 상대 화면이 deckmate_view를 다시 읽게 한다.
 create table if not exists public.deckmate_games (
@@ -5620,7 +5620,7 @@ begin
   return jsonb_build_object(
     'seq', v_st.seq, 'fen', v_st.fen, 'color', v_my,
     'hand', v_st.piles #> array[v_my, 'hand'],
-    'swaps', coalesce(v_st.piles #> array[v_my, 'swaps'], '0'::jsonb), 'bonus', coalesce(v_st.piles #> array[v_my, 'bonus'], '0'::jsonb),
+    'swaps', coalesce(v_st.piles #> array[v_my, 'swaps'], '0'::jsonb),
     'attacked', coalesce(v_st.piles #> array[v_my, 'attacked'], 'false'::jsonb), 'rewound', coalesce(v_st.piles #> array[v_my, 'rewound'], 'false'::jsonb),
     'can_rewind', coalesce(v_st.piles #>> '{undo,by}' = v_op, false),
     'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']),
