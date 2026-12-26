@@ -7861,4 +7861,6 @@ export default {
   "퍼즐을 공유": "Shared the puzzle",
   "퍼즐을 해결": "Solved the puzzle",
   "함께 해결, 공유 보상 XP +{0}": "Solved together, share reward XP +{0}",
+  "진행 중인 대회, 하루에 한 번 갱신": "Ongoing event, updated once a day",
+  "{0} 기준": "As of {0}",
 };

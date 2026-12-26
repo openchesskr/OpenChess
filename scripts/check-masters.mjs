@@ -77,6 +77,8 @@ eq([ordinalParam(6, "es"), ordinalParam(6, "ko"), ordinalParam(6, "ja")], ["6.º
   for (const id of ids) {
     const rr = TOURNAMENTS.find((x) => x.id === id);
     // 손으로 쓴 대회는 DB 이벤트 매칭 규칙이 필요하다. PGN 파일에서 자동으로 만든 대회(auto)는 대회 데이터 파일(src/data/tournaments/<id>.json)이 있어야 한다.
+    // (v0.9.1) 매일 갱신되는 자료로만 채우는 대회(live)는 앱에 든 색인이 없다 — scripts/check-live-data.mjs가 본다.
+    if (rr.live) continue;
     if (rr.auto) { if (!existsSync(new URL("../src/data/tournaments/" + id + ".json", import.meta.url))) fails.push(id + ": 자동 대회인데 src/data/tournaments/" + id + ".json 없음 — node scripts/build-pgn-tournaments.mjs 다시 실행"); }
     else if (!EVENT_RULES[id]) fails.push(id + ": DB 이벤트 매칭 규칙(EVENT_RULES) 없음");
     if (!idx.byId[id]) { fails.push(id + ": tournamentIndex.json에 없음 — node scripts/build-tournament-index.mjs 다시 실행"); continue; }
@@ -255,7 +257,7 @@ if (!(lx("kasparov2") < lx("karpov2"))) fails.push("분열기: 왼쪽(PCA·클�
     const CCM = JSON.parse(rf("src/data/masterCountry.json", "utf8")); for (const [nm, code] of Object.entries(CCM)) if (!isoOf(code)) fails.push("masterCountry.json — 알 수 없는 국가 코드: " + nm + " " + code); }
   // 화면 연결: 회로 효과 클래스·칩·선택 경로
   const src = rf("src/app/dexMasters.jsx", "utf8");
-  for (const needle of ["flagEmoji", "masterFlag", "dex-chip-surge", "dex-surge-node", "dex-surge-line", "dex-current-line", "회로에 전류 흘리기", "SCHEMATIC_ELECTRIC", "DEX_ELECTRIC_FLOW_SPEED", "DEX_SELECT_FLOW_SPEED", "fideRankings.json", "dbMasters.json"]) if (!src.includes(needle)) fails.push("마스터 트리에 필요한 요소 없음: " + needle);
+  for (const needle of ["flagEmoji", "masterFlag", "dex-chip-surge", "dex-surge-node", "dex-surge-line", "dex-current-line", "회로에 전류 흘리기", "SCHEMATIC_ELECTRIC", "DEX_ELECTRIC_FLOW_SPEED", "DEX_SELECT_FLOW_SPEED", "fideNow()", "useLiveData", "dbMasters.json"]) if (!src.includes(needle)) fails.push("마스터 트리에 필요한 요소 없음: " + needle);
 }
 
 // 마스터 트리 배율: 예전 75%(0.5625)가 새 100%, 25%p 격자·핀치 스냅

@@ -7295,4 +7295,6 @@ export default {
   "퍼즐을 공유": "Masalani ulashdi",
   "퍼즐을 해결": "Masalani yechdi",
   "함께 해결, 공유 보상 XP +{0}": "Birga yechildi, ulashish mukofoti XP +{0}",
+  "진행 중인 대회, 하루에 한 번 갱신": "Turnir davom etmoqda, kuniga bir marta yangilanadi",
+  "{0} 기준": "{0} holatiga",
 };

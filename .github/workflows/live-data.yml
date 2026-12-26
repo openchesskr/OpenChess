@@ -1,0 +1,52 @@
+# (v0.9.1) 마스터 도감의 FIDE 랭킹과 국제대회 자료를 매일 갱신해 live-data 브랜치에 올린다. 사이트와 앱이 실행 중에 읽으므로 배포는 하지 않는다.
+# main에서 돌 때만 올리고, 작업 브랜치(claude/**)에서는 만들어 보기만 한다(결과는 Artifacts).
+# 자료 검사에 걸리면 아무것도 올리지 않아 이전 자료가 그대로 남는다. FIDE나 중계 한쪽만 실패하면 받은 만큼 올리고 실패로 표시한다.
+name: live-data
+on:
+  schedule:
+    - cron: "17 21 * * *"   # 한국 시각 매일 오전 6시 17분
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths: [".github/workflows/live-data.yml", "scripts/update-live-data.mjs", "scripts/lib/live*.mjs", "scripts/lib/fideTop.mjs"]
+permissions:
+  contents: write
+concurrency:
+  group: live-data-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: 지금 자료 가져오기
+        run: |
+          mkdir -p live
+          if git ls-remote --exit-code --heads origin live-data; then git fetch --depth 1 origin live-data && git archive FETCH_HEAD | tar -x -C live; fi
+      - name: 갱신
+        id: update
+        run: |
+          ARGS=""; if [ ! -f live/tournaments.json ]; then ARGS="--backfill 2024-01"; fi
+          set +e; node scripts/update-live-data.mjs --out live $ARGS; CODE=$?; set -e
+          if [ $CODE -ne 0 ] && [ $CODE -ne 3 ]; then exit $CODE; fi
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+      - run: node scripts/check-live-data.mjs --dir live
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main'
+        with: { name: live-data, path: live, retention-days: 3 }
+      # 커밋 하나짜리 브랜치로 매번 새로 올린다(저장소가 매일 불어나지 않게)
+      - name: 올리기
+        if: github.ref == 'refs/heads/main'
+        env: { TOKEN: "${{ github.token }}" }
+        run: |
+          cd live && git init -q -b live-data && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "자료 갱신 $(date -u +%F)"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live-data
+          for f in fide.json tournaments.json search.json $(ls t | sed 's|^|t/|'); do curl -sS -m 20 -o /dev/null "https://purge.jsdelivr.net/gh/openchesskr/openchess@live-data/$f" || true; done
+      - name: 일부 실패 알림
+        if: steps.update.outputs.code == '3'
+        run: echo "::error::FIDE 또는 대회 중계 자료를 받지 못했다. 위 갱신 단계의 기록을 볼 것(받은 자료는 이미 올렸다)"; exit 1

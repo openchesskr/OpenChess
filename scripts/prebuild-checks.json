@@ -9,6 +9,7 @@
     "check-deckmate-special",
     "check-deckmate-engine",
     "check-tournament-data",
+    "check-live-data",
     "check-mec-strategy",
     "check-session-sync",
     "check-app-shell",

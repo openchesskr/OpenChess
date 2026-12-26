@@ -84,6 +84,8 @@ export const roundsOf = (ed) => [...new Set(ed.g.map((g) => g[0]).filter(Boolean
 
 /** 회차의 우승자: 녹아웃은 결승 승자, 그 밖은 최고 점수자(공동 4명 초과면 없음). { names: [이름], score(점수), tie: 공동 여부 } 또는 null. */
 export function winnerOf(ed) {
+  if (ed.on || ed.nw) return null;   // (v0.9.1) 진행 중이거나, 점수 합계로 우승자를 정할 수 없는 대회(단체전, 결선이 따로 있는 대회)
+  if (ed.win) return { names: ed.win, score: standings(ed).length ? standings(ed)[0].score2 / 2 : 0, tie: false };   // 공동 1위 결정전의 승자
   if (ed.partial) return null;   // DB 수록 대국만 있는 회차(scripts/build-db-tournaments.mjs)는 점수가 실제와 달라 우승자를 정하지 않는다
   if (ed.fmt === "ko") {
     const br = bracket(ed); const fin = br.length ? br[br.length - 1].matches.filter((m) => !m.bronze) : [];

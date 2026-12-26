@@ -10,12 +10,15 @@ import { findProfile, playedTournaments } from "../lib/masterProfile.js";
 import { decodeMoves } from "../lib/moveCodec.js";
 import { GameViewButton, BestMoveJumpButton } from "./uiPrimitives.jsx";
 import { enName } from "../data/playerNames.js";
+import { liveIndex } from "../lib/liveData.js";
 import { TOURNAMENTS } from "../data/chessTournaments.js";
 import { MasterNameLink } from "./masterLink.jsx";
 import { masterDisplayName } from "../lib/masterPages.js";
 import { Section, StatGrid, TimeRow, ChipList } from "./dexCardKit.jsx";
 
 const TOUR_BY_ID = new Map(TOURNAMENTS.map((x) => [x.id, x]));
+// (v0.9.1) 앱에 없던 새 대회는 매일 갱신되는 색인에 이름이 있다
+const tourOf = (id) => TOUR_BY_ID.get(id) || (liveIndex() && liveIndex().byId[id] && liveIndex().byId[id].meta ? { id, name: liveIndex().byId[id].meta.name } : null);
 const SubHead = ({ txt }) => <div style={{ fontSize: 10, fontWeight: 800, color: T.inkSoft, margin: "6px 0 4px", fontFamily: "inherit" }}>{txt}</div>;
 const row = { fontSize: 12, fontWeight: 600, color: T.ink, lineHeight: 1.5, fontFamily: SITE_FONT };
 const small = { fontSize: 10.5, color: T.inkSoft, fontFamily: SITE_FONT };
@@ -111,7 +114,7 @@ export default function MasterProfile({ name, profileKey, onOpenGame, onOpenGame
       </>}
       {played.length > 0 && (
         <Section title={t("대회 출전 기록")} aside={played.length}>
-          {played.map((x) => { const tr = TOUR_BY_ID.get(x.id); if (!tr) return null; return (
+          {played.map((x) => { const tr = tourOf(x.id); if (!tr) return null; return (
             <TimeRow key={x.id} when={x.y0 + (x.y1 !== x.y0 ? "–" + String(x.y1).slice(-2) : "")}>
               <button onClick={() => onOpenTour && onOpenTour(x.id)} className="press" style={{ border: "none", background: "none", padding: 0, cursor: onOpenTour ? "pointer" : "default", color: T.ink, textDecoration: onOpenTour ? "underline" : "none", fontWeight: 700, fontSize: 12, fontFamily: SITE_FONT, textAlign: "left" }}>{tr.name}</button>
               <span style={{ color: T.inkSoft, fontSize: 11 }}> {t("{0}회", x.n)}</span>

@@ -8,12 +8,14 @@ import React, { useRef, useState, useEffect, useCallback, useLayoutEffect } from
 import { X, Cpu, Crown, Swords, Trophy, CalendarDays, User, RotateCcw } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { T } from "../lib/theme.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { t, lang } from "../lib/i18n.js";
+import { t, lang, fmtDateOnly } from "../lib/i18n.js";
 import { LoadingRows } from "../components/motionKit.jsx";
 import { useSchematicFullscreen, SchematicFsButton } from "../components/schematicFullscreen.jsx";
 import { CHAMPIONS, TRANSFERS, SPLIT_ROWS, UPCOMING } from "../data/worldChampions.js";
-import { TOURNAMENTS } from "../data/chessTournaments.js";
-import FIDE from "../data/fideRankings.json";
+import { TOURNAMENTS as BASE_TOURNAMENTS } from "../data/chessTournaments.js";
+import { fideNow, perFide } from "../lib/fideNow.js";
+import { liveIndex, loadLive, useLiveData } from "../lib/liveData.js";   // (v0.9.1) 매일 갱신되는 랭킹·대회 자료
+import { mergeIndex, mergeTours, monthDate } from "../lib/liveMerge.js";
 import DBM from "../data/dbMasters.json";
 import { COUNTRY_KO, WINNERS, WINNER_KIND } from "../data/chessTournamentWinners.js";
 import { enName, playerName } from "../data/playerNames.js";
@@ -44,6 +46,15 @@ import { decodeMoves } from "../lib/moveCodec.js";
 
 const CULL_MARGIN = 1.0, CULL_Q = 240;
 const cullK = (z) => (z < 0.5 * MASTER_ZOOM_LABEL_BASE ? 0.7 : 1);   // (v0.7.9, BUG-198) 0.3 → 0.7: 25% 배율에서 빠르게 끌면 그려 둔 범위 끝(빈 칸)이 화면에 드러나 트리가 끊겨 보였다   // (v0.6.6) 낮은 배율에서는 화면 안에 노드가 수백 개라 여유 범위를 좁혀 그리는 노드 수를 줄인다   // 화면 밖 노드·선은 그리지 않는다 — 보이는 영역 둘레에 화면 한 개 분량의 여유를 두고 240px 격자로 맞춘다
+// (v0.9.1) 앱에 든 대회 목록에 최신 자료의 대회를 합친 것. 자료가 새로 오면(useLiveData) 다시 만든다.
+let _tours = BASE_TOURNAMENTS, _toursFor = null;
+const tours = () => { const L = liveIndex(); if (L !== _toursFor) { _toursFor = L; _tours = mergeTours(BASE_TOURNAMENTS, L); } return _tours; };
+/** 대회 색인(앱에 든 것 + 최신 자료). 처음에는 null. */
+function useTourIndex() {
+  const live = useLiveData(), [base, setBase] = useState(null);
+  useEffect(() => { let off = false; import("../data/tournamentIndex.json").then((m) => { if (!off) setBase(m.default || m); }).catch(() => { }); return () => { off = true; }; }, []);
+  return React.useMemo(() => (base ? mergeIndex(base, liveIndex()) : null), [base, live]);   // eslint-disable-line react-hooks/exhaustive-deps
+}
 const BASE_LAYOUT = layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null);   // 챔피언·도전자 노드만(상세 카드가 위성 노드를 찾는 용도)
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
 const TOUR_COLOR = { elite: "#B8862F", cycle: "#7B5EA7", team: "#3F7A3A", speed: "#D9822B", women: "#C0507A", historic: "#8A7A66", general: "#5F8A8B" };
@@ -140,7 +151,9 @@ const TourNode = React.memo(function TourNode({ n, onPick, picked, fx, dim }) {
 
 /* ── 남쪽 FIDE 랭킹 블록(270×84) ──
    왼쪽 랭킹 리본(1~3위는 금·은·동 메달 프레임, 10위까지는 따뜻한 금빛 테두리), 윗줄 국기+이름, 아랫줄 레이팅 막대(그 순위표 안에서의 상대 위치)와 레이팅, 맨 아래 연맹·출생 연도. */
-const FIDE_RANGE = Object.fromEntries(Object.entries(FIDE.lists).map(([k, l]) => [k, [l[l.length - 1][4], l[0][4]]]));
+/** FIDE 순위표의 기준 달("2026년 12월"). */
+const fideMonth = () => { const m = fideNow().month, d = monthDate(m); return (d && fmtDateOnly(d, { year: "numeric", month: "long" })) || m; };
+const fideRange = perFide((f) => Object.fromEntries(Object.entries(f.lists).map(([k, l]) => [k, [l[l.length - 1][4], l[0][4]]])));
 const RANK_TIER = {
   1: { frame: "linear-gradient(135deg,#FBEAB0,#DDAE45 45%,#8F6A22)", ribbon: "linear-gradient(180deg,#F8E3A0,#CFA13E)", ink: "#2A1807", bg: "linear-gradient(160deg,#FFF8E0,#F6E6B4)", glow: "0 0 14px 2px rgba(236,203,134,.6)" },
   2: { frame: "linear-gradient(135deg,#F4F6F8,#B9C0C7 45%,#7C858E)", ribbon: "linear-gradient(180deg,#EDF0F3,#B4BBC3)", ink: "#27313A", bg: "linear-gradient(160deg,#FAFBFC,#E8ECEF)", glow: "0 0 12px 1px rgba(190,198,206,.7)" },
@@ -148,7 +161,7 @@ const RANK_TIER = {
 };
 const FideNode = React.memo(function FideNode({ n, onPick, picked, fx, dim }) {
   const f = n.fide, medal = RANK_TIER[n.rank], top10 = n.rank <= 10;
-  const [lo, hi] = FIDE_RANGE[n.list], pct = hi > lo ? 12 + 88 * (f.rating - lo) / (hi - lo) : 100;
+  const [lo, hi] = fideRange()[n.list], pct = hi > lo ? 12 + 88 * (f.rating - lo) / (hi - lo) : 100;
   const frame = medal ? medal.frame : top10 ? "linear-gradient(135deg,#E8D3A0,#C49A50)" : NODE_EDGE;
   const ribbon = medal ? medal.ribbon : top10 ? "linear-gradient(180deg,#EBD7A6,#CDAA5E)" : "linear-gradient(180deg,#E9DDC2,#D3C09A)";
   return (
@@ -275,8 +288,7 @@ function UpcomingNode({ n }) {
 /* 대회 카드 아래 — 역대 우승 기록(입력 자료 + DB 교차확인 ✓), 마스터 대국 DB 요약, DB 집계 결과, 대표 대국(눌러서 보드·리뷰로 열기). 색인(tournamentIndex.json)은 카드를 처음 열 때 지연 로드한다. */
 const fmtScore = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 function TourExtra({ r, onOpenGame, onOpenGameAnalyze }) {
-  const [idx, setIdx] = useState(null);
-  useEffect(() => { let off = false; import("../data/tournamentIndex.json").then((m) => { if (!off) setIdx(m.default || m); }).catch(() => { }); return () => { off = true; }; }, []);
+  const idx = useTourIndex();
   const info = idx && idx.byId ? idx.byId[r.id] : null;
   const checks = (info && info.winnerCheck) || {};
   const winners = WINNERS[r.id] || [];
@@ -350,7 +362,7 @@ function DetailCard({ boxRef, pick, onClose, onOpenGame, onOpenGameAnalyze, onOp
     if (outs.length) sections.push({ head: t("타이틀 상실"), body: rows(outs.map((x) => edgeLabel(x) + ", " + personName(BY_ID.get(x.to))), () => "lose") });
     if (c.to == null && UPCOMING) sections.push({ head: t("다음 타이틀전"), body: <TimeRow when={UPCOMING.date.slice(0, 4)}>{UPCOMING.date + ", " + personName(UPCOMING)}</TimeRow> });
   } else if (pick.type === "tour") {
-    const r = TOURNAMENTS.find((x) => x.id === pick.id), at = championAt(CHAMPIONS, r.from);
+    const r = tours().find((x) => x.id === pick.id), at = championAt(CHAMPIONS, r.from);
     title = personName(r); cc = r.cc; eyebrow = TOUR_LABEL()[r.type];
     chips = [tourPeriod(r)].concat(r.freq ? [FREQ_LABEL()[r.freq]] : []);
     stats = [
@@ -358,10 +370,10 @@ function DetailCard({ boxRef, pick, onClose, onOpenGame, onOpenGameAnalyze, onOp
       { label: t("개최 당시 세계 챔피언"), value: at ? personName(at) + (at.no ? ", " + numText(at) : "") : t("공위기") },
     ];
   } else if (pick.type === "fide") {
-    const [, list, rk] = pick.id.split(":"), f = FIDE.lists[list][+rk - 1], cat = { standard: t("스탠다드"), rapid: t("래피드"), blitz: t("블리츠") }[list];
+    const FIDE = fideNow(), [, list, rk] = pick.id.split(":"), f = FIDE.lists[list][+rk - 1], cat = { standard: t("스탠다드"), rapid: t("래피드"), blitz: t("블리츠") }[list];
     title = masterName(f[2], "en"); cc = f[3]; profName = f[2]; eyebrow = "FIDE " + cat; rank = f[0];
-    chips = ["FIDE " + cat + " #" + f[0], FIDE.month];
-    stats = [{ label: t("랭킹"), value: "#" + f[0], sub: "FIDE " + cat }, { label: t("레이팅"), value: String(f[4]) }, { label: t("출생 연도"), value: f[5] ? String(f[5]) : null }, { label: "FIDE", value: FIDE.month }];
+    chips = ["FIDE " + cat + " #" + f[0], t("{0} 기준", fideMonth())];
+    stats = [{ label: t("랭킹"), value: "#" + f[0], sub: "FIDE " + cat }, { label: t("레이팅"), value: String(f[4]) }, { label: t("출생 연도"), value: f[5] ? String(f[5]) : null }, { label: "FIDE", value: fideMonth() }];
   } else if (pick.type === "dbm") {
     const m = DBM.masters[+pick.id.split(":")[1]];
     title = masterName(m[0], "en"); profName = m[0]; eyebrow = t("마스터 대국 DB");
@@ -380,7 +392,7 @@ function DetailCard({ boxRef, pick, onClose, onOpenGame, onOpenGameAnalyze, onOp
       <CardHero kind={kind} rank={rank} slim={tour} eyebrow={eyebrow} title={profName ? <MasterNameLink name={profName} style={{ textDecorationColor: "rgba(236,203,134,.5)" }}>{title}</MasterNameLink> : title} chips={chips} right={flagNode} onClose={onClose} />
       {tour ? <StatList items={stats} /> : <StatGrid items={stats} />}
       {sections.map((b, i) => <Section key={i} title={b.head} aside={b.aside}>{b.body}</Section>)}
-      {pick.type === "tour" && <TourExtra r={TOURNAMENTS.find((x) => x.id === pick.id)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} />}
+      {pick.type === "tour" && <TourExtra r={tours().find((x) => x.id === pick.id)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} />}
       {profName && <MasterProfile name={profName} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenTour={onOpenTour} />}
       {pick.type === "champ" || pick.type === "sat" ? <div style={{ fontSize: 9.5, color: T.inkSoft, marginTop: 12 }}>{t("점수는 챔피언–도전자 순. 괄호는 타이브레이크")}</div> : null}
     </SchemSideCard>
@@ -404,7 +416,7 @@ const elbowV = (x1, y1, x2, y2) => { const my = (y1 + y2) / 2; return "M" + x1 +
 let _playerCount = null;
 export function masterPlayerCount() {
   if (_playerCount != null) return _playerCount;
-  const L = layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null, TOURNAMENTS, {}, null, FIDE, DBM.masters);
+  const L = layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null, tours(), {}, null, fideNow(), DBM.masters);
   const keys = new Set();
   for (const n of L.nodes) { const x = n.champ || n.sat || n.dbm || n.fide; if (x && x.name && ["champ", "sat", "dbm", "fide"].includes(n.kind)) keys.add(candidateKeys(x.name)[0] || x.name); }
   _playerCount = keys.size;
@@ -430,22 +442,23 @@ function buildMasterKeys(LAYOUT) {
 function matchMasters(q, psearch, masterKeys) {
   const raw = q.trim().toLowerCase(), key = norm(raw), byPlayer = psearch ? tournamentsOfPlayerQuery(psearch, raw) : new Set();
   if (!raw) return null;
-  const tours = TOURNAMENTS.filter((tr) => [tr.name, tr.ko, tr.place, tr.placeKo].some((x) => x && (String(x).toLowerCase().includes(raw) || (key.length >= 2 && norm(x).includes(key)))) || byPlayer.has(tr.id))
+  const found = tours().filter((tr) => [tr.name, tr.ko, tr.place, tr.placeKo].some((x) => x && (String(x).toLowerCase().includes(raw) || (key.length >= 2 && norm(x).includes(key)))) || byPlayer.has(tr.id))
     .sort((a, b) => a.from - b.from).map((tr) => ({ id: "tour:" + tr.id, tourId: tr.id, title: personName(tr), sub: tourPeriod(tr) + ", " + tourPlace(tr), flag: "", tag: "tour" }));
   const masters = masterKeys.filter((m) => m.hay.some((h) => h.includes(raw)) || (key.length >= 2 && m.keys.some((k) => k.includes(key)))).map((m) => ({ id: m.id, title: m.title, sub: m.sub, flag: m.flag, tag: "master" }));
-  return [...masters, ...tours];
+  return [...masters, ...found];
 }
 // 통합 검색용: 배치(대회 연도 펼침 없음)를 한 번만 만들어 두고 같은 규칙으로 찾는다. 결과 { id(트리 노드), tourId?, title, sub, flag, tag }.
-let _globalKeys = null;
+let _globalKeys = null, _globalSig = "";
 export function searchMastersGlobal(q, psearch) {
-  if (!_globalKeys) _globalKeys = buildMasterKeys(layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null, TOURNAMENTS, {}, null, FIDE, DBM.masters));
+  loadLive();
+  const sig = fideNow().month + (liveIndex() ? liveIndex().updated : ""); if (sig !== _globalSig) { _globalSig = sig; _globalKeys = null; }
+  if (!_globalKeys) _globalKeys = buildMasterKeys(layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null, tours(), {}, null, fideNow(), DBM.masters));
   return matchMasters(q, psearch || null, _globalKeys) || [];
 }
 export { loadTournamentSearch };
 export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAnalyze }) {
   const fsv = useSchematicFullscreen();   // (v0.6.4) 전체 화면 보기
-  const [idx, setIdx] = useState(null);
-  useEffect(() => { let off = false; import("../data/tournamentIndex.json").then((m) => { if (!off) setIdx(m.default || m); }).catch(() => { }); return () => { off = true; }; }, []);
+  const idx = useTourIndex(), liveV = useLiveData();
   const [openEd, setOpenEd] = useTabMemory("dex.masters.openEd", null);   // "대회id:연도" — 펼쳐 둔 연도 블록(한 번에 하나). 대국 자료가 없는 대회만 이 방식(출전자 패널)이고, 자료가 있는 대회는 아래 edView 화면으로 연다.
   const [edView, setEdView] = useTabMemory("dex.masters.edView", null);   // { id, year } — 대회 회차 화면(순위·대진표·대국 목록)
   const [q, setQ] = useState(""), [psearch, setPsearch] = useState(null), [focusId, setFocusId] = useState(null);
@@ -454,8 +467,8 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   // 나머지는 흐리게 하며(dim), 맞는 대회로 화면을 옮긴다. 맞는 대회가 없으면 흐리게 하지 않고 안내만 띄운다.
   const LAYOUT = React.useMemo(() => {
     const ed = {}; if (idx) for (const [id, v] of Object.entries(idx.byId)) ed[id] = v.editions;
-    return layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null, TOURNAMENTS, ed, openEd, FIDE, DBM.masters);
-  }, [idx, openEd]);
+    return layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null, tours(), ed, openEd, fideNow(), DBM.masters);
+  }, [idx, openEd, liveV]);   // eslint-disable-line react-hooks/exhaustive-deps
   // (BUG-080) 마스터(세계 챔피언·도전자·FIDE 순위·대국 DB 선수) 이름도 같은 방식으로 찾는다 — 예전엔 대회만 찾아서 선수 이름을 쳐도 마스터 노드가 안 잡혔다.
   //  이름은 원문·영어 표기·한국어 표기를 모두 대상으로 한다(대소문자·악센트·쉼표 무시). 결과 항목은 { id: 트리 노드 id, tourId? }.
   // (v0.6.6, 사용자 요청) 같은 사람은 한 번만 나온다(챔피언 > 챔피언 도전자 > FIDE 순위 > 대국 DB 선수 순으로 노드를 고른다). 이름 아래에는 조건에 맞는 정보만(챔피언 대수, 챔피언 도전자, FIDE 부문 순위) 쉼표로 이어 보인다(masterInfoLine).
@@ -837,7 +850,7 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
             <div key={"label-" + l.key} className={lc} style={{ ...lx, position: "absolute", left: l.x, top: l.y, width: l.w, height: l.h, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, zIndex: 3, pointerEvents: "none", borderRadius: 14, border: "1.5px solid #6E4E18",
               background: "linear-gradient(135deg,#F7E3A1 0%,#E2B652 28%,#B98A34 52%,#E9C970 74%,#9C7228 100%)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.7), 0 4px 10px rgba(60,40,10,.38)" }}>
               <span aria-hidden="true" style={{ position: "absolute", inset: 4, borderRadius: 10, background: "linear-gradient(180deg,#3A2414,#1D1108)", boxShadow: "inset 0 0 0 1px rgba(236,203,134,.55)" }} />
-              <span style={{ position: "relative", fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: 17, letterSpacing: .6, color: "#FFF3D3", textShadow: "0 1px 0 #000, 0 0 8px rgba(236,203,134,.35)", whiteSpace: "nowrap" }}>{LABEL_TEXT()[l.key]}</span>
+              <span style={{ position: "relative", fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: 17, letterSpacing: .6, color: "#FFF3D3", textShadow: "0 1px 0 #000, 0 0 8px rgba(236,203,134,.35)", whiteSpace: "nowrap", textAlign: "center", lineHeight: 1.15 }}>{LABEL_TEXT()[l.key]}<span style={{ display: "block", fontFamily: SITE_FONT, fontSize: 10, fontWeight: 700, letterSpacing: 0, color: "#ECCB86" }}>{t("{0} 기준", fideMonth())}</span></span>
             </div>
           ) : (
             <div key={"label-" + l.key} className={lc} style={{ ...lx, position: "absolute", left: l.x, top: l.y, width: l.w, height: l.h, display: "flex", alignItems: "center", justifyContent: l.align === "left" ? "flex-start" : "center", pointerEvents: "none", zIndex: 3 }}>
@@ -873,9 +886,9 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
               onToggle={editionToggle} />
             : n.kind === "sat" ? <SatNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={isDim(n)} /> : <UpcomingNode key={n.id} n={n} />)}
         </div>
-        {pick && !edView && <DetailCard boxRef={boxRef} pick={pick} onClose={() => setPick(null)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenTour={openTour} />}
+        {pick && !edView && (pick.type !== "tour" || tours().some((x) => x.id === pick.id)) && <DetailCard boxRef={boxRef} pick={pick} onClose={() => setPick(null)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenTour={openTour} />}
         {edView && (() => {
-          const tr = TOURNAMENTS.find((x) => x.id === edView.id), info = idx && idx.byId[edView.id];
+          const tr = tours().find((x) => x.id === edView.id), info = idx && idx.byId[edView.id];
           const years = info ? info.editions.map((e) => e[0]).filter((y) => y > 0) : [edView.year];
           return tr ? <EditionView boxRef={boxRef} key={tr.id} tour={tr} year={edView.year} years={years.includes(edView.year) ? years : [...years, edView.year].sort((a, b) => a - b)} onYear={(y) => setEdView({ id: tr.id, year: y })} onClose={() => setEdView(null)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} /> : null;
         })()}
