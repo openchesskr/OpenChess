@@ -15,7 +15,7 @@ import { t } from "../lib/i18n.js";// (v0.6.0, App.jsx 분할) 공지 모달·�
 // 지난 버전들은 changelogHistory.js(지연 로딩)로 옮겼다. 새 버전을 낼 때: 지금 CHANGELOG_LATEST 항목을 changelogHistory.js의
 // CHANGELOG_OLDER 맨 앞으로 옮기고, 새 항목을 여기 CHANGELOG_LATEST에 쓴다(전체 목록 CHANGELOG는 changelogHistory.js에서 합쳐 만든다).
 export const CHANGELOG_LATEST = {
-    version: "0.9.0", date: "2026.12.26", dev: ["openchesskr"], items: [
+    version: "0.9.0", date: "2026.12.26", dev: ["openchesskr", "G13sus4"], items: [
       t("데크메이트의 손패 구성을 새로 정했습니다. 기물, 열, 행 카드가 3장씩이고 공격 카드도 늘 3장 있습니다."),
       t("데크메이트에 구분, 조커, 잠금, 시간 역행 카드가 생겼습니다. 시간 역행은 상대가 방금 둔 수를 되돌립니다."),
       t("데크메이트를 두는 동안 Stockfish가 좋은 수를 계산하고, 그 수에 필요한 카드가 더 잘 나옵니다. 교체는 한 턴에 5장입니다."),

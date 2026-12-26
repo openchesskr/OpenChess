@@ -20,6 +20,7 @@
 - **PR을 임의로 생성·머지하지 말 것(예외: 사용자가 "버전 종료"를 입력한 경우 — 위 "버전 종료 프로토콜").** 어떤 이유로든(작업이 끝났다고 판단되더라도, 이전에 "PR 만들자"는 지시가 있었더라도) 새로 PR을 열거나 머지하기 전에는 반드시 사용자에게 먼저 물어보고 명시적 승인을 받는다. 문서 수정·버전 라벨 정정처럼 사소해 보이는 변경도 예외 없음 — 커밋/푸시까지만 하고 PR 생성 여부는 승인 후 결정한다.
 - **PR 번호를 버전 번호에 맞춘다.** 이 프로젝트는 PR 번호와 배포 버전 번호를 의도적으로 맞춰 나간다. 예: v0.1.0(비교적 큰 단위 업데이트)은 PR #10에 맞출 예정. 새 PR을 만들기 전 다음 PR 번호가 계획한 버전과 맞는지 확인하고, 안 맞으면 사용자에게 확인받는다.
 - **"버전 기록"은 PR 생성 전에 자동으로 채워 넣는다.** 아래 "개발자 기록"(채팅 전용, 머지 후 1회)과는 별개로, README `## 버전 기록` 섹션과 `src/app/changelog.js`의 CHANGELOG 배열(접속 시 뜨는 공지 모달의 내용이자 APP_VERSION이 파생되는 곳. v0.6.0에서 App.jsx 분할로 이 파일로 옮김), 그리고 `src/AboutPage.jsx`의 `VERSION_HISTORY` 배열(`/about` 소개 페이지의 버전 기록 탭)까지 **세 곳 모두** 매 세션·매 버전마다 PR을 만들기 전에 그 버전 커밋에 포함해 둔다 — 사용자에게 물어보지 않고 항상 진행하며, 세 곳 중 하나라도 빠뜨린 채 넘어가지 않는다(과거 v0.1.2·v0.1.3이 `VERSION_HISTORY`에서만 누락된 채 배포된 적이 있었음 — 재발 방지). (v0.8.5, BUG-258) `changelog.js`에는 최신 항목 하나(`CHANGELOG_LATEST`)만 두고 지난 버전은 `src/app/changelogHistory.js`의 `CHANGELOG_OLDER`에 둔다 — 새 버전을 낼 때는 지금의 `CHANGELOG_LATEST`를 `CHANGELOG_OLDER` 맨 앞으로 옮기고 새 항목을 `CHANGELOG_LATEST`에 쓴다(첫 화면 번들 예산). README 버전 기록은 기존 항목들과 같은 형식(`### OpenChess vX.Y.Z — 날짜` 헤더 + 보안/성능/기능/버그 수정/UI/UX/시스템 등 실제 해당하는 카테고리만 굵게, 개발자 관점의 상세 서술)으로 적고, CHANGELOG 배열에는 그 내용을 개발 용어 없이 사용자 입장에서 쉬운 말로 다시 정리해 새 항목을 배열 맨 앞에 추가한다. `AboutPage.jsx`의 `VERSION_HISTORY`에는 같은 내용을 CHANGELOG와 같은 쉬운 말로, 다만 카테고리(`feature`/`ui`/`ux`/`perf`/`fix`/`security`)로 나누고 `summary` 한 줄 요약·대표 기능 하이라이트(`highlight`)까지 갖춰(v0.5.9부터 마스코트 도입부/마무리 멘트 `mascot`은 쓰지 않는다) 배열 맨 앞에 추가한다(버전 번호는 세 곳이 항상 일치해야 함).
+- **참여 개발자는 모든 버전에 `openchesskr`, `G13sus4` 두 사람으로 적는다(v0.9.1, 사용자 지정).** 새 버전의 `CHANGELOG_LATEST`에도 `dev: ["openchesskr", "G13sus4"]`를 그대로 쓴다(순서와 대소문자 유지). 공지 모달과 개발자 기록 페이지의 "개발:" 줄에 나온다. 지난 버전도 모두 이 표기로 통일했고, `check-app-split`(prebuild)이 다르게 적힌 버전을 막는다. 참여 개발자가 바뀌면 사용자에게 확인한 뒤 이 규칙과 검사를 함께 고친다.
 - **첫 화면 번들에 탭·창을 다시 넣지 않는다(v0.7.9).** 분석 탭(기본 첫 화면)·공용 코드만 진입 파일(index)에 두고, 다른 탭·리뷰·마스터·채팅·친구 창은 `src/app/lazyScreens.jsx`의 `lazyScreen`으로 처음 열 때 받는다(첫 화면이 뜬 뒤 쉬는 시간에 미리 받음). App.jsx에서 탭 파일을 정적으로 import하지 말고, 여러 곳이 쓰는 상수·Context는 탭 파일 대신 가벼운 파일에 둔다(예: 미니게임 이름표 `playSpecialGames.jsx`, `legacyCtx.js`, 레슨 id `lessons/lessonIds.js`). 오프닝 스냅샷 SNAP은 `src/data/snapTree.js`(별도 청크). `check-bundle-split`(prebuild)이 구조를, `check-bundle-size`(postbuild)가 첫 화면 크기 예산을 지킨다. 번역도 같은 기준으로 첫 화면 몫(core)과 나머지(rest)로 빌드 때 자동으로 나뉜다(`scripts/lib/i18nSplit.mjs`) — 지연 화면 import는 반드시 `afterFullCatalog(() => import("…"))`로 감싸야 그 화면 번역을 먼저 받는다(`check-i18n-split`).
 - **빌드 전 검사는 `scripts/prebuild-checks.json`에 등록한다(v0.8.8).** `scripts/run-checks.mjs`가 CPU 수만큼 동시에 돌리므로, 검사끼리 순서나 같은 임시 파일에 기대지 않게 쓴다(임시 폴더는 `mkdtemp`). 등록하지 않은 `check-*`·`test-*` 파일이 있으면 빌드가 실패한다.
 - **계정에 저장하는 진행 필드를 늘릴 때(v0.8.8)** `progressSave`에 싣는 값은 `applyAccountProgress`(채우기)와 `resetAccountState`(되돌리기)에도 넣는다(`check-session-sync`가 대조).
@@ -136,6 +137,8 @@
 - 결제는 신고와 심사에 시간이 걸릴 수 있으므로 v1.0.0의 필수 조건으로 두지 않는다
 
 ## 버전 기록
+
+참여 개발자(모든 버전): openchesskr, G13sus4
 
 ### OpenChess v0.9.0 - 2026/12/26
 
