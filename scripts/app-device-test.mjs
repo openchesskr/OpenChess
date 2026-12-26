@@ -45,16 +45,16 @@ const open = () => adb("shell", "am", "start", "-n", APP + "/.MainActivity");
 const drawn = (w) => until("첫 화면 그리기", () => w.js("document.readyState==='complete'&&document.querySelectorAll('#root button').length>3"), 90);
 
 // 어디에서 멈춰도 원인을 남기고 끝나게 전체 시간을 제한한다
-setTimeout(() => { console.error("✖ app-device-test: 12분을 넘김. 멈춘 곳: " + stage); process.exit(1); }, 12 * 60000).unref();
+setTimeout(() => { console.error("✖ app-device-test: 13분을 넘김. 멈춘 곳: " + stage); process.exit(1); }, 13 * 60000).unref();
 try {
   // ①
   step("처음 설치하고 켜기"); adb("install", debugApk); adb("logcat", "-c"); open();
   let w = await connect(); await drawn(w); await sleep(4000); shot("1-first-run");
   console.log("✔ 설치하고 켜짐: " + sh("getprop", "ro.build.version.release") + " / 웹뷰 " + await w.js("navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]"));
 
-  // 기본 엔진(Lite)이 켜지는 시간. 앱을 막 켠 때가 가장 느리다. 앱이 기다리는 시간(engineBootTimeoutMs, 20초)을 넘으면 분석이 꺼진다(BUG-329)
+  // 기본 엔진(Lite)이 켜지는 시간. 앱을 막 켠 때가 가장 느리다. 앱이 기다리는 시간(engineBootTimeoutMs, 30초)을 넘으면 분석이 꺼진다(BUG-329)
   step("Lite 엔진"); const lite = await w.js(`(async()=>{const t0=performance.now();const k=new Worker('/engine/lite/stockfish-18-lite-single.js');return await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('Lite 엔진 응답 없음(60초)')),60000);k.onerror=e=>{clearTimeout(t);rej(new Error('Lite 엔진 오류 '+e.message))};k.onmessage=e=>{if(String(e.data).includes('uciok')){clearTimeout(t);k.terminate();res(Math.round(performance.now()-t0))}};k.postMessage('uci')})})()`);
-  if (lite > 20000) throw new Error("Lite 엔진이 켜지는 데 " + lite + "ms"); console.log("✔ Lite 엔진 켜짐 " + lite + "ms");
+  if (lite > 30000) throw new Error("Lite 엔진이 켜지는 데 " + lite + "ms"); console.log("✔ Lite 엔진 켜짐 " + lite + "ms");
   // 서버 호출이 막히지 않는지(BUG-328): 앱 화면 안에서 실제로 부른다. 허용되지 않으면 fetch가 실패한다
   step("서버 호출"); console.log("✔ 앱에서 서버 응답 " + await w.js("fetch('" + SERVER_URL + "/api/auth-login',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status)"));
 
@@ -68,8 +68,14 @@ try {
   await until("큰 엔진 내려받기", async () => { if (await w.js("/내려받기 실패/.test(document.body.innerText)")) { downloadFailed = true; return true; } return w.js("!!(JSON.parse(localStorage.getItem('occ_engine_dl_v1')||'{}').full18)"); }, 300, 3000);
   if (downloadFailed) throw new Error("화면에 내려받기 실패가 표시됨");
   console.log("✔ Stockfish 18 내려받기 " + Math.round((Date.now() - t0) / 1000) + "초"); shot("3-engine-ready");
-  step("내려받은 엔진으로 계산"); const best = await w.js(`(async()=>{const F=Capacitor.Plugins.Filesystem;const{uri}=await F.getUri({path:'engine/18/boot-single.js',directory:'DATA'});const k=new Worker(Capacitor.convertFileSrc(uri));
-    return await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('엔진 응답 없음')),110000);k.onerror=e=>{clearTimeout(t);rej(new Error('엔진 오류 '+e.message))};k.onmessage=e=>{const s=String(e.data);if(s==='uciok'){k.postMessage('position startpos');k.postMessage('go depth 6')}if(s.startsWith('bestmove')){clearTimeout(t);k.terminate();res(s)}};k.postMessage('uci')})})()`);
+  // 앱이 쓰는 방식 그대로 켠다. 앱의 대기 시간(bootTimeoutMs 240초)까지 기다리고, 늦으면 어디서 늦는지 보이게 시각을 남긴다
+  step("내려받은 엔진으로 계산");
+  await w.js(`(async()=>{const E=window.__eng={t0:performance.now(),log:[],best:null,err:null};const at=()=>Math.round((performance.now()-E.t0)/1000)+'초 ';const{uri}=await Capacitor.Plugins.Filesystem.getUri({path:'engine/18/boot-single.js',directory:'DATA'});const url=Capacitor.convertFileSrc(uri);
+    const r=await fetch(url.replace('boot-single.js','stockfish-18-single-part-0.wasm'));const n=(await r.arrayBuffer()).byteLength;E.log.push(at()+'조각 읽기 '+r.status+' '+n);
+    const k=new Worker(url);k.onerror=e=>{E.err=String(e.message)};k.onmessage=e=>{const s=String(e.data);if(E.log.length<12)E.log.push(at()+s.slice(0,80));if(s==='uciok'){E.log.push(at()+'uciok');k.postMessage('position startpos');k.postMessage('go depth 6')}if(s.startsWith('bestmove')){E.best=s;E.log.push(at()+s);k.terminate()}};k.postMessage('uci');return 1})()`);
+  let eng; try { await until("큰 엔진의 답", async () => { eng = await w.js("window.__eng"); return eng.best || eng.err; }, 240, 3000); } finally { console.log("  " + (eng ? eng.log.join("\n  ") : "기록 없음") + "\n  " + sh("cat", "/proc/meminfo").split("\n").slice(0, 3).join(" ")); }
+  if (eng.err) throw new Error("엔진 오류: " + eng.err);
+  const best = eng.best;
   if (!/^bestmove [a-h][1-8][a-h][1-8]/.test(best)) throw new Error("엔진이 수를 답하지 않음: " + best);
   console.log("✔ 내려받은 엔진이 답함: " + best);
   // 앱이 스스로 닫히지 않았는지

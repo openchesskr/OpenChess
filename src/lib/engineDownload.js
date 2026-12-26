@@ -38,7 +38,7 @@ export function engineDownloadState(id) { return state[id] || { status: isNative
 export function engineUsable(id) { return !(isNativeApp() && HEAVY_ENGINE_IDS.includes(id)) || engineDownloadState(id).status === "ready"; }
 /* (v0.9.1, BUG-329) 엔진이 켜지기를 기다리는 시간. 파일이 없거나 깨졌으면 오류가 곧바로 오므로 이 시간은 "느린 기기"에만 쓰인다.
    앱은 켠 직후 화면과 엔진이 함께 뜨느라 Lite도 4초를 넘기는 폰이 있고, 시간이 지나면 분석이 통째로 꺼지므로 넉넉히 기다린다. */
-export function engineBootTimeoutMs(profile) { return (profile && profile.bootTimeoutMs) || (profile && profile.parts ? 45000 : isNativeApp() ? 20000 : 4000); }
+export function engineBootTimeoutMs(profile) { return (profile && profile.bootTimeoutMs) || (profile && profile.parts ? 45000 : isNativeApp() ? 30000 : 4000); }
 export function engineNeedsDownload(id) { return isNativeApp() && HEAVY_ENGINE_IDS.includes(id) && !engineUsable(id); }
 
 function doneMap() { try { return JSON.parse(window.localStorage.getItem(DONE_KEY) || "{}") || {}; } catch { return {}; } }

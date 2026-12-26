@@ -93,8 +93,10 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd oc -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent 82' || { df -h /; tail -50 emulator.log; exit 1; }
       - run: node scripts/check-app-server.mjs
-      - timeout-minutes: 14
+      - timeout-minutes: 15
         run: node scripts/app-device-test.mjs apk/OpenChess-debug.apk $(ls apk/OpenChess-release.apk 2>/dev/null)
+      - if: failure()
+        run: df -h / | tail -1; free -m | head -2; tail -15 emulator.log
       - if: always()
         uses: actions/upload-artifact@v6
         with: { name: OpenChess-device-shots, path: device-shots }
