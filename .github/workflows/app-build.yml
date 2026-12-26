@@ -1,12 +1,17 @@
-# (v0.9.0) 앱 시험 빌드. 안드로이드는 폰에 바로 설치할 수 있는 APK를, iOS는 시뮬레이터에서 실제로 켠 화면을 남긴다(Mac이 없어도 확인 가능).
-# 스토어용 서명 빌드가 아니다. 접속 정보는 저장소 Settings → Secrets and variables → Actions → Variables의
-# VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY(웹에도 공개되는 값)를 쓰고, 없으면 로그인이 안 되는 화면 확인용으로 만든다.
+# (v0.9.0) 앱 빌드. 접속 정보는 저장소 Settings → Secrets and variables → Actions → Variables의 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY(웹에도 공개되는 값)를
+# 쓰고, 없으면 로그인이 안 되는 화면 확인용으로 만든다.
+# (v0.9.1) Secrets에 ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD(만들기: npm run android:key)가 있으면 고정 키로 서명해 폰 설치용 APK와 Play에 올릴 AAB를 만든다.
+# 없으면 시험용 APK만 만들고, 실행할 때마다 서명이 달라 업데이트 설치가 안 된다(BUG-315).
+# 이 파일의 이름을 바꾸면 실행 번호가 1로 돌아가 앱 버전 번호가 낮아진다(android/app/build.gradle versionCode). 바꾸지 말 것.
+# iOS는 맥 실행기를 배정받지 못하고 취소되는 일이 잦아(BUG-326) 직접 실행하면서 ios를 켰을 때만 돌린다. 시뮬레이터에서 실제로 켠 화면을 남긴다.
 name: app-build
 on:
   workflow_dispatch:
+    inputs:
+      ios: { description: "iOS 시뮬레이터 화면도 만들기", type: boolean, default: false }
   push:
     branches: ["claude/**"]
-    paths: ["android/**", "ios/**", "capacitor.config.json", "scripts/build-app.mjs", "scripts/prune-app-engines.mjs", "scripts/lib/app*.mjs", "src/lib/nativeApp.js", "src/lib/haptics.js", "src/lib/dailyReminder.js", "src/lib/engineDownload.js", "src/lib/pushNotify.js", ".github/workflows/app-build.yml"]
+    paths: ["android/**", "ios/**", "capacitor.config.json", "scripts/build-app.mjs", "scripts/prune-app-engines.mjs", "scripts/lib/app*.mjs", "scripts/check-app-package.mjs", "scripts/app-device-test.mjs", "src/lib/nativeApp.js", "src/lib/haptics.js", "src/lib/dailyReminder.js", "src/lib/engineDownload.js", "src/lib/pushNotify.js", ".github/workflows/app-build.yml"]
 permissions:
   contents: read
 concurrency:
@@ -31,14 +36,67 @@ jobs:
         env: { GSJ: "${{ vars.GOOGLE_SERVICES_JSON }}" }
         run: printf '%s' "$GSJ" > android/app/google-services.json
       - run: node scripts/build-app.mjs --skip-checks --no-backend
-      - run: ./gradlew assembleDebug --no-daemon
-        working-directory: android
+      # 서명 키는 npm ci와 웹 빌드가 끝난 뒤에만 풀고, 빌드가 끝나면 지운다
+      - name: 앱 만들기
+        id: build
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -o pipefail   # 검사 실패가 tee에 가려지지 않게
+          trap 'rm -f android/openchess-upload.keystore android/keystore.properties' EXIT
+          OUT=android/app/build/outputs; mkdir -p out
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 -d > android/openchess-upload.keystore
+            printf 'storeFile=openchess-upload.keystore\nstorePassword=%s\nkeyAlias=openchess\nkeyPassword=%s\n' "$KS_PASS" "$KS_PASS" > android/keystore.properties
+            (cd android && ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon)
+            cp $OUT/apk/debug/app-debug.apk out/OpenChess-debug.apk
+            cp $OUT/apk/release/app-release.apk out/OpenChess-release.apk
+            cp $OUT/bundle/release/app-release.aab out/OpenChess-release.aab
+            node scripts/check-app-package.mjs --signed out/*.apk out/*.aab | tee result.txt
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::서명 키가 없어 시험용 APK만 만들었다. 이 APK는 이미 깔린 앱 위에 설치되지 않는다(APP_BUILD.md)"
+            (cd android && ./gradlew assembleDebug --no-daemon)
+            cp $OUT/apk/debug/app-debug.apk out/OpenChess-debug.apk
+            node scripts/check-app-package.mjs out/*.apk | tee result.txt
+          fi
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.build.outputs.signed == 'true'
+        uses: actions/upload-artifact@v6
+        with: { name: OpenChess-phone, path: out/OpenChess-release.apk, if-no-files-found: error }
+      - if: steps.build.outputs.signed == 'true'
+        uses: actions/upload-artifact@v6
+        with: { name: OpenChess-play-store, path: out/OpenChess-release.aab, if-no-files-found: error }
       - uses: actions/upload-artifact@v6
-        with:
-          name: OpenChess-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+        with: { name: OpenChess-android-debug, path: out/OpenChess-debug.apk, if-no-files-found: error }
+  # 에뮬레이터에 실제로 설치, 실행, 큰 엔진 내려받기, 덮어 설치까지 해 본다
+  device-test:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v6
+        with: { path: apk, pattern: "OpenChess-{phone,android-debug}", merge-multiple: true }
+      - name: 에뮬레이터 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin" IMG="system-images;android-35;google_apis;x86_64"
+          (yes || true) | "$SDK/sdkmanager" --install emulator platform-tools "$IMG" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n oc -k "$IMG" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd oc -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent 82'
+      - run: node scripts/app-device-test.mjs apk/OpenChess-debug.apk $(ls apk/OpenChess-release.apk 2>/dev/null)
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: OpenChess-device-shots, path: device-shots }
   ios:
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
     runs-on: macos-26
     timeout-minutes: 45
     steps:

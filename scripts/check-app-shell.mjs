@@ -102,6 +102,18 @@ eq([...new Set([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m
 ok(new RegExp("CFBundleURLSchemes</key>\\s*<array>\\s*<string>" + N.APP_SCHEME.replace(/\./g, "\\.")).test(plist), "iOS 스킴 등록");
 for (const k of ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription"]) ok(plist.includes(k), "Info.plist에 " + k + "가 없음 — 사진 버튼을 누르면 iOS가 앱을 종료한다");
 ok(/pkgVersion/.test(gradle) && !/versionName "/.test(gradle), "안드로이드 버전이 package.json을 따르지 않음");
+// (v0.9.1, BUG-315) 고정 서명 키: 시험용과 스토어용이 같은 키를 쓰고, 버전 번호가 빌드마다 올라가며, 키 파일은 저장소에 들어가지 않는다
+for (const b of ["debug", "release"]) ok(new RegExp("\\n        " + b + " \\{\\s*if \\(keystoreFile\\.exists\\(\\)\\) \\{ signingConfig signingConfigs\\.release \\}").test(gradle), "build.gradle: " + b + " 빌드가 고정 서명 키를 쓰지 않음(BUG-315)");
+ok(/versionCode\(.*\* 10000 \+ ciRun % 10000\)/.test(gradle), "안드로이드 버전 번호에 실행 번호가 없음 — 같은 버전을 스토어에 다시 올릴 수 없다");
+const keyDir = mkdtempSync(join(tmpdir(), "oc-key-"));
+try {
+  const mk = () => spawnSync(process.execPath, [root + "scripts/make-android-key.mjs", keyDir], { encoding: "utf8" }), first = mk(), kp = join(keyDir, "openchess-upload.keystore"), made = existsSync(kp) ? readFileSync(kp) : null;
+  eq([first.status, mk().status, !!made && made.equals(readFileSync(kp))], [0, 1, true], "서명 키 만들기(두 번째 실행은 기존 키를 덮어쓰지 않음)");
+  const secrets = readFileSync(join(keyDir, "signing-secrets.txt"), "utf8"), pass = /storePassword=(.+)/.exec(readFileSync(join(keyDir, "keystore.properties"), "utf8"))[1];
+  ok(secrets.includes(made.toString("base64")) && secrets.includes(pass) && !(first.stdout + first.stderr).includes(pass), "GitHub에 넣을 값이 키와 다르거나, 비밀번호가 화면에 찍힘");
+  const ign = spawnSync("git", ["check-ignore", "--no-index", ...readdirSync(keyDir).map((f) => "android/" + f)], { cwd: root, encoding: "utf8" });
+  if (!ign.error && existsSync(root + ".git")) eq(ign.stdout.trim().split("\n").length, 3, "서명 키 파일이 .gitignore에 없음: " + ign.stdout);
+} finally { rmSync(keyDir, { recursive: true, force: true }); }
 const { iosVersion } = await import("./lib/appVersion.mjs"); eq(iosVersion("1.2.3"), { marketing: "1.2.3", build: "10203" }, "iOS 버전 변환");
 const caps = Object.entries(pkg.devDependencies).filter(([k]) => k.startsWith("@capacitor/")); eq([...new Set(caps.map(([, v]) => v.replace(/^\D*(\d+).*/, "$1")))].length, 1, "Capacitor 패키지의 주 버전이 섞임");
 const plug = caps.map(([k]) => k.split("/")[1]).filter((k) => !["core", "cli", "android", "ios"].includes(k));
