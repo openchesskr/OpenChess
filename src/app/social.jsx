@@ -7,7 +7,7 @@ import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_D
 import { T, MOTION_EASE } from "../lib/theme.js";
 import { gmPhotoRingStyle, tierFromXp } from "../lib/tierSystem.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { Check, UserPlus, ArrowLeft, X, UserCheck, Clock, Sparkles, Search, Send, Gem, Crown, Wrench, Pin, BellOff, PinOff, Bell, Trash2, Eye, Users, MessageCircle, MoreVertical, User, FileText, ChevronRight, Globe, Flag, Ban, Puzzle as PuzzleIcon } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Check, UserPlus, ArrowLeft, X, UserCheck, Clock, Search, Send, Gem, Crown, Wrench, Pin, BellOff, PinOff, Bell, Trash2, Eye, Users, MessageCircle, MoreVertical, User, FileText, ChevronRight, Globe, Flag, Ban, Puzzle as PuzzleIcon } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { chesscomChangeDaysLeft } from "../lib/chesscom.js";
 import { chatBlocksFetch, chatBlockSet, userReport, chatFetchPage, CHAT_PAGE, chatFetchByIds, chatReactionsFetch, chatPollVotesFetch, chatReactToggle, chatPollVote, chatQuizAnswersFetch, chatQuizAnswer, chatSendMessage, chatSearch, chatRoomsFetch } from "../lib/chatApi.js";
 import { AnimatePresence, motion } from "framer-motion";
@@ -15,6 +15,7 @@ import { makeRoulette } from "../lib/openingRoulette.js";
 import { QuizCard, QuizComposeSheet, RouletteCard, RouletteComposeSheet } from "../components/chatCards.jsx";
 import { ReportSheet, ChatHeaderActions, ChatSearchPanel, CHAT_MENU_W, ChatMsgMenu, PollCard, CoboCard, ReactionChips, ReplyQuote, chessSnippetOf, ChessSnippetCard, ChatCommandPalette, ChatHelpCard, ReplyBar, AttachButton, ChatAttachMenu, chatSnippet, CoBoardScreen } from "../components/chatPlus.jsx";
 import { PieceGlyph } from "../components/pieces.jsx";
+import { ShareRewardCard } from "../components/shareRewardCard.jsx";
 import { deriveBlindGame, parseChatCommand, blindMoveToken, chatCommandSuggestions, CHAT_COMMANDS as CHAT_CMD_LIST, chatCommandAvailable } from "../lib/chatCommands.js";
 import { parsePgnSans, sanSequenceValid, sansToPgnText, parsePgnMoves } from "../lib/pgn.js";
 import { BestMoveJumpButton } from "../components/uiPrimitives.jsx";
@@ -878,7 +879,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
   // 지연 조회해 캐싱한다(no -> 퍼즐 데이터 | null(찾을 수 없음), 아직 없으면 로딩 중으로 취급).
   const [puzzlePreviews, setPuzzlePreviews] = useState({});
   useEffect(() => {
-    const nos = [...new Set(msgs.filter((m) => m.puzzle_no != null).map((m) => m.puzzle_no))].filter((no) => !(no in puzzlePreviews));
+    const nos = [...new Set(msgs.map((m) => m.puzzle_no ?? (m.share_reward && m.share_reward.no)).filter((no) => no != null))].filter((no) => !(no in puzzlePreviews));
     if (!nos.length) return;
     let cancelled = false;
     (async () => {
@@ -905,6 +906,15 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
   // 즉 그 유산의 주인)의 공개 프로필에서 그 슬롯을 지연 조회해 캐싱한다(키: "uid|slot" ->
   // {entry,typeInfo} | null(그 사이 삭제·교체돼 더 이상 없음), 아직 없으면 로딩 중으로 취급) — 퍼즐과
   // 달리 유산은 번호별 전역 저장소가 없어, 매번 그 사람의 "지금" 프로필을 그대로 읽어와 보여준다.
+  // (v0.9.1) 보상 알림에 넣을 두 사람의 닉네임·사진 — 그 알림이 있는 대화에서만 한 번 읽는다.
+  const [pairProfiles, setPairProfiles] = useState({});
+  const hasReward = msgs.some((m) => m.share_reward);
+  useEffect(() => {
+    if (!hasReward) return undefined;
+    let off = false;
+    usersProfiles([myUid, otherUid]).then((r) => { if (!off) setPairProfiles(r); }).catch(() => { });
+    return () => { off = true; };
+  }, [hasReward, myUid, otherUid]);
   const [legacyPreviews, setLegacyPreviews] = useState({});
   useEffect(() => {
     const keys = [...new Set(msgs.filter((m) => m.legacy_slot != null).map((m) => (m.legacy_owner || m.from_uid) + "|" + m.legacy_slot))].filter((k) => !(k in legacyPreviews));
@@ -1416,7 +1426,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
   const wrapMsg = (m, el) => {
     const mine = m.from_uid === myUid;
     const rx = reactions[m.id];
-    const generic = m.pvp_invite_id != null || !!m.share_reward || !!(m.body && /^\/help$/i.test(m.body.trim()));
+    const generic = m.pvp_invite_id != null || !!m.share_reward;
     const myReacts = new Set((rx || []).filter((r) => r.uid === myUid).map((r) => r.emoji));
     const textInput = (e) => e.target && e.target.closest && e.target.closest("input, textarea");
     const handlers = {
@@ -1463,33 +1473,15 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           if (m.pvp_invite_id != null) {
             return <div key={m.id}><PvpInviteChatCard msg={m} mine={mine} otherUsername={otherUsername} otherPhoto={otherPhoto} onAccepted={onAcceptPvpInvite} /></div>;
           }
-          // (사용자 요청) "/help"를 실제로 보내면(위 send()) 입력창 위 임시 미리보기 대신 대화
-          // 기록에 명령어 목록 카드로 남는다 — 다른 명령어(퍼즐·유산·리뷰 공유, 대국 신청)와 같은
-          // 패턴으로, 보낸 사람 기준 좌/우 정렬만 되고 텍스트 말풍선은 아니다.
-          if (m.body && /^\/help$/i.test(m.body.trim())) {
-            return (
-              <div key={m.id} style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start" }}>
-                <div style={{ width: 260, padding: "10px 13px", borderRadius: 12, background: "#fff", border: "1px solid #E4D5B6" }}>
-                  <div style={{ fontSize: 9.5, fontWeight: 800, color: T.brass, marginBottom: 4 }}>{t("사용 가능한 명령어")}</div>
-                  {CHAT_CMD_LIST.map((c) => (
-                    <div key={c.name} style={{ fontSize: 11, color: T.ink, fontWeight: 600, marginTop: 1 }}><b style={{ fontFamily: SITE_FONT }}>{c.usage}</b> <span style={{ color: T.inkSoft }}>{c.desc}</span></div>
-                  ))}
-                </div>
-              </div>
-            );
-          }
-          // (v0.1.0) 공유 보상 시스템 메시지 — 릴스 댓글창의 "선물" 알림처럼 좌우 정렬 없이 가운데 배지로 표시.
-          // from_uid=이 메시지를 발생시킨 쪽(퍼즐을 푼 사람), to_uid=XP를 받은 쪽(공유한 사람) — 어느
-          // 쪽에서 보든 뜻이 분명하도록 누가 풀었고 누가 받았는지를 매번 명시한다.
+          // (v0.9.1, 사용자 요청) 공유 보상 알림 — from_uid=퍼즐을 푼 사람, to_uid=공유한 사람. 두 사람 모두 추가 XP를 받는다(서버 economy_line_solved).
           if (m.share_reward) {
+            const rw = m.share_reward, who = (uid) => { const p = pairProfiles[uid] || {}, pub = p.pub || {}; return { name: pub.nickname || nameOf(uid), photo: pub.photo || (uid === otherUid ? otherPhoto : null) }; };
+            const pz = puzzlePreviews[rw.no];
+            // 열 때 원래 공유 메시지를 함께 넘긴다 — 푼 사람이 여기서 남은 라인을 이어 풀어도 두 사람의 보상이 이어진다.
             return (
-              <div key={m.id} style={{ display: "flex", justifyContent: "center" }}>
-                <div className="flex items-center gap-1" style={{ padding: "5px 10px", borderRadius: 999, background: "rgba(196,154,80,.18)", border: "1px solid " + T.brass, color: T.brass, fontSize: 10.5, fontWeight: 800, textAlign: "center" }}>
-                  <Sparkles size={11} />
-                  {mine
-                    ? t("{0}님이 공유한 퍼즐을 풀어서 {1}님에게 XP +{2} 선물", (otherUsername), otherUsername, m.share_reward.amount)
-                    : t("{0}님이 내가 공유한 퍼즐을 풀어서 XP +{1} 획득", (otherUsername), m.share_reward.amount)}
-                </div>
+              <div key={m.id} style={{ display: "flex", justifyContent: "center", padding: "4px 0" }}>
+                <ShareRewardCard reward={rw} sharer={who(m.to_uid)} solver={who(m.from_uid)} puzzleName={pz ? (livePuzzleName(pz) || pz.opening || "") : ""}
+                  onOpen={() => onOpenSharedPuzzle && onOpenSharedPuzzle({ id: rw.share, puzzle_no: rw.no, from_uid: m.to_uid })} />
               </div>
             );
           }
@@ -2558,7 +2550,7 @@ export function ChatsModal({ docked, onOpenChat, startWith, page, peer, onPeer, 
                 {muted && <BellOff size={10} style={{ color: T.inkSoft, flexShrink: 0 }} />}
                 <span style={{ display: "block", fontSize: 13, fontWeight: 800, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pub.nickname || pub.displayId || pr.username}</span>
               </span>
-              <span style={{ display: "block", fontSize: 11, color: unread > 0 ? T.ink : T.inkSoft, fontWeight: unread > 0 ? 800 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.share_reward ? t("🎉 공유 보상 XP +{0}", m.share_reward.amount) : m.puzzle_no != null ? t("🧩 퍼즐 공유") : m.legacy_slot != null ? t("💎 유산 공유") : m.review_id != null ? t("📊 리뷰 공유") : m.pvp_invite_id != null ? t("⚔️ 실시간 대국 신청") : m.poll ? t("📊 \"여기서 뭐 둘래?\" 투표") : m.cobo ? t("👥 같이 보기 보드 초대") : m.quiz ? t("🧠 최선의 수 퀴즈") : m.roulette ? t("🎰 오프닝 룰렛") : m.emoji ? t("(이모티콘)") : (m.body || "")}</span>
+              <span style={{ display: "block", fontSize: 11, color: unread > 0 ? T.ink : T.inkSoft, fontWeight: unread > 0 ? 800 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.share_reward ? t("함께 해결, 공유 보상 XP +{0}", (m.from_uid === myUid && m.share_reward.solver) || m.share_reward.amount) : m.puzzle_no != null ? t("🧩 퍼즐 공유") : m.legacy_slot != null ? t("💎 유산 공유") : m.review_id != null ? t("📊 리뷰 공유") : m.pvp_invite_id != null ? t("⚔️ 실시간 대국 신청") : m.poll ? t("📊 \"여기서 뭐 둘래?\" 투표") : m.cobo ? t("👥 같이 보기 보드 초대") : m.quiz ? t("🧠 최선의 수 퀴즈") : m.roulette ? t("🎰 오프닝 룰렛") : m.emoji ? t("(이모티콘)") : (m.body || "")}</span>
             </span>
             <span style={{ fontSize: 9.5, color: T.inkSoft, flexShrink: 0 }}>{relTime(m.created_at)}</span>
             {/* (18차 보충 UX7) 상대별 안읽은 메시지 수를 빨간 원+흰 숫자로 표시 — 읽으면 사라진다 */}

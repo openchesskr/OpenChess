@@ -419,10 +419,10 @@ export default function App() {
     setUnreadChatTotal(senders.size);
     // (v0.1.0) 내가 공유한 퍼즐을 친구가 풀어 생긴 XP 보상 메시지 — 아직 처리 안 한 것만 골라 내 XP에
     // 더하고 실시간 애니메이션으로 보여준 뒤 읽음 처리한다(XP는 본인 클라이언트만 자기 것을 갱신할 수 있음).
-    const rewards = rows.filter((m) => m.to_uid === uid && m.share_reward && !m.read && !shareRewardSeenRef.current.has(m.id));
+    const rewards = rows.filter((m) => m.to_uid === uid && m.share_reward && !m.read && !shareRewardSeenRef.current.has(m.id + ":" + m.share_reward.amount));
     if (rewards.length) {
-      rewards.forEach((m) => shareRewardSeenRef.current.add(m.id));
-      const total = rewards.reduce((s, m) => s + (m.share_reward.amount || 0), 0);
+      rewards.forEach((m) => shareRewardSeenRef.current.add(m.id + ":" + m.share_reward.amount));   // (v0.9.1) 라인을 더 풀면 같은 메시지의 금액이 오른다
+      const total = rewards.reduce((s, m) => s + (m.share_reward.pending ?? m.share_reward.amount ?? 0), 0);
       if (total > 0) {
         // (v0.7.0 BUG-113) XP는 친구가 퍼즐을 풀 때 서버가 이미 내 원장에 지급했다 — 여기서는 알림만 보이고 서버 값을 다시 읽어 온다.
         economyGet().then((e) => e && applyEconomyRef.current(e)).catch(() => { });
@@ -1307,7 +1307,7 @@ export default function App() {
       if (!r) return;
       applyEconomyRef.current(r);
       if (r.gain > 0) {
-        setToast({ type: "xp", amount: r.gain });
+        setToast({ type: "xp", amount: r.gain + (r.shareBonus || 0) });   // 공유받은 퍼즐이면 푼 사람도 10%를 더 받는다
         setTimeout(() => setToast((t) => (t && t.type === "xp" ? null : t)), 1400);
       }
     }).catch(() => { });
@@ -2030,7 +2030,7 @@ export default function App() {
   };
   const closeAttendCelebrate = useCallback(() => { setAttendCelebrate(null); setAttendIgnite((n) => n + 1); }, []);
   // (v0.1.0) 채팅의 퍼즐 공유 카드 "풀러 가기" — 그 번호의 퍼즐을 서버에서 불러와 곧장 퍼즐 풀이
-  // 화면으로 이동하고, 이 퍼즐을 푸는 동안 얻는 XP의 10%가 공유해 준 친구에게 돌아가도록 출처를 기록한다.
+  // 화면으로 이동하고, 이 퍼즐을 푸는 동안 얻는 XP의 10%를 공유해 준 친구와 내가 함께 더 받도록 출처를 기록한다.
   const onOpenSharedPuzzle = useCallback(async (m) => {
     if (!m || m.puzzle_no == null) return;
     const pz = await puzzleFetch(m.puzzle_no);

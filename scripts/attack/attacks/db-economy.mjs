@@ -104,6 +104,23 @@ export default [
       const mallorySharer = sb.admin(`select count(*) from public.economy_ledger where uid='${U.victim}' and kind='share_reward'`).out;
       return { breached: (after.xp - before.xp) !== expected || final.xp !== after.xp || mallorySharer !== "1", evidence: `bob의 XP ${r.gain} → victim에게 서버가 ${after.xp - before.xp}(기대 ${expected}) 지급 · 도용 청구·중복 청구로 추가 지급 ${final.xp - after.xp}` };
     } },
+  { id: "SHARE-091", kind: "attack", title: "공유 보상(v0.9.1): 푼 사람도 10% · 공유 한 번에 알림 하나로 합산 · 공유마다 따로 · 푼 사람이 금액을 고치지 못함",
+    async run({ sb, U }) {
+      const share = () => sb.admin(`insert into public.chat_messages(from_uid,to_uid,puzzle_no) values ('${U.victim}','${U.bob}',111111) returning id`).out.split("\n")[0];
+      const m1 = share(), m2 = share(), b0 = eco(sb, U.bob).xp, v0 = eco(sb, U.victim).xp;
+      const solve = (tag, m) => J(call(sb, "authenticated", U.bob, `select public.economy_line_solved(111111, '${tag}', ${m});`));
+      const rows = () => JSON.parse(sb.admin(`select coalesce(json_agg(json_build_object('r', share_reward, 'read', read) order by id), '[]') from public.chat_messages where share_reward is not null and from_uid='${U.bob}'`).out);
+      const r1 = solve("a", m1), one = rows();
+      sb.admin(`update public.chat_messages set read = true where share_reward is not null`);
+      const r2 = solve("b", m1), two = rows(), r3 = solve("c", m2), three = rows();
+      const p = (r) => Math.max(1, Math.round(r.gain * 0.1)), R = [r1, r2, r3];
+      call(sb, "authenticated", U.bob, `update public.chat_messages set share_reward = '{"amount":99999}'::jsonb where share_reward is not null;`);
+      const forged = JSON.stringify(rows()) !== JSON.stringify(three);
+      const bob = eco(sb, U.bob).xp - b0, vic = eco(sb, U.victim).xp - v0;
+      const good = R.every((r) => r.shareBonus === p(r)) && bob === R.reduce((s, r) => s + r.gain + p(r), 0) && vic === R.reduce((s, r) => s + p(r), 0) && r3.xp === eco(sb, U.bob).xp
+        && one.length === 1 && two.length === 1 && three.length === 2 && two[0].read === false && two[0].r.lines === 2 && two[0].r.amount === p(r1) + p(r2) && two[0].r.solver === two[0].r.amount && two[0].r.pending === p(r2) && three[1].r.lines === 1;
+      return { breached: !good || forged, evidence: `푼 사람 +${bob}, 공유한 사람 +${vic}, 알림 ${three.length}개(${two[0] && two[0].r.lines}라인 합산 ${two[0] && two[0].r.amount} XP), 위조 ${forged ? "됨" : "막힘"}` };
+    } },
   { id: "BUG-113i", kind: "attack", title: "티어 승급 코인: 서버가 XP로 티어를 계산해 승급 시 (새 티어×50) 코인 1회 지급 · 같은 티어에서 반복 지급 없음",
     async run({ sb, U }) {
       give(sb, U.bob, 495, 0);

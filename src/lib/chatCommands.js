@@ -2,7 +2,7 @@
 // 모두 이 표를 쓴다. scripts/check-chat-commands.mjs가 해석 결과를 검사한다.
 //
 // 문법: /명령어 [종류] [값] — 예) /puzzle 123456, /review pgn 1.e4 e5, /play 15+10, /quiz, /roulette 6
-// 예전 형식(/puzzle -num 123456, /review -recent·-PGN·-FEN)도 그대로 받는다(이미 익숙한 사용자를 위해).
+// (v0.9.1, 사용자 요청) 예전 형식(/puzzle -num, /review -recent·-PGN·-FEN)은 없앴다 — 쓰면 지금 사용법을 안내한다.
 // 결과: null(명령어가 아님 — 평범한 텍스트로 보냄) | { name, ...인자 } | { error, usage }(명령어는 맞는데 형식이 틀림 — 보내지 않음)
 
 import { sanSrc, startBoard, boardFromSans, gameEndState, stripSuffix } from "./chessRules.js";
@@ -80,7 +80,7 @@ export function parseChatCommand(body, ctx) {
     case "help": case "blind": case "resign": case "draw": case "eval":
       return rest ? err(name, t("이 명령어는 뒤에 아무것도 붙이지 않음")) : { name };
     case "puzzle": {
-      const pm = /^(?:-num\s+)?#?(\d{1,7})$/i.exec(rest);
+      const pm = /^#?(\d{1,7})$/.exec(rest);
       return pm ? { name, no: parseInt(pm[1], 10) } : err(name, t("퍼즐 번호(숫자) 입력 필요"));
     }
     case "legacy": {
@@ -88,7 +88,7 @@ export function parseChatCommand(body, ctx) {
       return lm ? { name, slot: parseInt(lm[1], 10) } : err(name, t("1~6 중 하나 입력 필요"));
     }
     case "review": {
-      const rm = /^-?(recent|pgn|fen)(?:\s+([\s\S]+))?$/i.exec(rest);
+      const rm = /^(recent|pgn|fen)(?:\s+([\s\S]+))?$/i.exec(rest);
       if (!rm) return err(name);
       const kind = rm[1].toLowerCase(), code = (rm[2] || "").trim();
       if (kind === "recent") return code ? err(name) : { name, kind };
