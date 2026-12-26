@@ -8,7 +8,7 @@ import { normalizeReviewGame } from "../lib/reviewGame.js";
 import { materialIcon } from "../components/ocIcons.jsx";
 import React, { useRef, useEffect, useState, useCallback, useMemo, createContext, useContext, useLayoutEffect, useId } from "react";
 import { engineLineGapMs, isLite } from "../lib/perfMode.js";
-import { isSameOriginUrl } from "../lib/engineDownload.js";
+import { engineBootTimeoutMs, isSameOriginUrl } from "../lib/engineDownload.js";
 import { isNativeApp, openExternal } from "../lib/nativeApp.js";
 import { MOVE_FX_MODES, DEFAULT_MOVE_FX_MODE, normalizeMoveFxMode, moveFxModeFromSaved, moveFxKindOn } from "../lib/moveFxPrefs.js";
 import { canWebShare, copyText, shareTargets, webShare } from "../lib/share.js";
@@ -1503,7 +1503,7 @@ const cpOfLine = (l) => l ? (l.mate != null ? (l.mate > 0 ? 100000 : -100000) : 
 // 있다. 원래는 analyzeGame(게임 리뷰) 전용으로 evaluateMulti만 지원했는데, 분석 탭의 실시간 후보 수
 // 평가(useMergedMoves)도 같은 방식의 병렬 풀이 필요해져 useEngine과 동일한 프로토콜(단일 PV
 // evaluate + onProgress, MultiPV evaluateMulti)을 둘 다 지원하도록 넓혔다.
-export function bootAnalysisWorker(urls, bootTimeoutMs = 4000) {
+export function bootAnalysisWorker(urls, bootTimeoutMs = engineBootTimeoutMs()) {
   return new Promise((resolve) => {
     let idx = 0, booted = false, worker = null, handle = null;
     const queue = []; let running = false, swallowBest = 0;
@@ -1718,7 +1718,7 @@ export function analyzePoolSize(profile) {
     memGB: typeof navigator !== "undefined" && typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : null,
   });
 }
-const poolBootTimeout = (prof) => (prof && prof.bootTimeoutMs) || (prof && prof.parts ? 45000 : 4000);   // (v0.7.7) 대형 신경망은 4초 안에 부팅이 안 돼 늘 실패했다
+const poolBootTimeout = engineBootTimeoutMs;   // (v0.7.7) 대형 신경망은 4초 안에 부팅이 안 돼 늘 실패했다
 async function bootWorkersStaggered(urls, size, batch, timeoutMs) {
   const out = [];
   for (let i = 0; i < size; i += batch) {

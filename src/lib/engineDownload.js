@@ -4,10 +4,10 @@
 //  · 앱 실행 시 내려받은 기록이 있으면 그 엔진의 워커 주소를 기기 저장소의 파일로 바꾼다. 없으면 "내려받기 필요" 상태가 된다.
 // 저장·내려받기는 Capacitor Filesystem 플러그인(window.Capacitor.Plugins.Filesystem)이 맡는다 — 0.9.0 래퍼에서 설치(src/lib/nativeApp.js 참고).
 import { isNativeApp, nativePlugin } from "./nativeApp.js";
-import { SITE_URL } from "./siteConfig.js";
+import { SERVER_URL } from "./siteConfig.js";
 
 export const HEAVY_ENGINE_IDS = ["full17", "full18", "full19"];
-const REMOTE_BASE = (((typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_ENGINE_REMOTE_BASE) || SITE_URL).replace(/\/+$/, "")) + "/";
+const REMOTE_BASE = (((typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_ENGINE_REMOTE_BASE) || SERVER_URL).replace(/\/+$/, "")) + "/";
 const STORE_DIR = "engine";
 const DONE_KEY = "occ_engine_dl_v1";   // { full18: { total, at } } — 내려받기가 끝나 파일을 검증한 엔진
 
@@ -36,6 +36,9 @@ export function subscribeEngineDownloads(fn) { listeners.add(fn); return () => l
 export function engineDownloadState(id) { return state[id] || { status: isNativeApp() && HEAVY_ENGINE_IDS.includes(id) ? "none" : "ready", progress: 0 }; }
 /* 이 프로필을 지금 바로 쓸 수 있는가 — 웹은 항상 true, 앱은 큰 엔진이 내려받아진 뒤에만 true. */
 export function engineUsable(id) { return !(isNativeApp() && HEAVY_ENGINE_IDS.includes(id)) || engineDownloadState(id).status === "ready"; }
+/* (v0.9.1, BUG-329) 엔진이 켜지기를 기다리는 시간. 파일이 없거나 깨졌으면 오류가 곧바로 오므로 이 시간은 "느린 기기"에만 쓰인다.
+   앱은 켠 직후 화면과 엔진이 함께 뜨느라 Lite도 4초를 넘기는 폰이 있고, 시간이 지나면 분석이 통째로 꺼지므로 넉넉히 기다린다. */
+export function engineBootTimeoutMs(profile) { return (profile && profile.bootTimeoutMs) || (profile && profile.parts ? 45000 : isNativeApp() ? 20000 : 4000); }
 export function engineNeedsDownload(id) { return isNativeApp() && HEAVY_ENGINE_IDS.includes(id) && !engineUsable(id); }
 
 function doneMap() { try { return JSON.parse(window.localStorage.getItem(DONE_KEY) || "{}") || {}; } catch { return {}; } }

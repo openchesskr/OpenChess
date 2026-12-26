@@ -7,6 +7,7 @@
  *  PC에서 폰으로 해 볼 때는 앱의 기록이 지워지므로 --allow-uninstall을 붙여야 한다. */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { SERVER_URL } from "../src/lib/siteConfig.js";
 const args = process.argv.slice(2), [debugApk, updateApk] = args.filter((a) => !a.startsWith("--"));
 const APP = "kr.openchess.app", PORT = 9333, SHOTS = "device-shots";
 if (!debugApk) { console.error("✖ app-device-test: APK 경로가 필요하다"); process.exit(1); }
@@ -47,6 +48,12 @@ try {
   let w = await connect(); await drawn(w); await sleep(4000); shot("1-first-run");
   console.log("✔ 설치하고 켜짐: " + sh("getprop", "ro.build.version.release") + " / 웹뷰 " + await w.js("navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]"));
 
+  // 기본 엔진(Lite)이 켜지는 시간. 앱을 막 켠 때가 가장 느리다. 앱이 기다리는 시간(engineBootTimeoutMs, 20초)을 넘으면 분석이 꺼진다(BUG-329)
+  const lite = await w.js(`(async()=>{const t0=performance.now();const k=new Worker('/engine/lite/stockfish-18-lite-single.js');return await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('Lite 엔진 응답 없음(60초)')),60000);k.onerror=e=>{clearTimeout(t);rej(new Error('Lite 엔진 오류 '+e.message))};k.onmessage=e=>{if(String(e.data).includes('uciok')){clearTimeout(t);k.terminate();res(Math.round(performance.now()-t0))}};k.postMessage('uci')})})()`);
+  if (lite > 20000) throw new Error("Lite 엔진이 켜지는 데 " + lite + "ms"); console.log("✔ Lite 엔진 켜짐 " + lite + "ms");
+  // 서버 호출이 막히지 않는지(BUG-328): 앱 화면 안에서 실제로 부른다. 허용되지 않으면 fetch가 실패한다
+  console.log("✔ 앱에서 서버 응답 " + await w.js("fetch('" + SERVER_URL + "/api/auth-login',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status)"));
+
   // ②
   await w.js("localStorage.setItem('occ_lang','ko');localStorage.removeItem('occ_lang_auto');localStorage.setItem('oc_device_test','kept');setTimeout(()=>location.replace('/setting'),50);1");
   w.close(); await sleep(3000); w = await connect(); await drawn(w);
@@ -75,6 +82,9 @@ try {
   w = await connect(); await drawn(w);
   if (await w.js("localStorage.getItem('oc_device_test')") !== "kept") throw new Error("업데이트 뒤 앱의 기록이 사라짐");
   console.log("✔ 업데이트 뒤에도 기록이 남음"); w.close();
+  const log = adb("logcat", "-d", "Capacitor/Console:V", "*:S").toString().split("\n");
+  console.log(log.filter((l) => /\[engine\]/.test(l)).slice(0, 10).map((l) => "  " + l.slice(0, 260)).join("\n"));
+  const blocked = log.filter((l) => /blocked by CORS|Content Security Policy/.test(l)); if (blocked.length) throw new Error("막힌 요청 " + blocked.length + "건: " + blocked[0].slice(0, 400));
   if (/FATAL EXCEPTION/.test(adb("logcat", "-d", "-s", "AndroidRuntime:E").toString())) throw new Error("앱 오류 기록이 있음");
   console.log("✔ app-device-test 통과");
 } catch (e) {

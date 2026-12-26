@@ -11,7 +11,7 @@ on:
       ios: { description: "iOS 시뮬레이터 화면도 만들기", type: boolean, default: false }
   push:
     branches: ["claude/**"]
-    paths: ["android/**", "ios/**", "capacitor.config.json", "scripts/build-app.mjs", "scripts/prune-app-engines.mjs", "scripts/lib/app*.mjs", "scripts/check-app-package.mjs", "scripts/app-device-test.mjs", "src/lib/nativeApp.js", "src/lib/haptics.js", "src/lib/dailyReminder.js", "src/lib/engineDownload.js", "src/lib/pushNotify.js", ".github/workflows/app-build.yml"]
+    paths: ["android/**", "ios/**", "capacitor.config.json", "scripts/build-app.mjs", "scripts/prune-app-engines.mjs", "scripts/lib/app*.mjs", "scripts/check-app-package.mjs", "scripts/app-device-test.mjs", "scripts/check-app-server.mjs", "src/lib/siteConfig.js", "src/lib/nativeApp.js", "src/lib/haptics.js", "src/lib/dailyReminder.js", "src/lib/engineDownload.js", "src/lib/pushNotify.js", ".github/workflows/app-build.yml"]
 permissions:
   contents: read
 concurrency:
@@ -92,8 +92,7 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd oc -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent 82' || { df -h /; tail -50 emulator.log; exit 1; }
-      # 엔진 내려받기가 실패할 때 서버 문제인지 앱 문제인지 가른다
-      - run: for f in manifest.json 18/boot-single.js 18/stockfish-18-single-part-0.wasm 18/stockfish-18-single.js; do curl -sS -o /dev/null -D - "https://openchess.kr/engine/$f" -w '받은 크기 %{size_download}\n' | grep -i '^HTTP\|^location\|^content-\(length\|encoding\|type\)\|받은' || true; done; curl -s https://openchess.kr/engine/manifest.json | head -c 1500
+      - run: node scripts/check-app-server.mjs
       - run: node scripts/app-device-test.mjs apk/OpenChess-debug.apk $(ls apk/OpenChess-release.apk 2>/dev/null)
       - if: always()
         uses: actions/upload-artifact@v6

@@ -8,7 +8,7 @@ import React, { useRef, useState, useCallback, useEffect, useMemo, useLayoutEffe
 import { SB_ON, sbUpsert, sbRpc, sbSelect, sbInsert, SB_URL, SB_KEY, setSbToken, SB_TOKEN, sbHeaders, sbPatch } from "../lib/supabaseClient.js";
 import { oauthRedirectUrl, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
 import { apiUrl } from "../lib/siteConfig.js";
-import { engineUsable, isSameOriginUrl } from "../lib/engineDownload.js";
+import { engineBootTimeoutMs, engineUsable, isSameOriginUrl } from "../lib/engineDownload.js";
 import { K, KIT_CSS, Sys, Tag, AmbientLayer, Brackets } from "../components/AboutKit.jsx";
 import { useScramble, MONO } from "../components/OpenTextArt.jsx";
 import { isLite, engineLineGapMs } from "../lib/perfMode.js";
@@ -57,7 +57,7 @@ function engineBootList(profileId, threads) {
   // 버그(README v0.2.0)와 정확히 같은 종류로, 다 받기도 전에 타임아웃이 먼저 끝나 워커를 강제
   // 종료해 "연결 실패"로 보였다. profile에 개별 부팅 타임아웃을 지정할 수 있게 하고(bootTimeoutMs
   // 필드, 없으면 기존처럼 parts 여부로 45초/4초 결정), full18만 90초로 넉넉히 늘렸다.
-  const bootTimeoutMs = profile.bootTimeoutMs != null ? profile.bootTimeoutMs : (profile.parts ? 45000 : 4000);
+  const bootTimeoutMs = engineBootTimeoutMs(profile);
   const list = profile.urls.map((url) => ({ url, threads: 1, bootTimeoutMs }));
   if (profile.mtUrl && crossOriginIsolatedOK()) list.unshift({ url: profile.mtUrl, threads, bootTimeoutMs });
   return list;
