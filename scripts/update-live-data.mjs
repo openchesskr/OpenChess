@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { parsePgn } from "./lib/pgnParse.mjs";
 import { matchBroadcast, autoSeries } from "./lib/liveRules.mjs";
 import { buildLiveEdition } from "./lib/liveEdition.mjs";
-import { fetchFide } from "./lib/fideTop.mjs";
+import { fetchFide, fetchFideFromLichess } from "./lib/fideTop.mjs";
 import { validFide, validIndex, validTournament, newerFide, monthNo } from "../src/lib/liveMerge.js";
 import { winnerOf } from "../src/lib/tournamentView.js";
 import { TOURNAMENTS } from "../src/data/chessTournaments.js";
@@ -30,10 +30,10 @@ const OUT = opt("out"); if (!OUT) { console.error("사용법: node scripts/updat
 const ROOT = new URL("../", import.meta.url).pathname, rj = (p, d = null) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : d);
 const problems = [], notes = []; const log = (s) => { notes.push(s); console.log(s); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function get(url) {   // curl — 프록시 환경 변수를 그대로 따른다. 요청 제한(429)이면 1분 쉬고 다시 한다
+async function get(url) {   // curl — 프록시 환경 변수를 그대로 따른다. 요청 제한(429)이면 1분부터 점점 길게 쉬고 다시 한다
   for (let i = 0; ; i++) {
-    try { return (await run("curl", ["-sSfL", "-m", "120", "-A", "data-updater/1.0", url], { maxBuffer: 400e6 })).stdout; }
-    catch (e) { if (i >= 2) throw new Error(url + ": " + String(e.stderr || e.message).trim().slice(0, 200)); await wait(/ 429/.test(String(e.stderr)) ? 61000 : 5000); }
+    try { return (await run("curl", ["-sSfL", "-m", "120", "--connect-timeout", "15", "-A", "data-updater/1.0", url], { maxBuffer: 400e6 })).stdout; }
+    catch (e) { const busy = / 429/.test(String(e.stderr)); if (i >= (busy ? 4 : 2)) throw new Error(url + ": " + String(e.stderr || e.message).trim().slice(0, 200)); await wait(busy ? 61000 * (i + 1) : 5000); }
   }
 }
 mkdirSync(join(OUT, "t"), { recursive: true });
@@ -43,7 +43,8 @@ const bundled = rj(join(ROOT, "src/data/fideRankings.json")), oldFide = rj(join(
 let fide = oldFide && validFide(oldFide) ? newerFide(bundled, oldFide) : bundled;
 if (!has("skip-fide")) {
   try {
-    const f = await fetchFide(get); if (!validFide(f)) throw new Error("순위표 형식이 맞지 않음");
+    let f; try { f = await fetchFide(get); } catch (e) { log("FIDE 사이트에서 받지 못해 Lichess의 FIDE 목록을 씀: " + e.message); f = await fetchFideFromLichess(get, fide, wait); }
+    if (!validFide(f)) throw new Error("순위표 형식이 맞지 않음");
     if (monthNo(f.month) < monthNo(fide.month)) throw new Error("받은 목록(" + f.month + ")이 가진 목록(" + fide.month + ")보다 오래됨");
     const same = f.month === fide.month && JSON.stringify(f.lists) === JSON.stringify(fide.lists);
     log("FIDE: " + f.month + (same ? " (변화 없음)" : " 로 갱신 (이전 " + fide.month + ")")); if (!same) fide = f;
@@ -80,7 +81,7 @@ try {
   }
 } catch (e) { if (opt("backfill")) throw e; problems.push("월별 묶음: " + e.message); }
 // 마지막 묶음에 걸친 대회는 아직 안 끝났을 수 있다 — 중계 API로 확인하기 전에는 우승자를 정하지 않는다
-for (const b of buckets.values()) if (lastMonth && b.games.some((g) => String(g.tags.UTCDate || g.tags.Date).slice(0, 7) >= lastMonth)) b.on = true;
+for (const b of buckets.values()) if (lastMonth && b.games.some((g) => { const d = String(g.tags.UTCDate || g.tags.Date).slice(0, 7); return /^\d{4}\.\d\d$/.test(d) && d >= lastMonth; })) b.on = true;
 if (!has("skip-api")) {
   try {
     const seen = new Map(), put = (x) => { if (x && x.tour && x.tour.id) seen.set(x.tour.id, x.tour); };
@@ -90,7 +91,7 @@ if (!has("skip-api")) {
     // 끝났는지 모르는 회차는 목록에서 밀려났어도 이름으로 찾아 마무리한다
     const open = new Set([...buckets].filter(([, b]) => b.on).map(([k]) => k)), labels = new Set([...buckets.values()].filter((b) => b.on).map((b) => b.meta.label));
     for (const f of readdirSync(join(OUT, "t"))) for (const e of rj(join(OUT, "t", f)).eds) if (e.on) { open.add(f.slice(0, -5) + "/" + e.k); labels.add(e.ev); }
-    for (const q of labels) { (JSON.parse(await get("https://lichess.org/api/broadcast/search?q=" + encodeURIComponent(q.replace(/, (Rapid|Blitz)$/, "").slice(0, 100)))).currentPageResults || []).forEach(put); await wait(1000); }
+    for (const q of labels) try { (JSON.parse(await get("https://lichess.org/api/broadcast/search?q=" + encodeURIComponent(q.replace(/, (Rapid|Blitz)$/, "").slice(0, 100)))).currentPageResults || []).forEach(put); await wait(1000); } catch (e) { problems.push("대회 찾기: " + e.message); }
     const isOpen = (x) => { const m = matchBroadcast(x.name, new Date(x.dates[0]).toISOString()); return !!m && open.has(m.id + "/" + m.k); };
     const recent = [...seen.values()].filter((x) => x.dates && x.dates[0] <= Date.now() && (endOf(x) >= since || isOpen(x)));
     const known = new Set([...TOURNAMENTS.map((t) => t.id)]); let calls = 0; const missed = []; const done = new Set();

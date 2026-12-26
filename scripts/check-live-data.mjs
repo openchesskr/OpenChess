@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Chess } from "chess.js";
 import { autoSeries, matchBroadcast } from "./lib/liveRules.mjs";
 import { buildLiveEdition } from "./lib/liveEdition.mjs";
+import { fromLichess, parseLichess } from "./lib/fideTop.mjs";
 import { decodeMoves, encodeMoves } from "../src/lib/moveCodec.js";
 import { winnerOf, bracket } from "../src/lib/tournamentView.js";
 import { mergeIndex, mergeSearch, mergeTournament, mergeTours, newerFide, validFide, validIndex, validTournament } from "../src/lib/liveMerge.js";
@@ -47,6 +48,13 @@ const meta = { id: "tata", k: "2026", y: 2026, label: "T", nw: 0 };
 {
   const ko = [G("A, X", "B, X", "1-0", "1.1", { ko: 91 }), G("B, X", "A, X", "1/2-1/2", "1.1", { ko: 91, d: 2 }), G("C, X", "D, X", "1/2-1/2", "1.2", { ko: 91 }), G("D, X", "C, X", "0-1", "1.2", { ko: 91, d: 2 }), G("A, X", "C, X", "1/2-1/2", "1", { ko: 92, d: 3 }), G("C, X", "A, X", "0-1", "2", { ko: 92, d: 4 }), G("B, X", "D, X", "1-0", "1", { ko: 92, d: 3 }), G("D, X", "B, X", "1-0", "2", { ko: 92, d: 4 })];
   const e = buildLiveEdition(ko, meta, [], false).ed, br = bracket(e); eq([e.fmt, br.length, winnerOf(e).names, br[1].matches.filter((m) => m.bronze).length], ["ko", 2, ["A, X"], 1], "녹아웃 대진표");
+}
+// ②-1 FIDE 사이트가 막혔을 때 쓰는 Lichess 목록
+{
+  const F = rj(here("src/data/fideRankings.json")), day = new Date("2099-01-05T00:00:00Z"), L = Object.fromEntries(Object.entries(F.lists).map(([k, l]) => [k, l.map((r) => [r[1], r[2], r[3], r[4]])]));
+  ok(fromLichess(L, F, day) === F, "레이팅이 같으면 가진 순위표를 그대로 쓴다");
+  L.rapid[5][3] += 1; L.rapid[5][2] = "FID"; const n = fromLichess(L, F, day); eq([n.month, !!validFide(n), n.lists.rapid.find((r) => r[1] === L.rapid[5][0])[3]], ["January 2099", true, F.lists.rapid[5][3]], "레이팅이 바뀌면 이달의 순위표");
+  eq(parseLichess('<tr class="paginated"><td><a href="/fide/1503014/Carlsen_Magnus" class="player-intro__name"><span class="utitle" title="Grandmaster">GM</span>&nbsp;Carlsen, Magnus</a><img class="flag" title="NOR" /></td><td>2804</td><td>2792</td><td>2867</td><td>36</td></tr>', 1), [[1503014, "Carlsen, Magnus", "NOR", 2792]], "Lichess FIDE 목록 읽기");
 }
 // ③ 앱에서 합치기
 {
