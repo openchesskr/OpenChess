@@ -7308,4 +7308,8 @@ export default {
   "상세 화면": "Batafsil ekran",
   "보드 한 쪽, 정보 한 쪽": "Bir tomonda taxta, bir tomonda maʼlumot",
   "퍼즐, 유산, 대국이 같은 모양으로 열립니다. 휴대폰에서는 옆으로 넘기면 됩니다.": "Masala, meros va partiya bir xil koʻrinishda ochiladi. Telefonda yonga suring.",
+  "{0}명": "{0} kishi",
+  "전체 해결 인원": "Jami yechganlar",
+  "해결한 친구": "Yechgan doʻstlar",
+  "아직 푼 친구가 없습니다.": "Hali hech bir doʻst yechmagan.",
 };

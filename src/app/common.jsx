@@ -6569,7 +6569,7 @@ export function ExternalShareRow({ url, title, text }) {
 }
 
 /* 친구에게 보내기 — 친구 목록을 불러와 친구별로 "보내기"(여러 명 가능, 보낸 친구는 "보냄" 표시). send(toUid) → Promise<boolean>. */
-export function FriendSendList({ myUid, send, onSent, blockedReason }) {
+export function FriendSendList({ myUid, send, onSent, blockedReason, maxHeight }) {
   const [friends, setFriends] = useState(null); // null=로딩중, [] = 없음
   const [profiles, setProfiles] = useState({});
   const [sent, setSent] = useState(() => new Set());
@@ -6601,12 +6601,12 @@ export function FriendSendList({ myUid, send, onSent, blockedReason }) {
       {sendErr && <p role="alert" style={{ fontSize: 11.5, color: T.blunder, fontWeight: 700, margin: "0 0 8px" }}>{sendErr}</p>}
       {friends == null ? <LoadingRows lines={3} label={t("불러오는 중…")} height={30} gap={6} />
         : friends.length === 0 ? <div style={{ fontSize: 12.5, color: T.inkSoft, padding: 8 }}>{t("공유할 친구 없음. 먼저 친구 추가")}</div>
-        : <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        : <div style={{ display: "flex", flexDirection: "column", gap: 6, ...(maxHeight ? { maxHeight, overflowY: "auto", overscrollBehavior: "contain" } : null) }}>
             {friends.map((u) => {
               const pr = profiles[u] || {}; const pub = pr.pub || {};
               const isSent = sent.has(u);
               return (
-                <div key={u} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 10, border: "1px solid #E4D5B6", background: "#FBF5E8" }}>
+                <div key={u} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 10, border: "1px solid #E4D5B6", background: "#FBF5E8", flexShrink: 0 }}>
                   {pub.photo ? <img src={pub.photo} alt="" style={{ width: 34, height: 34, borderRadius: 9, objectFit: "cover", flexShrink: 0 }} />
                     : <span style={{ width: 34, height: 34, borderRadius: 9, flexShrink: 0, background: T.brass, color: "#241509", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>{(pub.nickname || pr.username || "?")[0].toUpperCase()}</span>}
                   <div style={{ minWidth: 0, flex: 1 }}>

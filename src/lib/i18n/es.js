@@ -7874,4 +7874,8 @@ export default {
   "상세 화면": "Pantallas de detalle",
   "보드 한 쪽, 정보 한 쪽": "El tablero a un lado, los detalles al otro",
   "퍼즐, 유산, 대국이 같은 모양으로 열립니다. 휴대폰에서는 옆으로 넘기면 됩니다.": "Los puzles, legados y partidas se abren con el mismo diseño. En el móvil, solo desliza hacia un lado.",
+  "{0}명": "{0} {0|persona|personas}",
+  "전체 해결 인원": "Total que lo resolvió",
+  "해결한 친구": "Amigos que lo resolvieron",
+  "아직 푼 친구가 없습니다.": "Ningún amigo lo ha resuelto todavía.",
 };

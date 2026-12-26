@@ -7874,4 +7874,8 @@ export default {
   "상세 화면": "Detail screens",
   "보드 한 쪽, 정보 한 쪽": "Board on one side, details on the other",
   "퍼즐, 유산, 대국이 같은 모양으로 열립니다. 휴대폰에서는 옆으로 넘기면 됩니다.": "Puzzles, legacies and games open in the same layout. On a phone, just swipe sideways.",
+  "{0}명": "{0} {0|person|people}",
+  "전체 해결 인원": "Total solvers",
+  "해결한 친구": "Friends who solved it",
+  "아직 푼 친구가 없습니다.": "No friends have solved it yet.",
 };

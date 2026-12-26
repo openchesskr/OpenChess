@@ -89,7 +89,7 @@ function parsePlayCommandArg(raw) {
 // 없으므로 퍼즐처럼 데이터 자체를 복제해 두지 않고, 그 슬롯 키(best/only/brilliant, 그랜드마스터
 // 보너스 칸이면 best2 등)만 저장한다 — 받는 쪽 화면이 from_uid(보낸 사람=유산 주인)의 공개 프로필에서
 // 그 슬롯을 그대로 읽어와 보여준다(그 사람이 나중에 그 칸을 바꾸면 공유된 카드도 최신 내용을 보여줌).
-async function legacyShareSend(fromUid, toUid, slotKey, ownerUid) {
+export async function legacyShareSend(fromUid, toUid, slotKey, ownerUid) {
   if (!SB_ON || !fromUid || !toUid || !slotKey) return false;
   // (v0.7.4) 남의 유산 게시물도 보낼 수 있다 — 주인이 보낸 사람이 아니면 legacy_owner에 주인 uid를 함께 담는다(받는 쪽이 그 사람의 공개 프로필에서 읽는다).
   const row = { from_uid: fromUid, to_uid: toUid, legacy_slot: slotKey };

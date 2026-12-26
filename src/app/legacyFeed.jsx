@@ -13,7 +13,8 @@ import { t, fmtDateOnly } from "../lib/i18n.js";
 import { LEGACY_TYPES, postTypeInfo } from "./common.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { legacyLikeCounts, legacyLikedSlots, legacyLikeToggle } from "./profile.jsx";
-import { LegacyShareSheet } from "./social.jsx";
+import { LegacyShareSheet, legacyShareSend } from "./social.jsx";
+import { FriendSharePane } from "../components/friendSharePane.jsx";
 import { isSaved, kindOfPost, legacyPath } from "../lib/legacyPosts.js";
 import { LegacyActionsCtx } from "./legacyCtx.js";
 
@@ -123,7 +124,8 @@ export function LegacyPostPage({ mid, id, viewerUid, onClose, onOpenProfile }) {
     <div role="dialog" aria-modal="true" aria-label={t("유산")} style={{ position: "fixed", inset: 0, zIndex: 300, ...LEGACY_SCROLL_BOX, background: "#F1E6D0" }}>
       <div style={{ width: "100%", minWidth: 0, margin: "auto" }}>
         {st.loading || st.missing ? <LegacyCard style={{ maxWidth: LEGACY_CARD_W, margin: "0 auto" }} head={<><LegacyHeading title={t("유산")} />{closeBtn}</>}>{note(st.loading ? t("불러오는 중…") : t("삭제되었거나 존재하지 않는 유산임"))}</LegacyCard> : (
-          <LegacyPanes info={<LegacyInfo kind={st.kind} entry={st.entry} owner={st.name} onOwner={onOpenProfile ? () => onOpenProfile(mid) : null} likes={counts[id] || 0} reposts={reposts} />} player={<LegacyCard style={{ minHeight: "100%" }} head={<><LegacyHeading {...legacyHeadOf(st.kind, st.entry, info && info.label)} />{closeBtn}</>}>
+          <LegacyPanes info={<LegacyInfo kind={st.kind} entry={st.entry} owner={st.name} onOwner={onOpenProfile ? () => onOpenProfile(mid) : null} likes={counts[id] || 0} reposts={reposts}
+            footer={<FriendSharePane myUid={viewerUid} send={(toUid) => legacyShareSend(viewerUid, toUid, id, st.owner)} style={{ marginTop: 16 }} />} />} player={<LegacyCard style={{ minHeight: "100%" }} head={<><LegacyHeading {...legacyHeadOf(st.kind, st.entry, info && info.label)} />{closeBtn}</>}>
             <LegacyPlayer kind={st.kind} entry={st.entry} />
             <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 8px 8px", borderTop: "1px solid " + LEGACY_LINE }}>
               <button type="button" onClick={toggle ? () => toggle(id) : undefined} disabled={!toggle} aria-pressed={on} aria-label={t("유산 좋아요")} className="press" style={{ ...act, color: on ? "#D9534F" : LEGACY_INK }}><Heart size={24} fill={on ? "#D9534F" : "none"} />{counts[id] || 0}</button>

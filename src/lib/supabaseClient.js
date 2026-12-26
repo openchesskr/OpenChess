@@ -68,6 +68,8 @@ export async function sbRpcRow(fn, args) {
 // 직전 응답을 그대로 재사용할 수 있다 — "쓰고 바로 읽기"에서 방금 쓴 값 대신 그 직전 값을 보여줄
 // 여지가 있었다. 이 클라이언트가 하는 모든 읽기는 항상 최신 상태를 봐야 하므로 캐시를 끈다.
 export async function sbSelect(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: sbHeaders(), cache: "no-store" }); if (!r.ok) throw new Error("sel " + r.status); return await r.json(); }
+// (v0.9.1) 조건에 맞는 행의 정확한 개수만 — 목록은 최대 1,000줄까지만 와서 길이로 셀 수 없다
+export async function sbCount(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { method: "HEAD", headers: { ...sbHeaders(), Prefer: "count=exact" }, cache: "no-store" }); const n = parseInt((r.headers.get("content-range") || "").split("/")[1], 10); if (!r.ok || !(n >= 0)) throw new Error("count " + r.status); return n; }
 export async function sbUpsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) }); if (!r.ok) throw new Error("up " + r.status); }
 export async function sbInsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: sbHeaders(), body: JSON.stringify(row) }); if (!r.ok) throw new Error("ins " + r.status); if (table === "chat_messages") pokePush(); }
 // (18차 보충 UX4) id가 GENERATED ALWAYS AS IDENTITY 인 테이블(notifications/chat_messages)은 sbUpsert(POST +
