@@ -99,11 +99,12 @@ function Laurel({ side, h = 60 }) {
   );
 }
 /* 챔피언 블록(시안 A) — 금속성 금색 프레임 안의 어두운 명판, 이름 양옆에 월계수. 현 챔피언은 ♛와 금빛 발광. 줄(PCA·클래식/FIDE)은 태그 칩 색으로 구분한다. */
+const DIM = 0.3;   // 검색과 맞지 않는 블록과 선의 진하기
 const ChampNode = React.memo(function ChampNode({ n, onPick, picked, fx, dim }) {
   const c = n.champ, current = c.to == null;
   return (
     <button className={"press" + fxClass(fx)} onClick={() => onPick({ type: "champ", id: c.id })} aria-label={personName(c) + " " + numText(c) + " " + reignText(c)}
-      style={{ ...fxDelay(fx), opacity: dim ? 0.3 : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 14, border: "1.5px solid #6E4E18",
+      style={{ ...fxDelay(fx), opacity: dim ? DIM : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 14, border: "1.5px solid #6E4E18",
         background: "linear-gradient(135deg,#F7E3A1 0%,#E2B652 28%,#B98A34 52%,#E9C970 74%,#9C7228 100%)",
         boxShadow: "inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 3px rgba(80,50,10,.45)," + (picked ? " 0 0 0 3px " + SCHEMATIC_SELECT_GOLD + ", 0 0 12px 2px " + SCHEMATIC_SELECT_GLOW + "," : "") + (current ? " 0 0 18px 4px rgba(236,203,134,.65)," : "") + " 0 4px 10px rgba(60,40,10,.38)" }}>
       <CornerBadge bg={current ? "#C2453A" : "#241509"}><Crown size={11} color={T.brassHi} /></CornerBadge>
@@ -128,7 +129,7 @@ const TourNode = React.memo(function TourNode({ n, onPick, picked, fx, dim }) {
   return (
     <button className={"press" + fxClass(fx)} onClick={() => onPick({ type: "tour", id: r.id })} aria-label={personName(r) + " " + tourPeriod(r)}
       style={{ ...fxDelay(fx), position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: "14px 16px 14px 24px", textAlign: "left", cursor: "pointer", borderRadius: 14, zIndex: 2,
-        border: (picked ? "2px solid " + SCHEMATIC_SELECT_GOLD : "1.5px solid " + NODE_EDGE), background: NODE_PARCH, color: T.ink, boxShadow: picked ? SEL_GLOW : "0 2px 6px rgba(60,40,20,.16)", opacity: dim ? 0.3 : 1 }}>
+        border: (picked ? "2px solid " + SCHEMATIC_SELECT_GOLD : "1.5px solid " + NODE_EDGE), background: NODE_PARCH, color: T.ink, boxShadow: picked ? SEL_GLOW : "0 2px 6px rgba(60,40,20,.16)", opacity: dim ? DIM : 1 }}>
       <CornerBadge bg={color}><Trophy size={10} /></CornerBadge>
       <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, background: color, borderRadius: "13px 0 0 13px" }} />
       <div style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{personName(r)}</div>
@@ -152,7 +153,7 @@ const FideNode = React.memo(function FideNode({ n, onPick, picked, fx, dim }) {
   const ribbon = medal ? medal.ribbon : top10 ? "linear-gradient(180deg,#EBD7A6,#CDAA5E)" : "linear-gradient(180deg,#E9DDC2,#D3C09A)";
   return (
     <button className={"press mt-card" + fxClass(fx)} onClick={() => onPick({ type: "fide", id: n.id })} aria-label={n.rank + " " + masterName(f.name, "en") + " " + f.rating}
-      style={{ ...fxDelay(fx), opacity: dim ? 0.3 : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 15, border: "none", background: picked ? SCHEMATIC_SELECT_GOLD : frame, fontFamily: SITE_FONT, color: T.ink,
+      style={{ ...fxDelay(fx), opacity: dim ? DIM : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 15, border: "none", background: picked ? SCHEMATIC_SELECT_GOLD : frame, fontFamily: SITE_FONT, color: T.ink,
         boxShadow: picked ? SEL_GLOW : (medal ? medal.glow + ", 0 3px 8px rgba(60,40,10,.3)" : "0 2px 6px rgba(60,40,20,.2)") }}>
       <span style={{ position: "absolute", inset: medal || picked ? 2.5 : 1.5, borderRadius: 13, overflow: "hidden", display: "flex", background: medal ? medal.bg : NODE_PARCH }}>
         {/* 위쪽 광택 + 1~3위는 대각선 결 무늬 */}
@@ -184,7 +185,7 @@ const DbMasterNode = React.memo(function DbMasterNode({ n, onPick, picked, fx, d
   const pct = m.elo ? 10 + 90 * (m.elo - DB_ELO_RANGE[0]) / (DB_ELO_RANGE[1] - DB_ELO_RANGE[0]) : 0;
   return (
     <button className={"press mt-card" + fxClass(fx)} onClick={() => onPick({ type: "dbm", id: n.id })} aria-label={masterName(m.name, "en")}
-      style={{ ...fxDelay(fx), opacity: dim ? 0.3 : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 15, border: "none", background: picked ? SCHEMATIC_ELECTRIC : (star ? "linear-gradient(135deg,#EFD9A3,#C49A50 55%,#8F6A22)" : NODE_EDGE), fontFamily: SITE_FONT, color: T.ink,
+      style={{ ...fxDelay(fx), opacity: dim ? DIM : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: 0, cursor: "pointer", borderRadius: 15, border: "none", background: picked ? SCHEMATIC_ELECTRIC : (star ? "linear-gradient(135deg,#EFD9A3,#C49A50 55%,#8F6A22)" : NODE_EDGE), fontFamily: SITE_FONT, color: T.ink,
         boxShadow: picked ? SEL_GLOW : (star ? "0 0 12px 1px rgba(236,203,134,.5), 0 3px 8px rgba(60,40,10,.28)" : "0 2px 6px rgba(60,40,20,.2)") }}>
       <span style={{ position: "absolute", inset: picked || star ? 2.5 : 1.5, borderRadius: 13, overflow: "hidden", display: "flex", background: star ? "linear-gradient(160deg,#FFF8E0,#F6E6B4)" : NODE_PARCH }}>
         <span aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 40%)" }} />
@@ -222,7 +223,7 @@ const EditionNode = React.memo(function EditionNode({ n, onToggle, fx, active, d
   return (
     <button className={"press" + fxClass(fx)} onClick={() => onToggle(n)} aria-expanded={!!open} aria-label={personName(n.tour) + " " + n.year}
       style={{ ...fxDelay(fx), position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", cursor: "pointer", borderRadius: 14, zIndex: 2, fontFamily: SITE_FONT, color: open ? "#241509" : T.ink, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
-        border: "2px solid " + (open ? T.brass : NODE_EDGE), background: open ? "linear-gradient(180deg," + T.brass + "," + T.book + ")" : NODE_PARCH, boxShadow: "0 2px 5px rgba(60,40,20,.16)", opacity: dim ? 0.3 : 1 }}>
+        border: "2px solid " + (open ? T.brass : NODE_EDGE), background: open ? "linear-gradient(180deg," + T.brass + "," + T.book + ")" : NODE_PARCH, boxShadow: "0 2px 5px rgba(60,40,20,.16)", opacity: dim ? DIM : 1 }}>
       <CornerBadge bg={color}><CalendarDays size={10} /></CornerBadge>
       <span style={{ fontSize: 20, fontWeight: 900, lineHeight: 1 }}>{n.year}</span>
       <span style={{ fontSize: 10, fontWeight: 800, opacity: .7 }}>{n.games ? t("{0}판", n.games) : ""}</span>
@@ -245,7 +246,7 @@ const SatNode = React.memo(function SatNode({ n, onPick, picked, fx, dim }) {
   const s = n.sat;
   return (
     <button className={"press" + fxClass(fx)} onClick={() => onPick({ type: "sat", id: n.id })} aria-label={personName(s) + " " + s.years.join(", ")}
-      style={{ ...fxDelay(fx), opacity: dim ? 0.3 : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: "5px 10px", textAlign: "left", cursor: "pointer", borderRadius: 8,
+      style={{ ...fxDelay(fx), opacity: dim ? DIM : 1, position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, boxSizing: "border-box", padding: "5px 10px", textAlign: "left", cursor: "pointer", borderRadius: 8,
         border: picked ? "2px solid " + SCHEMATIC_SELECT_GOLD : "1.5px solid " + NODE_EDGE, background: NODE_PARCH, color: T.ink, boxShadow: picked ? SEL_GLOW : "none" }}>
       <CornerBadge bg="#8A7458"><Swords size={10} /></CornerBadge>
       <div style={{ fontSize: 12.5, fontWeight: 800, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center" }}><Flag code={s.cc} size={13} />{personName(s)}</div>
@@ -463,6 +464,8 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
   const matchIds = React.useMemo(() => (matches ? new Set(matches.map((x) => x.id)) : null), [matches]);
   const matchTourIds = React.useMemo(() => (matches ? new Set(matches.filter((x) => x.tourId).map((x) => x.tourId)) : null), [matches]);
   const dimOn = !!matches && matches.length > 0;
+  // 검색과 맞지 않아 흐리게 할 블록(대회와 그 연도 블록은 대회 단위로 맞춘다)
+  const isDim = (n) => dimOn && (n.kind === "tour" ? !matchTourIds.has(n.tour.id) : n.kind === "edition" ? !matchTourIds.has(n.tourId) : (n.kind === "champ" || n.kind === "fide" || n.kind === "dbm" || n.kind === "sat") && !matchIds.has(n.id));
   const [matchIdx, setMatchIdx] = useState(0);
   // (BUG-082) 결과 "목록"이 바뀔 때만 첫 결과로 옮긴다. 예전엔 matches 배열이 새로 만들어질 때마다(연도 블록을 펼쳐 배치가 바뀔 때도) 옮겨, 검색 중에 연도를 누르면 화면이 대회 카드로 되돌아가 펼친 대진표가 화면 밖에 남았다.
   const matchSig = matches ? matches.map((x) => x.id).join("|") : "";
@@ -793,6 +796,8 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
         <div ref={canvasRef} style={{ position: "absolute", left: 0, top: 0, width, height, transform: "translate(" + viewRef.current.x + "px," + viewRef.current.y + "px) scale(" + viewRef.current.z + ")", transformOrigin: "0 0" }}>
           <style>{".mt-card{transition:transform .12s ease, box-shadow .12s ease}.mt-card:hover{transform:translateY(-2px)}"}</style>
           <svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", overflow: "visible" }}>
+            {/* (v0.9.1, 사용자 지정) 검색 중에는 선도 맞지 않는 블록처럼 흐리게 한다. 고른 블록까지의 빛나는 길은 그대로 */}
+            <g opacity={dimOn ? DIM : 1}>
             {/* 중심 칩에서 뻗는 동서남북 회로선 — 남: 역대 세계 챔피언, 동: 주요 대회(세로선 꼭대기까지), 북·서: 아직 비어 있는 단자 */}
             {traces.map((tr) => { const a0 = tr.pts[0], a1 = tr.pts[tr.pts.length - 1]; return wire(tr.dir, "M" + trimPolyStart(tr.pts, CHIP_CLEAR).map((q) => q[0] + " " + q[1]).join(" L"), (a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2, { opacity: 0.5 }); })}
             {LAYOUT.wrails && LAYOUT.wrails.filter((w) => inC(w.x - 1, w.y1, 2, w.y2 - w.y1)).map((w) => wire("wrail:" + w.col, "M" + w.x + " " + w.y1 + " V" + w.y2, w.x, chip.cy, { opacity: 0.9 }))}
@@ -807,8 +812,6 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
               const ax = e.side === "L" ? a.x : a.x + a.w, bx = e.side === "L" ? b.x + b.w : b.x;
               return wire("sat:" + b.id, elbowH(ax, ay, bx, by), (ax + bx) / 2, (ay + by) / 2);
             })}
-            <polyline ref={trailRef} points="" fill="none" stroke={SCHEMATIC_SELECT_GOLD} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" className="dex-current-line" style={{ display: "none", pointerEvents: "none", filter: "drop-shadow(0 0 4px " + SCHEMATIC_SELECT_GLOW + ")" }} />
-            <polyline ref={flightRef} points="" fill="none" stroke={SCHEMATIC_ELECTRIC} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="9 6" className="dex-current-line" style={{ display: "none", filter: "drop-shadow(0 0 5px " + SCHEMATIC_SELECT_GLOW + ")" }} />
             {LAYOUT.rail && wire("rail", "M" + LAYOUT.rail.x + " " + LAYOUT.rail.y1 + " V" + LAYOUT.rail.y2, LAYOUT.rail.x, (LAYOUT.rail.y1 + LAYOUT.rail.y2) / 2, { opacity: 0.9 })}
             {LAYOUT.rail && lit.railTo != null && <Wire key="railLit" d={"M" + LAYOUT.rail.x + " " + LAYOUT.rail.mid + " V" + lit.railTo} lit delay={litDelay(LAYOUT.rail.x, lit.railTo)} />}
             {LAYOUT.rail && nodes.filter((n) => n.kind === "tour" && inC(LAYOUT.rail.x, n.y, n.x - LAYOUT.rail.x + n.w, n.h)).map((n) => wire("hl:" + n.id, "M" + LAYOUT.rail.x + " " + (n.y + n.h / 2) + " H" + n.x, (LAYOUT.rail.x + n.x) / 2, n.y + n.h / 2))}
@@ -819,10 +822,15 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
               const x1 = e.a.x + e.a.w / 2, y1 = e.a.y + e.a.h, x2 = e.b.x + e.b.w / 2, y2 = e.b.y;
               return wire("tr:" + e.from + ">" + e.to, elbowV(x1, y1, x2, y2), (x1 + x2) / 2, (y1 + y2) / 2, e.t.loser ? { stroke: "#C9B58C", dash: "6 6" } : null);
             })}
+            </g>
+            <polyline ref={trailRef} points="" fill="none" stroke={SCHEMATIC_SELECT_GOLD} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" className="dex-current-line" style={{ display: "none", pointerEvents: "none", filter: "drop-shadow(0 0 4px " + SCHEMATIC_SELECT_GLOW + ")" }} />
+            <polyline ref={flightRef} points="" fill="none" stroke={SCHEMATIC_ELECTRIC} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="9 6" className="dex-current-line" style={{ display: "none", filter: "drop-shadow(0 0 5px " + SCHEMATIC_SELECT_GLOW + ")" }} />
           </svg>
+          {/* 흐려진 블록은 반투명이라 뒤의 선이 비친다. 블록마다 바탕색 판을 깔아 가린다 */}
+          {dimOn && shown.filter(isDim).map((n) => <div key={"dimbg-" + n.id} aria-hidden="true" style={{ position: "absolute", left: n.x, top: n.y, width: n.w, height: n.h, borderRadius: n.kind === "sat" ? 8 : 14, background: "#FBF5E8", pointerEvents: "none" }} />)}
           {champEdges.filter((e) => !e.t.loser && (e.t.score || e.t.kind !== "match")).map((e, i) => {
             const p = transferPath(e.a, e.b), pd = introAt(p.lx, p.ly);
-            return <span key={"l" + i} className={pd == null ? undefined : "dex-intro-fade"} style={{ ...(pd == null ? null : { animationDelay: pd + "s" }), position: "absolute", left: p.lx, top: p.ly, transform: "translate(-50%,-50%)", fontSize: 10.5, fontWeight: 800, fontFamily: SITE_FONT, whiteSpace: "nowrap", padding: "2px 8px", borderRadius: 999, background: "#fff", border: "1px solid #DCCBA8", color: T.ink, boxShadow: "0 1px 3px rgba(60,40,20,.15)" }}>{edgeLabel(e.t)}</span>;
+            return <span key={"l" + i} className={pd == null ? undefined : "dex-intro-fade"} style={{ ...(pd == null ? null : { animationDelay: pd + "s" }), position: "absolute", left: p.lx, top: p.ly, transform: "translate(-50%,-50%)", fontSize: 10.5, fontWeight: 800, fontFamily: SITE_FONT, whiteSpace: "nowrap", padding: "2px 8px", borderRadius: 999, background: "#fff", border: "1px solid " + (dimOn ? "#EFE5D0" : "#DCCBA8"), color: dimOn ? "#B9AB96" : T.ink, boxShadow: dimOn ? "none" : "0 1px 3px rgba(60,40,20,.15)" }}>{edgeLabel(e.t)}</span>;
           })}
           {LAYOUT.labels.map((l) => { const ld = introAt(l.x + l.w / 2, l.y + l.h / 2), lc = ld == null ? undefined : "dex-intro-fade", lx = ld == null ? null : { animationDelay: ld + "s" }; return (l.plaque ? (
             /* FIDE 랭킹 갈래 머리판 — 챔피언 명판처럼 어두운 바탕에 금테·금색 글자 */
@@ -856,14 +864,14 @@ export function MastersSchematic({ vertical, tabsSlot, onOpenGame, onOpenGameAna
               <Cpu size={26} strokeWidth={1.6} />
             </div>
           </div>
-          {shown.map((n) => n.kind === "champ" ? <ChampNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={dimOn && !matchIds.has(n.id)} />
-            : n.kind === "tour" ? <TourNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.tour.id} fx={fxOf(n)} dim={dimOn && !matchTourIds.has(n.tour.id)} />
-            : n.kind === "fide" ? <FideNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={dimOn && !matchIds.has(n.id)} />
-            : n.kind === "dbm" ? <DbMasterNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={dimOn && !matchIds.has(n.id)} />
+          {shown.map((n) => n.kind === "champ" ? <ChampNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={isDim(n)} />
+            : n.kind === "tour" ? <TourNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.tour.id} fx={fxOf(n)} dim={isDim(n)} />
+            : n.kind === "fide" ? <FideNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={isDim(n)} />
+            : n.kind === "dbm" ? <DbMasterNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={isDim(n)} />
             : n.kind === "player" ? <PlayerNode key={n.id} n={n} />
-            : n.kind === "edition" ? <EditionNode key={n.id} n={n} fx={fxOf(n)} dim={dimOn && !matchTourIds.has(n.tourId)} active={!!edView && edView.id === n.tourId && edView.year === n.year}
+            : n.kind === "edition" ? <EditionNode key={n.id} n={n} fx={fxOf(n)} dim={isDim(n)} active={!!edView && edView.id === n.tourId && edView.year === n.year}
               onToggle={editionToggle} />
-            : n.kind === "sat" ? <SatNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={dimOn && !matchIds.has(n.id)} /> : <UpcomingNode key={n.id} n={n} />)}
+            : n.kind === "sat" ? <SatNode key={n.id} n={n} onPick={setPick} picked={pick && pick.id === n.id} fx={fxOf(n)} dim={isDim(n)} /> : <UpcomingNode key={n.id} n={n} />)}
         </div>
         {pick && !edView && <DetailCard boxRef={boxRef} pick={pick} onClose={() => setPick(null)} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenTour={openTour} />}
         {edView && (() => {
