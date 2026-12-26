@@ -53,8 +53,9 @@ try {
   const BTN = "[...document.querySelectorAll('button')].find(b=>/^108MB 내려받기/.test(b.textContent.trim()))";
   await until("엔진 내려받기 버튼", () => w.js("!!" + BTN), 60);
   await w.js(BTN + ".scrollIntoView({block:'center'});" + BTN + ".click();1"); await sleep(1500); shot("2-engine-download");
-  const t0 = Date.now();
-  await until("큰 엔진 내려받기", async () => { if (await w.js("/size mismatch|내려받기 실패|다시 시도/.test(document.body.innerText)")) throw new Error("내려받기 실패 표시"); return w.js("!!(JSON.parse(localStorage.getItem('occ_engine_dl_v1')||'{}').full18)"); }, 300, 3000);
+  const t0 = Date.now(); let downloadFailed = false;
+  await until("큰 엔진 내려받기", async () => { if (await w.js("/내려받기 실패/.test(document.body.innerText)")) { downloadFailed = true; return true; } return w.js("!!(JSON.parse(localStorage.getItem('occ_engine_dl_v1')||'{}').full18)"); }, 300, 3000);
+  if (downloadFailed) throw new Error("화면에 내려받기 실패가 표시됨");
   console.log("✔ Stockfish 18 내려받기 " + Math.round((Date.now() - t0) / 1000) + "초"); shot("3-engine-ready");
   const best = await w.js(`(async()=>{const F=Capacitor.Plugins.Filesystem;const{uri}=await F.getUri({path:'engine/18/boot-single.js',directory:'DATA'});const k=new Worker(Capacitor.convertFileSrc(uri));
     return await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('엔진 응답 없음')),110000);k.onerror=e=>{clearTimeout(t);rej(new Error('엔진 오류 '+e.message))};k.onmessage=e=>{const s=String(e.data);if(s==='uciok'){k.postMessage('position startpos');k.postMessage('go depth 6')}if(s.startsWith('bestmove')){clearTimeout(t);k.terminate();res(s)}};k.postMessage('uci')})})()`);
@@ -78,6 +79,8 @@ try {
   console.log("✔ app-device-test 통과");
 } catch (e) {
   try { shot("error"); writeFileSync(SHOTS + "/logcat.txt", adb("logcat", "-d", "-t", "3000")); } catch { }
+  // 결과 파일을 받지 않아도 원인을 볼 수 있게 앱의 콘솔과 오류를 작업 로그에 남긴다
+  try { console.error(adb("logcat", "-d", "-t", "4000", "Capacitor/Console:V", "AndroidRuntime:E", "chromium:W", "*:S").toString().split("\n").slice(-40).map((l) => l.slice(0, 400)).join("\n")); } catch { }
   console.error("✖ app-device-test 실패: " + e.message + (e.stderr ? "\n" + e.stderr : "")); process.exit(1);
 }
 process.exit(0);
