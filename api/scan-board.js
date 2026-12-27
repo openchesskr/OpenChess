@@ -21,6 +21,7 @@
 import { clientIp, supabaseEnv, rateLimited, authUser } from "./_lib/server.js";
 import { repairScoresheet, scoresheetPgn } from "./_lib/scoresheet.js";
 import { withCors } from "./_lib/cors.js";
+import { BOARD_SCAN_ON } from "../src/lib/aiFeatures.js";
 
 const GEMINI_MODEL_CANDIDATES = ["gemini-3.6-flash", "gemini-2.5-flash"];
 // 서버리스 함수 인스턴스가 요청 사이에 재사용되는 동안(Vercel 웜 스타트)은 한 번 통한 모델을 기억해
@@ -262,7 +263,7 @@ async function scanLimited(env, req) {
   return null;
 }
 
-async function handler(req, res) {
+async function scanHandler(req, res) {
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const limited = await scanLimited(supabaseEnv(), req);
   if (limited === "auth") { res.status(401).json({ error: "로그인이 필요해요.", code: "login_required" }); return; }
@@ -352,4 +353,12 @@ async function handler(req, res) {
   }
 }
 
+// (v0.9.2, BUG-344) 꺼져 있는 동안은 본문을 읽기 전에 거절한다 — 옛 화면이 남은 기기에서 불러도 사진·글이 Gemini로 가지 않는다.
+//  scanHandler은 검사(scripts)가 꺼진 동안에도 원래 동작을 시험하는 데 쓴다.
+async function handler(req, res) {
+  if (!BOARD_SCAN_ON) { res.status(410).json({ error: "지금은 제공하지 않는 기능이에요.", code: "feature_off" }); return; }
+  return scanHandler(req, res);
+}
+
+export { scanHandler };
 export default withCors(handler);

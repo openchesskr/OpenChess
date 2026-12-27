@@ -9,7 +9,7 @@ import { BRASS_SCROLLBAR, BrassScrollStyle, MoreBelowHint, BrassScrollArea } fro
 import { MasterNameLink } from "../components/masterLink.jsx";   // (v0.7.6) 마스터 이름 → /master 페이지
 import { LOOP, engineLineGapMs } from "../lib/perfMode.js";
 import CustomScroll from "../components/CustomScroll.jsx";
-import { isRepetitionDraw, sansToUci, stripSuffix, looksLikeFen, parseFenFull, startBoard, sanSrc, legalDests, applySan, boardToFen, sqName, STANDARD_START_FEN, EDITOR_EMPTY_FEN, castleRightsStr, epTargetFromMoveInfo, moveNumber, pvUciToSans, sansToFen, MAX_SEARCH_DEPTH, boardFromSans, uciToSan, decorateSan, canMove, drawKindLabel, replayFromFen, plyIsWhite, decorateLine, epTarget, countLegalMoves, gameEndState, fenOfRoot, colorOfRoot, boardOfRoot, fenLegalDests, liveLegalDests, buildSan } from "../lib/chessRules.js";
+import { isRepetitionDraw, sansToUci, stripSuffix, looksLikeFen, parseFenFull, startBoard, sanSrc, legalDests, applySan, boardToFen, sqName, STANDARD_START_FEN, EDITOR_EMPTY_FEN, moveNumber, pvUciToSans, sansToFen, MAX_SEARCH_DEPTH, boardFromSans, uciToSan, decorateSan, canMove, drawKindLabel, replayFromFen, plyIsWhite, decorateLine, epTarget, countLegalMoves, gameEndState, fenOfRoot, colorOfRoot, boardOfRoot, fenLegalDests, liveLegalDests, buildSan } from "../lib/chessRules.js";
 import { fullPlayerName } from "../lib/masterFullName.js";
 import { masterInfoLine } from "../lib/masterSearchInfo.js";
 import { rankMasterMatches } from "../lib/masterNameSearch.js";
@@ -35,7 +35,7 @@ import { PendingDots, QLABEL } from "../components/badges.jsx";
 import { computeRatingChanges } from "../lib/chesscom.js";
 import { BestMoveJumpButton, ListPager, NavBtn } from "../components/uiPrimitives.jsx";
 import { playMoveSfx } from "../lib/prefs.js";
-import { kwSettled, AnimatedMove, BoardWithMaterial, CONTENT, ChesscomLogo, CircleBadge, FadeIn, ImageSourceMenu, Mascot, MaterialIcon, ReviewPromoPrompt, SNAP, SequenceBar, WinBar, _lichessCache, addsFor, analyzePoolSize, assignTiers, bootAnalysisWorker, callEvaluateMulti, containsBannedWord, devAddEntry, fetchLichess, lichessCachedFresh, findOpeningPathByFuzzyName, fmtFull, forceKindFor, getAnalysisPool, gradeMoveKindConfirmed, isBookMoveAt, isUnbooked, lichessFetchJson, moverEval, nameOverride, poolWorker, relTime, sacCheckSync, sacConfirmListeners, sacVerdict, scanImageFile, singleRecaptureCheck, snapNode, useBoardSize, useNarrow, useSacConfirmTick, usersProfiles } from "./common.jsx";
+import { kwSettled, AnimatedMove, BoardWithMaterial, CONTENT, ChesscomLogo, CircleBadge, FadeIn, BoardScanButton, Mascot, MaterialIcon, ReviewPromoPrompt, SNAP, SequenceBar, WinBar, _lichessCache, addsFor, analyzePoolSize, assignTiers, bootAnalysisWorker, callEvaluateMulti, containsBannedWord, devAddEntry, fetchLichess, lichessCachedFresh, findOpeningPathByFuzzyName, fmtFull, forceKindFor, getAnalysisPool, gradeMoveKindConfirmed, isBookMoveAt, isUnbooked, lichessFetchJson, moverEval, nameOverride, poolWorker, relTime, sacCheckSync, sacConfirmListeners, sacVerdict, singleRecaptureCheck, snapNode, useBoardSize, useNarrow, useSacConfirmTick, usersProfiles } from "./common.jsx";
 
 import { t, tx, WORD_BREAK } from "../lib/i18n.js";
 import { useActivity } from "../lib/myActivity.js";
@@ -488,59 +488,8 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   };
   const [copied, setCopied] = useState(false);
   const copyFen = async () => { try { await navigator.clipboard.writeText(fenText); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { } };
-  // (v0.3.5 기능 → v0.3.9 백엔드 재전환 → v0.4.2 텍스트 인식 확장) 사용자 요청 — 이미지 스캔(사진 →
-  // FEN). 서버(api/scan-board.js, Gemini API)가 이제 체스판 배치 사진뿐 아니라 PGN/FEN 텍스트가 담긴
-  // 사진도 인식한다. 보드 배치 사진이면 여전히 캐슬링 권리·차례는 사용자가 이미 이 화면에서 설정해
-  // 둔 값을 그대로 두고, 텍스트(PGN 기보 또는 FEN 코드)면 FEN은 그대로 적용하고 PGN이면 그 수순을
-  // 끝까지 재생해 최종 포지션을 보드에 적용한다(보드 편집기는 배치만 다루므로 수순 자체는 저장하지
-  // 않는다).
-  const [scanning, setScanning] = useState(false);
-  const [scanProgress, setScanProgress] = useState(0);
-  const [scanNote, setScanNote] = useState("");
-  const onScanFile = async (file) => {
-    setScanning(true); setScanProgress(0); setFenErr(""); setScanNote("");
-    try {
-      const data = await scanImageFile(file, setScanProgress);
-      if (data.type === "board" && data.fen_board) {
-        const p = parseFenFull(data.fen_board + " " + turn + " " + castleRightsStr(rights) + " - 0 1");
-        if (!p) { setFenErr(t("인식된 배치를 적용할 수 없음")); return; }
-        pushSnap({ board: p.board, ep: null });
-        return;
-      }
-      // (v0.7.5, 사용자 요청) 기보 용지(chess.com 기보 용지 등) — 서버가 체스 규칙으로 바로잡은 PGN을 불러오기 칸에 채우고,
-      //  몇 수를 읽었는지·고쳤는지·어디서 멈췄는지 알려 준다. 사용자가 확인한 뒤 "불러오기"로 분석 탭에 올린다.
-      if (data.type === "text" && data.recognized_text && data.sheet) {
-        const sh = data.sheet;
-        setImportText(data.recognized_text.trim()); setImportErr("");
-        setScanNote(t("기보 용지에서 {0}수 인식", Math.ceil(sh.moves / 2)) + (sh.fixed ? ", " + t("판독이 애매한 {0}개 칸을 규칙에 맞게 보정", sh.fixed) : "")
-          + (sh.stoppedAt != null ? ", " + t("{0}수째 칸을 읽지 못해 그 앞까지만 채움", Math.floor(sh.stoppedAt / 2) + 1) : "") + ". " + t("확인 후 불러오기를 누르세요."));
-        return;
-      }
-      if (data.type === "text" && data.recognized_text) {
-        const raw = data.recognized_text.trim();
-        if (looksLikeFen(raw)) {
-          const p = parseFenFull(raw);
-          if (!p) { setFenErr(t("인식된 FEN 형식이 올바르지 않음")); return; }
-          pushSnap({ board: p.board, turn: p.turn, rights: p.rights, ep: p.ep || null });
-          return;
-        }
-        const moves = parsePgnMoves(raw);
-        let board = startBoard(), moveEp = null, ok = moves.length > 0;
-        for (let i = 0; i < moves.length && ok; i++) {
-          const color = i % 2 === 0 ? "w" : "b";
-          const info = sanSrc(board, moves[i], color);
-          if (!info) { ok = false; break; }
-          moveEp = epTargetFromMoveInfo(info);
-          board = applySan(board, moves[i], color);
-        }
-        if (!ok) { setFenErr(t("인식된 기보를 적용할 수 없음")); return; }
-        pushSnap({ board, ep: moveEp });
-        return;
-      }
-      setFenErr(t("이미지에서 체스판이나 기보를 인식하지 못함"));
-    } catch (e) { setFenErr((e && e.message) || t("이미지 스캔 실패")); }
-    finally { setScanning(false); setScanProgress(0); }
-  };
+  // 이미지 스캔: 확인 화면에서 적용한 배치, 차례, 캐슬링 권리를 보드에 올린다(되돌리기 가능).
+  const onScan = (fen) => { const p = parseFenFull(fen); if (p) { pushSnap({ board: p.board, turn: p.turn, rights: p.rights, ep: null }); setFenErr(""); } };
   const handleDone = () => { const p = parseFenFull(fenText); if (p) onApply(p); };
   const boardSize = narrow ? Math.min(320, (typeof window !== "undefined" ? window.innerWidth : 360) - 64) : 400;
   // (v0.8.8, 사용자 요청) 기물 상자를 크게 — 데스크톱은 보드 폭, 모바일은 화면 폭에 맞춘다(안쪽 여백 8×2, 칸 사이 4×6, 테두리 2).
@@ -650,14 +599,12 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
       <textarea value={importText} onChange={(e) => { setImportText(e.target.value); setImportErr(""); }} rows={3} placeholder={t("예: 1. e4 e5 2. Nf3 Nc6\n또는 FEN: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")}
         style={{ width: "100%", boxSizing: "border-box", fontSize: 12, padding: 9, borderRadius: 9, border: "1px solid #000", background: "rgba(0,0,0,.35)", color: T.ivoryHi, fontFamily: SITE_FONT, resize: "vertical" }} />
       {importErr && <div style={{ fontSize: 11, color: T.blunder, marginTop: 5 }}>{importErr}</div>}
-      {scanNote && !importErr && <div role="status" style={{ fontSize: 11, color: T.brassHi, marginTop: 5, lineHeight: 1.5 }}>{scanNote}</div>}
       <div className="flex" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
         <button onClick={pasteClipboard} className="press" style={{ ...edBtn(false), flex: "1 1 120px" }}><ClipboardPaste size={13} />{t("클립보드에서 붙여넣기")}</button>
         <button onClick={() => loadImport()} className="press" style={{ ...edBtn(false), flex: "1 1 80px", background: T.ebony2, color: T.brassHi, borderColor: "#000" }}>{t("불러오기")}</button>
       </div>
       <div style={{ marginTop: 8 }}>
-        <ImageSourceMenu onFile={onScanFile} disabled={scanning} busy={scanning} label={t("이미지 스캔")} busyLabel={t("인식하는 중... {0}%", scanProgress)}
-          buttonStyle={{ ...edBtn(scanning), width: "100%" }} />
+        <BoardScanButton onFen={onScan} defaultTurn={turn} buttonStyle={{ ...edBtn(false), width: "100%" }} />
       </div>
       <p style={{ fontSize: 11.5, color: "rgba(244,238,226,.5)", margin: "8px 0 0", lineHeight: 1.5 }}>{t("PGN은 검증 후 그 수순 그대로 분석 탭에서 이어 둘 수 있음. FEN은 그 포지션(차례, 캐슬링 권리, 앙파상 포함)부터 이어 두는 FEN 모드로 전환됨.")}</p>
     </div>

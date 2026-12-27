@@ -208,6 +208,7 @@
     "last_seen"
   ],
   "presence_activity": ["uid", "kind", "updated_at"],
+  "user_consents":["uid","version","agreed_at"],
   "profiles": [
     "id",
     "username",

@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import { rateLimited } from "./_lib/server.js";
 import { withCors } from "./_lib/cors.js";
+import { UGC_TRANSLATE_ON } from "../src/lib/aiFeatures.js";
 
 const LANG_NAMES = { ko: "Korean", en: "English", es: "Spanish", hi: "Hindi", ja: "Japanese", zh: "Simplified Chinese", uz: "Uzbek (Latin script)" };
 const KINDS = new Set(["note", "bio", "content"]);   // (v0.7.5) content: 분석 탭 주요 분기점·수 추천 이유(편집자가 쓴 글)
@@ -82,7 +83,7 @@ async function gemini(apiKey, prompt) {
   throw lastErr || new Error("사용 가능한 Gemini 모델을 찾지 못했어요.");
 }
 
-async function handler(req, res) {
+async function translateHandler(req, res) {
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
@@ -148,4 +149,12 @@ async function handler(req, res) {
   }
 }
 
+// (v0.9.2, BUG-344) 꺼져 있는 동안은 본문을 읽기 전에 거절한다 — 옛 화면이 남은 기기에서 불러도 사진·글이 Gemini로 가지 않는다.
+//  translateHandler은 검사(scripts)가 꺼진 동안에도 원래 동작을 시험하는 데 쓴다.
+async function handler(req, res) {
+  if (!UGC_TRANSLATE_ON) { res.status(410).json({ error: "지금은 제공하지 않는 기능이에요.", code: "feature_off" }); return; }
+  return translateHandler(req, res);
+}
+
+export { translateHandler };
 export default withCors(handler);

@@ -38,7 +38,7 @@ const base = [
   { id: "BUG-116b", kind: "attack", title: "/api/scan-board 남용: 익명 40회(v0.7.7부터 로그인 필수 — 전부 401, Gemini 호출 0) · 초대형 이미지 · 로그인 사용자는 정상 한도",
     async run() {
       Object.assign(process.env, { GEMINI_API_KEY: "gk", VITE_SUPABASE_URL: "https://sb.test", VITE_SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "svc" });
-      const { default: handler } = await load("scan-board.js");
+      const { scanHandler: handler } = await load("scan-board.js");   // 꺼져 있는 동안(BUG-344)에도 원래 방어를 시험한다
       const counts = new Map(); let gemini = 0, keyInUrl = false;
       const impl = async (url, opt) => {
         const u = String(url), body = opt && opt.body && !u.includes("generativelanguage") ? JSON.parse(opt.body) : {};
@@ -61,13 +61,13 @@ const base = [
   { id: "A1", kind: "hold", title: "/api/translate: 토큰 없이 호출",
     async run() {
       Object.assign(process.env, { VITE_SUPABASE_URL: "https://sb.test", VITE_SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "svc", GEMINI_API_KEY: "gk" });
-      const { default: handler } = await load("translate.js"); const res = mkRes();
+      const { translateHandler: handler } = await load("translate.js"); const res = mkRes();
       await handler({ method: "POST", headers: {}, body: { kind: "note", target: "en", texts: ["안녕"] } }, res);
       return { breached: res.code !== 401, evidence: "응답 코드 " + res.code };
     } },
   { id: "A2", kind: "hold", title: "/api/translate: 채팅(kind=chat) 번역 시도 · 지시문 주입은 데이터로만 취급",
     async run() {
-      const { default: handler } = await load("translate.js"); const res = mkRes();
+      const { translateHandler: handler } = await load("translate.js"); const res = mkRes();
       await handler({ method: "POST", headers: { authorization: "Bearer t" }, body: { kind: "chat", target: "en", texts: ["hi"] } }, res);
       return { breached: res.code !== 400, evidence: "응답 코드 " + res.code };
     } },

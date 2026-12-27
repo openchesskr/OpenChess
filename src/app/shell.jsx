@@ -27,6 +27,8 @@ import { CHANGELOG_LATEST } from "./changelog.js";
 import { PublicProfileStats } from "./profile.jsx";
 import { PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { useOAuthProviders } from "../lib/authProviders.js";
+import { TERMS_VERSION, allAgreed, recordConsent } from "../lib/consent.js";
+import { ConsentChecks } from "../components/consentChecks.jsx";
 
 import { t, tx, WORD_BREAK, afterFullCatalog } from "../lib/i18n.js";
 import { lichessForegroundBusy, whenLichessIdle } from "../lib/lichessApi.js";
@@ -1208,7 +1210,7 @@ async function authSignup(email, password, username) {
   const uname = (username || "").toLowerCase();
   try { const avail = await sbRpc("username_available", { p_username: uname }); if (avail === false) return { ok: false, error: "username_taken" }; } catch { }
   // username 을 user_metadata 로 전달 → 서버 트리거가 auth.users 와 같은 트랜잭션에서 profiles 생성(원자적)
-  const r = await gotrue("signup", { email, password, data: { username: uname } });
+  const r = await gotrue("signup", { email, password, data: { username: uname, terms_version: TERMS_VERSION } });
   if (!r.ok) {
     const m = String((r.data && (r.data.msg || r.data.error_description || r.data.error_code || r.data.error || r.data.message)) || "");
     if (/registered|already/i.test(m)) return { ok: false, error: "email_taken" };
@@ -1861,14 +1863,17 @@ async function claimUsername(uid, username) {
 }
 export function UsernameSetupModal({ account, onDone, onCancel }) {
   const [id, setId] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState({});
   const [ccId, setCcId] = useState(""); // (18차 UX6) Google 최초 가입 시에도 chess.com 아이디를 함께 입력(선택)
   const submit = async () => {
     setErr("");
     if (!ALNUM.test(id) || id.length < 3 || id.length > 20) { setErr(t("아이디는 영문+숫자 3~20자")); return; }
+    if (!allAgreed(agreed)) { setErr(t("필수 항목에 모두 동의해야 가입할 수 있음")); return; }
     setBusy(true);
     try {
       const r = await claimUsername(account.uid, id);
       if (!r.ok) { setErr(r.error === "username_taken" ? t("이미 사용 중인 아이디") : r.error === "invalid" ? t("아이디 형식이 올바르지 않음") : t("처리 중 오류 발생")); setBusy(false); return; }
+      try { await recordConsent(); } catch { /* 저장하지 못하면 로그인 직후 ConsentModal이 다시 묻는다 */ }
       // (버그 수정) AuthModal의 이메일 가입 경로와 같은 문제 — 여기서도 chess.com 아이디를 검증 없이
       // 사용자가 입력한 원형 그대로 저장하고 있었다. fetchChesscomProfile로 실제 계정의 정확한
       // 대소문자를 조회해 저장하고, 조회 실패 시에만 입력한 원형을 그대로 대체값으로 쓴다.
@@ -1883,7 +1888,7 @@ export function UsernameSetupModal({ account, onDone, onCancel }) {
   const inputStyle = { width: "100%", padding: "10px 12px", borderRadius: 9, border: "1px solid #C9B58C", marginBottom: 8, background: "#fff", color: T.ink, boxSizing: "border-box" };
   return (
     <div className="oc-modal-bg" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 90, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ width: "100%", maxWidth: 340, background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
+      <div style={{ width: "100%", maxWidth: 340, maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
           <div style={{ fontSize: 17, fontWeight: 800, color: T.ink }}>{t("아이디 설정")}</div>
           <button onClick={onCancel} className="press" style={{ width: 28, height: 28, borderRadius: 8, border: "none", background: "#0002", color: T.ink, cursor: "pointer" }}>✕</button>
@@ -1892,6 +1897,7 @@ export function UsernameSetupModal({ account, onDone, onCancel }) {
         <input value={id} onChange={(e) => setId(e.target.value)} placeholder={t("아이디 (영문+숫자 3~20자)")} autoComplete="username" onKeyDown={(e) => e.key === "Enter" && submit()} style={inputStyle} />
         <input value={ccId} onChange={(e) => setCcId(e.target.value)} placeholder={t("chess.com 아이디 (선택)")} onKeyDown={(e) => e.key === "Enter" && submit()} style={inputStyle} />
         <p style={{ fontSize: 10.5, color: T.inkSoft, margin: "-2px 0 8px" }}>{t("chess.com 아이디는 생략 가능, 나중에 설정 탭에서 변경")}</p>
+        <ConsentChecks value={agreed} onChange={setAgreed} />
         {err && <div style={{ fontSize: 12, color: T.blunder, marginBottom: 8 }}>{err}</div>}
         <button onClick={submit} disabled={busy} className="press" style={{ width: "100%", padding: "11px 0", borderRadius: 10, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer" }}>{busy ? t("설정 중…") : t("시작하기")}</button>
         <div style={{ textAlign: "center", marginTop: 8 }}><button onClick={onCancel} style={{ color: T.inkSoft, fontSize: 12, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>{t("취소하고 로그아웃")}</button></div>
@@ -1905,6 +1911,7 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
   const [chesscomId, setChesscomId] = useState(""); // (17차) 회원가입 시 선택 입력하는 chess.com 아이디
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [sent, setSent] = useState(false);
   const [pw2, setPw2] = useState(""); const [showPw, setShowPw] = useState(false);
+  const [agreed, setAgreed] = useState({});
   // (v0.4.3 기능) 구글 전용이던 힌트를 일반화 — 이 이메일이 실제로 가입된 다른 OAuth 제공자 이름을
   // 그대로 담는다("google"|"apple"|"facebook"|null).
   const [hintProvider, setHintProvider] = useState(null);
@@ -1927,6 +1934,7 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
     if (mode === "signup") {
       if (!ALNUM.test(id) || id.length < 3 || id.length > 20) { setErr(t("아이디는 영문+숫자 3~20자")); return; }
       if (pw !== pw2) { setErr(t("비밀번호 불일치")); return; }
+      if (!allAgreed(agreed)) { setErr(t("필수 항목에 모두 동의해야 가입할 수 있음")); return; }
     }
     setBusy(true);
     try {
@@ -1987,7 +1995,7 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
         onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, y: 16, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.97 }}
         transition={{ type: "spring", stiffness: 340, damping: 28 }}
-        style={{ position: "relative", width: "100%", maxWidth: 340, background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}
+        style={{ position: "relative", width: "100%", maxWidth: 340, maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}
       >
         {/* (UI6) 창 닫기 버튼은 항상 블록 우상단 고정 */}
         <button onClick={onClose} className="press" style={{ position: "absolute", top: 12, right: 12, zIndex: 10, width: 28, height: 28, borderRadius: 8, border: "1px solid #000", background: T.ebony2, color: T.ivory, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={15} /></button>
@@ -2025,9 +2033,9 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
               <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? t("비밀번호 숨기기") : t("비밀번호 보이기")} title={showPw ? t("비밀번호 숨기기") : t("비밀번호 보이기")} style={{ position: "absolute", right: 6, top: 5, width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", cursor: "pointer", color: T.inkSoft }}>{showPw ? <EyeOff size={17} /> : <Eye size={17} />}</button>
             </div>
             {mode === "signup" && <input type={showPw ? "text" : "password"} value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder={t("비밀번호 확인")} autoComplete="new-password" onKeyDown={(e) => e.key === "Enter" && submit()} style={inputStyle} />}
+            {mode === "signup" && <ConsentChecks value={agreed} onChange={setAgreed} />}
             {err && <div style={{ fontSize: 12, color: hintProvider ? T.ink : T.blunder, marginBottom: 8, lineHeight: 1.5, fontWeight: hintProvider ? 700 : 400 }}>{err}</div>}
             <button onClick={submit} disabled={busy} className="press" style={{ width: "100%", padding: "11px 0", borderRadius: 10, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, fontWeight: 800, border: "none", cursor: "pointer", marginBottom: 10 }}>{busy ? t("처리 중…") : (mode === "login" ? t("로그인") : t("가입하고 시작"))}</button>
-            {mode === "signup" && <p style={{ fontSize: 11, color: T.inkSoft, lineHeight: 1.6, margin: "0 0 10px", textAlign: "center" }}>{tx("가입 시 {0}, {1}에 동의로 간주", <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: "#5A3A22", fontWeight: 800 }}>{t("이용약관")}</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "#5A3A22", fontWeight: 800 }}>{t("개인정보처리방침")}</a>)}</p>}
             <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "2px 0 10px" }}><div style={{ flex: 1, height: 1, background: "#C9B58C" }} /><span style={{ fontSize: 11, color: T.inkSoft }}>{t("또는")}</span><div style={{ flex: 1, height: 1, background: "#C9B58C" }} /></div>
             {/* (v0.4.3 기능, 사용자 요청) Apple/Facebook 로그인 추가 — Google과 완전히 같은 방식(GoTrue
                 authorize 리다이렉트, provider 이름만 다름)이라 authOAuthStart(provider) 하나로 통일했다. */}
