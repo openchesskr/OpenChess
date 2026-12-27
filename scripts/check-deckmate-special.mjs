@@ -103,6 +103,8 @@ const START = new Chess().fen();
     user = null; wrote = 0; const no = await call(); ok(no.code === 401 && !wrote && !no.b.view, "로그인하지 않은 요청이 손패를 받거나 상태를 바꿈");
     user = { id: "x" }; const other = await call(); ok(other.code === 403 && !wrote && !other.b.view, "참가자가 아닌 사람이 손패를 받거나 상태를 바꿈");
   } finally { globalThis.fetch = real; }
+  // 기본 지역(미국)에서는 DB를 한 번 다녀오는 데만 0.24~0.7초가 걸렸다(2026-12-27 실측, BUG-350)
+  ok(JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).functions["api/pvp-finish.js"]?.regions?.join() === "icn1", "대국 서버(api/pvp-finish.js)의 지역이 서울(icn1)이 아님");
   const ui = readFileSync(new URL("../src/app/deckmate.jsx", import.meta.url), "utf8");
   ok((ui.match(/deckmateAction\("dm_swap"/g) || []).length === 1 && /swapQ\.current\.splice/.test(ui), "화면이 교체를 모아 보내지 않음(pumpSwaps)");
 }

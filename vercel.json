@@ -1,7 +1,8 @@
 {
   "git": { "deploymentEnabled": { "live-data": false } },
   "functions": {
-    "api/puzzle-share.js": { "includeFiles": "src/data/lessonPuzzleBank.json" }
+    "api/puzzle-share.js": { "includeFiles": "src/data/lessonPuzzleBank.json" },
+    "api/pvp-finish.js": { "regions": ["icn1"] }
   },
   "rewrites": [
     { "source": "/((?!api/|\\.well-known/).*)", "destination": "/index.html" }
