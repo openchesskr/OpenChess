@@ -1,0 +1,32 @@
+# (v0.9.3) Google Play 등록 이미지(6개 언어 스크린샷, 아이콘, 대표 이미지)를 만들어 Artifacts에 올린다. 화면이 바뀌면 Actions에서 직접 실행한다.
+name: store-assets
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["scripts/build-store-assets.mjs", "store/listing.json", ".github/workflows/store-assets.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: store-assets-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: npx vite build
+      - name: 만들기
+        run: |
+          npx vite preview --port 4173 > /dev/null 2>&1 &
+          timeout 60 bash -c 'until curl -sf http://localhost:4173 > /dev/null; do sleep 1; done'
+          npm run store:assets
+          node scripts/check-store-listing.mjs --shots
+      - run: mkdir -p pack && cp -r store/out/* store/icon-512.png store/feature-1024x500.png store/listing.json pack/
+      - uses: actions/upload-artifact@v6
+        with: { name: OpenChess-store-assets, path: pack, retention-days: 30 }

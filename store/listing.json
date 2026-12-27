@@ -1,0 +1,92 @@
+{
+  "ko-KR": {
+    "ui": "ko",
+    "title": "OpenChess: 체스 레슨, 퍼즐, 대국",
+    "short": "레슨으로 배우고, 퍼즐로 다지고, 대국을 엔진으로 분석하는 체스 앱",
+    "full": "OpenChess는 체스를 배우고, 두고, 분석하는 과정을 앱 하나로 잇습니다. 규칙을 처음 배우는 사람부터 오프닝을 깊이 파는 사람까지 함께 쓸 수 있습니다.\n\n배우기\n• 체스판과 좌표부터 오프닝 이론까지 이어지는 단계별 레슨\n• 배운 내용만으로 풀 수 있는 추가 학습 문제\n• 캐릭터 코치의 설명과 직접 두어 보는 연습\n\n퍼즐\n• 1수 메이트부터 시작하는 24개 테마, 2,304문제의 메인 퍼즐\n• 매일 새로 열리는 일일 퍼즐\n• 직접 만들어 공유하는 사용자 퍼즐\n\n대국\n• 레이팅 400부터 2700까지 고르는 봇 대국\n• 불릿, 블리츠, 래피드, 스탠다드 온라인 대국과 레이팅\n• 친구에게 보내는 도전장\n\n분석\n• 기기 안에서 실행되는 Stockfish 엔진\n• 추천 수, 평가 막대, 오프닝 이름을 한 화면에서 확인\n• 수마다 등급과 설명을 붙이는 대국 리뷰\n\n데크메이트와 미니게임\n• 카드로 기보를 만들어 수를 두는 카드 체스 '데크메이트'\n• 좌표 인지 게임, 나이트 레이스, 무한 체크메이트 게임, 백랭크 러시아워\n\n도감\n• 오프닝을 지도처럼 펼쳐 보는 오프닝 도감\n• 업적과 기물 스킨 모으기\n\n가입하지 않아도 레슨, 퍼즐, 봇 대국, 분석을 바로 이용할 수 있습니다. 로그인하면 기기를 바꿔도 진도가 이어지고 온라인 대국과 친구 기능이 열립니다.\n\n지원 언어: 한국어, 영어, 일본어, 중국어, 스페인어, 힌디어, 우즈베크어\n\n문의와 개인정보처리방침: https://www.openchess.kr/privacy",
+    "captions": {
+      "analysis": "엔진이 짚어 주는 다음 수",
+      "bot": "내 실력에 맞는 봇과 한 판",
+      "puzzle": "2,304문제로 다지는 전술",
+      "deckmate": "카드로 두는 체스, 데크메이트",
+      "lesson": "체스판부터 차근차근",
+      "skins": "모으는 재미, 기물 스킨",
+      "minigames": "가볍게 즐기는 미니게임"
+    }
+  },
+  "en-US": {
+    "ui": "en",
+    "title": "OpenChess: Learn & Play Chess",
+    "short": "Step-by-step lessons, tactics puzzles, bot games and engine analysis",
+    "full": "OpenChess brings learning, playing and analyzing chess together in one app, whether you are meeting the pieces for the first time or digging deep into openings.\n\nLearn\n• Step-by-step lessons, from the board and coordinates to opening theory\n• Extra practice that uses only what you have already learned\n• Character coaches who explain ideas and let you try the moves yourself\n\nPuzzles\n• 2,304 main puzzles across 24 themes, starting with mate in one\n• A new daily puzzle\n• Create your own puzzles and share them\n\nPlay\n• Bots rated from 400 to 2700\n• Rated online games in bullet, blitz, rapid and standard\n• Challenges you can send to friends\n\nAnalyze\n• The Stockfish engine running on your device\n• Suggested moves, evaluation bar and opening names on one screen\n• Game review with a grade and an explanation for each move\n\nDeckmate and mini-games\n• Deckmate, a card game where you build chess notation from cards to make your move\n• Coordinate Race, Knight Race, Endless Checkmate and Back Rank Rush Hour\n\nCollection\n• An opening explorer laid out like a map\n• Achievements and piece skins to collect\n\nLessons, puzzles, bot games and analysis work without an account. Log in to keep your progress across devices and to unlock online games and friends.\n\nLanguages: English, Korean, Japanese, Chinese, Spanish, Hindi, Uzbek\n\nContact and privacy policy: https://www.openchess.kr/privacy",
+    "captions": {
+      "analysis": "See the engine's next move",
+      "bot": "Play a bot at your level",
+      "puzzle": "Train tactics with 2,304 puzzles",
+      "deckmate": "Deckmate: chess played with cards",
+      "lesson": "Learn from the first square",
+      "skins": "Collect new piece skins",
+      "minigames": "Quick chess mini-games"
+    }
+  },
+  "ja-JP": {
+    "ui": "ja",
+    "title": "OpenChess: チェスのレッスンと対局",
+    "short": "レッスンで学び、パズルで鍛え、対局をエンジンで分析できるチェスアプリ",
+    "full": "OpenChessは、チェスを学ぶ、指す、分析するという流れを一つのアプリにまとめました。ルールを初めて学ぶ方から、オープニングを深く研究する方まで使えます。\n\n学ぶ\n• 盤と座標からオープニング理論まで続く段階式レッスン\n• 学んだ内容だけで解ける追加問題\n• キャラクターのコーチによる解説と、実際に指してみる練習\n\nパズル\n• 1手メイトから始まる24テーマ、2,304問のメインパズル\n• 毎日新しくなるデイリーパズル\n• 自分で作って共有できるユーザーパズル\n\n対局\n• レーティング400から2700まで選べるボット対局\n• ブレット、ブリッツ、ラピッド、スタンダードのオンライン対局とレーティング\n• 友だちに送れる挑戦状\n\n分析\n• 端末上で動くStockfishエンジン\n• おすすめの手、評価バー、オープニング名を一画面で確認\n• 一手ごとに評価と解説が付く対局レビュー\n\nデックメイトとミニゲーム\n• カードで棋譜を作って手を指すカードチェス「デックメイト」\n• 座標認識ゲーム、ナイトレース、無限チェックメイトゲーム、バックランク・ラッシュアワー\n\n図鑑\n• オープニングを地図のように広げて見られる図鑑\n• 実績と駒スキンの収集\n\n登録しなくても、レッスン、パズル、ボット対局、分析をすぐに使えます。ログインすると、端末を変えても進み具合が引き継がれ、オンライン対局と友だち機能が使えます。\n\n対応言語: 日本語、韓国語、英語、中国語、スペイン語、ヒンディー語、ウズベク語\n\nお問い合わせとプライバシーポリシー: https://www.openchess.kr/privacy",
+    "captions": {
+      "analysis": "エンジンが示す次の一手",
+      "bot": "自分に合うボットと対局",
+      "puzzle": "2,304問で鍛える戦術",
+      "deckmate": "カードで指すデックメイト",
+      "lesson": "盤の見方から一歩ずつ",
+      "skins": "集めて楽しむ駒スキン",
+      "minigames": "気軽に遊べるミニゲーム"
+    }
+  },
+  "zh-CN": {
+    "ui": "zh",
+    "title": "OpenChess：国际象棋课程与对局",
+    "short": "跟着课程学习，用谜题练战术，再用引擎分析对局的国际象棋应用",
+    "full": "OpenChess 把学习、对弈和分析国际象棋集中在一个应用里。无论是刚开始学规则，还是想深入研究开局，都可以使用。\n\n学习\n• 从棋盘和坐标到开局理论的分阶段课程\n• 只用已学内容就能解答的附加练习\n• 角色教练讲解，并让你亲自走棋练习\n\n谜题\n• 24 个主题共 2,304 道主线谜题，从一步杀开始\n• 每天更新的每日谜题\n• 自己制作并分享谜题\n\n对局\n• 等级分 400 到 2700 的机器人\n• 子弹棋、闪电棋、快棋和标准棋在线等级分对局\n• 可以向好友发送挑战\n\n分析\n• 在设备上运行的 Stockfish 引擎\n• 在同一屏幕查看推荐着法、评估条和开局名称\n• 为每一步给出评级和说明的对局复盘\n\n牌局将杀与小游戏\n• 牌局将杀：用卡牌拼出着法来走棋\n• 坐标识别游戏、马竞速、无限将杀游戏、底线大堵车\n\n图鉴\n• 像地图一样展开的开局图鉴\n• 收集成就和棋子皮肤\n\n无需注册即可使用课程、谜题、机器人对局和分析。登录后，更换设备也能保留进度，并可使用在线对局和好友功能。\n\n支持语言：中文、韩语、英语、日语、西班牙语、印地语、乌兹别克语\n\n联系方式与隐私政策：https://www.openchess.kr/privacy",
+    "captions": {
+      "analysis": "引擎告诉你下一步",
+      "bot": "与适合你水平的机器人对弈",
+      "puzzle": "2,304 道谜题练战术",
+      "deckmate": "用卡牌下的国际象棋",
+      "lesson": "从认识棋盘开始",
+      "skins": "收集各种棋子皮肤",
+      "minigames": "轻松上手的小游戏"
+    }
+  },
+  "es-ES": {
+    "ui": "es",
+    "title": "OpenChess: aprende ajedrez",
+    "short": "Lecciones paso a paso, puzles de táctica, bots y análisis con motor",
+    "full": "OpenChess reúne en una sola aplicación aprender, jugar y analizar ajedrez, tanto si estás conociendo las piezas como si quieres estudiar aperturas a fondo.\n\nAprender\n• Lecciones paso a paso, desde el tablero y las coordenadas hasta la teoría de aperturas\n• Práctica adicional que solo usa lo que ya has aprendido\n• Entrenadores con personalidad que explican las ideas y te dejan probar las jugadas\n\nPuzles\n• 2.304 puzles principales en 24 temas, empezando por el mate en una\n• Un puzle diario nuevo\n• Crea tus propios puzles y compártelos\n\nJugar\n• Bots con puntuación de 400 a 2700\n• Partidas en línea con puntuación: bullet, blitz, rápidas y estándar\n• Desafíos para enviar a tus amigos\n\nAnalizar\n• El motor Stockfish funcionando en tu dispositivo\n• Jugadas sugeridas, barra de evaluación y nombre de la apertura en una pantalla\n• Revisión de partidas con una nota y una explicación para cada jugada\n\nDeckmate y minijuegos\n• Deckmate, un juego de cartas en el que formas la notación para hacer tu jugada\n• Minijuegos de coordenadas, caballos y mates\n\nColección\n• Un explorador de aperturas dispuesto como un mapa\n• Logros y diseños de piezas para coleccionar\n\nLas lecciones, los puzles, las partidas contra bots y el análisis funcionan sin cuenta. Inicia sesión para conservar tu progreso en todos tus dispositivos y acceder a las partidas en línea y a los amigos.\n\nIdiomas: español, coreano, inglés, japonés, chino, hindi y uzbeko\n\nContacto y política de privacidad: https://www.openchess.kr/privacy",
+    "captions": {
+      "analysis": "Descubre la siguiente jugada",
+      "bot": "Juega con un bot de tu nivel",
+      "puzzle": "Táctica con 2.304 puzles",
+      "deckmate": "Deckmate: ajedrez con cartas",
+      "lesson": "Aprende desde la primera casilla",
+      "skins": "Colecciona diseños de piezas",
+      "minigames": "Minijuegos rápidos de ajedrez"
+    }
+  },
+  "hi-IN": {
+    "ui": "hi",
+    "title": "OpenChess: शतरंज सीखें, खेलें",
+    "short": "चरणबद्ध पाठ, रणनीति पहेलियाँ, बॉट से खेल और इंजन विश्लेषण",
+    "full": "OpenChess शतरंज सीखने, खेलने और उसका विश्लेषण करने को एक ही ऐप में लाता है। चाहे आप पहली बार मोहरों को जान रहे हों या ओपनिंग का गहरा अध्ययन कर रहे हों, यह आपके लिए है।\n\nसीखें\n• बोर्ड और निर्देशांक से लेकर ओपनिंग सिद्धांत तक चरणबद्ध पाठ\n• अतिरिक्त अभ्यास, जिसमें केवल सीखी हुई बातें काम आती हैं\n• समझाने वाले कोच और खुद चाल चलकर अभ्यास\n\nपहेलियाँ\n• 24 विषयों में 2,304 मुख्य पहेलियाँ, एक चाल में मात से शुरू\n• हर दिन नई दैनिक पहेली\n• अपनी पहेली बनाएँ और साझा करें\n\nखेलें\n• 400 से 2700 रेटिंग वाले बॉट\n• बुलेट, ब्लिट्ज़, रैपिड और स्टैंडर्ड ऑनलाइन रेटेड खेल\n• दोस्तों को चुनौती भेजें\n\nविश्लेषण\n• आपके डिवाइस पर चलने वाला Stockfish इंजन\n• सुझाई गई चालें, मूल्यांकन पट्टी और ओपनिंग का नाम एक ही स्क्रीन पर\n• हर चाल की श्रेणी और व्याख्या के साथ खेल की समीक्षा\n\nडेकमेट और मिनी-गेम\n• डेकमेट, जिसमें कार्ड से चाल का संकेतन बनाकर चाल चली जाती है\n• निर्देशांक, घोड़े और मात पर आधारित मिनी-गेम\n\nसंग्रह\n• नक्शे की तरह फैला ओपनिंग संग्रह\n• उपलब्धियाँ और मोहरों की स्किन\n\nपाठ, पहेलियाँ, बॉट से खेल और विश्लेषण बिना खाते के भी चलते हैं। लॉग इन करने पर हर डिवाइस पर प्रगति बनी रहती है और ऑनलाइन खेल व दोस्त वाली सुविधाएँ खुलती हैं।\n\nभाषाएँ: हिन्दी, कोरियाई, अंग्रेज़ी, जापानी, चीनी, स्पेनिश, उज़्बेक\n\nसंपर्क और गोपनीयता नीति: https://www.openchess.kr/privacy",
+    "captions": {
+      "analysis": "इंजन से जानें अगली चाल",
+      "bot": "अपने स्तर के बॉट से खेलें",
+      "puzzle": "2,304 पहेलियों से अभ्यास",
+      "deckmate": "कार्ड से खेलें शतरंज",
+      "lesson": "पहले खाने से सीखें",
+      "skins": "मोहरों की नई स्किन जुटाएँ",
+      "minigames": "झटपट मिनी-गेम"
+    }
+  }
+}
