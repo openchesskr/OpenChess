@@ -14,7 +14,7 @@ import { availableParallelism } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { C, KNIGHT, KNIGHT_BOX, KNIGHT_MONO, tiles } from "./lib/storeArt.mjs";
+import { C, KNIGHT, KNIGHT_BOX, KNIGHT_MONO, tiles } from "../src/lib/storeArt.js";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
