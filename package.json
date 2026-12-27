@@ -106,6 +106,7 @@
     "check:masters": "node scripts/check-masters.mjs",
     "build:licenses": "node scripts/build-licenses.mjs",
     "check:legal": "node scripts/check-legal.mjs",
+    "check:board-scan": "node scripts/check-board-scan.mjs",
     "check:account-deletion": "node scripts/check-account-deletion.mjs",
     "check:pvp-finish": "node scripts/check-pvp-finish.mjs",
     "check:release": "node scripts/check-release-ready.mjs",

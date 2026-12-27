@@ -24,6 +24,8 @@ const ANDROID = [
   { name: "Kotlin Coroutines", license: "Apache-2.0", url: "https://github.com/Kotlin/kotlinx.coroutines" },
   { name: "ion-android-filesystem", license: "MIT", url: "https://github.com/ionic-team/ion-android-filesystem" },
 ];
+// 패키지로 설치하지 않고 소스를 가져와 쓰는 것
+const VENDORED = [{ name: "@scoriiu/fenshot", version: "0.1.6", license: "MIT", url: "https://github.com/scoriiu/fenshot", file: "src/lib/boardScan/LICENSE-fenshot.txt" }];
 const BUILD_ONLY = new Set(["loose-envify", "js-tokens", "@capacitor/cli"]);   // 만들 때만 쓰고 사이트와 앱에 들어가지 않는 것
 
 const homepage = (p) => { const r = typeof p.repository === "string" ? p.repository : (p.repository && p.repository.url) || ""; const u = r.replace(/^git\+/, "").replace(/^git:\/\//, "https://").replace(/^ssh:\/\/git@/, "https://").replace(/^github:/, "").replace(/\.git$/, ""); return /^https:/.test(u) ? u : u ? "https://github.com/" + u : "https://www.npmjs.com/package/" + p.name; };
@@ -49,6 +51,8 @@ export function buildLicenses() {
     const body = file ? readFileSync(ROOT + dir + file, "utf8").replace(/\r\n/g, "\n").trim() : license + " (" + homepage(p) + ")";
     if (!groups.has(body)) groups.set(body, []); groups.get(body).push(n + " " + p.version);
   }
+  for (const { file, ...v } of VENDORED) { libraries.push(v); const body = readFileSync(ROOT + file, "utf8").trim(); if (!groups.has(body)) groups.set(body, []); groups.get(body).push(v.name + " " + v.version); }
+  libraries.sort((a, b) => (a.name < b.name ? -1 : 1));
   const engines = Object.entries(ENGINES).map(([alias, e]) => {
     const p = json("node_modules/" + alias + "/package.json");
     if (p.version !== e.version) errors.push(alias + ": 설치된 버전 " + p.version + "과 소스 링크의 버전 " + e.version + "이 다름. ENGINES의 version과 source를 그 버전으로 바꿀 것");

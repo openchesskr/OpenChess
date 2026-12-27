@@ -27,6 +27,7 @@
 - **새 서버 함수는 `withCors`로 감싼다(v0.9.0).** 감싸지 않으면 앱에서 부를 수 없다(`check-app-shell`이 검사). 앱 전용 기능은 `src/lib/nativeApp.js`의 `nativePlugin()`으로 부르고 Capacitor 패키지를 웹 번들에 import하지 않는다.
 - **약관이나 개인정보처리방침의 내용을 바꾸면 `src/lib/consent.js`의 `TERMS_VERSION`도 바꾼다(v0.9.2).** 시행일이자 동의 버전이라, 바꾸면 모든 가입자에게 동의 창이 한 번 뜬다. 오탈자처럼 뜻이 바뀌지 않는 수정에는 바꾸지 않는다. `STORE_POLICY.md`(Play 답안)도 함께 확인한다.
 - **외부 AI를 쓰는 기능은 `src/lib/aiFeatures.js`의 스위치를 거친다(v0.9.2, BUG-344).** 만 14세부터 가입할 수 있으므로, 켜기 전에 그 서비스의 약관이 18세 미만 이용자가 있는 앱을 허용하는지 확인한다.
+- **이미지 스캔은 기기 안에서만 읽는다(v0.9.2).** `src/lib/boardScan/`: `general.bin`(여러 사이트의 기물, @scoriiu/fenshot MIT)과 `openchess.bin`(우리 스킨 전용, 직접 학습). 스킨을 새로 추가하면 `openchess.bin`도 다시 학습해야 그 스킨의 캡처를 읽는다(방법은 `scripts/board-scan/README.md`). 정확도는 `check-board-scan`(prebuild)이 지킨다.
 - **패키지를 추가하거나 버전을 올리면 `npm run build:licenses`를 실행한다(v0.9.2).** 새 외부 서비스에 접속하면 개인정보처리방침 4항에 적는다. 둘 다 `check-legal`(prebuild)이 검사한다. Stockfish 버전을 올릴 때는 `scripts/lib/licenses.mjs`의 소스 링크도 그 버전으로 바꾼다.
 - **새 화면 문구는 `t()`로 감싼다(v0.6.0).** 한국어 원문이 키. 용어는 `src/lib/i18n/glossary.js` 표기를 쓰고, 번역 5개 언어를 `src/lib/i18n/*.js`에 추가한다. `npm run check:i18n`(prebuild)이 누락·용어 위반을 막는다. `t()` 결과를 비교·분기 값으로 쓰지 않는다.
 - **매 버전(모든 세션)마다 "개발자 기록"을 남긴다.** 이건 사용자가 머지 후에 체크해야 할 할 일(TODO) 목록이 아니라, 그 버전에서 실제로 무엇을 개발했고 무엇이 어떻게 적용됐는지에 대한 기술적 기록이다 — 원인 분석, 선택한 해결 방식, 실제로 바뀐 동작 위주로 서술한다. PR 본문이나 README 버전 기록에 적지 않고, 채팅으로 사용자에게 텍스트로 직접 작성해 보여준다. 문장은 사용자가 개발 중 쓰는 말투를 살려 "~할 것" 형식의 간결한 항목체로 적는다.

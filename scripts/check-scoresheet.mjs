@@ -36,7 +36,9 @@ if (!/\[Result "\*"\]/.test(scoresheetPgn(["e4"], { result: "drop table" }))) fa
 // 7) 서버 연결: 스캔 API가 기보 용지 종류·보정 모듈을 쓰고, 클라이언트가 sheet 결과를 불러오기 칸으로 받는다
 const api = readFileSync(new URL("../api/scan-board.js", import.meta.url), "utf8");
 if (!/"scoresheet"/.test(api) || !/repairScoresheet\(/.test(api) || !/sheet_moves/.test(api)) fails.push("api/scan-board.js가 기보 용지를 처리하지 않음");
+// (v0.9.2, BUG-344) 서버 인식이 꺼져 있는 동안은 화면에 연결하지 않는다. 다시 켜면 결과를 받는 화면이 있어야 한다.
+const { BOARD_SCAN_ON } = await import("../src/lib/aiFeatures.js");
 const ui = readFileSync(new URL("../src/app/analysis.jsx", import.meta.url), "utf8");
-if (!/data\.sheet/.test(ui)) fails.push("보드 편집기가 기보 용지 결과(data.sheet)를 처리하지 않음");
+if (BOARD_SCAN_ON && !/data\.sheet/.test(ui)) fails.push("보드 편집기가 기보 용지 결과(data.sheet)를 처리하지 않음");
 if (fails.length) { console.error("✗ check-scoresheet 실패 (" + fails.length + "건)\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-scoresheet: 기보 용지 판독 보정(표기·글자 혼동·긴 표기·멈춤)·PGN 머리 정보·서버/화면 연결 정상");

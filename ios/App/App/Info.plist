@@ -90,7 +90,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>프로필 사진을 바로 촬영하는 데 카메라를 사용합니다.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>프로필 사진 설정에 선택한 사진을 사용합니다.</string>
+	<string>프로필 사진 설정과 체스판 화면 인식에 선택한 사진을 사용합니다.</string>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleLightContent</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>

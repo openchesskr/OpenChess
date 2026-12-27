@@ -131,8 +131,6 @@ if (!/if \(!user\) return "auth"/.test(scan) || !/res\.status\(401\)/.test(scan)
 if (/scan:ip:/.test(scan)) fails.push("api/scan-board.js: 비로그인 IP 한도 경로가 되살아남(BUG-072)");
 if (!/rateLimited\(\{[^)]*\}, \[\["tr:u:" \+ user\.id, RATE_PER_MIN, 60, texts\.length\]/.test(api)) fails.push("api/translate.js: 사용자별 호출 제한이 DB 카운터(rateLimited)를 거치지 않음");
 if (/const hits = new Map\(\)/.test(api)) fails.push("api/translate.js: 인스턴스 메모리 전용 호출 제한이 남아 있음(BUG-072)");
-{ const cm = rd("src/app/common.jsx");
-  if (!/export async function scanImageFile[\s\S]{0,200}if \(!SB_TOKEN\) throw/.test(cm)) fails.push("common.jsx scanImageFile: 비로그인 상태에서 서버로 보내기 전에 안내하지 않음"); }
 { const { scanHandler } = await import("../api/scan-board.js"); const codes = []; const prevFetch = globalThis.fetch;
   globalThis.fetch = async (u) => { if (String(u).includes("/auth/v1/user")) return { ok: false, status: 401, json: async () => ({}) }; throw new Error("로그인 확인 전에 외부 호출: " + u); };
   const reqs = [{ method: "POST", headers: { "x-forwarded-for": "9.9.9.9" }, body: { image: "AAAA" } }, { method: "POST", headers: { "x-forwarded-for": "9.9.9.8", authorization: "Bearer fake" }, body: { image: "AAAA" } }];

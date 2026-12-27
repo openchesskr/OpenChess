@@ -99,6 +99,7 @@
     "check-masters",
     "check-account-deletion",
     "check-legal",
+    "check-board-scan",
     "check-pvp-finish",
     "check-growth",
     "check-skins",

@@ -5,7 +5,6 @@ import { pvUciToSans, fenOfRoot, plyIsWhite, uciToSan, boardOfRoot, stripSuffix,
 import { ownPriorMoveWasSacrifice, materialDiff, posEvalToWhite, isSacrifice, fmtEvalCp } from "../lib/moveQuality.js";
 import { useRef, useMemo, useState, useEffect, useContext, useLayoutEffect } from "react";
 import { DRAG_SCROLL_MULT, T, BOARD_SKINS, BOARD_GLOSS, boardSquareBg } from "../lib/theme.js";
-import { BOARD_SCAN_ON } from "../lib/aiFeatures.js";
 import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { SEQ_FONT, SITE_FONT, EvalBar } from "../components/engineLines.jsx";
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
@@ -29,7 +28,7 @@ import { DailyPuzzleScreen } from "./dailyPuzzle.jsx";
 import { FriendSharePane } from "../components/friendSharePane.jsx";
 import { DailyPreviewBoard } from "../components/dailyPreviewBoard.jsx";
 import { isDailyLine } from "../lib/dailyLine.js";
-import { PUZZLE_THEME_KEYS, PUZZLE_THEME_SHOWN, puzzleThemeLabel, puzzleShareSend, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, ImageSourceMenu, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleJudgeTree, puzzleTidyTree, PUZZLE_MAX_REPLIES, PUZZLE_MAX_BRANCH_POINTS, PUZZLE_MAX_LINES, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, scanImageFile, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
+import { PUZZLE_THEME_KEYS, PUZZLE_THEME_SHOWN, puzzleThemeLabel, puzzleShareSend, AnimatedMove, Board, CONTENT, ClickInfoBadge, FadeIn, GamePhaseBadge, BoardScanButton, LineStars, moveFxKindOn, MOVE_FX_MS, Mascot, MascotBubble, MaterialIcon, MoveLongPressPreview, PIECE_KOR, PUZZLE_PASS_KINDS, PuzzleCard, REVIEW_DEPTH, REVIEW_MOVETIME_MS, ReviewPromoPrompt, SNAP, VisualPrefsContext, analyzeGame, callEvaluateMulti, canonicalPositionFen, containsBannedWord, effectiveOpeningNameAt, fetchLichess, findSacrificeFirstMove, firstNamedOpening, fmtFull, genPuzzleTree, gradeMoveKindConfirmed, hangingPieceArrows, isPuzzlePlayable, livePuzzleName, mecFacts, primaryTheme, puzzleCandidatesAt, puzzleJudgeTree, puzzleTidyTree, PUZZLE_MAX_REPLIES, PUZZLE_MAX_BRANCH_POINTS, PUZZLE_MAX_LINES, puzzleDifficultyTier, puzzleFetch, puzzleLineBaseRating, puzzleName, puzzleNo, puzzlePhase, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, resolveDailyPuzzleCached, sacVerdict, singleRecaptureCheck, solveCountText, sortedThemesOf, starsOf, tensionFacts, themesOf, todayStr, treeLinesOf, useBoardSize, useNarrow } from "./common.jsx";
 import { PostComposer, NewPostButton, PostGamePicker } from "./postComposer.jsx";
 
 import { t, tx } from "../lib/i18n.js";
@@ -2809,22 +2808,8 @@ export function PuzzleTab({ onFriendShared, puzzles, archivedPuzzles, solved, li
   // (사용자 요청) chess.com 대국 목록에서 고른 대국을 "선택됨"으로 표시하고, 같은 대국을 다시 누르면
   // 선택이 풀리도록(입력 박스도 함께 비운다) 어떤 대국이 선택돼 있는지 기억해 둔다.
   const [pcSelectedGameId, setPcSelectedGameId] = useState(null);
-  // (사용자 요청) 1단계 입력 박스에 이미지 스캔 버튼 추가 — 체스판 사진이면 FEN으로, PGN·FEN 텍스트
-  // 사진이면 그 텍스트를 그대로 입력 박스에 채워 넣는다(그대로 "확인"을 눌러 검증하는 흐름은 동일).
-  const [pcScanning, setPcScanning] = useState(false);
-  const [pcScanProgress, setPcScanProgress] = useState(0);
-  const onPcScanFile = async (file) => {
-    setPcScanning(true); setPcScanProgress(0); setPcErr("");
-    try {
-      const data = await scanImageFile(file, setPcScanProgress);
-      let text = null;
-      if (data.type === "board" && data.fen_board) text = data.fen_board + " w KQkq - 0 1";
-      else if (data.type === "text" && data.recognized_text) text = data.recognized_text.trim();   // (v0.7.5) 기보 용지도 서버가 바로잡은 PGN으로 온다
-      if (!text) { setPcErr(t("이미지에서 체스판이나 기보를 인식하지 못함")); return; }
-      setPcInput(text); setPcParsed(null); setPcTheme(null); setPcAnalyzeResult(null); setPcAnalyzeErr(""); setPcSelectedMove(null); setPcGen(null); setPcGenErr(""); setPcSelectedGameId(null);
-    } catch (e) { setPcErr((e && e.message) || t("이미지 스캔 실패")); }
-    finally { setPcScanning(false); setPcScanProgress(0); }
-  };
+  // (사용자 요청) 1단계 입력 박스의 이미지 스캔: 확인 화면에서 적용한 FEN을 입력 박스에 채운다("확인"을 눌러 검증하는 흐름은 동일).
+  const onPcScan = (fen) => { setPcErr(""); setPcInput(fen); setPcParsed(null); setPcTheme(null); setPcAnalyzeResult(null); setPcAnalyzeErr(""); setPcSelectedMove(null); setPcGen(null); setPcGenErr(""); setPcSelectedGameId(null); };
   const resetPuzzleCreate = () => {
     setPcInput(""); setPcParsed(null); setPcErr(""); setPcTheme(null);
     setPcAnalyzing(false); setPcAnalyzeProgress(0); setPcAnalyzeResult(null); setPcAnalyzeErr(""); setPcSelectedMove(null);
@@ -3448,8 +3433,7 @@ export function PuzzleTab({ onFriendShared, puzzles, archivedPuzzles, solved, li
                 체스판 사진이나 PGN/FEN 텍스트 사진을 스캔하면 입력 박스가 채워지고, 그대로 "확인"을
                 눌러 검증한다. */}
             <div className="flex justify-end items-center" style={{ marginTop: 8, gap: 8 }}>
-              {BOARD_SCAN_ON && <ImageSourceMenu onFile={onPcScanFile} disabled={pcScanning} busy={pcScanning} label={t("이미지 스캔")} busyLabel={t("인식하는 중... {0}%", pcScanProgress)}
-                buttonStyle={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 9, background: pcScanning ? "rgba(0,0,0,.06)" : "transparent", color: pcScanning ? T.inkSoft : T.ink, fontWeight: 700, fontSize: 12, border: "1px solid " + (pcScanning ? "#DCCBA8" : T.brass), cursor: pcScanning ? "default" : "pointer" }} />}
+              <BoardScanButton onFen={onPcScan} buttonStyle={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 9, background: "transparent", color: T.ink, fontWeight: 700, fontSize: 12, border: "1px solid " + T.brass, cursor: "pointer" }} />
               <button onClick={() => parsePcInput()} className="press" style={{ padding: "7px 14px", borderRadius: 9, background: T.ebony2, color: T.brassHi, fontWeight: 800, fontSize: 12, border: "1px solid #000", cursor: "pointer" }}>{t("확인")}</button>
             </div>
             {/* (사용자 요청) "chess.com 대국에서 선택" 토글 버튼을 없애고, 연동돼 있으면 입력 박스 아래에

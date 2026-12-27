@@ -102,6 +102,12 @@
    "url": "https://www.npmjs.com/package/@capacitor/synapse"
   },
   {
+   "name": "@scoriiu/fenshot",
+   "version": "0.1.6",
+   "license": "MIT",
+   "url": "https://github.com/scoriiu/fenshot"
+  },
+  {
    "name": "@supabase/auth-js",
    "version": "2.110.3",
    "license": "MIT",

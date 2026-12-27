@@ -14,9 +14,9 @@ import { MOVE_FX_MODES, DEFAULT_MOVE_FX_MODE, normalizeMoveFxMode, moveFxModeFro
 import { canWebShare, copyText, shareTargets, webShare } from "../lib/share.js";
 import { motion } from "framer-motion";
 import { MOTION_EASE, FILES, BOARD_SKINS, PIECE_SKINS, BOARD_GLOSS, boardSquareBg, T } from "../lib/theme.js";
-import { BOARD_SCAN_ON } from "../lib/aiFeatures.js";
 import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { sbClient, SB_ON, SB_TOKEN, sbSelect, sbRpc, sbUpsert, sbInsert, sbPatch } from "../lib/supabaseClient.js";
+import { lazy } from "../lib/lazyView.jsx";
 import { apiUrl, SITE_URL } from "../lib/siteConfig.js";
 import { moveTactics, replyTactics, pinnedMoveFact, bestMoveTactic, checkmateInfo } from "../lib/mecTactics.js";
 import { strategicFact } from "../lib/mecStrategy.js";
@@ -35,7 +35,7 @@ import { mateWhiteWins, SITE_FONT, EvalBar, SEQ_FONT } from "../components/engin
 import { PieceGlyph, SkinContext, TierLogoDisc } from "../components/pieces.jsx";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { badgeIcon, QLABEL } from "../components/badges.jsx";
-import { Crown, X, Camera, Image as ImageIcon, FolderOpen, Cloud, ScanLine, Cpu, Check, Star, Lock, Share2, Copy, Send, Heart, Repeat2, Puzzle, Flame, BookOpen, Users, Coins, Trophy, Target, Swords, TrendingUp, Zap, Rocket, Hourglass, Sun, Moon, Sword, Handshake, MoonStar, Compass, Library, Medal, Gem, Sparkles, Timer, Clock, ChevronsUp } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Crown, X, Image as ImageIcon, FolderOpen, Cloud, ScanLine, Cpu, Check, Star, Lock, Share2, Copy, Send, Heart, Repeat2, Puzzle, Flame, BookOpen, Users, Coins, Trophy, Target, Swords, TrendingUp, Zap, Rocket, Hourglass, Sun, Moon, Sword, Handshake, MoonStar, Compass, Library, Medal, Gem, Sparkles, Timer, Clock, ChevronsUp } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { TITLE_OPENINGS, titleDef, seriesAccent, openingSide } from "../lib/titles.js";
 import { OpeningEmblem } from "../components/titleEmblems.jsx";
 import { createPortal } from "react-dom";
@@ -189,99 +189,6 @@ const OVERLAY = {
     mascotByMove: { "Bc5": t("트랙슬러 카운터어택. f7을 내주고 f2를 맞받는 함정 수") },
   },
 };
-// (성능, 사용자 요청 → v0.5.1 추가 단축) 이미지 스캔 인식 시간 단축 — 휴대폰 카메라 사진은 흔히
-// 3000px 이상·수 MB인데, 체스판 배치나 PGN/FEN 텍스트를 읽는 데는 그렇게 큰 해상도가 필요 없다.
-// 업로드 전송량과 비전 모델의 처리 시간(이미지가 클수록 더 많은 타일/토큰으로 나눠 처리됨)을 함께
-// 줄이기 위해, 서버로 보내기 전에 클라이언트에서 먼저 적당한 크기로 축소·재압축한다. 이미 충분히
-// 작거나(축소해도 이득이 없음) 축소에 실패하면(구형 브라우저 등) 원본 파일을 그대로 쓴다 — 인식
-// 성공 여부에는 영향이 없고 속도만 개선된다.
-// (v0.5.1 성능, 사용자 요청) maxSide를 1280→768로 더 낮췄다 — Gemini를 비롯한 비전 모델은 이미지를
-// 내부적으로 ~768px 단위 타일로 잘라 처리하는데, 1280px는 그 경계를 넘어 2x2(4타일)로 처리돼
-// 768px 이하(1타일)보다 토큰 수·처리 시간이 몇 배로 늘어난다. 체스판은 8x8 격자라는 단순한 구조라
-// 768px로도 칸 하나당 90px 이상 확보되어 인식에 충분하고, 아래 재시도 로직(isSanePieceCounts 등)이
-// 여전히 오독을 걸러낸다.
-// (v0.5.1 성능, 사용자 요청 → 추가 단축) quality를 0.85→0.72로 더 낮췄다 — JPEG 압축률은 Gemini
-// 쪽 이미지 토큰 수(픽셀 크기로 결정됨)에는 영향이 없지만, 업로드 바이트 수(클라이언트→우리 서버,
-// 우리 서버→Gemini 두 구간 모두)를 줄여 왕복 전송 시간을 단축한다. 체스판은 색이 단순히 나뉜 8x8
-// 격자라 압축률을 더 낮춰도(자잘한 사진 디테일이 뭉개지는 것과 달리) 칸·기물의 윤곽 자체는 여전히
-// 뚜렷하게 남는다.
-async function downscaleImageFile(file, maxSide = 768, quality = 0.72) {
-  if (typeof createImageBitmap !== "function" || typeof document === "undefined") return null;
-  let bitmap;
-  try { bitmap = await createImageBitmap(file); } catch { return null; }
-  try {
-    const scale = maxSide / Math.max(bitmap.width, bitmap.height);
-    if (scale >= 1) return null; // 이미 충분히 작음 — 축소할 필요 없음
-    const w = Math.max(1, Math.round(bitmap.width * scale)), h = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w; canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.drawImage(bitmap, 0, 0, w, h);
-    return await new Promise((resolve) => canvas.toBlob((blob) => resolve(blob || null), "image/jpeg", quality));
-  } catch { return null; }
-  finally { if (bitmap.close) bitmap.close(); }
-}
-// (v0.4.2 기능) 사용자 요청 — 이미지 스캔이 체스판 배치뿐 아니라 PGN/FEN 텍스트 사진도 인식하도록
-// 서버(api/scan-board.js)가 확장됐다. 보드 편집기·퍼즐 만들기 마법사 양쪽에서 재사용하는 공용 호출
-// 함수 — 파일을 base64로 읽어 서버에 보내고, { type:"board", fen_board } 또는
-// { type:"text", recognized_text }를 그대로 돌려준다(실패 시 throw).
-// (v0.5.1 기능, 사용자 요청) 진행도를 퍼센티지로 실시간 표시 — onProgress(0~100)를 부른다. 다만
-// 실제로 "진행률"이라는 신호를 우리가 직접 관찰할 수 있는 구간은 업로드(클라이언트→우리 서버)뿐이다
-// (fetch의 요청 바디 전송률을 알 수 없어 XMLHttpRequest의 upload.onprogress로 바꿨다 — fetch API는
-// 표준적으로 업로드 진행률 이벤트를 제공하지 않는다). 그 뒤 우리 서버가 Gemini 응답을 기다리는
-// 구간은 이 클라이언트 입장에선 완전히 블랙박스라(중간 진행 신호가 전혀 오지 않는 단일 응답) 실제
-// 값이 아니라 "아직 진행 중"이라는 인상을 주기 위한 흉내(서서히 90%까지 다가가되 다 채우지는 않고,
-// 실제 응답이 오면 그제서야 100%로 점프) — 업로드 구간까지는 실측값, 그 뒤는 추정치라는 걸 분명히
-// 해 둔다.
-export async function scanImageFile(file, onProgress) {
-  // (v0.7.7 BUG-072) 이미지 인식은 로그인 사용자 전용(서버가 401로 거절) — 보내기 전에 안내한다.
-  if (!SB_TOKEN) throw new Error(t("이미지 인식은 로그인 후 사용 가능"));
-  if (!BOARD_SCAN_ON) throw new Error(t("이미지 인식 실패"));   // (v0.9.2, BUG-344) 꺼져 있으면 사진을 보내지 않는다
-  const report = (p) => onProgress && onProgress(Math.max(0, Math.min(100, Math.round(p))));
-  report(2);
-  const shrunk = await downscaleImageFile(file);
-  const effectiveFile = shrunk || file;
-  report(10);
-  const dataUrl = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(effectiveFile);
-  });
-  const m = /^data:([^;]+);base64,(.*)$/s.exec(dataUrl || "");
-  if (!m) throw new Error(t("이미지를 읽지 못함"));
-  report(14);
-  const body = JSON.stringify({ image: m[2], mediaType: m[1] });
-  const data = await new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    let simTimer = null;
-    xhr.open("POST", apiUrl("/api/scan-board"));
-    xhr.setRequestHeader("content-type", "application/json");
-    xhr.setRequestHeader("Authorization", "Bearer " + SB_TOKEN);   // (v0.7.7 BUG-072) 로그인 필수
-    xhr.upload.onprogress = (e) => {
-      if (!e.lengthComputable) return;
-      report(14 + (e.loaded / e.total) * 36); // 업로드 구간: 14~50% (실측)
-    };
-    xhr.upload.onloadend = () => {
-      // 업로드는 끝났지만 서버가 Gemini 응답을 기다리는 동안은 신호가 없다 — 50%에서 시작해
-      // 90%까지 점점 느려지며 다가가는 것처럼 흉내 내다가(가짜), 실제 응답이 오면 곧장 100%.
-      let p = 50;
-      simTimer = setInterval(() => { p += (90 - p) * 0.08; report(p); }, 250);
-    };
-    xhr.onload = () => {
-      if (simTimer) clearInterval(simTimer);
-      let parsed = null;
-      try { parsed = JSON.parse(xhr.responseText); } catch { }
-      if (xhr.status < 200 || xhr.status >= 300 || !parsed) { reject(new Error(xhr.status === 401 ? t("이미지 인식은 로그인 후 사용 가능") : (parsed && parsed.error) || t("이미지 인식 실패"))); return; }
-      report(100);
-      resolve(parsed);
-    };
-    xhr.onerror = () => { if (simTimer) clearInterval(simTimer); reject(new Error(t("네트워크 오류로 이미지 인식 실패"))); };
-    xhr.send(body);
-  });
-  return data;
-}
 export function snapNode(sans) { return SNAP.tree[sans.join(" ")] || null; }
 function overlayAt(sans) { return OVERLAY[sans.join(" ")] || null; }
 /* ── (20차 기능1) 퍼즐 트리 생성 ──
@@ -3219,11 +3126,12 @@ export function ClickInfoBadge({ children, text, content, width = 180, align = "
 // 세 선택지는(웹 표준상 OS 파일 선택창 자체가 무엇을 보여줄지는 웹 코드가 강제할 수 없어) 각각 독립된
 // <input type=file>로 열어, 최소한 "카메라 촬영"만은 항상 확실히 분리되고 나머지도 사용자가 원하는
 // 경로를 먼저 명시적으로 고른 뒤 OS 선택창이 뜨게 한다.
-export function ImageSourceMenu({ onFile, disabled, label = t("이미지 스캔"), busy, busyLabel = t("인식하는 중..."), buttonStyle, iconOnly }) {
+//  (v0.9.2) 실물 체스판은 읽지 못하고 화면 캡처만 읽으므로 "카메라로 촬영"은 뺐다.
+function ImageSourceMenu({ onFile, label, buttonStyle }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
-  const camRef = useRef(null), galRef = useRef(null), fileRef = useRef(null), gphotoRef = useRef(null);
+  const galRef = useRef(null), fileRef = useRef(null), gphotoRef = useRef(null);
   const openMenu = (e) => {
     e.stopPropagation();
     if (btnRef.current) {
@@ -3262,7 +3170,7 @@ export function ImageSourceMenu({ onFile, disabled, label = t("이미지 스캔"
           기존 z-index(툴팁의 9999)보다도 위로 올려, 어떤 모달 안에서 열리든 항상 맨 위에 보이게 한다. */}
       <span onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 10080 }} />
       <div style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, width: 208, zIndex: 10081, background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, borderRadius: 10, padding: 5, boxShadow: "0 10px 24px -8px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", gap: 1 }}>
-        {[[t("카메라로 촬영"), Camera, camRef], [t("갤러리에서 선택"), ImageIcon, galRef], [t("내 파일에서 선택"), FolderOpen, fileRef], [t("Google Photo에서 선택"), Cloud, gphotoRef]].map(([lb, Icon, ref]) => (
+        {[[t("갤러리에서 선택"), ImageIcon, galRef], [t("내 파일에서 선택"), FolderOpen, fileRef], [t("Google Photo에서 선택"), Cloud, gphotoRef]].map(([lb, Icon, ref]) => (
           <button key={lb} onClick={() => pick(ref)} className="press" style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 9px", borderRadius: 7, background: "transparent", border: "none", color: T.ivoryHi, fontSize: 12.5, fontWeight: 700, cursor: "pointer", textAlign: "left" }}>
             <Icon size={14} color={T.brassHi} />{lb}
           </button>
@@ -3272,7 +3180,6 @@ export function ImageSourceMenu({ onFile, disabled, label = t("이미지 스캔"
   );
   return (
     <>
-      <input ref={camRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={onChange} />
       <input ref={galRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onChange} />
       {/* (버그 수정, 사용자 제보) v0.4.2에서 확장자를 추가했지만 "image/*" MIME도 그대로 남겨 뒀던
           탓에 실패했다 — Android Chrome은 accept 목록에 "image/*"가 하나라도 있으면 확장자를 몇 개를
@@ -3282,12 +3189,21 @@ export function ImageSourceMenu({ onFile, disabled, label = t("이미지 스캔"
           일반 문서 선택 인텐트(ACTION_GET_CONTENT, 파일 탐색기)로 열린다. */}
       <input ref={fileRef} type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.heic,.heif" style={{ display: "none" }} onChange={onChange} />
       <input ref={gphotoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onChange} />
-      <button ref={btnRef} onClick={openMenu} disabled={disabled} title={iconOnly ? label : undefined} className="press" style={buttonStyle}>
-        <ScanLine size={13} /> {!iconOnly && (busy ? busyLabel : label)}
+      <button ref={btnRef} type="button" onClick={openMenu} className="press" style={buttonStyle}>
+        <ScanLine size={13} /> {label}
       </button>
       {menu && typeof document !== "undefined" && createPortal(menu, document.body)}
     </>
   );
+}
+// (v0.9.2, BUG-344) 화면 캡처 → 포지션. 보드 편집기, 게시물 작성기, 퍼즐 만들기가 같이 쓴다. 사진은 기기 안에서만 읽고(lib/boardScan) 확인 화면에서 적용한 FEN만 돌려준다.
+const BoardScanSheet = lazy(() => import("../components/boardScanSheet.jsx").then((m) => ({ default: m.BoardScanSheet })));
+export function BoardScanButton({ onFen, defaultTurn, buttonStyle }) {
+  const [file, setFile] = useState(null);
+  return <>
+    <ImageSourceMenu onFile={setFile} label={t("이미지 스캔")} buttonStyle={buttonStyle} />
+    {file && <BoardScanSheet file={file} defaultTurn={defaultTurn} onApply={onFen} onClose={() => setFile(null)} />}
+  </>;
 }
 // (v0.4.1 기능, item 6) 사용자 요청 — 퍼즐/유산 만들기 2단계의 후보 수 버튼을 꾹 누르면(모바일) 또는
 // 마우스를 올려두면(데스크톱) 미니 체스보드 블록을 띄워 그 수를 애니메이션으로 재생한다. AnimatedMove가

@@ -59,10 +59,14 @@ for (const [f, flag] of [["api/scan-board.js", "BOARD_SCAN_ON"], ["api/translate
   ok(AI[flag] || (code === 410 && called === 0), f + ": 꺼져 있는데 본문을 읽거나 외부를 부름(code " + code + ", " + called + "회)");
 }
 for (const f of files("src/app")) rd(f).split("\n").forEach((line, n, all) => {
-  const tag = line.includes("<ImageSourceMenu ") ? "BOARD_SCAN_ON && " : line.includes("<UgcTranslateToggle ") ? "UGC_TRANSLATE_ON && " : null;
+  const tag = line.includes("<UgcTranslateToggle ") ? "UGC_TRANSLATE_ON && " : null;
   if (tag) ok(((all[n - 1] || "") + line).includes(tag), f + ":" + (n + 1) + " 버튼이 스위치(aiFeatures.js)를 거치지 않음");
 });
-ok(/BOARD_SCAN_ON\) throw/.test(rd("src/app/common.jsx")) && /return UGC_TRANSLATE_ON && /.test(rd("src/lib/ugcTranslate.js")), "사진이나 글을 보내는 함수가 스위치를 확인하지 않음");
+ok(/return UGC_TRANSLATE_ON && /.test(rd("src/lib/ugcTranslate.js")), "글을 보내는 함수가 스위치를 확인하지 않음");
+// 화면의 이미지 스캔은 기기 안에서만 읽는다: 앱 코드가 서버의 scan-board를 부르지 않고, 인식 코드가 받는 것은 가중치 파일 둘뿐이다.
+for (const f of ["src/App.jsx", ...files("src/app"), ...files("src/lib"), ...files("src/components")]) ok(!/api\/scan-board/.test(rd(f).replace(/^\s*(\/\/|\*).*$/gm, "")) || AI.BOARD_SCAN_ON, f + ": 꺼져 있는 서버 이미지 인식을 부름(BUG-344)");
+{ const scan = files("src/lib/boardScan").concat("src/components/boardScanSheet.jsx").map(rd).join("\n");
+  ok((scan.match(/\bfetch\(/g) || []).length === 1 && /fetch\(url\)/.test(scan) && !/XMLHttpRequest|sendBeacon|WebSocket|sbRpc|apiUrl/.test(scan), "기기 안 이미지 인식 코드가 가중치 파일 말고 다른 곳에 접속함. 확인 화면의 \"전송되지 않음\" 안내와 어긋남"); }
 const hosts = new Map();
 for (const f of [...files("api"), "src/App.jsx", ...files("src/app"), ...files("src/lib"), ...files("src/components")]) for (const m of rd(f).replace(/^\s*(\/\/|\*).*$/gm, "").matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]+)/g)) if (!hosts.has(m[1])) hosts.set(m[1], f);
 for (const m of rd("vercel.json").matchAll(/connect-src ([^;]+)/g)) for (const h of m[1].matchAll(/(?:https|wss):\/\/(?:\*\.)?([a-z0-9.-]+)/g)) if (!hosts.has(h[1])) hosts.set(h[1], "vercel.json");

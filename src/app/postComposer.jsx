@@ -9,14 +9,13 @@ import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from "re
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { T } from "../lib/theme.js";
-import { BOARD_SCAN_ON } from "../lib/aiFeatures.js";
 import { t, tx } from "../lib/i18n.js";
 import { X, Puzzle as PuzzleIcon, Swords, Gem, Undo2, Check, Plus } from "../components/ocIcons.jsx";
 import { postBadge } from "../components/badges.jsx";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { LegacyStage } from "../components/legacyPlayer.jsx";
-import { AnimatedMove, Board, REVIEW_DEPTH, REVIEW_MOVETIME_MS, analyzeGame, containsBannedWord, useNarrow, ImageSourceMenu, scanImageFile } from "./common.jsx";
+import { AnimatedMove, Board, REVIEW_DEPTH, REVIEW_MOVETIME_MS, analyzeGame, containsBannedWord, useNarrow, BoardScanButton } from "./common.jsx";
 import { fetchProfileGameRows, profileGameRowToGame, RecentGamesList } from "./gameHistory.jsx";
 import { SB_ON } from "../lib/supabaseClient.js";
 import { AccountChessStats } from "./profile.jsx";
@@ -131,24 +130,12 @@ export function PostGamePicker({ chesscom, chesscomUsername, myUid, myUsername, 
 function CodeInputStep({ title, value, setValue, onParsed, chesscom, chesscomUsername, myUid, myUsername, onPickGame }) {
   const [err, setErr] = useState("");
   const [gid, setGid] = useState(null);
-  const [scanning, setScanning] = useState(false), [scanPct, setScanPct] = useState(0);
   const submit = (raw) => {
     const r = parsePostInput(raw);
     if (!r.ok) { setErr(r.reason === "empty" ? t("PGN 또는 FEN 입력 필요") : r.reason === "illegal" ? t("{0}번째 수를 둘 수 없음", r.at + 1) : t("잘못된 기보 형식")); onParsed(null); return; }
     setErr(""); onParsed(r);
   };
-  const onScanFile = async (file) => {
-    setScanning(true); setScanPct(0); setErr("");
-    try {
-      const data = await scanImageFile(file, setScanPct);
-      let text = null;
-      if (data.type === "board" && data.fen_board) text = data.fen_board + " w KQkq - 0 1";
-      else if (data.type === "text" && data.recognized_text) text = data.recognized_text.trim();
-      if (!text) { setErr(t("이미지에서 체스판이나 기보를 인식하지 못함")); return; }
-      setValue(text); setGid(null); onParsed(null); if (onPickGame) onPickGame(null);
-    } catch (e) { setErr((e && e.message) || t("이미지 스캔 실패")); }
-    finally { setScanning(false); setScanPct(0); }
-  };
+  const onScan = (fen) => { setErr(""); setValue(fen); setGid(null); onParsed(null); if (onPickGame) onPickGame(null); };
   return (
     <div style={card}>
       <div style={stepTitle}>{title}</div>
@@ -156,8 +143,7 @@ function CodeInputStep({ title, value, setValue, onParsed, chesscom, chesscomUse
         placeholder={t("예: 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 ...\n또는 FEN: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")} style={{ ...inputBox, resize: "vertical" }} />
       {err && <div role="alert" style={{ fontSize: 11.5, color: T.blunder, marginTop: 6 }}>{err}</div>}
       <div className="flex justify-end items-center" style={{ marginTop: 8, gap: 8 }}>
-        {BOARD_SCAN_ON && <ImageSourceMenu onFile={onScanFile} disabled={scanning} busy={scanning} label={t("이미지 스캔")} busyLabel={t("인식하는 중... {0}%", scanPct)}
-          buttonStyle={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 9, background: scanning ? "rgba(0,0,0,.06)" : "transparent", color: scanning ? T.inkSoft : T.ink, fontWeight: 700, fontSize: 12, border: "1px solid #C9B58C", cursor: scanning ? "default" : "pointer" }} />}
+        <BoardScanButton onFen={onScan} buttonStyle={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 9, background: "transparent", color: T.ink, fontWeight: 700, fontSize: 12, border: "1px solid #C9B58C", cursor: "pointer" }} />
         <button type="button" onClick={() => submit(value)} className="press" style={darkBtn}>{t("확인")}</button>
       </div>
       <PostGamePicker chesscom={chesscom} chesscomUsername={chesscomUsername} myUid={myUid} myUsername={myUsername} selectedId={gid} onSelect={(g, id, platform) => {

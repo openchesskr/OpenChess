@@ -1,0 +1,20 @@
+/** (v0.9.2) OpenChess 스킨으로 학습용 보드 그림을 만든다. 실행: node scripts/board-scan/render.mjs <출력 폴더> <묶음 번호 0~3> <장수>
+ *  보드 스킨과 기물 스킨을 섞고, 칸 크기, 화면 배율, 방향, 좌표, 등급 색과 배지를 무작위로 바꾼다. 묶음 3은 검증용이다. 새 스킨은 theme.js에서 저절로 따라온다. */
+import { createRequire } from "node:module"; import fs from "node:fs"; import http from "node:http";
+const { chromium } = createRequire(import.meta.url)("playwright"); const [,,OUT,part,N]=process.argv;
+const { BOARD_SKINS, boardSquareBg, PIECE_IMG_SETS, pieceShadow } = await import("../../src/lib/theme.js");
+let seed = 991+part*7919; const rnd = () => { seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }, pick=a=>a[Math.floor(rnd()*a.length)];
+const B=Object.keys(BOARD_SKINS), P=Object.keys(PIECE_IMG_SETS), C="1KQRBNPkqrbnp", F="abcdefgh", Q=["#2FB7A3","#4C7FB8","#8BB84B","#E8C34A","#E08A3C","#C9453A","#8A8A8A","rgb(90,160,90)"];
+const sty=(o)=>Object.entries(o).map(([k,v])=>k.replace(/[A-Z]/g,x=>"-"+x.toLowerCase())+":"+v).join(";").replace(/'/g,"");
+const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split("?")[0]); if(u==="/"){r.setHeader("content-type","text/html");return r.end("<body style='margin:0;background:#241509'></body>");} fs.readFile(new URL("../../public"+u,import.meta.url),(e,d)=>{if(e)r.statusCode=404;r.end(d);});}).listen(4400+ +part);
+const b=await chromium.launch(), idx=[]; 
+for(const dpr of [1,2]){const pg=await b.newPage({viewport:{width:900,height:900},deviceScaleFactor:dpr}); await pg.goto("http://localhost:"+(4400+ +part));
+for(let i=0;i<N/2;i++){ const bs=pick(B),ps=pick(P),mix=rnd()<.15,z=Math.round(34+rnd()*(dpr===1?60:30)),fl=rnd()<.5, sh=rnd(), shadow=(w)=>sh<.7?pieceShadow(w):sh<.85?'drop-shadow(0 1px 1px rgba(0,0,0,.5))':'none', cs=.13+rnd()*.12; let lab="",h=`<div id="b" style="width:${z*8}px;height:${z*8}px;display:grid;grid-template-columns:repeat(8,${z}px);margin:20px;font-family:sans-serif">`;const sk=BOARD_SKINS[bs];
+ for(let ri=0;ri<8;ri++)for(let ci=0;ci<8;ci++){const r=fl?7-ri:ri,c=fl?7-ci:ci,l=(r+c)%2===0,k=rnd()<.3?"1":C[1+Math.floor(rnd()*12)];lab+=k;let s="";if(k!=="1"){const w=k===k.toUpperCase(),set=PIECE_IMG_SETS[mix?pick(P):ps],m=set.images[k.toUpperCase()][w?"w":"b"],q=z*.74*.74/set.basePx;s=`<img src="${m.src}" style="width:${m.w*q}px;height:${m.h*q}px;flex-shrink:0;filter:${shadow(w)}">`;}
+ const cc=sk.image?"rgba(255,255,255,.9)":l?sk.dark:sk.light,t=(x,p)=>`<i style="position:absolute;${p};font:800 ${Math.max(9,z*cs)}px sans-serif;color:${cc}">${x}</i>`;const hl=rnd()<.1,col=pick(Q);
+ h+=`<div style='position:relative;height:${z}px;display:flex;align-items:center;justify-content:center;${sty(boardSquareBg(sk,l,r,c))};z-index:${hl?6:1}'>${ci===0?t(8-r,"top:1px;left:2px"):""}${ri===7?t(F[c],"bottom:0;right:2px"):""}${hl?`<i style="position:absolute;inset:0;background:${col};opacity:.5"></i>`:""}${s}${hl&&rnd()<.5?`<i style="position:absolute;top:${-z*.18}px;right:${-z*.18}px;width:${z*.44}px;height:${z*.44}px;border-radius:50%;background:${col};border:2px solid #fff"></i>`:""}</div>`;}
+ const ar=rnd()<.5?0:1+Math.floor(rnd()*4), P2=()=>[(Math.floor(rnd()*8)+.5)*z,(Math.floor(rnd()*8)+.5)*z]; let svg="";   // 추천 수 화살표
+ for(let k=0;k<ar;k++){const [x,y]=P2(),[X,Y]=P2(),d=Math.hypot(X-x,Y-y);if(!d)continue;const ux=(X-x)/d,uy=(Y-y)/d,hd=z*.38,bx=X-ux*hd,by=Y-uy*hd,wd=z*.24,c=rnd()<.6?"#C49A50":pick(Q);svg+=`<g opacity="${.6+rnd()*.35}" fill="${c}"><path d="M${x} ${y}L${bx} ${by}" stroke="${c}" stroke-width="${z*.17}" stroke-linecap="round"/><polygon points="${X},${Y} ${bx-uy*wd},${by+ux*wd} ${bx+uy*wd},${by-ux*wd}"/></g>`;}
+ h+=`<svg style="position:absolute;left:20px;top:20px;z-index:7" width="${z*8}" height="${z*8}">${svg}</svg>`;
+ await pg.evaluate(async h=>{document.body.innerHTML=h;await Promise.all([...document.images].map(x=>x.decode()));},h+"</div>"); const f=`${part}_${dpr}_${i}.png`; await pg.locator("#b").screenshot({path:OUT+"/"+f}); idx.push([f,lab,bs,ps]);}}
+fs.writeFileSync(OUT+`/i${part}.json`,JSON.stringify(idx)); await b.close(); srv.close();
