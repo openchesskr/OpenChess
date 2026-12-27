@@ -44,6 +44,7 @@ const ZONES = [
   ["src/components/introArrows.jsx", null, null],   // (v0.8.5) 도감 시작 연출: 칩 둘레 방향 화살표(FacetArrow 부품)   // (v0.8.5) 일일 퍼즐 전용 화면: 찾을 수 진행 보석·완료 왕관
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패
   ["src/AboutPage.jsx", "function Diamond(", "\n}\n"],
+  ["src/lib/storeArt.js", null, null],   // (v0.9.3) 앱 아이콘 나이트와 대표 이미지 타일
 ];
 let n = 0;
 for (const [file, from, to] of ZONES) {
@@ -52,10 +53,10 @@ for (const [file, from, to] of ZONES) {
   if (from) { const i = src.indexOf(from); if (i < 0) { fails.push(file + ": 아이콘 구역 '" + from + "'을 찾지 못함(이름을 바꿨다면 이 스크립트도 고칠 것)"); continue; } const j = to ? src.indexOf(to, i + from.length) : -1; body = src.slice(i, j < 0 ? undefined : j + to.length); }
   n++;
   // 이음매 메움(맞닿은 면 사이 실틈을 바탕색으로 덮는 것)은 윤곽선이 아니므로 뺀다: stroke={base} strokeWidth={SEAM}
-  const code = body.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "").replace(/stroke=\{base\} strokeWidth=\{SEAM\}/g, "");
+  const code = body.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "").replace(/stroke=\{base\} strokeWidth=\{SEAM\}/g, "").replace(/fill="\$\{f\}" stroke="\$\{f\}" stroke-width="\.8"/g, "");
   if (/\bstroke(Width)?=|\bstroke:/.test(code)) fails.push(file + " (" + (from || "전체") + "): 윤곽선(stroke)으로 그린 부분이 있음 — 채운 면(fill)으로 바꿀 것");
   const usesKit = /Facet[A-Z]\w*|facetRamp|leafHalves|taperedStem|FACET_GOLD|GOLD(_FACET)?\.\w+|\bgem\(|\bplate\(/.test(code);
-  const tones = new Set((code.match(/fill=\{?"(#[0-9A-Fa-f]{6})"/g) || []).map((x) => x.slice(-8, -1)));
+  const tones = new Set((code.match(/fill=\{?"(#[0-9A-Fa-f]{6})"|'(#[0-9A-Fa-f]{6})'/g) || []).map((x) => x.slice(-8, -1)));
   if (!usesKit && tones.size < 3 && file !== "src/components/facetIcons.jsx") fails.push(file + " (" + from + "): 면 분할 부품도, 3톤 이상의 면도 없음");
 }
 // UI 아이콘은 OpenChess 세트(components/ocIcons.jsx)만 쓴다 — lucide 같은 범용 선 아이콘은 브랜드 로고(YouTube·Instagram) 말고는 들이지 않는다

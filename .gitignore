@@ -19,3 +19,6 @@ android/app/google-services.json
 # (v0.6.5) PGN 원본 다운로드(scripts/fetch-pgn-archive.mjs) — 용량이 커서 저장소에 올리지 않는다
 pgn-download/
 pgn-all.*
+
+# (v0.9.3) 스토어 스크린샷(scripts/build-store-assets.mjs) — Actions store-assets의 Artifacts로 받는다
+store/out/

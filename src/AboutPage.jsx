@@ -7,9 +7,8 @@ import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
+import { C as ART, KNIGHT, KNIGHT_BOX, tiles } from "./lib/storeArt.js";
 import { QCOLOR } from "./lib/moveKinds.js";
-import { DeckCardFace, DeckCardSlot } from "./components/deckmateAnim.jsx";
-import { PieceIcon, PIECE_TYPES, FacetPieceShape } from "./components/pieceIcons.jsx";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
 import { usePageTitle } from "./lib/pageTitle.js";
 // (v0.1.2 기능) 사이트를 소개하는 별도 페이지(/about) — App.jsx의 무거운 초기화(엔진 워커, Supabase
@@ -483,84 +482,54 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.9.2) 이번 버전(최신)의 핵심: 기기 안에서 읽는 이미지 스캔. 맨 위 넓은 칸: 비스듬한 캡처를 빛줄기가 훑으면 한 랭크씩 우리 보드로 옮겨지고 FEN이 완성된다.
-//  아래 세 카드: 모아서 한 번에 뒤집히는 교체 카드, 하나씩 채워지는 가입 동의, 엔진과 라이브러리의 라이선스 표지.
-const SCAN_FEN = ["r1bqkbnr", "pppp1ppp", "2n5", "4p3", "2B1P3", "5N2", "PPPP1PPP", "RNBQK2R"];
-const SCAN_ROWS = SCAN_FEN.map((r) => r.replace(/\d/g, (d) => "1".repeat(+d)).split(""));
-function ScanBoard({ light, dark, upto, plain }) {
+// (v0.9.3) 이번 버전(최신)의 핵심: 새 앱 아이콘과 스토어 그림(src/lib/storeArt.js, 스토어에 올리는 것과 같은 그림).
+//  맨 위 넓은 칸: 대표 이미지의 타일이 왼쪽 위부터 한 칸씩 놓이고 물결처럼 뒤집힌다. 아래: 폰 홈 화면의 새 아이콘, 언어마다 그 언어로 찍은 화면.
+const POSTER_SVG = tiles();
+const POSTER_CSS = "@keyframes oc-lay{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}@keyframes oc-turn{0%,92%,100%{transform:none}96%{transform:scaleX(0)}}.oc-poster .oc-tile{transform-box:fill-box;transform-origin:center;opacity:0}.oc-poster.on .oc-tile{opacity:1;animation:oc-lay .45s calc(var(--i)*.09s) cubic-bezier(.22,.9,.32,1) backwards,oc-turn 8s calc(2.5s + var(--i)*.1s) infinite}.oc-poster.still .oc-tile{opacity:1;animation:none}@media (max-width:560px){.oc-langs{grid-template-columns:minmax(0,1fr)!important;justify-items:center}.oc-langs>:first-child{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))!important}}";
+function PosterDemo() {
+  const ref = useRef(null), seen = useInView(ref, { once: true, amount: 0.2 });
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(8, minmax(0,1fr))" }}>
-      {SCAN_ROWS.map((row, y) => row.map((ch, x) => (
-        <span key={x + "-" + y} style={{ aspectRatio: "1", background: (x + y) % 2 ? dark : light, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {ch !== "1" && <span style={{ width: "84%", opacity: y < upto ? 1 : 0, transform: y < upto ? "none" : "scale(.5)", transition: plain ? "none" : "opacity .25s, transform .3s cubic-bezier(.22,.9,.32,1)" }}><PieceIcon type={ch.toUpperCase()} color={ch === ch.toUpperCase() ? "w" : "b"} size="100%" /></span>}
-        </span>
-      )))}
+    <div ref={ref} aria-hidden="true" className={"oc-poster" + (isLite() ? " still" : seen ? " on" : "")} style={{ position: "relative", marginTop: 20, clipPath: octagon(12), background: ART.dk2 }}>
+      <style>{POSTER_CSS}</style>
+      <svg viewBox="0 0 1024 500" style={{ display: "block", width: "100%", height: "auto" }} dangerouslySetInnerHTML={{ __html: POSTER_SVG }} />
+      <span style={{ position: "absolute", left: "28.9%", top: "39.8%", width: "42.4%", aspectRatio: "488 / 112", overflow: "hidden" }}>
+        <span style={{ position: "absolute", left: "-31.1%", top: "-51.8%", width: "131.1%", aspectRatio: "722 / 240", background: ART.dk, WebkitMask: "url(/OpenChessLogo.webp) 0 0/100% 100%", mask: "url(/OpenChessLogo.webp) 0 0/100% 100%" }} />
+      </span>
     </div>
   );
 }
-function ScanDemo() {
-  const [k, cycRef] = useAutoCycle(14, 360), n = isLite() ? 8 : Math.min(k, 8), done = n === 8;
+// 폰 홈 화면 — 빈 앱 자리 가운데에 새 아이콘이 톡 놓인다. 바탕 모양이 기기마다 달라도(둥근 사각형, 원) 같은 나이트
+const APP_SHAPES = ["22%", "50%", "8%"], KNIGHT_VIEW = [KNIGHT_BOX.x + KNIGHT_BOX.w / 2 - 330, KNIGHT_BOX.y + KNIGHT_BOX.h / 2 - 330, 660, 660].join(" ");
+function AppIconDemo() {
+  const [k, cycRef] = useAutoCycle(APP_SHAPES.length, 1700);
   return (
-    <div ref={cycRef} aria-hidden="true" className="about-kit" style={{ marginTop: 22, display: "grid", gridTemplateColumns: "minmax(0,1fr) 40px minmax(0,1fr)", gap: 20, alignItems: "center" }}>
-      <div style={{ width: "100%", maxWidth: 330, margin: "0 auto", padding: "10px 10px 14px", boxSizing: "border-box", background: "linear-gradient(160deg,#E9EDF0,#B9C3C9)", clipPath: octagon(10), transform: "rotate(-2.2deg)" }}>
-        <div className="flex" style={{ gap: 5, padding: "1px 2px 9px" }}>{["#7E8C94", "#94A1A8", "#A9B4BA"].map((c) => <span key={c} style={{ width: 9, height: 9, background: c, clipPath: octagon(3) }} />)}</div>
-        <div style={{ position: "relative", overflow: "hidden" }}>
-          <ScanBoard light="#DCE4E8" dark="#7F9BAA" upto={8} plain />
-          <span style={{ position: "absolute", left: 0, right: 0, top: 0, height: n * 12.5 + "%", background: "linear-gradient(180deg, rgba(98,194,168,.08), rgba(98,194,168,.42))", opacity: done ? 0 : 1, transition: "height .34s linear, opacity .4s" }} />
-        </div>
-      </div>
-      <span style={{ display: "flex", justifyContent: "center" }}><ScanLine size={38} color="#62C2A8" /></span>
-      <div style={{ width: "100%", maxWidth: 330, margin: "0 auto" }}>
-        <div style={{ padding: 7, background: "linear-gradient(150deg," + GOLD.l1 + "," + GOLD.l3 + " 55%," + GOLD.l4 + ")", clipPath: octagon(8) }}><ScanBoard light="#EBD5A8" dark="#7C4E2C" upto={n} /></div>
-        <div style={{ marginTop: 10, padding: "9px 14px", minHeight: 54, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", clipPath: para(6), background: "rgba(0,0,0,.34)", color: done ? "#9FE3D0" : "#8F7A5C", fontSize: 11.5, fontWeight: 700, fontFamily: "ui-monospace,monospace", overflowWrap: "anywhere", textAlign: "center", transition: "color .3s" }}>{SCAN_FEN.slice(0, n).join("/") || "..."}</div>
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, padding: "26px 18px 20px", background: "linear-gradient(160deg,#7A4E2C 50%,#653E22 50%)", clipPath: octagon(12) }}>
+      <motion.div key={k} initial={isLite() ? false : { scale: 0.86, y: -10 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 320, damping: 16 }} style={{ width: 132, margin: "0 auto" }}>
+        <svg viewBox={KNIGHT_VIEW} style={{ display: "block", width: "100%", background: ART.cr, borderRadius: APP_SHAPES[k], boxShadow: "0 14px 26px -12px rgba(0,0,0,.7)" }} dangerouslySetInnerHTML={{ __html: KNIGHT }} />
+      </motion.div>
+      <div style={{ textAlign: "center", marginTop: 10, fontSize: 13, fontWeight: 800, color: ART.cr }}>OpenChess</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 14, marginTop: 20 }}>
+        {[0, 1, 2, 3].map((i) => <span key={i} style={{ aspectRatio: "1", borderRadius: APP_SHAPES[k], background: "linear-gradient(135deg, rgba(243,233,214,.2) 50%, rgba(243,233,214,.12) 50%)", transition: "border-radius .3s" }} />)}
       </div>
     </div>
   );
 }
-// 교체 — 고른 카드 네 장이 한꺼번에 새 카드로 뒤집힌다
-const SWAP_HANDS = [["N", "c", "7", "h"], ["Q", "e", "4", "x"]];
-function SwapDemo() {
-  const [k, cycRef] = useAutoCycle(4, 1000), hand = k > 1 ? 1 : 0, lift = k === 1 || k === 3;
+// 언어마다 따로 찍은 화면 — 스토어 소개 글이 있는 여섯 언어(store/listing.json)
+const STORE_LANGS = LANGS.filter((l) => l.code !== "uz");
+function StoreLangDemo() {
+  const [k, cycRef] = useAutoCycle(STORE_LANGS.length, 1900), cur = STORE_LANGS[k];
   return (
-    <div ref={cycRef} aria-hidden="true" className="flex items-center justify-center" style={{ marginTop: 20, gap: 8, padding: "26px 10px 20px", background: "linear-gradient(170deg,#6E4527,#3E2412)", clipPath: octagon(10) }}>
-      {SWAP_HANDS[0].map((_, i) => (
-        <span key={i} style={{ position: "relative", width: 46, aspectRatio: "25 / 33", perspective: 300 }}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={hand} initial={{ rotateY: -90, y: -8 }} animate={{ rotateY: 0, y: lift ? -8 : 0 }} exit={{ rotateY: 90, y: -8 }} transition={{ duration: 0.2, delay: i * 0.03 }} style={{ position: "absolute", inset: 0 }}><DeckCardFace label={SWAP_HANDS[hand][i]} /></motion.span>
-          </AnimatePresence>
-        </span>
-      ))}
-    </div>
-  );
-}
-// 가입 동의 — 세 항목이 차례로 채워지면 아래 띠가 켜진다
-const AGREE_ROWS = [t("만 14세 이상(필수)"), t("이용약관"), t("개인정보처리방침")];
-function AgreeDemo() {
-  const [k, cycRef] = useAutoCycle(6, 750), n = isLite() ? 3 : k;
-  return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, padding: "14px 14px 16px", background: "#F4E9D4", clipPath: octagon(10), color: "#3A2516" }}>
-      {AGREE_ROWS.map((s, i) => (
-        <div key={s} className="flex items-center" style={{ gap: 10, padding: "6px 0" }}>
-          <span style={{ width: 22, height: 22, flexShrink: 0, clipPath: octagon(5), background: n > i ? "linear-gradient(135deg,#8FB55E 50%,#5E8238 50%)" : "#DCC9A4", display: "inline-flex", alignItems: "center", justifyContent: "center", transition: "background .25s" }}>{n > i && <Check size={14} color="#fff" />}</span>
-          <span style={{ fontSize: 12.5, fontWeight: 800, lineHeight: 1.4, wordBreak: WORD_BREAK }}>{s}</span>
-        </div>
-      ))}
-      <span style={{ display: "block", height: 9, marginTop: 9, clipPath: para(4), background: "#DCC9A4" }}><span style={{ display: "block", height: "100%", width: Math.min(n, 3) * 33.34 + "%", background: "linear-gradient(180deg,#8FB55E 50%,#5E8238 50%)", transition: "width .35s" }} /></span>
-    </div>
-  );
-}
-// 라이선스 표지 — 실제로 쓰는 엔진과 라이브러리(전체 목록은 /licenses)
-const LICENSE_ROWS = [["Stockfish.js", "GPL-3.0"], ["React", "MIT"], ["fenshot", "MIT"], ["Capacitor", "MIT"]];
-function LicenseDemo() {
-  const [k, cycRef] = useAutoCycle(LICENSE_ROWS.length, 1300);
-  return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, display: "grid", gap: 6 }}>
-      {LICENSE_ROWS.map(([name, lic], i) => (
-        <div key={name} className="flex items-center justify-between" style={{ gap: 10, padding: "9px 16px", clipPath: para(8), background: k === i ? "linear-gradient(90deg,#5B4682,#3A2A58)" : "linear-gradient(90deg,#3E2C1E,#2B1A0F)", transition: "background .3s" }}>
-          <span style={{ fontSize: 13, fontWeight: 900, fontStyle: "italic", color: T.ivoryHi }}>{name}</span>
-          <span style={{ fontSize: 11.5, fontWeight: 800, color: k === i ? "#E3D4FF" : "#B79BEA" }}>{lic}</span>
-        </div>
-      ))}
+    <div ref={cycRef} aria-hidden="true" className="oc-langs" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,190px)", gap: 24, alignItems: "center" }}>
+      <div style={{ display: "grid", gap: 7 }}>
+        {STORE_LANGS.map((l, i) => (
+          <div key={l.code} style={{ padding: "11px 20px", clipPath: para(9), background: i === k ? "linear-gradient(180deg," + ART.go + " 50%," + ART.go2 + " 50%)" : "linear-gradient(90deg,#3E2C1E,#2B1A0F)", color: i === k ? ART.dk2 : T.inkSoft, fontSize: 14, fontWeight: 900, transition: "color .25s" }}>{l.name}</div>
+        ))}
+      </div>
+      <Phone width={190} tilt={3}>
+        <AnimatePresence initial={false}>
+          <motion.img key={cur.code} src={"/about/v3/" + cur.code + "/study-board.webp"} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+        </AnimatePresence>
+      </Phone>
     </div>
   );
 }
@@ -585,12 +554,11 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
 function WhatsNew({ version }) {
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("캡처 한 장이 보드가 됩니다")} desc={t("이미지 스캔을 기기 안으로 옮기고, 가입 동의와 라이선스 안내를 갖췄습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("새 얼굴로 스토어에 갑니다")} desc={t("앱 아이콘을 새로 그리고, Google Play에 올릴 그림과 글을 갖췄습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={3} color="#62C2A8" Icon={ScanLine} tag={t("이미지 스캔")} title={t("사진은 기기 밖으로 나가지 않습니다")} desc={t("체스 사이트나 책의 보드를 캡처해 불러오면 기기 안에서 바로 읽습니다. 확실하지 않은 칸은 눌러서 고칩니다.")}><ScanDemo /></NewPanel>
-        <NewPanel i={1} color="#E8C46A" Icon={Zap} tag={t("데크메이트")} title={t("더 빨라진 카드 교체")} desc={t("실시간 대전에서 여러 장을 연달아 눌러도 한 번에 모아 바꿉니다.")}><SwapDemo /></NewPanel>
-        <NewPanel i={2} color="#8FB55E" Icon={ShieldCheck} tag={t("개인정보")} title={t("알고 시작하는 가입")} desc={t("무엇을 저장하고 어디에 보관하는지 읽어 보고 동의한 뒤 시작합니다.")}><AgreeDemo /></NewPanel>
-        <NewPanel i={3} color="#B79BEA" Icon={BookOpen} tag={t("오픈소스")} title={t("함께 쓰는 코드의 이름")} desc={t("체스 엔진과 라이브러리의 라이선스와 소스 주소를 한 화면에 모았습니다.")}><LicenseDemo /></NewPanel>
+        <NewPanel i={0} span={3} color="#E8C46A" Icon={Palette} tag={t("대표 이미지")} title={t("체스판 한 칸 한 칸이 모여 포스터가 됩니다")} desc={t("Google Play 소개 화면 맨 위에 걸릴 그림입니다. 여덟 칸 너비의 판에 기물과 도형을 채웠습니다.")}><PosterDemo /></NewPanel>
+        <NewPanel i={1} color="#D98A5B" Icon={Crown} tag={t("앱 아이콘")} title={t("어디서 열어도 같은 나이트")} desc={t("Android와 iOS 앱, 휴대폰 홈 화면에 추가한 웹사이트의 아이콘이 하나로 같아졌습니다.")}><AppIconDemo /></NewPanel>
+        <NewPanel i={2} span={2} color="#62C2A8" Icon={Rocket} tag={t("스토어 준비")} title={t("여섯 언어로 준비한 첫인사")} desc={t("언어마다 그 언어로 찍은 화면과 소개 글을 따로 만들었습니다. 비공개 테스트를 거쳐 공개합니다.")}><StoreLangDemo /></NewPanel>
       </div>
     </section>
   );
@@ -1163,6 +1131,20 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.9.3", date: "2026.12.27",
+    summary: t("앱 아이콘을 새로 디자인하고, Google Play에 올릴 소개 글과 그림을 여섯 언어로 준비했습니다."),
+    highlight: { kind: "icon", Icon: Palette, color: T.brassHi, label: t("크림색 바탕에 담은 새 나이트 아이콘.") },
+    sections: [
+      { cat: "ui", items: [
+        t("앱 아이콘을 새로 디자인했습니다. 크림색 바탕에 면으로 나눈 나이트를 담았습니다."),
+        t("Android와 iOS 앱, 휴대폰 홈 화면에 추가한 웹사이트가 모두 같은 아이콘을 씁니다."),
+      ] },
+      { cat: "feature", items: [
+        t("Google Play 공개를 준비하고 있습니다. 한국어, 영어, 일본어, 중국어, 스페인어, 힌디어로 소개 글과 화면 사진을 만들었습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.9.2", date: "2026.12.27",
     summary: t("이미지 스캔이 기기 안에서 바로 읽고, 가입 동의와 개인정보 안내, 오픈소스 표기를 정식으로 갖췄습니다."),

@@ -129,6 +129,7 @@
     "check-economy-constants",
     "check-security-headers",
     "check-about-shots",
+    "check-store-listing",
     "check-puzzle-path",
     "check-notation-strip",
     "check-play-hub"
