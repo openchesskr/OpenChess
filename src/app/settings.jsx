@@ -14,6 +14,7 @@ import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, 
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
 import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
+import { UGC_TRANSLATE_ON } from "../lib/aiFeatures.js";
 import { useFriendProgressPref } from "../components/friendPill.jsx";
 import { tierFromXp, TIER_XP_REQ, tierDisplayLabel, TIERS, DIVISION_ROMAN, xpForTierDivision, gmPhotoRingStyle } from "../lib/tierSystem.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
@@ -896,7 +897,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
         {/* (v0.7.8, 사용자 요청) "언어"만, 설명 문구 없음 */}
         {cardTitle(Globe, t("언어"))}
         <LangPicker />
-        <UgcTranslateToggle />
+        {UGC_TRANSLATE_ON && <UgcTranslateToggle />}
       </div>
 
       {/* (v0.3.9 사용자 요청) 내 프로필 카드는 이제 설정 탭에 상시 표시하지 않는다 — 헤더 드롭다운
@@ -1171,6 +1172,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             { k: "faq", label: "FAQ", href: "/faq" },
             { k: "terms", label: t("이용약관"), href: "/terms" },
             { k: "privacy", label: t("개인정보처리방침"), href: "/privacy" },
+            { k: "licenses", label: t("오픈소스 라이선스"), href: "/licenses" },
             { k: "inquiry", label: t("문의하기"), onClick: () => openInquiryEmail(user) },
           ].map((l) => (
             <React.Fragment key={l.k}>

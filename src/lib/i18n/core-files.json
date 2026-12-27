@@ -26,6 +26,7 @@
   "components/UgcText.jsx",
   "components/appErrorBoundary.jsx",
   "components/badges.jsx",
+  "components/boardScanSheet.jsx",
   "components/chatCards.jsx",
   "components/chatPlus.jsx",
   "components/engineLines.jsx",
@@ -74,5 +75,6 @@
   "lib/lessons/openingSubs.js",
   "DeveloperLogPage.jsx",
   "app/windowPages.jsx",
-  "components/deskHeader.jsx"
+  "components/deskHeader.jsx",
+  "components/consentChecks.jsx"
 ]

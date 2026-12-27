@@ -86,5 +86,38 @@ const START = new Chess().fen();
   const view = sql.slice(sql.indexOf("function public.deckmate_view"), sql.indexOf("function public.deckmate_init"));
   ok(!/'undo',|'hist'/.test(view) && Object.keys(dmView(dmInitState(dmRng(1)), "w")).every((k) => view.includes("'" + k + "'")), "deckmate_view가 dmView와 다른 모양이거나 비공개 재료를 내보냄");
 }
+// (v0.9.2, 사용자 요청) 교체 속도 — 처음은 DB를 차례로 세 번까지, 서버가 기억한 뒤에는 저장 한 번만 기다린다. 기억이 옛것이거나 남의 것이어도 판정이 틀리지 않아야 한다.
+{
+  const { handleDeckmate } = await import("../api/_lib/deckmate.js"), real = globalThis.fetch, realNow = Date.now;
+  let running = 0, waits = 0, wrote = 0, over = false, id = 0, db;
+  const fresh = () => { const st = dmInitState(dmRng(9 + id)); st.piles.clock = dmNextClock(null, st, Date.now()); db = { ...st, seq: 1, status: "active" }; id++; };
+  globalThis.fetch = async (u, init) => {
+    if (!running++) waits++;
+    await new Promise((r) => setTimeout(r, /auth|rate_limit/.test(u) ? 15 : 25)); running--;
+    const reply = (b, status = 200) => new Response(JSON.stringify(b), { status }), row = () => ({ id, white_uid: "w", black_uid: "b", sans: [], status: db.status, game_type: "deckmate" });
+    if (/auth/.test(u)) { const who = init.headers.Authorization.slice(7); return who === "bad" ? reply({}, 401) : reply({ id: who }); }
+    if (/rate_limit/.test(u)) return reply(over);
+    if (/pvp_games/.test(u)) return reply([row()]);
+    if (/deckmate_games/.test(u)) return reply([{ fen: db.fen, piles: db.piles, seq: db.seq }]);
+    const a = JSON.parse(init.body); if (db.status !== "active") return reply(row()); if (a.p_seq !== db.seq) return reply({ message: "stale state" }, 400);
+    wrote++; db = { ...db, fen: a.p_fen, piles: a.p_piles, seq: db.seq + 1 }; return reply(row());
+  };
+  const call = (who, action = "dm_swap", cards = null) => new Promise((done) => { waits = 0; wrote = 0; let code; const side = who === "b" ? "b" : "w"; handleDeckmate({ headers: { authorization: "Bearer " + who }, body: { action, game_id: id, cards: cards || [db.piles[side].hand.find((c) => dmSlotKind(c.ch) !== "auto").id] } }, { status(c) { code = c; return this; }, json(b) { done({ code, b, waits, wrote }); } }, { url: "http://db", service: "s", anon: "a" }); });
+  try {
+    fresh(); let r = await call("w"); ok(r.code === 200 && r.b.view && r.wrote === 1 && r.waits <= 2, "첫 교체가 DB를 차례로 너무 여러 번 기다림(읽기를 함께 할 것): " + r.waits);
+    r = await call("w"); ok(r.code === 200 && r.waits === 1 && r.wrote === 1 && db.piles.w.swaps === 2, "두 번째 교체가 저장 한 번으로 끝나지 않음: " + r.waits);
+    fresh(); await call("w", "dm_sync"); r = await call("w"); ok(r.code === 200 && r.waits === 1, "교체 버튼을 누를 때 미리 확인해 둔 것이 쓰이지 않음");
+    db = { ...db, seq: db.seq + 1, piles: { ...db.piles, lock: { ...db.piles.lock, w: true } } }; r = await call("w"); ok(r.code === 422 && !r.wrote, "기억이 옛것일 때(상대가 교체를 잠금) 교체가 됨: " + r.code);
+    fresh(); await call("w"); r = await call("bad"); ok(r.code === 401 && !r.wrote && !r.b.view, "로그인하지 않은 요청이 손패를 받거나 상태를 바꿈");
+    r = await call("x"); ok(r.code === 403 && !r.wrote && !r.b.view, "참가자가 아닌 사람이 손패를 받거나 상태를 바꿈"); r = await call("x"); ok(r.code === 403 && !r.wrote && !r.b.view, "기억된 대국에서 참가자가 아닌 사람이 받아들여짐");
+    await call("w"); r = await call("w", "dm_swap", [db.piles.b.hand[0].id]); ok(r.code === 422 && !r.wrote, "상대 카드가 교체됨");
+    await call("w"); Date.now = () => realNow() + 60e3; r = await call("w"); Date.now = realNow; ok(r.code === 409 && !r.wrote, "제한 시간이 지난 교체가 기억된 상태로 받아들여짐: " + r.code);
+    fresh(); await call("w"); over = true; await call("w"); r = await call("w"); ok(r.code === 429 && !r.wrote, "호출 제한에 걸린 뒤에도 교체가 됨: " + r.code);
+  } finally { globalThis.fetch = real; Date.now = realNow; }
+  const ui = readFileSync(new URL("../src/app/deckmate.jsx", import.meta.url), "utf8");
+  ok((ui.match(/deckmateAction\("dm_swap"/g) || []).length === 1 && /swapQ\.current\.splice/.test(ui) && /onSwapStart=\{swapStart\}/.test(ui), "화면이 교체를 모아 보내지 않거나(pumpSwaps) 교체 버튼에서 미리 확인하지 않음(swapStart)");
+  // 기본 지역(미국)에서는 DB를 한 번 다녀오는 데만 0.24~0.7초가 걸렸다(2026-12-27 실측, BUG-350)
+  ok(JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).functions["api/pvp-finish.js"]?.regions?.join() === "syd1", "대국 서버(api/pvp-finish.js)의 지역이 DB(Supabase, 시드니)와 같은 syd1이 아님");
+}
 if (fails.length) { console.error("✘ check-deckmate-special:\n  " + [...new Set(fails)].slice(0, 25).join("\n  ")); process.exit(1); }
 console.log("✔ check-deckmate-special: 금지(2턴·추가 턴), 잠금(1턴·막힘 없음), 시간 역행(포지션·기록·카드 되돌리기, 연속 사용 불가), 제한 시간 30초/15초와 자동 진행, 낸 수 보호, 화면·서버 연결");
