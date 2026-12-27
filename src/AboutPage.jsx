@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Swords, Flame, TrendingUp, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Swords, Flame, TrendingUp, ScanLine, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 
 import { t, tx, lang, LANGS, WORD_BREAK } from "./lib/i18n.js";
 import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
@@ -483,90 +483,84 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.9.1) 이번 버전(최신)의 핵심: 채팅방. 왼쪽 두 줄 높이: 이름 아래 상태가 바뀌고 메시지가 쌓이는 대화 창. 오른쪽 위 두 칸: 하루 두 번 순위가 새로 정해지는 랭킹판.
-//  오른쪽 아래 두 카드: 출발 열 카드가 있어야 완성되는 exd5와 교체 기회 3개, 보낸 사람과 푼 사람이 함께 받는 XP.
-const CHAT_ACTS = [[Puzzle, t("퍼즐 푸는 중")], [Swords, t("실시간 대국 중")], [GraduationCap, t("레슨 배우는 중")], [BookOpen, t("도감 보는 중")]];
-const CHAT_MSGS = [[0, t("오늘 퍼즐 풀었어?")], [1, t("방금 풀었어. 하나 보낼게")], [1, null], [0, t("좋아, 바로 풀어 볼게")]];
-function ChatRoomDemo() {
-  const [k, cycRef] = useAutoCycle(8, 1100), lite = isLite(), [Icon, act] = CHAT_ACTS[Math.floor(k / 2)];
+// (v0.9.2) 이번 버전(최신)의 핵심: 기기 안에서 읽는 이미지 스캔. 맨 위 넓은 칸: 비스듬한 캡처를 빛줄기가 훑으면 한 랭크씩 우리 보드로 옮겨지고 FEN이 완성된다.
+//  아래 세 카드: 모아서 한 번에 뒤집히는 교체 카드, 하나씩 채워지는 가입 동의, 엔진과 라이브러리의 라이선스 표지.
+const SCAN_FEN = ["r1bqkbnr", "pppp1ppp", "2n5", "4p3", "2B1P3", "5N2", "PPPP1PPP", "RNBQK2R"];
+const SCAN_ROWS = SCAN_FEN.map((r) => r.replace(/\d/g, (d) => "1".repeat(+d)).split(""));
+function ScanBoard({ light, dark, upto, plain }) {
   return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, background: "#F4E9D4", clipPath: octagon(14), color: "#3A2516" }}>
-      <div className="flex items-center" style={{ gap: 10, padding: "13px 16px", background: "linear-gradient(170deg,#6E4527,#3E2412)" }}>
-        <span style={{ width: 38, height: 38, flexShrink: 0, clipPath: octagon(9), background: "#EAD6AE", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><PieceIcon type="N" color="b" size={30} /></span>
-        <span style={{ minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: 13.5, fontWeight: 900, color: "#FAF2E2" }}>KOKOA</span>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span key={act} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }} className="flex items-center" style={{ gap: 5, marginTop: 2, fontSize: 11.5, fontWeight: 800, color: GOLD.l1 }}><Icon size={14} color={GOLD.l1} />{act}</motion.span>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(8, minmax(0,1fr))" }}>
+      {SCAN_ROWS.map((row, y) => row.map((ch, x) => (
+        <span key={x + "-" + y} style={{ aspectRatio: "1", background: (x + y) % 2 ? dark : light, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {ch !== "1" && <span style={{ width: "84%", opacity: y < upto ? 1 : 0, transform: y < upto ? "none" : "scale(.5)", transition: plain ? "none" : "opacity .25s, transform .3s cubic-bezier(.22,.9,.32,1)" }}><PieceIcon type={ch.toUpperCase()} color={ch === ch.toUpperCase() ? "w" : "b"} size="100%" /></span>}
+        </span>
+      )))}
+    </div>
+  );
+}
+function ScanDemo() {
+  const [k, cycRef] = useAutoCycle(14, 360), n = isLite() ? 8 : Math.min(k, 8), done = n === 8;
+  return (
+    <div ref={cycRef} aria-hidden="true" className="about-kit" style={{ marginTop: 22, display: "grid", gridTemplateColumns: "minmax(0,1fr) 40px minmax(0,1fr)", gap: 20, alignItems: "center" }}>
+      <div style={{ width: "100%", maxWidth: 330, margin: "0 auto", padding: "10px 10px 14px", boxSizing: "border-box", background: "linear-gradient(160deg,#E9EDF0,#B9C3C9)", clipPath: octagon(10), transform: "rotate(-2.2deg)" }}>
+        <div className="flex" style={{ gap: 5, padding: "1px 2px 9px" }}>{["#7E8C94", "#94A1A8", "#A9B4BA"].map((c) => <span key={c} style={{ width: 9, height: 9, background: c, clipPath: octagon(3) }} />)}</div>
+        <div style={{ position: "relative", overflow: "hidden" }}>
+          <ScanBoard light="#DCE4E8" dark="#7F9BAA" upto={8} plain />
+          <span style={{ position: "absolute", left: 0, right: 0, top: 0, height: n * 12.5 + "%", background: "linear-gradient(180deg, rgba(98,194,168,.08), rgba(98,194,168,.42))", opacity: done ? 0 : 1, transition: "height .34s linear, opacity .4s" }} />
+        </div>
+      </div>
+      <span style={{ display: "flex", justifyContent: "center" }}><ScanLine size={38} color="#62C2A8" /></span>
+      <div style={{ width: "100%", maxWidth: 330, margin: "0 auto" }}>
+        <div style={{ padding: 7, background: "linear-gradient(150deg," + GOLD.l1 + "," + GOLD.l3 + " 55%," + GOLD.l4 + ")", clipPath: octagon(8) }}><ScanBoard light="#EBD5A8" dark="#7C4E2C" upto={n} /></div>
+        <div style={{ marginTop: 10, padding: "9px 14px", minHeight: 54, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", clipPath: para(6), background: "rgba(0,0,0,.34)", color: done ? "#9FE3D0" : "#8F7A5C", fontSize: 11.5, fontWeight: 700, fontFamily: "ui-monospace,monospace", overflowWrap: "anywhere", textAlign: "center", transition: "color .3s" }}>{SCAN_FEN.slice(0, n).join("/") || "..."}</div>
+      </div>
+    </div>
+  );
+}
+// 교체 — 고른 카드 네 장이 한꺼번에 새 카드로 뒤집힌다
+const SWAP_HANDS = [["N", "c", "7", "h"], ["Q", "e", "4", "x"]];
+function SwapDemo() {
+  const [k, cycRef] = useAutoCycle(4, 1000), hand = k > 1 ? 1 : 0, lift = k === 1 || k === 3;
+  return (
+    <div ref={cycRef} aria-hidden="true" className="flex items-center justify-center" style={{ marginTop: 20, gap: 8, padding: "26px 10px 20px", background: "linear-gradient(170deg,#6E4527,#3E2412)", clipPath: octagon(10) }}>
+      {SWAP_HANDS[0].map((_, i) => (
+        <span key={i} style={{ position: "relative", width: 46, aspectRatio: "25 / 33", perspective: 300 }}>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span key={hand} initial={{ rotateY: -90, y: -8 }} animate={{ rotateY: 0, y: lift ? -8 : 0 }} exit={{ rotateY: 90, y: -8 }} transition={{ duration: 0.2, delay: i * 0.03 }} style={{ position: "absolute", inset: 0 }}><DeckCardFace label={SWAP_HANDS[hand][i]} /></motion.span>
           </AnimatePresence>
         </span>
-      </div>
-      <div style={{ minHeight: "clamp(330px, 30vw, 400px)", padding: "18px 14px 20px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 9 }}>
-        {CHAT_MSGS.map(([mine, text], i) => {
-          const on = lite || k > i;
-          return (
-            <motion.div key={i} initial={false} animate={{ opacity: on ? 1 : 0, y: on ? 0 : 14, scale: on ? 1 : 0.94 }} transition={{ duration: 0.3, ease: [0.22, 0.9, 0.32, 1] }} className="flex items-end" style={{ gap: 6, flexDirection: mine ? "row-reverse" : "row" }}>
-              {text ? <span style={{ maxWidth: "76%", padding: "9px 12px", borderRadius: mine ? "13px 13px 4px 13px" : "13px 13px 13px 4px", background: mine ? "#6E4527" : "#fff", color: mine ? "#FAF2E2" : "#3A2516", fontSize: 12.5, fontWeight: 700, lineHeight: 1.5, wordBreak: WORD_BREAK }}>{text}</span>
-                : <img src="/emoji/milku_3.png" alt="" loading="lazy" style={{ width: 84, height: 84, objectFit: "contain" }} />}
-              <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: "#8A6B47", textAlign: mine ? "right" : "left", fontVariantNumeric: "tabular-nums" }}>{mine ? <span style={{ display: "block", color: "#A86E1F", opacity: lite || k > 3 ? 1 : 0, transition: "opacity .3s" }}>{t("읽음")}</span> : null}{"20:0" + (i + 1)}</span>
-            </motion.div>
-          );
-        })}
-      </div>
+      ))}
     </div>
   );
 }
-// 랭킹판 — 정해진 시각이 켜질 때마다 줄이 미끄러져 새 순위로 선다(실제 선수 이름과 레이팅은 쓰지 않는다)
-const RANK_ORDERS = [["K", "Q", "R", "B", "N"], ["Q", "K", "R", "N", "B"], ["Q", "R", "K", "N", "B"], ["K", "Q", "N", "R", "B"]], RANK_H = 38;
-function RankingDemo() {
-  const [k, cycRef] = useAutoCycle(4, 1900), order = RANK_ORDERS[k];
+// 가입 동의 — 세 항목이 차례로 채워지면 아래 띠가 켜진다
+const AGREE_ROWS = [t("만 14세 이상(필수)"), t("이용약관"), t("개인정보처리방침")];
+function AgreeDemo() {
+  const [k, cycRef] = useAutoCycle(6, 750), n = isLite() ? 3 : k;
   return (
-    <div ref={cycRef} aria-hidden="true" className="about-kit" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "96px minmax(0,1fr)", gap: 18, alignItems: "center" }}>
-      <div className="flex" style={{ gap: 8, flexWrap: "wrap" }}>
-        {["6:17", "18:17"].map((h, i) => <span key={h} style={{ flex: "1 1 80px", padding: "11px 0", textAlign: "center", clipPath: octagon(8), background: k % 2 === i ? "linear-gradient(165deg," + GOLD.hi + "," + GOLD.l2 + " 45%," + GOLD.l4 + ")" : "#3A2516", color: k % 2 === i ? "#2A1A0C" : "#8F7A5C", fontSize: 18, fontWeight: 900, fontStyle: "italic", fontVariantNumeric: "tabular-nums", transition: "color .3s" }}>{h}</span>)}
-      </div>
-      <div style={{ position: "relative", height: RANK_H * 5 }}>
-        {["K", "Q", "R", "B", "N"].map((p) => {
-          const at = order.indexOf(p), top = at === 0;
-          return (
-            <motion.div key={p} initial={false} animate={{ y: at * RANK_H }} transition={{ duration: 0.55, ease: [0.4, 0, 0.2, 1] }} className="flex items-center" style={{ position: "absolute", left: 0, right: 0, top: 0, height: RANK_H - 5, gap: 10, padding: "0 12px", boxSizing: "border-box", clipPath: para(8), background: top ? "linear-gradient(90deg,#8A5F22,#4A3018)" : "linear-gradient(90deg,#4A3018,#2B1A0F)", zIndex: top ? 2 : 1 }}>
-              <span style={{ width: 20, textAlign: "center", fontSize: 15, fontWeight: 900, fontStyle: "italic", color: top ? GOLD.hi : "#C9AE7E" }}>{at + 1}</span>
-              <PieceIcon type={p} color="w" size={24} />
-              <span style={{ flex: 1, height: 8, background: "rgba(0,0,0,.3)", clipPath: para(3) }}><motion.span initial={false} animate={{ width: 96 - at * 11 + "%" }} transition={{ duration: 0.55 }} style={{ display: "block", height: "100%", background: "linear-gradient(180deg," + (top ? GOLD.l1 : "#A98552") + " 50%," + (top ? GOLD.l3 : "#7E5F38") + " 50%)" }} /></span>
-            </motion.div>
-          );
-        })}
-      </div>
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, padding: "14px 14px 16px", background: "#F4E9D4", clipPath: octagon(10), color: "#3A2516" }}>
+      {AGREE_ROWS.map((s, i) => (
+        <div key={s} className="flex items-center" style={{ gap: 10, padding: "6px 0" }}>
+          <span style={{ width: 22, height: 22, flexShrink: 0, clipPath: octagon(5), background: n > i ? "linear-gradient(135deg,#8FB55E 50%,#5E8238 50%)" : "#DCC9A4", display: "inline-flex", alignItems: "center", justifyContent: "center", transition: "background .25s" }}>{n > i && <Check size={14} color="#fff" />}</span>
+          <span style={{ fontSize: 12.5, fontWeight: 800, lineHeight: 1.4, wordBreak: WORD_BREAK }}>{s}</span>
+        </div>
+      ))}
+      <span style={{ display: "block", height: 9, marginTop: 9, clipPath: para(4), background: "#DCC9A4" }}><span style={{ display: "block", height: "100%", width: Math.min(n, 3) * 33.34 + "%", background: "linear-gradient(180deg,#8FB55E 50%,#5E8238 50%)", transition: "width .35s" }} /></span>
     </div>
   );
 }
-// exd5 — d와 5만으로는 어둡고, e가 앞에 들어와야 수가 켜진다. 아래 세 칸은 교체 기회.
-function PawnTakeDemo() {
-  const [k, cycRef] = useAutoCycle(4, 1200), on = k > 1 || isLite();
+// 라이선스 표지 — 실제로 쓰는 엔진과 라이브러리(전체 목록은 /licenses)
+const LICENSE_ROWS = [["Stockfish.js", "GPL-3.0"], ["React", "MIT"], ["fenshot", "MIT"], ["Capacitor", "MIT"]];
+function LicenseDemo() {
+  const [k, cycRef] = useAutoCycle(LICENSE_ROWS.length, 1300);
   return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20 }}>
-      <div className="flex items-center justify-center" style={{ gap: 8, padding: "16px 10px", background: "linear-gradient(170deg,#6E4527,#3E2412)", clipPath: octagon(10) }}>
-        <span style={{ position: "relative", width: 44, aspectRatio: "25 / 33" }}><DeckCardSlot active={!on} /><motion.span initial={false} animate={{ y: on ? 0 : -46, opacity: on ? 1 : 0 }} transition={{ type: "spring", stiffness: 300, damping: 24 }} style={{ position: "absolute", inset: 0 }}><DeckCardFace label="e" /></motion.span></span>
-        {["d", "5"].map((c) => <span key={c} style={{ width: 44, aspectRatio: "25 / 33" }}><DeckCardFace label={c} /></span>)}
-        <span style={{ marginLeft: 6, minWidth: 58, fontSize: 21, fontWeight: 900, fontStyle: "italic", color: on ? "#BFE6A8" : "#8F7A5C", opacity: on ? 1 : 0.5, transition: "color .3s, opacity .3s" }}>exd5</span>
-      </div>
-      <div className="flex justify-center" style={{ gap: 6, marginTop: 12 }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 34, height: 7, clipPath: para(3), background: "linear-gradient(180deg," + GOLD.l1 + " 50%," + GOLD.l3 + " 50%)", opacity: 3 - k > i || isLite() ? 1 : 0.2, transition: "opacity .3s" }} />)}</div>
-    </div>
-  );
-}
-// 퍼즐이 오른쪽 사람에게 건너가면 두 사람의 XP가 함께 오른다
-function ShareBothDemo() {
-  const [k, cycRef] = useAutoCycle(4, 1200), sent = k > 0, won = k > 1 || isLite();
-  const who = (p, c) => (
-    <span style={{ width: 62, textAlign: "center" }}>
-      <span style={{ width: 54, height: 54, clipPath: octagon(12), background: c, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><PieceIcon type={p} color="w" size={40} /></span>
-      <motion.span initial={false} animate={{ y: won ? 0 : 10, opacity: won ? 1 : 0 }} transition={{ duration: 0.3 }} style={{ display: "block", marginTop: 8, fontSize: 15, fontWeight: 900, fontStyle: "italic", color: GOLD.l1 }}>+XP</motion.span>
-    </span>
-  );
-  return (
-    <div ref={cycRef} aria-hidden="true" className="flex items-start justify-between" style={{ marginTop: 20, padding: "18px 12px 12px", background: "rgba(0,0,0,.22)", clipPath: octagon(10) }}>
-      {who("Q", "#6E4527")}
-      <span style={{ position: "relative", flex: 1, height: 54 }}><motion.span initial={false} animate={{ left: sent ? "100%" : "0%", opacity: k === 3 ? 0 : 1 }} transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }} style={{ position: "absolute", top: 12, marginLeft: sent ? -30 : 0, transition: "margin .6s" }}><Puzzle size={30} color={GOLD.l2} /></motion.span></span>
-      {who("N", "#4C6A34")}
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, display: "grid", gap: 6 }}>
+      {LICENSE_ROWS.map(([name, lic], i) => (
+        <div key={name} className="flex items-center justify-between" style={{ gap: 10, padding: "9px 16px", clipPath: para(8), background: k === i ? "linear-gradient(90deg,#5B4682,#3A2A58)" : "linear-gradient(90deg,#3E2C1E,#2B1A0F)", transition: "background .3s" }}>
+          <span style={{ fontSize: 13, fontWeight: 900, fontStyle: "italic", color: T.ivoryHi }}>{name}</span>
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: k === i ? "#E3D4FF" : "#B79BEA" }}>{lic}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -591,12 +585,12 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
 function WhatsNew({ version }) {
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("친구와 더 가까운 체스")} desc={t("채팅방을 새로 만들고, 마스터 도감이 스스로 최신 기록을 받아 옵니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("캡처 한 장이 보드가 됩니다")} desc={t("이미지 스캔을 기기 안으로 옮기고, 가입 동의와 라이선스 안내를 갖췄습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} rows={2} color="#6FA8DC" Icon={MessageCircle} tag={t("채팅")} title={t("친구가 지금 하는 일이 보입니다")} desc={t("퍼즐을 푸는지, 대국을 두는지 이름 아래에 나옵니다. 날짜와 시각, 읽음 표시도 생겼습니다.")}><ChatRoomDemo /></NewPanel>
-        <NewPanel i={1} span={2} color="#E8C46A" Icon={Trophy} tag={t("마스터 도감")} title={t("하루 두 번 새로워지는 랭킹")} desc={t("세계 랭킹과 국제대회 기록을 자동으로 받아 옵니다. 사이트를 업데이트하지 않아도 최신 순위가 보입니다.")}><RankingDemo /></NewPanel>
-        <NewPanel i={2} color="#B79BEA" Icon={Swords} tag={t("데크메이트")} title={t("기보 그대로 잡고, 3번 교체")} desc={t("폰으로 잡을 때는 출발 열 카드도 냅니다. 교체는 한 턴에 3번, 한 번에 5장까지입니다.")}><PawnTakeDemo /></NewPanel>
-        <NewPanel i={3} color="#8FB55E" Icon={Share2} tag={t("퍼즐 공유")} title={t("공유하면 둘 다 받습니다")} desc={t("보낸 퍼즐을 친구가 풀면 두 사람 모두 추가 XP를 받습니다.")}><ShareBothDemo /></NewPanel>
+        <NewPanel i={0} span={3} color="#62C2A8" Icon={ScanLine} tag={t("이미지 스캔")} title={t("사진은 기기 밖으로 나가지 않습니다")} desc={t("체스 사이트나 책의 보드를 캡처해 불러오면 기기 안에서 바로 읽습니다. 확실하지 않은 칸은 눌러서 고칩니다.")}><ScanDemo /></NewPanel>
+        <NewPanel i={1} color="#E8C46A" Icon={Zap} tag={t("데크메이트")} title={t("더 빨라진 카드 교체")} desc={t("실시간 대전에서 여러 장을 연달아 눌러도 한 번에 모아 바꿉니다.")}><SwapDemo /></NewPanel>
+        <NewPanel i={2} color="#8FB55E" Icon={ShieldCheck} tag={t("개인정보")} title={t("알고 시작하는 가입")} desc={t("무엇을 저장하고 어디에 보관하는지 읽어 보고 동의한 뒤 시작합니다.")}><AgreeDemo /></NewPanel>
+        <NewPanel i={3} color="#B79BEA" Icon={BookOpen} tag={t("오픈소스")} title={t("함께 쓰는 코드의 이름")} desc={t("체스 엔진과 라이브러리의 라이선스와 소스 주소를 한 화면에 모았습니다.")}><LicenseDemo /></NewPanel>
       </div>
     </section>
   );
@@ -1107,7 +1101,7 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
           lead={t("설정 탭에서 바꿀 수 있는 것들입니다.")}
           shots={[{ n: "settings", cap: t("언어와 분석 엔진") }, { n: "settings-2", cap: t("리뷰 속도와 퍼즐 설정") }, { n: "settings-3", cap: t("시각 효과와 개발진") }]}
           blocks={[
-            [t("계정과 언어"), t("로그인하면 진도가 계정에 저장되어 다른 기기에서도 이어서 할 수 있습니다. 한국어를 포함해 7개 언어를 지원하고, 다른 언어로 쓴 글은 자동으로 번역됩니다.")],
+            [t("계정과 언어"), t("로그인하면 진도가 계정에 저장되어 다른 기기에서도 이어서 할 수 있습니다. 한국어를 포함해 7개 언어를 지원합니다.")],
             [t("분석 엔진"), t("Stockfish 19, 19 Lite, 18, 18 Lite, 17.1 중에서 고릅니다. 기기가 느리면 Lite가 낫습니다. 리뷰 속도는 더 빠르게, 평균, 더 정확하게 중에서 정합니다.")],
             [t("시각 효과와 소리"), t("수 등급 이펙트, 퍼즐 클리어 애니메이션, 배경음악, 효과음을 각각 켜고 끌 수 있습니다.")],
             [t("외부 사이트 연동"), t("아이디를 연결하면 대국이 동기화되고, 퀘스트와 칭호 조건에도 반영됩니다.")],
@@ -1169,6 +1163,30 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.9.2", date: "2026.12.27",
+    summary: t("이미지 스캔이 기기 안에서 바로 읽고, 가입 동의와 개인정보 안내, 오픈소스 표기를 정식으로 갖췄습니다."),
+    highlight: { kind: "icon", Icon: ScanLine, color: T.brassHi, label: t("사진을 보내지 않고 기기 안에서 읽는 이미지 스캔.") },
+    sections: [
+      { cat: "feature", items: [
+        t("이미지 스캔을 새로 만들었습니다. 캡처한 이미지를 서버로 보내지 않고 기기 안에서 바로 읽습니다."),
+        t("OpenChess와 다른 체스 사이트의 보드 캡처를 읽습니다. 확실하지 않은 칸은 표시해 주고, 눌러서 바로 고칠 수 있습니다."),
+        t("가입할 때 이용약관과 개인정보처리방침에 동의하는 단계가 생겼습니다. 이미 가입한 분에게는 동의 창이 한 번 나옵니다."),
+        t("사용한 오픈소스와 라이선스를 볼 수 있는 화면이 생겼습니다."),
+      ] },
+      { cat: "perf", items: [
+        t("데크메이트 실시간 대전에서 카드 교체가 빨라졌습니다. 여러 장을 연달아 눌러도 한 번에 모아 처리합니다."),
+      ] },
+      { cat: "security", items: [
+        t("개인정보처리방침에 저장하는 정보와 보관 위치, 이용하는 외부 서비스를 더 자세히 적었습니다."),
+        t("실물 체스판 사진과 기보 용지 스캔, 다른 언어로 쓴 글의 자동 번역은 외부 AI 서비스의 이용 조건 때문에 중단했습니다."),
+      ] },
+      { cat: "fix", items: [
+        t("이미지 스캔으로 만든 포지션에서 킹이나 룩이 처음 자리에 없어도 캐슬링할 수 있던 문제를 고쳤습니다."),
+        t("소셜 계정으로 처음 가입할 때 출석 창과 공지가 아이디 설정 창을 덮던 문제를 고쳤습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.9.1", date: "2026.12.26",
     summary: t("채팅을 새로 다듬고, 마스터 도감이 스스로 최신 기록을 받아 옵니다. 데크메이트의 교체 규칙도 바뀌었습니다."),
