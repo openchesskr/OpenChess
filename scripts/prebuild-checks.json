@@ -28,6 +28,7 @@
     "check-analysis-pos",
     "check-master-shards",
     "check-bug-ids",
+    "check-local-server",
     "check-bot-repetition",
     "check-public-image-size",
     "check-a11y-controls",

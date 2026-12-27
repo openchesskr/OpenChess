@@ -2,13 +2,13 @@
 //  사용: 1) npm run build  2) 엔진 파일을 dist/engine/lite/에 복사(node_modules/stockfish18/bin/stockfish-18-lite-single.{js,wasm})
 //        3) PW_MODULE=<playwright 모듈 폴더> SITE=dist node scripts/attack/csp/probe.mjs   (vercel.json의 CSP를 자동으로 읽는다)
 //  v0.7.0에서 이 도구로 '현재 문구 그대로 강제하면 엔진이 전부 깨진다'는 것을 확인하고 'wasm-unsafe-eval'을 넣은 정책으로 12개 경로·엔진 부팅을 검증했다.
-import http from "node:http"; import { readFileSync, existsSync, statSync } from "node:fs"; import { join, extname } from "node:path";
+import { readFileSync } from "node:fs"; import { join, extname } from "node:path"; import { serveFolder } from "../../lib/staticServer.mjs";
 const root = process.argv[2], csp = process.env.CSP || "", port = Number(process.env.PORT || 4173);
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".wasm": "application/wasm", ".json": "application/json", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
-http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split("?")[0]); let f = join(root, p);
-  if (!existsSync(f) || statSync(f).isDirectory()) f = join(root, "index.html");
+await serveFolder(root, port, (file, req, res) => {
+  const f = file || join(root, "index.html");   // 화면 주소는 모두 index.html
   const h = { "Content-Type": types[extname(f)] || "application/octet-stream", "X-Content-Type-Options": "nosniff", "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "credentialless" };
   if (csp) h[process.env.CSP_HEADER || "Content-Security-Policy"] = csp;
-  res.writeHead(200, h); res.end(readFileSync(f));
-}).listen(port, () => console.log("up " + port));
+  res.writeHead(200, h); res.end(readFileSync(f)); return true;
+});
+console.log("up " + port);
