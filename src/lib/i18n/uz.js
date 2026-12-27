@@ -7344,6 +7344,7 @@ export default {
   "Google Fonts, jsDelivr, GitHub: 글꼴, 엔진 파일, 대회 자료를 불러올 때 이용자의 기기가 직접 접속하며 IP 주소가 전달됨": "Google Fonts, jsDelivr, GitHub: shrift, dvigatel fayllari va turnir maʼlumotlarini yuklashda qurilmangiz bevosita ulanadi va IP manzilingiz uzatiladi",
   "8. 국외 이전": "8. Xorijga uzatish",
   "이전받는 자: 4항의 사업자. 미국 등 해외 서버에서 처리될 수 있음": "Qabul qiluvchilar: 4-banddagi kompaniyalar. Maʼlumotlar AQSH va boshqa xorijiy serverlarda qayta ishlanishi mumkin.",
+  "계정과 대국, 게시물 등 저장하는 정보의 보관 위치: 호주 시드니(Supabase)": "Saqlanadigan maʼlumotlar (hisob, partiyalar, postlar va boshqalar) joyi: Sidney, Avstraliya (Supabase)",
   "시기와 방법: 서비스를 이용할 때 암호화된 통신으로 전송. 항목과 목적은 1항, 2항, 4항과 같음": "Qachon va qanday: xizmatdan foydalanganda shifrlangan aloqa orqali yuboriladi. Maʼlumotlar va maqsadlar 1, 2 va 4-bandlardagi bilan bir xil.",
   "보유 기간: 회원 탈퇴 또는 위탁 계약 종료 시까지": "Saqlash muddati: hisobingiz oʻchirilguncha yoki kompaniya bilan shartnoma tugaguncha",
   "거부 방법: 가입하지 않거나 계정을 탈퇴. 앱 알림은 쓰지 않으면 해당 정보가 이전되지 않음": "Rad etish: roʻyxatdan oʻtmang yoki hisobingizni oʻchiring. Ilova bildirishnomalaridan foydalanmasangiz, tegishli maʼlumotlar uzatilmaydi.",

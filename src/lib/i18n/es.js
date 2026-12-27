@@ -7910,6 +7910,7 @@ export default {
   "Google Fonts, jsDelivr, GitHub: 글꼴, 엔진 파일, 대회 자료를 불러올 때 이용자의 기기가 직접 접속하며 IP 주소가 전달됨": "Google Fonts, jsDelivr, GitHub: tu dispositivo se conecta directamente para cargar fuentes, archivos del motor y datos de torneos, lo que transmite tu dirección IP",
   "8. 국외 이전": "8. Transferencia internacional",
   "이전받는 자: 4항의 사업자. 미국 등 해외 서버에서 처리될 수 있음": "Destinatarios: las empresas de la sección 4. Los datos pueden tratarse en servidores en el extranjero, incluido Estados Unidos.",
+  "계정과 대국, 게시물 등 저장하는 정보의 보관 위치: 호주 시드니(Supabase)": "Lugar donde se guardan los datos (cuenta, partidas, publicaciones, etc.): Sídney, Australia (Supabase)",
   "시기와 방법: 서비스를 이용할 때 암호화된 통신으로 전송. 항목과 목적은 1항, 2항, 4항과 같음": "Cuándo y cómo: se envían por conexiones cifradas al usar el servicio. Los datos y fines son los de las secciones 1, 2 y 4.",
   "보유 기간: 회원 탈퇴 또는 위탁 계약 종료 시까지": "Conservación: hasta que elimines tu cuenta o termine el contrato con la empresa",
   "거부 방법: 가입하지 않거나 계정을 탈퇴. 앱 알림은 쓰지 않으면 해당 정보가 이전되지 않음": "Cómo negarte: no te registres o elimina tu cuenta. Si no usas las notificaciones de la app, esos datos no se transfieren.",

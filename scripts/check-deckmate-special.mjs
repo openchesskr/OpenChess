@@ -117,7 +117,7 @@ const START = new Chess().fen();
   const ui = readFileSync(new URL("../src/app/deckmate.jsx", import.meta.url), "utf8");
   ok((ui.match(/deckmateAction\("dm_swap"/g) || []).length === 1 && /swapQ\.current\.splice/.test(ui) && /onSwapStart=\{swapStart\}/.test(ui), "화면이 교체를 모아 보내지 않거나(pumpSwaps) 교체 버튼에서 미리 확인하지 않음(swapStart)");
   // 기본 지역(미국)에서는 DB를 한 번 다녀오는 데만 0.24~0.7초가 걸렸다(2026-12-27 실측, BUG-350)
-  ok(JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).functions["api/pvp-finish.js"]?.regions?.join() === "icn1", "대국 서버(api/pvp-finish.js)의 지역이 서울(icn1)이 아님");
+  ok(JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).functions["api/pvp-finish.js"]?.regions?.join() === "syd1", "대국 서버(api/pvp-finish.js)의 지역이 DB(Supabase, 시드니)와 같은 syd1이 아님");
 }
 if (fails.length) { console.error("✘ check-deckmate-special:\n  " + [...new Set(fails)].slice(0, 25).join("\n  ")); process.exit(1); }
 console.log("✔ check-deckmate-special: 금지(2턴·추가 턴), 잠금(1턴·막힘 없음), 시간 역행(포지션·기록·카드 되돌리기, 연속 사용 불가), 제한 시간 30초/15초와 자동 진행, 낸 수 보호, 화면·서버 연결");
