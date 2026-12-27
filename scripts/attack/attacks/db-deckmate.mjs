@@ -130,20 +130,21 @@ export default [
         const forged = await call(U.victim, { action: "dm_timeout", game_id: id, clock: { at: 0, ms: 0 }, now: 9e15 });
         const outsider = await call(U.bob, { action: "dm_timeout", game_id: id });
         const seq0 = sb.admin(`select seq from public.deckmate_games where game_id=${id}`).out;
-        sb.admin(`update public.deckmate_games set piles = jsonb_set(piles, '{clock,at}', '1000') where game_id=${id}`);
+        sb.admin(`update public.deckmate_games set seq = seq + 1, piles = jsonb_set(piles, '{clock,at}', '1000') where game_id=${id}`);
+        // (v0.9.2) 상태가 바뀌면 실제처럼 seq도 올린다. 서버가 옛 상태를 기억하고 있어도 늦은 교체를 거부해야 한다
         // (BUG-302) 시간이 지난 뒤 직접 고른 카드로 교체·내기 — 거부돼야 한다
         const own = view(sb, U.mallory, id).hand.filter((c) => !dmIsSpecial(c.ch)).slice(0, 1).map((c) => c.id);
         const lateSwap = await call(U.mallory, { action: "dm_swap", game_id: id, cards: own }), latePlay = await call(U.mallory, { action: "dm_play", game_id: id, cards: own }), lateBan = await call(U.mallory, { action: "dm_attack", game_id: id, cards: own });
         const lateActs = [lateSwap.code, latePlay.code, lateBan.code].join();
         // (BUG-302) 시계가 없는 상태 — 바로 시간 초과로 넘기지 않고 새로 재야 한다
-        sb.admin(`update public.deckmate_games set piles = piles - 'clock' where game_id=${id}`);
+        sb.admin(`update public.deckmate_games set seq = seq + 1, piles = piles - 'clock' where game_id=${id}`);
         const noClock = await call(U.victim, { action: "dm_timeout", game_id: id }), healed = view(sb, U.victim, id).clock;
         const noClockOk = noClock.code === 409 && !!healed && Math.abs(healed.at - Date.now()) < 60000 && sb.admin(`select sans::text from public.pvp_games where id=${id}`).out === "[]";
-        sb.admin(`update public.deckmate_games set piles = jsonb_set(piles, '{clock,at}', '1000') where game_id=${id}`);
+        sb.admin(`update public.deckmate_games set seq = seq + 1, piles = jsonb_set(piles, '{clock,at}', '1000') where game_id=${id}`);
         // (v0.9.0) 유예 3초 안에는 상대가 차례를 넘길 수 없다
-        sb.admin(`update public.deckmate_games set piles = jsonb_set(piles, '{clock,at}', to_jsonb((extract(epoch from clock_timestamp()) * 1000 - (piles #>> '{clock,ms}')::numeric - 500)::bigint)) where game_id=${id}`);
+        sb.admin(`update public.deckmate_games set seq = seq + 1, piles = jsonb_set(piles, '{clock,at}', to_jsonb((extract(epoch from clock_timestamp()) * 1000 - (piles #>> '{clock,ms}')::numeric - 500)::bigint)) where game_id=${id}`);
         const grace = await call(U.victim, { action: "dm_timeout", game_id: id });
-        sb.admin(`update public.deckmate_games set piles = jsonb_set(piles, '{clock,at}', '1000') where game_id=${id}`);
+        sb.admin(`update public.deckmate_games set seq = seq + 1, piles = jsonb_set(piles, '{clock,at}', '1000') where game_id=${id}`);
         const late = await call(U.victim, { action: "dm_timeout", game_id: id });            // 지난 차례 — 상대가 청해도 서버가 진행
         const again = await call(U.victim, { action: "dm_timeout", game_id: id });
         const sans = JSON.parse(sb.admin(`select sans::text from public.pvp_games where id=${id}`).out);

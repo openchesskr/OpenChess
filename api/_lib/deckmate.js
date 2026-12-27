@@ -40,18 +40,40 @@ export async function handleDeckmate(req, res, env) {
   const { action, game_id, cards, pick, code, top } = req.body || {};
   const gameId = Number(game_id);
   if (!ACTIONS.includes(action) || !Number.isSafeInteger(gameId) || gameId <= 0 || (action === "dm_emote" && !EMOTE_RE.test(String(code)))) { res.status(400).json({ error: "bad request" }); return; }
-  // (v0.9.2, 사용자 요청) 교체를 빠르게 — 로그인 확인과 호출 제한을 하는 동안 대국과 손패를 함께 읽어 둔다(차례로 다섯 번이던 DB 왕복이 세 번). 확인이 끝나기 전에는 아무것도 쓰거나 돌려주지 않는다.
-  const first = (req.headers && req.headers.authorization) ? load(env, gameId) : null;
+  const run = (user, loaded) => attempt(env, loaded, { action, gameId, uid: user.id, cards: Array.isArray(cards) ? cards.map(String) : [], pick: typeof pick === "string" ? pick : null, code, top: { now: uciList(top && top.now), next: uciList(top && top.next) } });
+  // (v0.9.2, 사용자 요청) 교체는 방금 확인한 로그인과 기억해 둔 손패로 바로 판정하고 저장 한 번만 기다린다. 기억이 옛것이면 DB가 seq로 거부하므로 틀린 상태가 저장되지 않는다.
+  //  그 밖의 실패도 기억 탓일 수 있어 아래의 보통 경로로 처음부터 다시 판정한다.
+  const token = bearer(req), known = FAST.includes(action) ? recall(users, token) : null, kept = known && recall(games, gameId);
+  let counted = false;
+  if (kept) {
+    const key = "dm:" + known.id;
+    if (recall(blocked, key)) { res.status(429).json({ error: "rate limited" }); return; }
+    counted = true;
+    const [out, over] = await Promise.all([run(known, kept), rateLimited(env, [[key, 240, 60]])]);   // 제한에 걸리면 이미 저장된 이 교체까지만 인정하고 다음부터 막는다
+    if (over) remember(blocked, key, true, 60e3);
+    if (out.status === 200) { res.status(200).json(out.body); return; }
+    games.delete(gameId);
+    if (over) { res.status(429).json({ error: "rate limited" }); return; }
+  }
+  // 로그인 확인과 호출 제한을 하는 동안 대국과 손패를 함께 읽어 둔다(차례로 다섯 번이던 DB 왕복이 세 번). 확인이 끝나기 전에는 아무것도 쓰거나 돌려주지 않는다.
+  const first = token ? load(env, gameId) : null;
   if (first) first.catch(() => { });
   const user = await authUser(env, req);
   if (!user) { res.status(401).json({ error: "login required" }); return; }
-  if (await rateLimited(env, [["dm:" + user.id, 240, 60]])) { res.status(429).json({ error: "rate limited" }); return; }
+  remember(users, token, user, 120e3);
+  if (!counted && await rateLimited(env, [["dm:" + user.id, 240, 60]])) { res.status(429).json({ error: "rate limited" }); return; }
   // 교체는 상대 차례에도 되므로 두 사람의 요청이 자주 겹친다 — 다른 요청이 먼저 반영됐으면(stale) 새 상태를 읽어 다시 판정한다
   for (let i = 0; i < 4; i++) {
-    const out = await attempt(env, await (i ? load(env, gameId) : first), { action, gameId, uid: user.id, cards: Array.isArray(cards) ? cards.map(String) : [], pick: typeof pick === "string" ? pick : null, code, top: { now: uciList(top && top.now), next: uciList(top && top.next) } });
+    const out = await run(user, await (i ? load(env, gameId) : first));
     if (out.body.error !== "stale" || i === 3) { res.status(out.status).json(out.body); return; }
   }
 }
+// 이 서버가 떠 있는 동안의 짧은 기억: 확인한 로그인(토큰 → 사용자, 2분), 마지막으로 읽거나 저장한 대국(5분), 호출 제한에 걸린 사용자
+const FAST = ["dm_swap", "dm_swap_done"], users = new Map(), games = new Map(), blocked = new Map();
+const bearer = (req) => { const h = String((req.headers && req.headers.authorization) || ""); return h.startsWith("Bearer ") ? h.slice(7) : ""; };
+const recall = (map, key) => { const e = map.get(key); if (e && e.until > Date.now()) return e.v; map.delete(key); return null; };
+const remember = (map, key, v, ms) => { map.delete(key); map.set(key, { v, until: Date.now() + ms }); if (map.size > 500) map.delete(map.keys().next().value); };
+const keep = (gameId, game, st) => { if (game && game.status === "active") remember(games, gameId, { g: { ok: true, body: [game] }, st }, 300e3); else games.delete(gameId); };
 const readState = async (env, gameId) => { const s = await rest(env, "/rest/v1/deckmate_games?game_id=eq." + gameId + "&select=fen,piles,seq"); return s.ok && s.body && s.body[0]; };
 /** 대국과 비공개 상태를 한꺼번에 읽는다. 둘이 어긋나게 읽혀도(그 사이 상대가 둠) 손패의 seq가 옛것이면 저장이 거부되어 다시 읽는다. */
 async function load(env, gameId) {
@@ -76,6 +98,7 @@ async function attempt(env, { g, st }, { action, gameId, uid, cards, pick, code,
   const plies = Array.isArray(game.sans) ? game.sans.length : 0, now = Date.now();
   const commit = async (state, turn = null, status = null, reason = null) => {
     const c = await rpc(env, "deckmate_commit", { p_game_id: gameId, p_seq: st.seq, p_fen: state.fen, p_piles: state.piles, p_swaps: 0, p_turn: turn, p_status: status, p_reason: reason });
+    if (c.ok) keep(gameId, c.body, { fen: state.fen, piles: state.piles, seq: st.seq + 1 }); else games.delete(gameId);
     return c.ok ? { game: c.body } : fail(/stale state/.test(JSON.stringify(c.body || "")) ? 409 : 502, /stale state/.test(JSON.stringify(c.body || "")) ? "stale" : "commit failed");
   };
   // 옛 규칙(덱) 상태로 진행 중이던 대국은 새 손패로, (BUG-302) 시계가 없거나 망가진 상태는 "시간이 지났다"로 보지 않고 지금부터 새로 잰다
@@ -87,7 +110,7 @@ async function attempt(env, { g, st }, { action, gameId, uid, cards, pick, code,
     st = { ...st, seq: st.seq + 1 };
     if (action === "dm_timeout") return fail(409, "not expired");
   }
-  if (action === "dm_sync") return { status: 200, body: { ok: true } };
+  if (action === "dm_sync") { const k = recall(games, gameId); if (!k || k.st.seq < st.seq) keep(gameId, game, st); return { status: 200, body: { ok: true } }; }
   if (game.status !== "active") return fail(409, "game over");
 
   const clock = state.piles.clock, turn = state.fen.split(" ")[1], over = now - (clock.at + clock.ms);
