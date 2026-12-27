@@ -30,6 +30,9 @@ const png = (p) => { const b = read(p); return { w: b.readUInt32BE(16), h: b.rea
 const icon = png("store/icon-512.png"), feat = png("store/feature-1024x500.png");
 if (icon.w !== 512 || icon.h !== 512 || icon.size > 1024 * 1024) bad("아이콘은 512×512, 1MB 이하여야 함");
 if (feat.w !== 1024 || feat.h !== 500 || feat.alpha) bad("대표 이미지는 1024×500, 투명 채널 없음이어야 함");
+// 설치된 앱의 아이콘 바탕이 스토어 아이콘과 같은 크림색인지
+const cream = (read("scripts/lib/storeArt.mjs").toString().match(/cr:\s*'(#\w{6})'/) || [])[1], droid = read("android/app/src/main/res/values/ic_launcher_background.xml").toString();
+if (!cream || !droid.includes(cream)) bad("안드로이드 아이콘 바탕색(ic_launcher_background.xml)이 스토어 아이콘 색 " + cream + "과 다름");
 const jpg = (b) => { for (let i = 2; i < b.length;) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } return [0, 0]; };
 let shots = 0;
 if (existsSync(new URL("store/out/", root)) && process.argv.includes("--shots")) for (const loc of Object.keys(listing)) for (const [dev, w, h, n] of [["phone", 1080, 1920, scenes.length], ["tablet7", 1200, 1920, 4], ["tablet10", 2560, 1600, 4]]) {

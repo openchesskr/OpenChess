@@ -1,6 +1,6 @@
 /**
  * (v0.9.3) Google Play 등록 이미지를 만든다. 글(이름, 소개, 화면 위 문구)은 store/listing.json 한 곳에서 읽는다.
- *  · 앱 아이콘 store/icon-512.png, 대표 이미지 store/feature-1024x500.png → 저장소에 넣는다(글자가 로고뿐이라 모든 언어 공용).
+ *  · 앱 아이콘(store/icon-512.png와 android, ios, public/icons의 설치용 아이콘), 대표 이미지 store/feature-1024x500.png → 저장소에 넣는다(글자가 로고뿐이라 모든 언어 공용).
  *  · 스크린샷 store/out/<언어>/<phone|tablet7|tablet10>/NN-이름.jpg → 용량이 커서 저장소에 넣지 않는다. Actions "store-assets"의 Artifacts로 받는다.
  *  · 게스트 상태로 실제 화면을 조작해 찍는다(로그인 정보나 다른 이용자의 자료가 들어가지 않게).
  *
@@ -14,6 +14,7 @@ import { availableParallelism } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { C, KNIGHT, KNIGHT_BOX, KNIGHT_MONO, tiles } from "./lib/storeArt.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -99,54 +100,38 @@ const file = (p) => "data:image/" + path.extname(p).slice(1) + ";base64," + read
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const browser = await chromium.launch();
 
-async function render(html, w, h, out) {
+async function render(html, w, h, out, clear = false) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   await page.setContent(html, { waitUntil: "networkidle" });
   await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode())); });
   mkdirSync(path.dirname(out), { recursive: true });
-  // 크기가 꽉 찬 불투명 화면이라 투명 채널 없는 PNG로 저장된다(대표 이미지와 스크린샷의 조건)
-  await page.screenshot({ path: out, ...(out.endsWith(".jpg") ? { type: "jpeg", quality: 92 } : {}) });
+  // clear가 아니면 크기가 꽉 찬 불투명 화면이라 투명 채널 없는 PNG로 저장된다(대표 이미지와 스크린샷의 조건)
+  await page.screenshot({ path: out, omitBackground: clear, ...(out.endsWith(".jpg") ? { type: "jpeg", quality: 92 } : {}) });
   await page.close();
 }
 
-// 파셋 킹: 옆모습 점을 위에서 아래로 잇고, 띠마다 세로 네 면으로 나눠 왼쪽 위 빛으로 명암을 준다. ramp는 밝음 → 어두움 6단계.
-const KING = [[13, 62], [40, 78], [47, 90], [41, 100], [25, 158], [39, 166], [39, 177], [27, 185], [25, 212], [31, 268], [43, 330], [58, 340], [58, 356], [50, 364], [74, 402], [78, 432], [78, 470]];
-const KING_GOLD = new Set([1, 5, 11]);   // 금테로 칠하는 띠
-const GOLD = ["#F6DF9E", "#E3BE6A", "#C99C45", "#A97C30", "#855E22", "#5E4117"];
-function facetKing(ramp) {
-  const cuts = [-1, -0.42, 0.22, 0.68, 1], tone = [1, 0, 3, 4], poly = (pts, c) => `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join()).join(" ")}" fill="${c}" stroke="${c}" stroke-width=".5"/>`;
-  let out = "";
-  for (let b = 0; b < KING.length - 1; b++) {
-    const [w0, y0] = KING[b], [w1, y1] = KING[b + 1], R = KING_GOLD.has(b) ? GOLD : ramp, lean = w1 < w0 ? 1 : 0;   // 아래로 좁아지는 띠는 빛을 덜 받는다
-    for (let k = 0; k < 4; k++) {
-      const q = [[cuts[k] * w0, y0], [cuts[k + 1] * w0, y0], [cuts[k + 1] * w1, y1], [cuts[k] * w1, y1]], at = (n) => R[Math.min(5, tone[k] + lean + n)];
-      if (y1 - y0 < 14) out += poly(q, at(0));
-      else out += (b + k) % 2 ? poly([q[0], q[1], q[2]], at(0)) + poly([q[0], q[2], q[3]], at(1)) : poly([q[0], q[1], q[3]], at(0)) + poly([q[1], q[2], q[3]], at(1));
-    }
-  }
-  // 십자가(네 날개 × 두 면)와 하이라이트 보석 하나
-  const cx = (pts, c) => poly(pts, c);
-  out += cx([[0, 36], [-10, 10], [0, 7]], GOLD[0]) + cx([[0, 36], [0, 7], [10, 10]], GOLD[2]) + cx([[0, 36], [-26, 26], [-28, 36]], GOLD[1]) + cx([[0, 36], [-28, 36], [-26, 46]], GOLD[3])
-    + cx([[0, 36], [26, 26], [28, 36]], GOLD[2]) + cx([[0, 36], [28, 36], [26, 46]], GOLD[4]) + cx([[0, 36], [-12, 64], [0, 66]], GOLD[2]) + cx([[0, 36], [0, 66], [12, 64]], GOLD[4]);
-  out += cx([[-4, 108], [-13, 126], [-4, 126]], "#FFF6D8") + cx([[-4, 108], [-4, 126], [5, 126]], GOLD[1]) + cx([[-13, 126], [-4, 146], [-4, 126]], GOLD[1]) + cx([[-4, 126], [-4, 146], [5, 126]], GOLD[3]);
-  return out;
+const RES = "android/app/src/main/res/", DPI = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+/** 나이트 아이콘 한 장. frac = 그림 높이 / 전체 높이, radius = 바탕 모서리(%), bg가 없으면 투명 */
+async function icon(out, n, frac, { bg = C.cr, radius = 0, art: g = KNIGHT } = {}) {
+  const k = KNIGHT_BOX, side = k.h / frac, vb = [k.x + k.w / 2 - side / 2, k.y + k.h / 2 - side / 2, side, side].join(" ");
+  const clear = !bg || radius > 0;
+  await render(`<style>html,body{background:${clear ? "transparent" : bg}}</style><body style="margin:0"><div style="width:${n}px;height:${n}px;border-radius:${radius}%;background:${bg || "transparent"}"><svg width="${n}" height="${n}" viewBox="${vb}" style="display:block">${g}</svg></div></body>`, n, n, path.join(ROOT, out), clear);
 }
-
-const CREAM = "#F3E9D6";   // 앱 아이콘 바탕(android ic_launcher_background, iOS, 설치용 아이콘과 같은 색)
 async function art() {
-  // 아이콘(v0.9.3, 사용자 지정): 크림색 정사각형에 나이트만. 모서리는 Google Play가 둥글게 자르므로 네모를 꽉 채운다.
-  await render(`<body style="margin:0;width:512px;height:512px;display:grid;place-items:center;background:${CREAM}"><img src="${file("public/icons/icon-512.png")}" style="width:428px;height:428px"></body>`, 512, 512, path.join(ROOT, "store/icon-512.png"));
-  // 대표 이미지(v0.9.3): 백과 흑으로 나뉜 화면. 얇은 Open과 굵은 Chess 사이가 경계이고, 글자색도 경계에서 뒤집힌다.
-  // 가장자리가 잘릴 수 있어 글자는 가운데에 두고, 아이콘과 겹치지 않게 나이트 대신 킹을 쓴다.
-  const TOP = 515, BOT = 462, L = `polygon(0 0,${TOP}px 0,${BOT}px 500px,0 500px)`, R = `polygon(${TOP}px 0,1024px 0,1024px 500px,${BOT}px 500px)`;
-  const word = (c) => `<div style="position:absolute;left:268px;top:188px;width:488px;height:112px;overflow:hidden"><div style="position:absolute;left:-152px;top:-58px;width:640px;height:212.7px;background:${c};-webkit-mask:url(${file("public/OpenChessLogo.webp")}) 0 0/100% 100%"></div></div>`;
-  const king = (x, y, k, ramp) => `<svg width="1024" height="500" style="position:absolute;inset:0"><g transform="translate(${x} ${y}) scale(${k})">${facetKing(ramp)}</g></svg>`;
-  const plane = (pts, c) => `<polygon points="${pts}" fill="${c}"/>`, bg = (x) => `<svg width="1024" height="500" style="position:absolute;inset:0">${x}</svg>`;
-  await render(`<body style="margin:0;width:1024px;height:500px;position:relative;overflow:hidden;background:#1B1009">
-    <div style="position:absolute;inset:0;clip-path:${L};background:#F3E9D6">${bg(plane("0,0 300,0 0,360", "#FBF5E8") + plane("0,500 0,360 210,500", "#E8DABD") + plane("300,0 516,0 470,370", "#EFE3CB"))}${king(134, 62, 1.12, ["#7A614B", "#5B4635", "#3E2D20", "#2B1D13", "#1D120B", "#120A05"])}${word("#2A1A0F")}</div>
-    <div style="position:absolute;inset:0;clip-path:${R};background:#1F130A">${bg(plane("515,0 760,0 488,250", "#2C1C10") + plane("1024,0 1024,330 790,0", "#291A0F") + plane("1024,500 1024,330 830,500", "#140B05"))}${king(890, 62, 1.12, ["#FFFAEE", "#F3E8D2", "#DDCBA8", "#BFA67C", "#9C8259", "#73603F"])}${word("linear-gradient(180deg,#F0D796,#C99C45)")}</div>
-  </body>`, 1024, 500, path.join(ROOT, "store/feature-1024x500.png"));
-  console.log("✔ 아이콘, 대표 이미지");
+  // 아이콘(사용자 지정): 크림색 정사각형에 나이트만. 스토어, 안드로이드, iOS, 웹 설치용이 모두 같은 그림이다. 바탕색은 android의 ic_launcher_background와 같아야 한다.
+  await icon("store/icon-512.png", 512, 0.75);
+  await icon("ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png", 1024, 0.75);
+  await icon("public/icons/icon-180.png", 180, 0.75);
+  for (const n of [192, 512]) await icon(`public/icons/maskable-${n}.png`, n, 0.62);   // 기기가 원으로 잘라도 남는 가운데 80% 안
+  for (const [d, k] of Object.entries(DPI)) {
+    await icon(`${RES}mipmap-${d}/ic_launcher.png`, 48 * k, 0.72, { radius: 20 });
+    await icon(`${RES}mipmap-${d}/ic_launcher_round.png`, 48 * k, 0.68, { radius: 50 });
+    await icon(`${RES}mipmap-${d}/ic_launcher_foreground.png`, 108 * k, 0.49, { bg: null });   // 108dp 중 가운데 72dp만 보인다
+    await icon(`${RES}mipmap-${d}/ic_launcher_monochrome.png`, 108 * k, 0.49, { bg: null, art: KNIGHT_MONO });
+  }
+  await render(`<body style="margin:0;position:relative;overflow:hidden"><svg width="1024" height="500" style="display:block">${tiles()}</svg>
+    <div style="position:absolute;left:296px;top:199px;width:488px;height:112px;overflow:hidden;transform:scale(.89);transform-origin:0 0"><div style="position:absolute;left:-152px;top:-58px;width:640px;height:212.7px;background:${C.dk};-webkit-mask:url(${file("public/OpenChessLogo.webp")}) 0 0/100% 100%"></div></div></body>`, 1024, 500, path.join(ROOT, "store/feature-1024x500.png"));
+  console.log("✔ 앱 아이콘(스토어, 안드로이드, iOS, 웹 설치용), 대표 이미지");
 }
 
 async function shot(locale, device, scene, no) {
