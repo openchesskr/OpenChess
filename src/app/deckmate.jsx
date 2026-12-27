@@ -1022,6 +1022,7 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
     // 둔 뒤 포지션의 첫 결과를 잠깐만 기다린다(보통은 카드를 고르는 동안 이미 끝나 있다). 남은 시간이 2초 안쪽이면 기다리지 않는다(낸 수가 시간 초과로 넘어가지 않게).
     const wait = Math.min(600, view.endAt ? view.endAt - Date.now() - 2000 : 600);
     Promise.resolve(next ? (wait > 0 ? eng.ready(next, myColor, wait) : eng.peek(next, myColor)) : null)
+      .then(async (top) => { await swapJob.current; return top; })   // 보내 둔 교체와 부딪치지 않게
       .then((top) => deckmateAction(rd.attack ? "dm_attack" : "dm_play", id, ids, { ...(rd.attack ? {} : { pick: rd.move.san }), top: { now, next: top } })).then((r) => {
       const ok = r.ok && r.body && r.body.view, wait = (ms) => Math.max(0, ms - (Date.now() - t0));
       setBusy(false);
@@ -1034,22 +1035,32 @@ export function DeckmatePvpGame({ game: initialGame, myUid, opp, onExit, onStatu
     return true;
   };
   const locked = !!(view && view.lock && view.lock[myColor]), swap = dmSwapInfo(view ? (view.swaps || 0) + waiting.size : Infinity, locked);
-  const swapReqs = useRef(new Set()), [ending, setEnding] = useState(false);   // ending: 완료를 서버에 알리는 중 — 그동안은 새 교체를 시작하지 않는다
+  const [ending, setEnding] = useState(false);   // ending: 완료를 서버에 알리는 중 — 그동안은 새 교체를 시작하지 않는다
   const canSwap = !!view && !ending && !finished && !busy && !rew && !(playing && turn === myColor);
+  // (v0.9.2, 사용자 요청) 교체를 빠르게 — 요청은 한 번에 하나만 보내고, 그동안 누른 카드는 모아서 다음 요청에 함께 보낸다. 따로 보내면 서버에서 서로 부딪쳐(stale) 다시 읽느라 더 늦다.
+  const swapQ = useRef([]), swapJob = useRef(null), swapUsed = useRef(null), engRef = useRef(eng); engRef.current = eng;
+  const pumpSwaps = async () => {
+    while (swapQ.current.length) {
+      const cur = viewRef.current, u = swapUsed.current, used = u && u.seq > cur.seq && u.fen === cur.fen ? u.swaps : cur.swaps || 0;   // 연출 중이면 방금 받은 응답이 화면 상태보다 새것이다
+      const ids = swapQ.current.splice(0, Math.max(1, dmSwapInfo(used).cards));   // 서버는 한 요청에 한 기회의 남은 장수까지만 받는다
+      const r = await deckmateAction("dm_swap", id, ids, { top: { now: engRef.current.peek(cur.fen, myColor) } }), v = r.ok && r.body && r.body.view;
+      if (!v) { swapQ.current = []; setWaiting(NO_WAIT); failed(r); break; }
+      swapUsed.current = v;
+      setWaiting((w) => new Set([...w].filter((x) => !ids.includes(x))));
+      presentRef.current(v, r.body.game);
+    }
+  };
   const swapCard = (card) => {
-    if (!canSwap || swap.cards <= 0) return;
+    if (!canSwap || swap.cards <= 0 || waiting.has(card.id)) return;
     fx("card"); setWaiting((w) => new Set([...w, card.id]));
-    const req = deckmateAction("dm_swap", id, [card.id], { top: { now: eng.peek(view.fen, myColor) } }).then((r) => {
-      setWaiting((w) => new Set([...w].filter((x) => x !== card.id)));
-      if (r.ok && r.body && r.body.view) present(r.body.view, r.body.game); else failed(r);
-    }).finally(() => swapReqs.current.delete(req));
-    swapReqs.current.add(req);
+    swapQ.current.push(card.id);
+    if (!swapJob.current) swapJob.current = pumpSwaps().finally(() => { swapJob.current = null; });
   };
   // 완료 — 보내 둔 교체가 모두 반영된 뒤에 알린다(완료가 먼저 닿으면 늦은 교체가 다음 기회를 쓴다)
   const swapDone = async () => {
     setEnding(true);
-    await Promise.allSettled([...swapReqs.current]);
-    const r = await deckmateAction("dm_swap_done", id, [], { top: { now: eng.peek(view.fen, myColor) } });
+    await swapJob.current;
+    const r = await deckmateAction("dm_swap_done", id, [], { top: { now: engRef.current.peek(viewRef.current.fen, myColor) } });
     setEnding(false);
     if (r.ok && r.body && r.body.view) present(r.body.view, r.body.game); else pull();
   };

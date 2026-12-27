@@ -86,5 +86,25 @@ const START = new Chess().fen();
   const view = sql.slice(sql.indexOf("function public.deckmate_view"), sql.indexOf("function public.deckmate_init"));
   ok(!/'undo',|'hist'/.test(view) && Object.keys(dmView(dmInitState(dmRng(1)), "w")).every((k) => view.includes("'" + k + "'")), "deckmate_view가 dmView와 다른 모양이거나 비공개 재료를 내보냄");
 }
+// (v0.9.2, 사용자 요청) 교체 속도 — 서버는 DB를 차례로 세 번까지만 기다린다(읽기는 함께). 화면은 누른 카드를 모아 한 번에 한 요청만 보낸다.
+{
+  const { handleDeckmate } = await import("../api/_lib/deckmate.js"), real = globalThis.fetch, st = dmInitState(dmRng(9)); st.piles.clock = dmNextClock(null, st, Date.now());
+  let running = 0, waits = 0, wrote = 0, user = { id: "w" };
+  globalThis.fetch = async (u) => {
+    if (!running++) waits++;
+    await new Promise((r) => setTimeout(r, /auth|rate_limit/.test(u) ? 20 : 30)); running--;
+    if (/commit|init/.test(u)) wrote++;
+    const body = /auth/.test(u) ? user : /rate_limit/.test(u) ? false : /pvp_games/.test(u) ? [{ id: 1, white_uid: "w", black_uid: "b", sans: [], status: "active", game_type: "deckmate" }] : /deckmate_games/.test(u) ? [{ fen: st.fen, piles: st.piles, seq: 1 }] : { id: 1 };
+    return new Response(JSON.stringify(body), { status: body ? 200 : body === false ? 200 : 401 });
+  };
+  const call = () => new Promise((done) => { let code; handleDeckmate({ headers: { authorization: "Bearer t" }, body: { action: "dm_swap", game_id: 1, cards: [st.piles.w.hand.find((c) => dmSlotKind(c.ch) !== "auto").id] } }, { status(c) { code = c; return this; }, json(b) { done({ code, b }); } }, { url: "http://db", service: "s", anon: "a" }); });
+  try {
+    const r = await call(); ok(r.code === 200 && r.b.view && wrote === 1, "교체 요청이 처리되지 않음"); ok(waits <= 2, "교체 한 번에 DB를 차례로 너무 여러 번 기다림(읽기를 함께 할 것): " + waits);
+    user = null; wrote = 0; const no = await call(); ok(no.code === 401 && !wrote && !no.b.view, "로그인하지 않은 요청이 손패를 받거나 상태를 바꿈");
+    user = { id: "x" }; const other = await call(); ok(other.code === 403 && !wrote && !other.b.view, "참가자가 아닌 사람이 손패를 받거나 상태를 바꿈");
+  } finally { globalThis.fetch = real; }
+  const ui = readFileSync(new URL("../src/app/deckmate.jsx", import.meta.url), "utf8");
+  ok((ui.match(/deckmateAction\("dm_swap"/g) || []).length === 1 && /swapQ\.current\.splice/.test(ui), "화면이 교체를 모아 보내지 않음(pumpSwaps)");
+}
 if (fails.length) { console.error("✘ check-deckmate-special:\n  " + [...new Set(fails)].slice(0, 25).join("\n  ")); process.exit(1); }
 console.log("✔ check-deckmate-special: 금지(2턴·추가 턴), 잠금(1턴·막힘 없음), 시간 역행(포지션·기록·카드 되돌리기, 연속 사용 불가), 제한 시간 30초/15초와 자동 진행, 낸 수 보호, 화면·서버 연결");

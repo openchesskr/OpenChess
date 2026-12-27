@@ -40,32 +40,38 @@ export async function handleDeckmate(req, res, env) {
   const { action, game_id, cards, pick, code, top } = req.body || {};
   const gameId = Number(game_id);
   if (!ACTIONS.includes(action) || !Number.isSafeInteger(gameId) || gameId <= 0 || (action === "dm_emote" && !EMOTE_RE.test(String(code)))) { res.status(400).json({ error: "bad request" }); return; }
+  // (v0.9.2, 사용자 요청) 교체를 빠르게 — 로그인 확인과 호출 제한을 하는 동안 대국과 손패를 함께 읽어 둔다(차례로 다섯 번이던 DB 왕복이 세 번). 확인이 끝나기 전에는 아무것도 쓰거나 돌려주지 않는다.
+  const first = (req.headers && req.headers.authorization) ? load(env, gameId) : null;
+  if (first) first.catch(() => { });
   const user = await authUser(env, req);
   if (!user) { res.status(401).json({ error: "login required" }); return; }
   if (await rateLimited(env, [["dm:" + user.id, 240, 60]])) { res.status(429).json({ error: "rate limited" }); return; }
   // 교체는 상대 차례에도 되므로 두 사람의 요청이 자주 겹친다 — 다른 요청이 먼저 반영됐으면(stale) 새 상태를 읽어 다시 판정한다
   for (let i = 0; i < 4; i++) {
-    const out = await attempt(env, { action, gameId, uid: user.id, cards: Array.isArray(cards) ? cards.map(String) : [], pick: typeof pick === "string" ? pick : null, code, top: { now: uciList(top && top.now), next: uciList(top && top.next) } });
+    const out = await attempt(env, await (i ? load(env, gameId) : first), { action, gameId, uid: user.id, cards: Array.isArray(cards) ? cards.map(String) : [], pick: typeof pick === "string" ? pick : null, code, top: { now: uciList(top && top.now), next: uciList(top && top.next) } });
     if (out.body.error !== "stale" || i === 3) { res.status(out.status).json(out.body); return; }
   }
 }
+const readState = async (env, gameId) => { const s = await rest(env, "/rest/v1/deckmate_games?game_id=eq." + gameId + "&select=fen,piles,seq"); return s.ok && s.body && s.body[0]; };
+/** 대국과 비공개 상태를 한꺼번에 읽는다. 둘이 어긋나게 읽혀도(그 사이 상대가 둠) 손패의 seq가 옛것이면 저장이 거부되어 다시 읽는다. */
+async function load(env, gameId) {
+  const [g, st] = await Promise.all([rest(env, "/rest/v1/pvp_games?id=eq." + gameId + "&select=id,white_uid,black_uid,sans,status,game_type"), readState(env, gameId)]);
+  return { g, st };
+}
 const fail = (status, error) => ({ status, body: { error } });
-async function attempt(env, { action, gameId, uid, cards, pick, code, top }) {
-  const g = await rest(env, "/rest/v1/pvp_games?id=eq." + gameId + "&select=id,white_uid,black_uid,sans,status,game_type");
+async function attempt(env, { g, st }, { action, gameId, uid, cards, pick, code, top }) {
   const game = g.ok && g.body && g.body[0];
   if (!game) return fail(404, "game not found");
   if (game.game_type !== "deckmate") return fail(400, "wrong game type");
   const color = uid === game.white_uid ? "w" : uid === game.black_uid ? "b" : null;
   if (!color) return fail(403, "not a participant");
 
-  const read = async () => { const s = await rest(env, "/rest/v1/deckmate_games?game_id=eq." + gameId + "&select=fen,piles,seq"); return s.ok && s.body && s.body[0]; };
-  let st = await read();
   if (!st) {
     if (game.status !== "active") return { status: 200, body: { ok: true, finished: true } };
     const init = dmInitState(cryptoRng);
     init.piles.clock = dmNextClock(null, init, Date.now());   // 차례 시계는 비공개 상태(piles.clock)에 함께 — deckmate_view가 돌려준다
     const r = await rpc(env, "deckmate_init", { p_game_id: gameId, p_fen: init.fen, p_piles: init.piles });
-    if (!r.ok || !(st = await read())) return fail(502, "init failed");
+    if (!r.ok || !(st = await readState(env, gameId))) return fail(502, "init failed");
   }
   const plies = Array.isArray(game.sans) ? game.sans.length : 0, now = Date.now();
   const commit = async (state, turn = null, status = null, reason = null) => {
