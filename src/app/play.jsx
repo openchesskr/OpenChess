@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할) 'play' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { sendMoveReliably } from "../lib/pvpSend.js";
 import { FacetCrosshair, FacetCrown, FacetDiamond, facetRamp, GOLD } from "../components/facetIcons.jsx";
 import { MASTER_SIDE_COLOR } from "../components/sideSquare.jsx";
 import { FacetPieceAt, IVORY } from "../components/pieceIcons.jsx";
@@ -5332,7 +5333,11 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   // (신규 기능) 실시간 대국 매칭 — 대기열에 합류해 상대를 기다린다. 이미 나를 기다리던 상대가 있으면
   // pvp_queue_join이 즉시 대국을 만들어 돌려주고, 없으면 내가 대기열에 들어가고 null을 받는다 —
   // 이후 다른 사람이 나를 찾아 매칭할 때까지는 realtime 구독(아래)으로 통보받는다.
+  const sansLenRef = useRef(0); sansLenRef.current = sans.length;
+  const unsentRef = useRef(null);   // 보내는 중인 내 수 { id, ply }
+  useEffect(() => () => { unsentRef.current = null; }, []);
   const applyPvpGame = useCallback((g) => {
+    unsentRef.current = null;
     if (!g) return;
     // (버그 수정, 사용자 제보) 친구 초대를 "수락"하는 쪽은 이 화면에서 "실시간 대국" 토글을 직접
     // 누른 적이 없어 mode가 기본값 "bot"에 머물러 있었다 — 그 상태로 대국이 시작되면 봉 자동 응수
@@ -5414,6 +5419,9 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     if (!row) { try { const rows = await sbSelect("pvp_games?id=eq." + pvpGame.id + "&select=*"); row = rows && rows[0]; } catch { } }
     if (!row) return;
     setPvpGame(row);
+    // 아직 보내는 중인 내 수는 서버에 없다고 되돌리지 않는다
+    const un = unsentRef.current;
+    if (un && un.id === row.id && row.status === "active" && (row.sans || []).length === un.ply) return;
     setSans(row.sans || []);
   }, mode === "pvp" && step === "playing" && !!pvpGame, 4000);
   // 상대 프로필(닉네임·사진) — 매칭되면 한 번만 가져온다.
@@ -5708,11 +5716,17 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     // 내 차례를 기다리는데 내 클럭은 상대 차례처럼 계산되는 등 완전히 어긋난 상태로 굳는다). 실패하면
     // 서버가 마지막으로 확정한 sans로 다시 맞춰 되돌린다.
     if (mode === "pvp" && pvpGame) {
-      sbRpc("pvp_move", { p_game_id: pvpGame.id, p_san: san }).catch(async () => {
-        try {
-          const rows = await sbSelect("pvp_games?id=eq." + pvpGame.id + "&select=*");
-          if (rows && rows[0]) { setPvpGame(rows[0]); setSans(rows[0].sans || []); }
-        } catch { }
+      // (v0.9.4, BUG-357) 연결이 끊겨 못 보낸 수는 다시 연결되면 보낸다(lib/pvpSend.js)
+      const id = pvpGame.id, mine = { id, ply: sansLenRef.current };
+      unsentRef.current = mine;
+      sendMoveReliably({
+        send: () => sbRpc("pvp_move", { p_game_id: id, p_san: san }),
+        read: async () => { const rows = await sbSelect("pvp_games?id=eq." + id + "&select=*"); return (rows && rows[0]) || null; },
+        ply: mine.ply, alive: () => unsentRef.current === mine,
+      }).then((row) => {
+        if (unsentRef.current !== mine) return;
+        unsentRef.current = null;
+        if (row) { setPvpGame(row); setSans(row.sans || []); }
       });
     }
   }, [result, mode, pvpGame]);

@@ -7984,4 +7984,9 @@ export default {
   "스토어 준비": "Preparar la tienda",
   "여섯 언어로 준비한 첫인사": "Un primer saludo en seis idiomas",
   "언어마다 그 언어로 찍은 화면과 소개 글을 따로 만들었습니다. 비공개 테스트를 거쳐 공개합니다.": "Cada idioma tiene sus propias capturas y su texto. Lo publicaremos tras una prueba cerrada.",
+  "다시 연결됨": "Conexión restablecida",
+  "다시 연결되면 이어서 열림": "Se abrirá al recuperar la conexión",
+  "인터넷 연결 끊김": "Sin conexión a internet",
+  "지금까지의 기록은 이 기기에 남고, 다시 연결되면 저장": "Tu progreso queda en este dispositivo y se guardará al volver la conexión",
+  "온라인 기능은 다시 연결된 뒤 이용 가능": "Las funciones en línea volverán al recuperar la conexión",
 };

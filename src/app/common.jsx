@@ -171,8 +171,12 @@ export function useRealtimeTable(table, filter, onEvent, enabled, fallbackMs) {
       .channel("rt:" + table + ":" + filter + ":" + chanIdRef.current)
       .on("postgres_changes", { event: "*", schema: "public", table, filter }, (payload) => cbRef.current && cbRef.current(payload))
       .subscribe();
-    const id = fallbackMs ? setInterval(() => cbRef.current && cbRef.current(null), fallbackMs) : null;
-    return () => { sbClient.removeChannel(channel); if (id) clearInterval(id); };
+    const again = () => cbRef.current && cbRef.current(null);
+    const id = fallbackMs ? setInterval(again, fallbackMs) : null;
+    // (v0.9.4) 끊긴 동안 온 변경은 다시 받지 못한다. 연결되거나 화면으로 돌아오면 다음 확인을 기다리지 않고 바로 읽는다.
+    const seen = () => { if (document.visibilityState !== "hidden") again(); };
+    if (id) { window.addEventListener("online", again); document.addEventListener("visibilitychange", seen); }
+    return () => { sbClient.removeChannel(channel); if (id) { clearInterval(id); window.removeEventListener("online", again); document.removeEventListener("visibilitychange", seen); } };
   }, [table, filter, enabled, fallbackMs]);
 }
 /* 실제 ECO 트리 스냅샷 — 데이터는 src/data/snapTree.js(v0.7.9, 별도 청크). */

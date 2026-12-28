@@ -7,13 +7,13 @@ import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const fails = [];
 // 사용자가 프로필 편집에서 바꾸는 필드(공개 프로필 키 → 복원할 때 읽는 pub 키)
-const EDITABLE = { nickname: "nickname", photo: "photo", bio: "bio", chesscom: "chesscom", firstMoves: "firstMoves", displayId: "displayId", featuredTitles: "featuredPick" };
+const EDITABLE = { nickname: "nickname", photo: "photo", bio: "bio", chesscom: "chesscom", firstMoves: "firstMoves", displayId: "displayId", featuredTitles: "featuredPick", chesscomChangedAt: "chesscomChangedAt" };
 const pubLine = app.split("\n").find((l) => l.includes("publishProfile(uid, user, {")) || "";
 const sessionLine = app.split("\n").find((l) => l.includes("const pub = acc.pub || {}") && l.includes("setProfile((p) =>")) || "";
-const loginLine = app.split("\n").find((l) => l.includes("const pub = acc.pub || {}; setProfile({")) || "";
+const loginLine = app.split("\n").find((l) => l.startsWith("const profileFromPub = (pub) => ({")) || "";
 if (!pubLine) fails.push("publishProfile 호출을 찾지 못함");
 if (!sessionLine) fails.push("세션 복원 경로(setProfile((p) => …))를 찾지 못함");
-if (!loginLine) fails.push("로그인 경로(setProfile({ … }))를 찾지 못함");
+if (!loginLine || !/setProfile\(profileFromPub\(acc\.pub/.test(app) || !/setProfile\(profileFromPub\(d\.value\)\)/.test(app)) fails.push("로그인, 다른 기기 변경 받기 경로(profileFromPub)를 찾지 못함");
 for (const [field, pubKey] of Object.entries(EDITABLE)) {
   const published = new RegExp("\\b" + field + ": profile\\." + field + "|\\b" + pubKey + ":").test(pubLine) || pubLine.includes("profile." + field);
   if (!published) continue;

@@ -1,5 +1,8 @@
 // 앱이 뜨기 전(스크립트 로드 실패, 오래 걸림)에 흰 화면으로 굳지 않게 하는 안전장치. 앱이 그려지면 #boot가 React 화면으로 바뀌므로 할 일이 없다.
 (function () {
+  // 글꼴 목록(index.html #oc-fonts)은 인쇄용으로 받아 두었다가 다 오면 켠다. 바로 켜 두면 글꼴 서버가 늦을 때 화면이 그동안 아예 그려지지 않는다.
+  var fonts = document.getElementById("oc-fonts");
+  if (fonts) { if (fonts.sheet) fonts.media = "all"; else fonts.addEventListener("load", function () { fonts.media = "all"; }); }
   var ko = /^ko/i.test(navigator.language || "");
   var KEY = "oc_boot_reload_at";
   function show(msg) {
@@ -11,7 +14,7 @@
   function fail() {
     var last = 0;
     try { last = Number(sessionStorage.getItem(KEY) || 0); } catch (e) { }
-    if (Date.now() - last > 60000) {   // 처음 실패하면 한 번만 조용히 다시 시도(새 배포 직후 예전 파일을 찾는 경우가 대부분)
+    if (navigator.onLine !== false && Date.now() - last > 60000) {   // 처음 실패하면 한 번만 조용히 다시 시도(새 배포 직후 예전 파일을 찾는 경우가 대부분)
       try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) { }
       location.reload();
       return;

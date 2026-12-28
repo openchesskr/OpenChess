@@ -3,8 +3,10 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { initPerfMode } from "./lib/perfMode.js";
 import { afterFullCatalog } from "./lib/i18n.js";   // (v0.7.9) 소개·FAQ·약관 페이지는 첫 화면 몫이 아닌 번역을 쓴다
+import { watchKeyboard } from "./lib/keyboard.js";
 import App from "./App.jsx";
-import { AppErrorBoundary, reloadOnceForChunkError } from "./components/appErrorBoundary.jsx";
+import { reloadIfStale } from "./lib/chunkLoad.js";
+import { AppErrorBoundary } from "./components/appErrorBoundary.jsx";
 
 // (v0.1.2 기능) /about은 App(엔진 워커·Supabase 클라이언트 등 무거운 초기화를 포함)을 아예 거치지
 // 않는 별도의 가벼운 소개 페이지로 분리한다 — vercel.json의 SPA rewrite 덕분에 /about으로 직접
@@ -22,9 +24,10 @@ const LegalPage = lazy(afterFullCatalog(() => import("./LegalPage.jsx")));
 const DeveloperLogPage = lazy(afterFullCatalog(() => import("./DeveloperLogPage.jsx")));
 
 const path = window.location.pathname.replace(/\/$/, "") || "/";
-// 배포 직후 예전 파일을 찾지 못해 동적 import가 실패하면 Vite가 이 이벤트를 보낸다. 한 번만 새로고침해서 새 파일로 바꾼다.
-window.addEventListener("vite:preloadError", (e) => { if (reloadOnceForChunkError(e && e.payload)) e.preventDefault(); });
-window.addEventListener("unhandledrejection", (e) => { reloadOnceForChunkError(e && e.reason); });
+// 배포 직후 예전 파일을 찾지 못해 동적 import가 실패하면 Vite가 이 이벤트를 보낸다. 파일이 정말 사라졌을 때만 한 번 새로고침한다(끊긴 것이면 그대로 둔다, BUG-359).
+window.addEventListener("vite:preloadError", (e) => { reloadIfStale(e && e.payload); });
+window.addEventListener("unhandledrejection", (e) => { reloadIfStale(e && e.reason); });
+watchKeyboard();
 initPerfMode(); // (v0.7.2) 저사양 기기 성능 모드(렉 방지) — 기기 성능만 본다
 createRoot(document.getElementById("root")).render(
   <AppErrorBoundary>

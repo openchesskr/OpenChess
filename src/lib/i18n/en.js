@@ -7984,4 +7984,9 @@ export default {
   "스토어 준비": "Store prep",
   "여섯 언어로 준비한 첫인사": "A first hello in six languages",
   "언어마다 그 언어로 찍은 화면과 소개 글을 따로 만들었습니다. 비공개 테스트를 거쳐 공개합니다.": "Each language has its own screenshots and description. We will launch after a closed test.",
+  "다시 연결됨": "Back online",
+  "다시 연결되면 이어서 열림": "Opens once you're back online",
+  "인터넷 연결 끊김": "No internet connection",
+  "지금까지의 기록은 이 기기에 남고, 다시 연결되면 저장": "Your progress stays on this device and is saved when you're back online",
+  "온라인 기능은 다시 연결된 뒤 이용 가능": "Online features will work again once you reconnect",
 };

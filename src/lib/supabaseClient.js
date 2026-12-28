@@ -15,6 +15,10 @@ export const sbHeaders = () => ({ apikey: SB_KEY, Authorization: "Bearer " + (SB
 export const sbClient = SB_ON ? createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 // RLS가 auth.uid() 기준이라 Realtime 소켓도 같은 access_token으로 인증해야 내 알림/채팅만 필터링되어 온다 —
 // 로그인·로그아웃·토큰 갱신이 일어나는 모든 지점에서 SB_TOKEN을 직접 대입하지 않고 이 함수를 거치게 한다.
+/** (v0.9.4) 접근 토큰이 만료될 때까지 남은 시간(ms). 모르면 null. 폰은 화면이 꺼진 동안 갱신 타이머가 멈춰, 돌아왔을 때 이미 만료돼 있을 수 있다. */
+export function sbTokenLeftMs(now = Date.now()) {
+  try { const e = JSON.parse(atob(SB_TOKEN.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp; return typeof e === "number" ? e * 1000 - now : null; } catch { return null; }
+}
 export function setSbToken(token) { SB_TOKEN = token || null; if (sbClient) sbClient.realtime.setAuth(SB_TOKEN || SB_KEY); }
 // (v0.9.0) 상대 폰으로 가는 알림 — 상대에게 알릴 일을 저장한 뒤 서버를 깨운다. 무엇을 보낼지는 DB 트리거가 정하므로 내용은 싣지 않는다(api/_lib/push.js).
 //  연달아 보낸 메시지는 한 번으로 묶는다. keepalive라 보내자마자 창을 닫아도 전달된다. 서버에 Firebase 설정이 없으면 이번 접속 동안 더 부르지 않는다.
@@ -68,10 +72,11 @@ export async function sbRpcRow(fn, args) {
 // 기본 캐시 모드("default")는 서버가 명시적으로 no-store를 내려주지 않는 한 브라우저가 같은 URL의
 // 직전 응답을 그대로 재사용할 수 있다 — "쓰고 바로 읽기"에서 방금 쓴 값 대신 그 직전 값을 보여줄
 // 여지가 있었다. 이 클라이언트가 하는 모든 읽기는 항상 최신 상태를 봐야 하므로 캐시를 끈다.
-export async function sbSelect(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: sbHeaders(), cache: "no-store" }); if (!r.ok) throw new Error("sel " + r.status); return cleanPubRows(await r.json()); }
+const httpError = (what, status) => Object.assign(new Error(what + " " + status), { status });
+export async function sbSelect(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: sbHeaders(), cache: "no-store" }); if (!r.ok) throw httpError("sel", r.status); return cleanPubRows(await r.json()); }
 // (v0.9.1) 조건에 맞는 행의 정확한 개수만 — 목록은 최대 1,000줄까지만 와서 길이로 셀 수 없다
 export async function sbCount(path) { const r = await fetch(SB_URL + "/rest/v1/" + path, { method: "HEAD", headers: { ...sbHeaders(), Prefer: "count=exact" }, cache: "no-store" }); const n = parseInt((r.headers.get("content-range") || "").split("/")[1], 10); if (!r.ok || !(n >= 0)) throw new Error("count " + r.status); return n; }
-export async function sbUpsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) }); if (!r.ok) throw new Error("up " + r.status); }
+export async function sbUpsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) }); if (!r.ok) throw httpError("up", r.status); }
 export async function sbInsert(table, row) { const r = await fetch(SB_URL + "/rest/v1/" + table, { method: "POST", headers: sbHeaders(), body: JSON.stringify(row) }); if (!r.ok) throw new Error("ins " + r.status); if (table === "chat_messages") pokePush(); }
 // (18차 보충 UX4) id가 GENERATED ALWAYS AS IDENTITY 인 테이블(notifications/chat_messages)은 sbUpsert(POST +
 // merge-duplicates)로 갱신하면 id 명시 삽입이 거부되어 read 플래그가 서버에 반영되지 않았다(새로고침 시 배지 부활).

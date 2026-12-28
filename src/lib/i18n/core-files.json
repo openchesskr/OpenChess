@@ -76,5 +76,6 @@
   "DeveloperLogPage.jsx",
   "app/windowPages.jsx",
   "components/deskHeader.jsx",
-  "components/consentChecks.jsx"
+  "components/consentChecks.jsx",
+  "components/netNotice.jsx"
 ]

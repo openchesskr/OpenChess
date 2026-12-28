@@ -7418,4 +7418,9 @@ export default {
   "스토어 준비": "Doʻkonga tayyorgarlik",
   "여섯 언어로 준비한 첫인사": "Olti tilda tayyorlangan ilk salom",
   "언어마다 그 언어로 찍은 화면과 소개 글을 따로 만들었습니다. 비공개 테스트를 거쳐 공개합니다.": "Har bir til uchun oʻsha tildagi skrinshot va tavsif alohida tayyorlandi. Yopiq sinovdan keyin chiqaramiz.",
+  "다시 연결됨": "Qayta ulandi",
+  "다시 연결되면 이어서 열림": "Aloqa tiklangach ochiladi",
+  "인터넷 연결 끊김": "Internet aloqasi uzildi",
+  "지금까지의 기록은 이 기기에 남고, 다시 연결되면 저장": "Natijalar shu qurilmada qoladi va aloqa tiklanganda saqlanadi",
+  "온라인 기능은 다시 연결된 뒤 이용 가능": "Onlayn imkoniyatlar aloqa tiklangach ishlaydi",
 };

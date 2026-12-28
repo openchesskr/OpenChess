@@ -64,14 +64,18 @@ export function prefetchScreens(first) {
   const conn = navigator.connection;
   if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ""))) return () => {};
   const order = [...new Set([first, "play", "puzzle", "learn", "dex", "social", "review", "settings", "profileEdit", "legacy", "master"].filter((k) => k && LOADERS[k]))];
+  const failed = new Set();   // 끊겨서 못 받은 것은 연결된 뒤 한 번 더
   let cancelled = false, handle = null;
+  const back = () => { order.push(...failed); failed.clear(); if (!cancelled && handle == null) handle = idle(next); };
   const idle = window.requestIdleCallback ? (cb) => window.requestIdleCallback(cb, { timeout: 4000 }) : (cb) => setTimeout(cb, 1200);
   const cancelIdle = window.cancelIdleCallback ? (h) => window.cancelIdleCallback(h) : (h) => clearTimeout(h);
   const next = () => {
-    if (cancelled || !order.length) return;
+    handle = null;
+    if (cancelled || !order.length || navigator.onLine === false) return;
     const key = order.shift();
-    load(key).catch(() => {}).finally(() => { if (!cancelled) handle = idle(next); });
+    load(key).catch(() => { failed.add(key); }).finally(() => { if (!cancelled) handle = idle(next); });
   };
   handle = idle(next);
-  return () => { cancelled = true; if (handle != null) cancelIdle(handle); };
+  window.addEventListener("online", back);
+  return () => { cancelled = true; window.removeEventListener("online", back); if (handle != null) cancelIdle(handle); };
 }

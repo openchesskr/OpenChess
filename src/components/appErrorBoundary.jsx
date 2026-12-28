@@ -2,29 +2,14 @@
 // 배포 직후 예전 파일을 찾다가 실패한 경우(청크 로드 실패)는 한 번만 자동으로 새로고침한다.
 import React from "react";
 import { t } from "../lib/i18n.js";
-
-const CHUNK_ERR = /Loading chunk|Loading CSS chunk|dynamically imported module|Importing a module script failed|error loading dynamically|Unable to preload|MIME type/i;
-const KEY = "oc_chunk_reload_at";
-
-// 청크 로드 실패면 60초 안에 한 번만 새로고침한다(계속 실패해도 무한 새로고침이 되지 않게). 새로고침했으면 true.
-export function reloadOnceForChunkError(err) {
-  const msg = String((err && (err.message || err.reason && err.reason.message)) || err || "");
-  if (!CHUNK_ERR.test(msg)) return false;
-  try {
-    const last = Number(window.sessionStorage.getItem(KEY) || 0);
-    if (Date.now() - last < 60000) return false;
-    window.sessionStorage.setItem(KEY, String(Date.now()));
-  } catch { }
-  window.location.reload();
-  return true;
-}
+import { reloadIfStale } from "../lib/chunkLoad.js";
 
 export class AppErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { err: null, open: false }; }
   static getDerivedStateFromError(err) { return { err }; }
   componentDidCatch(err, info) {
     try { console.error("[OpenChess] render error", err, info && info.componentStack); } catch { }
-    reloadOnceForChunkError(err);
+    reloadIfStale(err);
   }
   render() {
     const { err, open } = this.state;

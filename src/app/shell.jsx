@@ -2,6 +2,7 @@
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
 import { saveSession, refreshStoredSession } from "../lib/sessionSync.js";
 import { shareIfChanged, rememberSynced } from "../lib/tabSync.js";
+import { createAccountSync } from "../lib/accountSync.js";
 import { setItemRoomy } from "../lib/storageRoom.js";
 import { CC_TOAST_LABEL_FONT, ccWrColor } from "../lib/ccToastStyle.js";
 import React, { useRef, useState, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
@@ -1201,8 +1202,8 @@ async function loadAccount(uid) {
   };
   const [pr, pg] = await Promise.all([read("profiles?id=eq." + uid + "&select=username,pub&limit=1"), read("user_progress?id=eq." + uid + "&select=progress&limit=1")]);
   const p = (pr && pr[0]) || {}, progress = (pg && pg[0] && pg[0].progress) || {};
-  rememberSynced("progress", uid, progress);
-  return { uid, username: p.username || "", pub: p.pub || {}, progress };
+  rememberSynced("progress", uid, progress);   // 서버에 있는 값. 아래에서 합친 값이 이와 다르면 App이 저장한다
+  return { uid, username: p.username || "", pub: accountSync.loaded("profile", uid, p.pub || {}), progress: accountSync.loaded("progress", uid, progress) };
 }
 /* 가입: 이메일+비번 → Auth → profiles insert(username). 반환 { ok, error?, account? } */
 async function authSignup(email, password, username) {
@@ -1343,9 +1344,18 @@ async function authSetPassword(recovery, password) {
 }
 /* 진도 저장(본인만; RLS 가 auth.uid()=id 강제) */
 // (v0.8.8, BUG-277) 다른 탭에서 받은 값·서버에서 막 읽은 값과 같으면 저장하지 않고, 새 값이면 저장하면서 다른 탭에도 보낸다(lib/tabSync.js).
-export async function progressSave(uid, progress) { if (!SB_ON || !uid) return; if (!shareIfChanged("progress", uid, progress)) return; try { await sbUpsert("user_progress", { id: uid, progress }); } catch { } }
+export function progressSave(uid, progress) { if (!SB_ON || !uid) return; if (!shareIfChanged("progress", uid, progress)) return; accountSync.save("progress", uid, progress); }
 // (기능2) 공개 프로필: 별도 테이블 profiles_public 에 클라이언트가 업서트/조회(계정 스키마와 독립). 미설정 시 무해하게 비활성.
-export async function publishProfile(uid, username, pub) { if (!SB_ON || !uid) return; try { await sbUpsert("profiles", { id: uid, username: (username || "").toLowerCase(), pub }); } catch { } }
+export function publishProfile(uid, username, pub) { if (!SB_ON || !uid) return; accountSync.save("profile", uid, pub, (username || "").toLowerCase()); }
+// (v0.9.4, BUG-356) 저장 실패와 다른 기기의 변경을 처리하는 저장 담당(lib/accountSync.js)
+const SYNC_COL = { progress: ["user_progress", "progress"], profile: ["profiles", "pub"] };
+export const accountSync = createAccountSync({
+  read: async (kind, uid) => { const [table, col] = SYNC_COL[kind], r = await sbSelect(table + "?id=eq." + uid + "&select=" + col + "&limit=1"); return (r && r[0] && r[0][col]) || {}; },
+  write: (kind, uid, value, username) => sbUpsert(SYNC_COL[kind][0], kind === "profile" ? { id: uid, username, pub: value } : { id: uid, progress: value }),
+  canSend: () => !!SB_TOKEN && navigator.onLine !== false,
+  refresh: (uid) => refreshAccessToken(uid),
+  storage: () => window.localStorage, now: () => Date.now(), later: (f, ms) => { const id = setTimeout(f, ms); return () => clearTimeout(id); },
+});
 async function notifyList(uid) { if (!SB_ON || !uid) return []; try { return (await sbSelect("notifications?to_uid=eq." + uid + "&order=created_at.desc&limit=30")) || []; } catch { return []; } }
 // (18차 보충 UX4) 여러 미확인 알림을 한 번에 읽음 처리(개별 PATCH가 실패해도 나머지는 진행).
 // (버그 수정) 예전엔 실패를 그냥 삼키고 아무것도 돌려주지 않아, 호출부(NotificationBell)의 낙관적
