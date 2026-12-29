@@ -26,6 +26,8 @@ if (!/<PracticePanel [^>]*recent=\{src\.recent\}/.test(tab)) fails.push("LearnTa
   if (/role="tab"\b/.test(pager) || /idx \+ 1\}\/\{pages\.length\}/.test(pager)) fails.push("SwipePager: 탭 줄/점/n·N 표시가 다시 생김 — 사용자 요청으로 뺐음");
   if (!/calc\(100% - \d+px\)/.test(pager)) fails.push("SwipePager: 다음 페이지가 보이는 폭(calc(100% - Npx))이 아님 — 넘길 수 있다는 단서가 사라짐");
   if (!/옆으로 밀어서 이동/.test(pager)) fails.push("SwipePager: '옆으로 밀어서 이동' 안내가 없음");
+  if (!/key="pager-hint"[\s\S]{0,260}bottom: "100%"/.test(pager)) fails.push("SwipePager: 안내가 페이지 위 빈 띠가 아니라 내용 위에 겹침(BUG-362)");
+  for (const f of ["src/components/twoPane.jsx", "src/app/puzzlePath.jsx"]) if (!/<SwipePager [^\n]*label=\{false\}/.test(rd(f))) fails.push(f + ": 위 띠가 없는 화면이라 넘김 안내가 머리줄에 잘림(BUG-362)");
   if (/function LearnPager/.test(learn) || !/<SwipePager /.test(learn)) fails.push("learn.jsx: 학습 탭이 공용 SwipePager를 쓰지 않음");
   if (!/<SwipePager /.test(play) || !/key: "play"/.test(play) || !/key: "quest"/.test(play)) fails.push("play.jsx: 모바일 플레이 탭이 게임·퀘스트 2페이지(SwipePager)가 아님");
 }
