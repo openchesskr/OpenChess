@@ -25,7 +25,7 @@ import { structurePhrase } from "../lib/mecStructureText.js";
 import { openingMoveFact } from "../lib/mecOpenings.js";
 import { positionKey, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
 import { matePliesOf, moverAttackTargets, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves, usableReviewResult } from "../lib/moveQuality.js";
-import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS, WIKI_API } from "../lib/lichessApi.js";
+import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS } from "../lib/lichessApi.js";
 import { bookPositionKey, isEcoBookPosition } from "../lib/ecoBook.js";
 import { chesscomDisplayUsername, extractChesscomGameId, loadChesscomCache, saveChesscomCache } from "../lib/chesscom.js";
 import { parsePgnSans, sansToPgnText, parsePgnMoves } from "../lib/pgn.js";
@@ -896,19 +896,6 @@ export async function fetchLichess(sans, master) {
   const sum = moves.reduce((a, m) => a + m.games, 0);
   const complete = moves.length < 12 || (posTotal > 0 && sum === posTotal);
   return { posTotal, opening: j.opening || null, moves, wdl: { w: j.white || 0, d: j.draws || 0, b: j.black || 0 }, master: !!master, complete };
-}
-async function fetchWiki(name) {
-  if (!name) return null;
-  const tries = [name, name.split(":").pop().trim(), name.split(",")[0].trim()];
-  for (const t of tries) {
-    try {
-      const res = await fetch(WIKI_API + encodeURIComponent(t.replace(/ /g, "_")));
-      if (!res.ok) continue;
-      const j = await res.json();
-      if (j.extract && j.type !== "disambiguation") return { title: j.title, extract: j.extract, url: j.content_urls && j.content_urls.desktop ? j.content_urls.desktop.page : null };
-    } catch (_) {}
-  }
-  return null;
 }
 const BRANCH = {
   "": t("백의 첫 수. 게임 전체 성격(개방/폐쇄, 전술/전략)을 정하는 최상위 분기"),

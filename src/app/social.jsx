@@ -15,6 +15,7 @@ import { DayMark, GrowInput, MsgTime, PeerStatus, SendButton, ToBottomButton } f
 import { enterSends, msgPlace, roomPreview } from "../lib/chatRoomView.js";
 import { QuizCard, QuizComposeSheet, RouletteCard, RouletteComposeSheet } from "../components/chatCards.jsx";
 import { ReportSheet, ChatHeaderActions, ChatSearchPanel, CHAT_MENU_W, ChatMsgMenu, PollCard, CoboCard, ReactionChips, ReplyQuote, chessSnippetOf, ChessSnippetCard, ChatCommandPalette, ChatHelpCard, ReplyBar, AttachButton, ChatAttachMenu, chatSnippet, CoBoardScreen } from "../components/chatPlus.jsx";
+import { blindNotice, chatBodyText } from "../lib/blindNotice.js";
 import { FriendPicker, ListEmpty, ListSearch, listTime, NewChatButton, PeerAvatar, peerName, RoomPreview } from "../components/chatRooms.jsx";   // (v0.9.1) 대화 목록 부품
 import { nameMatches } from "../lib/chatRoomView.js";
 import { LoadingRows } from "../components/motionKit.jsx";
@@ -767,7 +768,7 @@ function BlindMoveBubble({ body, color }) {
 }
 // /eval 명령어 표시 형식 — 예: "+0.31(depth=25)", 메이트는 "#3(depth=25)"/"-#3(depth=25)".
 function formatBlindEval(ev) {
-  if (!ev) return t("분석 중…");
+  if (!ev) return blindNotice("thinking");
   const depth = ev.depth != null ? ev.depth : "?";
   if (ev.mate != null) return (ev.mate > 0 ? "#" : "-#") + Math.abs(ev.mate) + "(depth=" + depth + ")";
   const cp = ev.cp || 0;
@@ -1230,13 +1231,13 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
         case "blind": {
           setSending(true);
           const ok = await chatSend(myUid, otherUid, "/blind", null);
-          if (ok) await chatSend(myUid, otherUid, "블라인드 대국 준비 완료. 백을 맡은 사람이 \"1.e4\"처럼 첫 수를 보내면 시작", null);
+          if (ok) await chatSend(myUid, otherUid, blindNotice("ready"), null);
           setSending(false); finish(ok, failMsg); return;
         }
         case "resign": {
           setSending(true);
           const ok = await chatSend(myUid, otherUid, "/resign", null);
-          if (ok) await chatSend(myUid, otherUid, nameFor(myUid) + "님 기권 " + nameFor(otherUid) + "님 승리", null);
+          if (ok) await chatSend(myUid, otherUid, blindNotice("resign", nameFor(myUid), nameFor(otherUid)), null);
           setSending(false); finish(ok, t("명령어 처리 실패. 잠시 후 다시 시도")); return;
         }
         case "draw": {
@@ -1246,7 +1247,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           setSending(true);
           const isAccepting = blindGame.drawOfferUid === otherUid;
           const ok = await chatSend(myUid, otherUid, "/draw", null);
-          if (ok) await chatSend(myUid, otherUid, isAccepting ? "합의 무승부로 대국 종료" : nameFor(myUid) + "님이 무승부 제안. /draw로 동의하면 대국 종료", null);
+          if (ok) await chatSend(myUid, otherUid, isAccepting ? blindNotice("agreed") : blindNotice("offer", nameFor(myUid)), null);
           setSending(false); finish(ok, t("명령어 처리 실패. 잠시 후 다시 시도")); return;
         }
         case "eval": {
@@ -1287,7 +1288,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
       if (startTok && sanSrc(startBoard(), startTok, "w")) {
         setSending(true);
         const ok = await chatSend(myUid, otherUid, body, null);
-        if (ok) await chatSend(myUid, otherUid, "블라인드 대국 시작", null);
+        if (ok) await chatSend(myUid, otherUid, blindNotice("start"), null);
         setSending(false); finish(ok, failMsg); return;
       }
     }
@@ -1306,9 +1307,9 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
           if (ok) {
             const end = gameEndState([...blindGame.sans, mvTok]).end;
             finish(true);
-            if (end === "checkmate") await chatSend(myUid, otherUid, "체크메이트. " + nameFor(myUid) + "님 승리", null);
-            else if (end === "stalemate") await chatSend(myUid, otherUid, "스테일메이트로 무승부", null);
-            else if (end === "threefold") await chatSend(myUid, otherUid, "3회 동형 반복으로 무승부", null);
+            if (end === "checkmate") await chatSend(myUid, otherUid, blindNotice("checkmate", nameFor(myUid)), null);
+            else if (end === "stalemate") await chatSend(myUid, otherUid, blindNotice("stalemate"), null);
+            else if (end === "threefold") await chatSend(myUid, otherUid, blindNotice("threefold"), null);
           } else setCmdError(failMsg);
           setSending(false); return;
         }
@@ -1791,7 +1792,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                     myReacts={new Set((reactions[m.id] || []).filter((r) => r.uid === myUid).map((r) => r.emoji))}
                     onReact={(emoji) => toggleReaction(m, emoji, !(reactions[m.id] || []).some((r) => r.uid === myUid && r.emoji === emoji))}
                     onReply={() => { setMenuFor(null); setReplyTo(m); }}
-                    onCopy={m.body ? () => { setMenuFor(null); try { navigator.clipboard.writeText(m.body); showNotice(t("복사됨")); } catch { showNotice(t("복사 실패")); } } : null}
+                    onCopy={m.body ? () => { setMenuFor(null); try { navigator.clipboard.writeText(chatBodyText(m.body)); showNotice(t("복사됨")); } catch { showNotice(t("복사 실패")); } } : null}
                     onEdit={mine && m.body != null ? () => startEdit(m) : null}
                     onDelete={mine ? () => doDelete(m) : null}
                     onReport={!mine ? () => { setMenuFor(null); setReportFor({ msg: m }); } : null} />
@@ -1802,7 +1803,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
                   <span style={{ display: "flex", flexDirection: mine ? "row-reverse" : "row", alignItems: "flex-end", gap: 7 }}>
                   {m.emoji ? <img src={"/emoji/" + m.emoji + ".png"} alt="" draggable={false} style={{ display: "block", width: 72, height: 72 }} />
                     : blindGame.moveColors[m.id] ? <BlindMoveBubble body={m.body} color={blindGame.moveColors[m.id]} />
-                    : <span style={{ display: "inline-block", maxWidth: "min(" + (narrow ? "56vw" : "50vw") + ", 420px)", padding: "9px 13px", fontSize: 14.5, lineHeight: 1.45, borderRadius: 17, [mine ? "borderBottomRightRadius" : "borderBottomLeftRadius"]: 5, [mine ? "borderTopRightRadius" : "borderTopLeftRadius"]: place.first ? 17 : 5, background: mine ? "linear-gradient(160deg,#D2AA5E,#B58A38)" : "#fff", color: mine ? "#241509" : T.ink, border: mine ? "none" : "1px solid #E4D5B6", wordBreak: WORD_BREAK, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{renderMentionText(m.body)}</span>}
+                    : <span style={{ display: "inline-block", maxWidth: "min(" + (narrow ? "56vw" : "50vw") + ", 420px)", padding: "9px 13px", fontSize: 14.5, lineHeight: 1.45, borderRadius: 17, [mine ? "borderBottomRightRadius" : "borderBottomLeftRadius"]: 5, [mine ? "borderTopRightRadius" : "borderTopLeftRadius"]: place.first ? 17 : 5, background: mine ? "linear-gradient(160deg,#D2AA5E,#B58A38)" : "#fff", color: mine ? "#241509" : T.ink, border: mine ? "none" : "1px solid #E4D5B6", wordBreak: WORD_BREAK, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{renderMentionText(chatBodyText(m.body))}</span>}
                   {place.last && <span style={{ opacity: Math.abs(dx) < 4 ? 1 : 0 }}><MsgTime iso={m.created_at} read={mine && m.read} /></span>}
                   </span>
                 </span>

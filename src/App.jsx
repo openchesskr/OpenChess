@@ -70,6 +70,7 @@ const profileFromPub = (pub) => ({ chesscom: pub.chesscom || "", chesscomChanged
 export default function App() {
   const narrowHeader = useNarrow(480);
   const tinyHeader = useNarrow(345);   // 320px대 폰, 로고·간격을 더 줄이지 않으면 계정 칩이 화면 오른쪽 밖으로 밀려난다
+  const smallPhone = useNarrow(375);   // (v0.9.4, BUG-355) 로그인 전에는 버튼 글자가 긴 언어(스페인어, 우즈베크어)에서 오른쪽 여백이 사라진다
   // (16차) 주소창의 서브패스(/analysis, /book, /puzzle, /learn, /setting)로 직접 들어온 경우 그 탭을 우선한다.
   const urlTabRef = useRef(typeof window !== "undefined" ? tabFromPath(window.location.pathname) : null);
   // (v0.7.5, 사용자 요청 — 새로고침 UX) 첫 렌더부터 맞는 탭(shell.jsx initialTabForPath): 탭 주소 → 그 탭, 퍼즐 딥링크 → 퍼즐, 그 밖 → 마지막으로 보던 탭.
@@ -268,6 +269,7 @@ export default function App() {
   const [lessonState, setLessonState] = useState(() => normalizeLessonState(null)); // (v0.7.5) 새 레슨 완료 기록 { done: { 레슨 id: 완료 시각 } } — 예전 mainQuest(페이지 답·챕터 보상)를 대신한다
   const [recentOpenings, setRecentOpenings] = useState([]);  // (17차) 최근 푼 퍼즐/집중분석한 오프닝 — 일일 퀘스트 후보 풀
   const [user, setUser] = useState(null); // username (표시/검색)
+  const tightHeader = smallPhone && !user;
   const [uid, setUid] = useState(null);    // auth uid (데이터 접근)
   const [deletionAt, setDeletionAt] = useState(null); // (v0.7.2) 탈퇴 유예 중이면 삭제 예정 시각(ISO)
   const [authOpen, setAuthOpen] = useState(false);
@@ -2220,7 +2222,7 @@ export default function App() {
               (v0.0.6 개편) 누르면 여정 지도(TierJourneyMap)가 열린다. */}
           {/* (v0.8.1, 사용자 요청) 티어 여정 아이콘 대신 연속 출석 일수(예전 소셜 탭 머리줄) — 누르면 소셜 탭(일일 퍼즐). 티어 여정 지도는 소셜 탭 티어 박스·프로필에서 연다. */}
           {/* (v0.8.4, 사용자 요청) 휴대폰에서 조금 왼쪽으로(오른쪽 여백 8 → 14). 숫자는 연속 출석(attendStreak), 출석 애니메이션을 닫으면 불꽃이 한 번 타오른다(ignite). */}
-          <span style={{ marginRight: tinyHeader ? 10 : narrowHeader ? 14 : 16, display: "inline-flex" }}><StreakCount count={attendShown(attendStreak, attendDay)} compact={narrowHeader} ignite={attendIgnite} onClick={openAttendCelebrate} /></span>
+          <span style={{ marginRight: tightHeader ? 6 : tinyHeader ? 10 : narrowHeader ? 14 : 16, display: "inline-flex" }}><StreakCount count={attendShown(attendStreak, attendDay)} compact={narrowHeader} ignite={attendIgnite} onClick={openAttendCelebrate} /></span>
           {/* 검색·친구·채팅을 하나의 세그먼트로 묶는다 — 비로그인 상태에선 검색만 남아 평범한 버튼처럼 보인다.
               (버그 수정) 컨테이너에 overflow:hidden을 걸어 양 끝을 둥글게 깎으면 친구·채팅 배지(음수
               오프셋으로 버튼 밖에 튀어나오는 원)까지 함께 잘려 안 보인다 — 대신 양 끝 버튼에만 바깥쪽
@@ -2253,8 +2255,8 @@ export default function App() {
               likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
           ) : (
             <div className="flex items-center" style={{ gap: narrowHeader ? 5 : 10 }}>
-              <button onClick={() => openAuth("login")} className="press hit" style={{ "--hy": "-9px", "--hx": "-2px", padding: narrowHeader ? "5px 8px" : "6px 12px", borderRadius: 8, background: "transparent", color: T.ivory, border: "1px solid " + T.brass, fontSize: narrowHeader ? 11.5 : 12.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{t("로그인")}</button>
-              <button onClick={() => openAuth("signup")} className="press hit" style={{ "--hy": "-9px", "--hx": "-2px", padding: narrowHeader ? "5px 8px" : "6px 12px", borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", border: "none", fontSize: narrowHeader ? 11.5 : 12.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>{t("회원가입")}</button>
+              <button onClick={() => openAuth("login")} className="press hit" style={{ "--hy": "-9px", "--hx": "-2px", padding: tightHeader ? "5px 6px" : narrowHeader ? "5px 8px" : "6px 12px", borderRadius: 8, background: "transparent", color: T.ivory, border: "1px solid " + T.brass, fontSize: narrowHeader ? 11.5 : 12.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{t("로그인")}</button>
+              <button onClick={() => openAuth("signup")} className="press hit" style={{ "--hy": "-9px", "--hx": "-2px", padding: tightHeader ? "5px 6px" : narrowHeader ? "5px 8px" : "6px 12px", borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", border: "none", fontSize: narrowHeader ? 11.5 : 12.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>{t("회원가입")}</button>
             </div>
           )}
         </div>

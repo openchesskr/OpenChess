@@ -11,10 +11,12 @@
  *  실행: node scripts/build-tournament-index.mjs  (결과 요약과 conflict 목록을 출력한다 — conflict는 입력 오류 후보) */
 import { readFileSync, writeFileSync } from "node:fs";
 import { matchTournament } from "./lib/tournamentEvents.mjs";
+import { plainName } from "./lib/pgnParse.mjs";
 import { TOURNAMENTS } from "../src/data/chessTournaments.js";
 import { WINNERS } from "../src/data/chessTournamentWinners.js";
 
 const db = JSON.parse(readFileSync(new URL("../data/master-games.json", import.meta.url), "utf8")).games;
+for (const g of db) { g.white = plainName(g.white); g.black = plainName(g.black); }
 const yearOf = (g) => (g.date && /^\d{4}/.test(g.date) ? parseInt(g.date.slice(0, 4), 10) : null);
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
 const sur = (n) => norm(String(n).split(",")[0]);   // DB 이름 "Carlsen,M" → "carlsen"

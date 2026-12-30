@@ -44,8 +44,8 @@ ok(/create table if not exists public\.user_consents/.test(sql) && /raw_user_met
 // ③ 외부 서비스: 주소 → 방침에 있어야 할 이름. 새 주소가 나오면 방침에 적은 뒤 여기에 추가한다.
 const SERVICES = [[/supabase\.co$/, "Supabase"], [/(^|\.)lichess\.(org|ovh)$/, "Lichess"], [/chess\.com$/, "chess.com"], [/^cdn\.jsdelivr\.net$/, "jsDelivr"], [/^raw\.githubusercontent\.com$/, "GitHub"], [/^fonts\.(googleapis|gstatic)\.com$/, "Google Fonts"],
   [/^generativelanguage\.googleapis\.com$/, "Gemini"], [/^(fcm|oauth2)\.googleapis\.com$/, "Firebase"], [/^www\.googleapis\.com$/, "YouTube"], [/^i\.ytimg\.com$/, "YouTube"], [/^api\.tavily\.com$/, "Tavily"]];
-// 접속하지 않는 주소: 우리 사이트, 누르면 새 창으로 여는 링크, XML 이름공간. en.wikipedia.org는 부르는 곳이 없는 옛 코드(fetchWiki, BUG-345)
-const LINK_ONLY = new Set(["openchess.kr", "www.openchess.kr", "localhost", "www.w3.org", "x.com", "www.instagram.com", "www.facebook.com", "story.kakao.com", "play.google.com", "apps.apple.com", "discord.gg", "www.youtube.com", "en.wikipedia.org"]);
+// 접속하지 않는 주소: 우리 사이트, 누르면 새 창으로 여는 링크, XML 이름공간.
+const LINK_ONLY = new Set(["openchess.kr", "www.openchess.kr", "localhost", "www.w3.org", "x.com", "www.instagram.com", "www.facebook.com", "story.kakao.com", "play.google.com", "apps.apple.com", "discord.gg", "www.youtube.com"]);
 const privacy = legal.slice(legal.indexOf("const PRIVACY"), legal.indexOf("const TERMS ="));
 const files = (d) => readdirSync(new URL("../" + d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "i18n" || e.name === "lessons" ? [] : files(d + "/" + e.name)) : /\.jsx?$/.test(e.name) ? [d + "/" + e.name] : []));
 // (BUG-344) Gemini를 쓰는 기능은 스위치(aiFeatures.js) 하나로 켜고 끈다. 화면과 서버가 모두 그 값을 거쳐야 하고, 미성년자가 가입할 수 있는 동안은 Gemini로 켤 수 없다.

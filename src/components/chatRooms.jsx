@@ -1,5 +1,6 @@
 // (v0.9.1, 사용자 확정 시안) 채팅 대화 목록의 부품 — 사진 없는 사람의 색, 마지막 메시지 미리보기, 시간, 검색 칸, 새 대화의 친구 고르기.
 //  목록의 자료와 동작(고정·알림·삭제·열기)은 app/social.jsx의 ChatsModal이 맡는다.
+import { chatBodyText } from "../lib/blindNotice.js";
 import React, { useEffect, useState } from "react";
 import { t, fmtDateOnly } from "../lib/i18n.js";
 import { T } from "../lib/theme.js";
@@ -27,7 +28,7 @@ const ICONS = { puzzle: Puzzle, legacy: Gem, review: BarChart3, invite: Swords, 
 const TEXTS = {
   puzzle: (m) => t("퍼즐 #{0} 공유", m.puzzle_no), legacy: () => t("유산 카드 공유"), review: () => t("대국 리뷰 공유"), invite: () => t("실시간 대국 신청"),
   reward: (m, mine) => t("함께 해결, 공유 보상 XP +{0}", (mine && m.share_reward.solver) || m.share_reward.amount),
-  poll: () => t("투표: 여기서 뭐 둘래?"), cobo: () => t("같이 보기 보드 초대"), quiz: () => t("최선의 수 퀴즈"), roulette: () => t("오프닝 룰렛"), emoji: () => t("이모티콘"), text: (m) => m.body || "",
+  poll: () => t("투표: 여기서 뭐 둘래?"), cobo: () => t("같이 보기 보드 초대"), quiz: () => t("최선의 수 퀴즈"), roulette: () => t("오프닝 룰렛"), emoji: () => t("이모티콘"), text: (m) => chatBodyText(m.body) || "",
 };
 /** 마지막 메시지 한 줄. 내가 보낸 것은 "나: "로 시작한다(함께 받은 보상 알림은 제외). */
 export function RoomPreview({ m, myUid, unread }) {
