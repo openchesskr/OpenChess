@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { initPerfMode } from "./lib/perfMode.js";
 import { afterFullCatalog } from "./lib/i18n.js";   // (v0.7.9) 소개·FAQ·약관 페이지는 첫 화면 몫이 아닌 번역을 쓴다
+import { keepLangInAddress } from "./lib/shareLang.js";
+import { isNativeApp } from "./lib/nativeApp.js";
 import { watchKeyboard } from "./lib/keyboard.js";
 import App from "./App.jsx";
 import { reloadIfStale } from "./lib/chunkLoad.js";
@@ -28,6 +30,7 @@ const path = window.location.pathname.replace(/\/$/, "") || "/";
 window.addEventListener("vite:preloadError", (e) => { reloadIfStale(e && e.payload); });
 window.addEventListener("unhandledrejection", (e) => { reloadIfStale(e && e.reason); });
 watchKeyboard();
+if (!isNativeApp()) keepLangInAddress();
 initPerfMode(); // (v0.7.2) 저사양 기기 성능 모드(렉 방지) — 기기 성능만 본다
 createRoot(document.getElementById("root")).render(
   <AppErrorBoundary>

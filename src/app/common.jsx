@@ -18,6 +18,7 @@ import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { sbClient, SB_ON, SB_TOKEN, sbSelect, sbRpc, sbUpsert, sbInsert, sbPatch } from "../lib/supabaseClient.js";
 import { lazy } from "../lib/lazyView.jsx";
 import { apiUrl, SITE_URL } from "../lib/siteConfig.js";
+import { shareLink } from "../lib/shareLang.js";
 import { moveTactics, replyTactics, pinnedMoveFact, bestMoveTactic, checkmateInfo } from "../lib/mecTactics.js";
 import { strategicFact } from "../lib/mecStrategy.js";
 import { structureFactInGame } from "../lib/mecPawnStructure.js";
@@ -6371,7 +6372,7 @@ export function LineStars({ total, solved }) {
 // 이게 무슨 링크인지 알 수 없었다 — "/puzzle/"을 붙여 리뷰 링크("/review/...")와 같은 방식으로
 // 용도가 URL만 봐도 드러나게 했다(번호-라인 사이는 그대로 "-"로 연결).
 function puzzleShareUrl(no, lineNo) {
-  return SITE_URL + "/puzzle/" + no + "-" + (lineNo || 1);
+  return shareLink(SITE_URL + "/puzzle/" + no + "-" + (lineNo || 1));
 }
 // (v0.6.3, 외부 공유 UI 정리) 공유 시트 3종(퍼즐·리뷰·유산)이 따로 복사해 쓰던 틀·섹션·친구 목록과, 퍼즐·리뷰·친구 초대가
 // 따로 만들던 링크 복사·공유 UI를 아래 공통 컴포넌트로 합쳤다. 복사·공유·바로가기 로직은 src/lib/share.js.
@@ -7029,7 +7030,7 @@ export function FacebookLogo() {
 // 자동으로 나에게 친구 요청이 간다(UserProfilePage의 autoInvite).
 export function InviteLinkBox({ mid }) {
   if (!mid) return null;
-  const inviteLink = SITE_URL + "/user/" + mid + "?invite=friend";
+  const inviteLink = shareLink(SITE_URL + "/user/" + mid + "?invite=friend");
   return (
     <InfoBox label={t("친구 초대 링크")}>
       <ShareLinkBlock url={inviteLink} title={t("OpenChess 친구 초대")} text={t("OpenChess에서 함께 체스 두기")} />

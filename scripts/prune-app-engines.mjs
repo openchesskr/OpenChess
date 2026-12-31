@@ -7,7 +7,7 @@ import { rmSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs
 import { join } from "node:path";
 const dist = process.argv[2] || "dist", LIMIT_MB = 150;
 const manifest = JSON.parse(readFileSync(join(dist, "engine/manifest.json"), "utf8"));
-const drop = [...Object.values(manifest).map((e) => join("engine", e.dir)), ".well-known", "og-image.jpg"];
+const drop = [...Object.values(manifest).map((e) => join("engine", e.dir)), ".well-known", "og-image.jpg", "og"];
 for (const d of readdirSync(join(dist, "engine")).filter((d) => d.startsWith("lite")))
   for (const f of readdirSync(join(dist, "engine", d))) if (/-lite\.(js|wasm)$/.test(f)) drop.push(join("engine", d, f));
 for (const p of drop) if (existsSync(join(dist, p))) { rmSync(join(dist, p), { recursive: true, force: true }); console.log("removed", p); }

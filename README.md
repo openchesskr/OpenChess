@@ -57,6 +57,11 @@
   - 세계 챔피언 계보(`src/data/worldChampions.js`)는 자동 갱신 대상이 아니다. 세계선수권이 끝나면 손으로 고친다.
 - **`public/`에 새 이미지·오디오를 커밋하기 전에 옛날 파일을 지웠는지 확인한다(Vercel Deployment Storage 대응).** Vercel의 "Deployment Storage"는 최신 배포 하나의 용량이 아니라 지금까지 보관된 모든 배포(프리뷰 포함)의 빌드 결과물 총합이다 — `public/`에 안 쓰는 파일이 하나 쌓일 때마다 그 무게가 배포 횟수만큼 곱해져 누적된다(v0.5.2에서 실제로 이 이유로 무료 한도를 13배 초과한 적이 있음 — 원본 png를 `-web.webp`로 교체하고 원본을 안 지웠거나, 폐기한 기능의 썸네일이 그대로 남아 있는 식). 이미지를 webp 등으로 교체하거나 기능을 없앨 때는 그 자리에서 옛 파일도 `git rm`으로 함께 지운다. `npm run check:assets`(`scripts/check-unused-public-assets.mjs`)로 `public/` 안에서 `src/` 어디에도 파일명이 등장하지 않는 파일을 미리 찾아볼 수 있다 — 다만 동적으로 조합되는 경로는 놓칠 수 있으므로 삭제 전 항상 직접 grep으로 한 번 더 확인한다. (v0.8.0) 큰 데이터 원본은 `public/`이 아니라 `data/`에 두고 빌드 때 나눠 만든다 — 마스터 대국 DB `data/master-games.json` → `public/master/`(scripts/build-master-shards.mjs, git 제외, BUG-208). (v0.8.0) 원본 그림을 그대로 넣는 것도 막는다 — `check-public-image-size`(prebuild)가 이미지 한 장 300KB 초과·PNG 1024px 초과를 빌드 실패로 잡는다: 표시 크기의 2배 정도로 줄인 webp로 넣을 것(BUG-201). `public/engine`(빌드마다 재생성되는 엔진 파일)은 이미 알려진 별도 문제라 이 스크립트 대상에서 제외돼 있다 — 그 용량은 파일 개수가 아니라 애초에 서빙해야 하는 엔진 자체의 크기 문제라(README v0.5.1 이전 기록 참고, Vercel Blob·GitHub Release 외부 저장소 시도 둘 다 실패해 같은 출처 서빙으로 되돌림) 해결책이 다르다.
 
+### 링크 미리보기 카드
+- 글은 `share/cards.mjs`, 그림은 `scripts/lib/shareArt.mjs`. 고치면 `npm run share:cards`로 그림을 다시 만들어 함께 커밋한다.
+- 새 화면 주소를 만들면 `share/cards.mjs`의 `ROUTES`에 넣고 `node scripts/check-share-cards.mjs --write`로 `vercel.json`을 맞춘다.
+- 밖으로 보내는 링크는 `shareLink()`(`src/lib/shareLang.js`)를 거친다. 보낸 사람의 언어가 담긴다.
+
 ## 새 기능 아이디어(백로그)
 
 아직 아무 버전에도 배정되지 않은, 떠오른 대로 적어 둔 목록이다. 실제로 만들기로 확정되면 이 목록에서 지우고 버전 기록으로 옮긴다.

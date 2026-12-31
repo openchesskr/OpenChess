@@ -101,7 +101,7 @@
     "check-move-fx",
     "check-masters",
     "check-account-deletion",
-    "check-legal",
+    "check-share-cards", "check-legal",
     "check-board-scan",
     "check-pvp-finish",
     "check-growth",

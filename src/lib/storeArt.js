@@ -8,7 +8,7 @@ const shapes={
  queen:h=>`<path d="M23 24 37 40 50 14 63 40 77 24 67 55H33z"/><circle cx="23" cy="22" r="4.5"/><circle cx="50" cy="12" r="4.5"/><circle cx="77" cy="22" r="4.5"/><path d="M36 55h28v5H36z"/><path d="M42 60h16l10 ${20+h}H32z"/>`,
  king:h=>`<path d="M47 4h6v6h6v6h-6v8h-6v-8h-6v-6h6z"/><path d="M50 22C62 22 74 26 74 36 74 45 68 50 65 55H35C32 50 26 45 26 36 26 26 38 22 50 22z"/><path d="M36 55h28v5H36z"/><path d="M42 60h16l10 ${20+h}H32z"/>`,
  knight:()=>`<path d="M33 80C33 65 47 60 49 47L34 53 25 44 44 25 45 13 55 22C75 26 80 50 68 80z"/>`};
-const piece=(t,x,y,k,a,b,h=0,base=true)=>{const s=shapes[t](h)+(base?`<path d="M28 ${80+h}h44v9H28z"/>`:'');const n='oc-art-'+id++;
+export const piece=(t,x,y,k,a,b,h=0,base=true)=>{const s=shapes[t](h)+(base?`<path d="M28 ${80+h}h44v9H28z"/>`:'');const n='oc-art-'+id++;
  return `<g transform="translate(${x} ${y}) scale(${k})"><g fill="${a}">${s}</g><clipPath id="${n}"><rect x="50" y="-5" width="60" height="${120+h}"/></clipPath><g fill="${b}" clip-path="url(#${n})">${t==='knight'?`<path d="M55 22C75 26 80 50 68 80H50C64 62 66 40 55 22z"/><path d="M50 80h22v9H50z"/>`:s}</g>${t==='knight'?`<path d="M42 33l8 0-7 6z" fill="${b}"/>`:''}</g>`};
 export const C={cr:'#F3E9D6',cr2:'#E6D5B4',tan:'#C9A877',br:'#7A4E2C',dk:'#2A1A0F',dk2:'#170D06',go:'#D9A441',go2:'#B47F28',rd:'#A6482B'};
 /** 대표 이미지(1024×500): 체스판 칸을 포스터처럼 배치한 타일. 가운데 4×2칸은 로고 자리다. */

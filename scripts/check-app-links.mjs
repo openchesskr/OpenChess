@@ -90,7 +90,7 @@ try {
   if (al.target.sha256_cert_fingerprints.some((x) => /REPLACE/.test(x))) warns.push("assetlinks의 SHA256 지문을 릴리스 키 값으로 바꿔야 함(출시 전)");
 } catch (e) { fails.push("assetlinks 형식 오류: " + e.message); }
 const vj = JSON.parse(read("vercel.json"));
-if (!/\.well-known/.test(vj.rewrites[0].source)) fails.push("vercel.json rewrite가 /.well-known/을 제외하지 않음(앱 링크 파일이 index.html로 바뀜)");
+if (vj.rewrites.some((r) => r.source.includes(".*)") && !/\.well-known/.test(r.source))) fails.push("vercel.json rewrite가 /.well-known/을 제외하지 않음(앱 링크 파일이 index.html로 바뀜)");
 for (const f of ["apple-app-site-association", "assetlinks.json"]) {
   const h = vj.headers.find((x) => x.source.includes(f)); if (!h || !h.headers.some((x) => x.key === "Content-Type" && x.value === "application/json")) fails.push("vercel.json에 " + f + " Content-Type(application/json) 헤더 없음");
 }

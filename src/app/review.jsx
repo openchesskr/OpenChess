@@ -18,6 +18,7 @@ import { playMoveSfx, reviewDepthFor, QUICK_REVIEW_MOVETIME_MS } from "../lib/pr
 import QuickReviewIntro from "../components/QuickReviewIntro.jsx";
 import { shuffledSquareOrder, IntroSquare, BOARD_INTRO_SQUARE_STAGGER_MS, BOARD_INTRO_PIECE_STAGGER_MS, BOARD_INTRO_ROW_GAP_MS } from "../components/boardIntro.jsx";
 import { SITE_URL } from "../lib/siteConfig.js";
+import { shareLink } from "../lib/shareLang.js";
 import { BoardWithMaterial, CONTENT, CircleBadge, ExternalShareRow, FriendSendList, ShareSection, ShareSheetFrame, Mascot, PIECE_KOR, REVIEW_DEPTH, REVIEW_MOVETIME_MS, REVIEW_RESULT_CACHE_VERSION, reviewPut, ReviewAvatar, ReviewPromoPrompt, analyzeGame, callEvaluateMulti, fetchChesscomProfile, getAnalysisPool, gradeMoveKindConfirmed, hangingPieceArrows, isBookMoveAt, josaGwaWa, mecBookFacts, mecFacts, mecPick, poolWorker, reviewGameIdentifier, reviewPlayerInfo, reviewShareSend, reviewStorageKey, singleRecaptureCheck, useBoardSize, useNarrow } from "./common.jsx";
 
 import { findPost, LEGACY_MAX_POSTS } from "../lib/legacyPosts.js";
@@ -2368,7 +2369,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
 // (v0.3.4 기능) 리뷰 고유 딥링크(openchess.kr/review/(식별자)) — reviewGameIdentifier가 만든 식별자를
 // 그대로 이어붙인다.
 function reviewShareUrl(reviewId) {
-  return SITE_URL + "/review/" + reviewId;
+  return shareLink(SITE_URL + "/review/" + reviewId);
 }
 // (v0.3.4 기능) 사용자 요청 — 리뷰 페이지 공유 시트. PuzzleShareSheet와 같은 두 축(외부 앱 공유 +
 // 인앱 친구 대화창 공유)을 그대로 따르되, 퍼즐과 달리 리뷰는 전역 번호·좋아요 같은 부가 데이터가

@@ -1,4 +1,5 @@
 import { SITE_URL } from "./lib/siteConfig.js";
+import { plainPath } from "./lib/shareLang.js";
 import { decideSession, loadRefresh, loadSessUid, watchSession } from "./lib/sessionSync.js";
 import { onTabMessage, rememberSynced, shareIfChanged } from "./lib/tabSync.js";
 import { chatPath, parseWindowPath, popoutPath, WINDOW_PATH } from "./lib/windowPages.js";
@@ -342,7 +343,7 @@ export default function App() {
   usePageTitle(viewedProfileMid ? t("프로필") : winPage ? { search: t("검색"), chat: t("채팅"), friend: t("친구"), user: t("프로필") }[winPage.kind] : (TABS.find((x) => x.key === tab) || {}).label);   // (v0.8.0) 탭 제목 "분석 · OpenChess"
   const openWinPage = useCallback((kind, peer) => {
     const path = kind === "chat" ? chatPath(peer) : WINDOW_PATH[kind];
-    try { if (window.location.pathname + window.location.search !== path) window.history.pushState({ winPage: true }, "", path); } catch { }
+    try { if (plainPath() !== path) window.history.pushState({ winPage: true }, "", path); } catch { }
     setViewedProfileMid(null); setViewedProfileAutoInvite(false);
     setWinPage({ kind, peer: peer || null });
   }, []);

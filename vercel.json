@@ -1,11 +1,61 @@
 {
   "git": { "deploymentEnabled": { "live-data": false } },
+  "buildCommand": "npm run build && node scripts/build-share-pages.mjs",
   "functions": {
     "api/puzzle-share.js": { "includeFiles": "src/data/lessonPuzzleBank.json" },
     "api/pvp-finish.js": { "regions": ["syd1"] }
   },
   "rewrites": [
-    { "source": "/((?!api/|\\.well-known/).*)", "destination": "/index.html" }
+    {"source":"/user/:mid","has":[{"type":"query","key":"invite","value":"friend"},{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/invite.html"},
+    {"source":"/user/:mid","has":[{"type":"query","key":"invite","value":"friend"}],"destination":"/share/ko/invite.html"},
+    {"source":"/user/:rest*","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/user.html"},
+    {"source":"/user/:rest*","destination":"/share/ko/user.html"},
+    {"source":"/(opening|book)","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/openings.html"},
+    {"source":"/(opening|book)","destination":"/share/ko/openings.html"},
+    {"source":"/master/:rest*","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/masters.html"},
+    {"source":"/master/:rest*","destination":"/share/ko/masters.html"},
+    {"source":"/achievement","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/achievements.html"},
+    {"source":"/achievement","destination":"/share/ko/achievements.html"},
+    {"source":"/skin","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/skins.html"},
+    {"source":"/skin","destination":"/share/ko/skins.html"},
+    {"source":"/play/standard","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/standard.html"},
+    {"source":"/play/standard","destination":"/share/ko/standard.html"},
+    {"source":"/play/deckmate","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/deckmate.html"},
+    {"source":"/play/deckmate","destination":"/share/ko/deckmate.html"},
+    {"source":"/play/coordinatesgame","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/coord.html"},
+    {"source":"/play/coordinatesgame","destination":"/share/ko/coord.html"},
+    {"source":"/play/knightrace","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/knight.html"},
+    {"source":"/play/knightrace","destination":"/share/ko/knight.html"},
+    {"source":"/play/endlesscheckmate","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/endless.html"},
+    {"source":"/play/endlesscheckmate","destination":"/share/ko/endless.html"},
+    {"source":"/play/backrankrushhour","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/rush.html"},
+    {"source":"/play/backrankrushhour","destination":"/share/ko/rush.html"},
+    {"source":"/play/:rest*","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/play.html"},
+    {"source":"/play/:rest*","destination":"/share/ko/play.html"},
+    {"source":"/puzzle/:rest*","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/puzzle.html"},
+    {"source":"/puzzle/:rest*","destination":"/share/ko/puzzle.html"},
+    {"source":"/(social|search|chat|friend)","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/social.html"},
+    {"source":"/(social|search|chat|friend)","destination":"/share/ko/social.html"},
+    {"source":"/review/:rest*","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/review.html"},
+    {"source":"/review/:rest*","destination":"/share/ko/review.html"},
+    {"source":"/legacy/:rest*","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/legacy.html"},
+    {"source":"/legacy/:rest*","destination":"/share/ko/legacy.html"},
+    {"source":"/analysis","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/analysis.html"},
+    {"source":"/analysis","destination":"/share/ko/analysis.html"},
+    {"source":"/learn","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/learn.html"},
+    {"source":"/learn","destination":"/share/ko/learn.html"},
+    {"source":"/setting","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/setting.html"},
+    {"source":"/setting","destination":"/share/ko/setting.html"},
+    {"source":"/(about|developer-log)","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/about.html"},
+    {"source":"/(about|developer-log)","destination":"/share/ko/about.html"},
+    {"source":"/faq","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/faq.html"},
+    {"source":"/faq","destination":"/share/ko/faq.html"},
+    {"source":"/(privacy|terms|licenses|account-deletion)","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/legal.html"},
+    {"source":"/(privacy|terms|licenses|account-deletion)","destination":"/share/ko/legal.html"},
+    {"source":"/","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/home.html"},
+    {"source":"/","destination":"/share/ko/home.html"},
+    {"source":"/((?!api/|\\.well-known/).*)","has":[{"type":"query","key":"lang","value":"(?<l>ko|en|es|ja|zh|hi|uz)"}],"destination":"/share/:l/home.html"},
+    {"source":"/((?!api/|\\.well-known/).*)","destination":"/share/ko/home.html"}
   ],
   "headers": [
     {
@@ -32,6 +82,18 @@
       "source": "/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/og/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/share/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" }
       ]
     },
     {
