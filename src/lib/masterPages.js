@@ -11,15 +11,15 @@ const BY_KEY = new Map(Object.entries(SLUGS.bySlug).map(([slug, v]) => [v.key, s
 export function masterBySlug(slug) {
   const s = String(slug || "").toLowerCase();
   if (!MASTER_SLUG_RE.test(s)) return null;
-  const v = SLUGS.bySlug[s];
-  return v ? { slug: s, key: v.key, name: v.name } : null;
+  const now = SLUGS.moved[s] || s, v = SLUGS.bySlug[now];   // 합쳐진 선수의 옛 주소는 지금 주소로(BUG-366)
+  return v ? { slug: now, key: v.key, name: v.name } : null;
 }
 export const masterSlugOfKey = (key) => BY_KEY.get(key) || null;
 export const masterPath = (slug) => "/master/" + slug;
 /** 주소 → slug(주소표에 있을 때만) | null */
 export function parseMasterPath(pathname) {
   const m = /^\/master\/([a-z0-9-]+)\/?$/i.exec(pathname || "");
-  return m && masterBySlug(m[1]) ? m[1].toLowerCase() : null;
+  const v = m && masterBySlug(m[1]); return v ? v.slug : null;
 }
 // 이름 → 프로필 키: masterProfile.js findProfile과 같은 규칙(후보 키 → 성이 유일하면 성만으로)을 주소표의 키만으로 돌린다 — 1MB 프로필 파일을 받지 않고도 링크 여부를 정한다.
 const STRIPPED = new Map([...BY_KEY.keys()].map((k) => [k.replace(/ /g, ""), k]));
@@ -40,4 +40,4 @@ export function masterDisplayName(name) { const k = name ? profileKeyForName(Str
 // 열기 통로 — App이 처리기를 등록한다.
 let handler = null;
 export const setMasterPageHandler = (f) => { handler = f; };
-export function openMasterPage(slug) { if (handler && masterBySlug(slug)) handler(String(slug).toLowerCase()); }
+export function openMasterPage(slug) { const v = handler && masterBySlug(slug); if (v) handler(v.slug); }

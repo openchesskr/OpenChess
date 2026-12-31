@@ -358,7 +358,7 @@ export function PostComposer({ type, setType, onClose, engine, onPublish, chessc
     ["game", t("대국"), <Swords key="i" size={16} />],
   ];
   const node = (
-    <motion.div role="dialog" aria-modal="true" aria-label={t("새 게시물")} className="oc-composer" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.22, 0.9, 0.32, 1] }}
+    <motion.div role="dialog" aria-modal="true" aria-label={t("새 게시물")} className="oc-composer oc-kb" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.22, 0.9, 0.32, 1] }}
       style={{ position: "fixed", inset: 0, zIndex: 260, display: "flex", flexDirection: "column", background: "radial-gradient(120% 80% at 50% 0%, #2E1B10 0%, #1B1009 60%)", color: T.ivory, fontFamily: SITE_FONT }}>
       <header style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top, 0px)) 16px 10px", borderBottom: "1px solid rgba(196,154,80,.35)" }}>
         <button type="button" onClick={onClose} aria-label={t("닫기")} className="press" style={{ width: 36, height: 36, borderRadius: "50%", border: "1px solid rgba(196,154,80,.45)", background: "rgba(255,255,255,.04)", color: T.brassHi, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 }}><X size={17} /></button>

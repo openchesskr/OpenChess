@@ -17,6 +17,7 @@ import { encodeMoves, decodeMoves } from "../src/lib/moveCodec.js";
 import { standings, crosstable, bracket, winnerOf, mainGames, filterGames, pairTotal } from "../src/lib/tournamentView.js";
 import { INTRO_DRAW_S, introDelay, introEase, introReach } from "../src/lib/treeIntro.js";
 import { findProfile, playedTournaments, candidateKeys } from "../src/lib/masterProfile.js";
+import { plainName } from "./lib/pgnParse.mjs";
 import { enName } from "../src/data/playerNames.js";
 const { TOURNAMENTS } = await import("../src/data/chessTournaments.js");
 const { CHAMPIONS } = await import("../src/data/worldChampions.js");
@@ -72,6 +73,8 @@ for (const [id, d] of data) {
   for (const g of x.top.slice(0, 1)) { if (!g.mc) { fails.push(id + ": 대표 대국 " + g.id + "에 mc(압축 수순)가 없음"); continue; } try { const c = new Chess(); for (const m of decodeMoves(g.mc)) c.move(m); } catch { fails.push(id + ": 대표 대국 " + g.id + "가 합법이 아님"); } }
 }
 for (const [name, list] of Object.entries(search.p)) for (const [t] of list) if (!search.t[t]) { fails.push("검색 색인 " + name + ": 대회 번호 오류 " + t); break; }
+// (BUG-334) 원본 기보가 동명이인을 가르려고 붙인 끝 번호가 남아 있으면 같은 선수가 둘로 갈린다. 자료를 다시 만들어도 plainName(pgnParse.mjs)이 뗀다.
+for (const [n, where] of [...Object.keys(search.p).map((n) => [n, "검색 색인"]), ...[...data].flatMap(([id, d]) => d.eds.flatMap((e) => e.pl.map((p) => [p[0], id]))), ...Object.entries(idx.byId).flatMap(([id, x]) => (x.editions || []).flatMap((e) => e[3].map((n) => [n, id + " 색인"])))]) if (plainName(n) !== n) { fails.push(where + ": 선수 이름에 번호가 남음 " + n); break; }
 for (const t of search.t) if (!ids.has(t)) fails.push("검색 색인의 대회가 데이터에 없음: " + t);
 // ④ 화면 계산
 {

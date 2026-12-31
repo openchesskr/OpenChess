@@ -198,3 +198,7 @@ html[data-perf="lite"] .oc-skel.oc-skel-light { animation: none; }
 /* (v0.8.2 렉·깜빡임 수정) 멈춘 애니메이션도 브라우저는 계속 별도 합성 레이어로 들고 있고(will-change 포함), 그 위에 겹치는 큰 영역까지 레이어로 올렸다.
    화면 밖에서는 무한 반복 장식(gx-*, ab-*)을 아예 끄고 will-change도 푼다. 다시 보이면 처음부터 돈다(장식이라 이어서 돌 필요 없음). */
 .oc-paused :is([class^="gx-"], [class*=" gx-"], [class^="ab-"], [class*=" ab-"]) { animation: none !important; will-change: auto !important; }
+
+/* (v0.9.4) 화면 키보드(lib/keyboard.js): 글자를 입력하는 동안 하단 탭을 숨겨 자리를 넓히고, 키보드가 화면을 덮는 iOS에서는 채팅과 창을 키보드 위까지만 채운다. */
+html[data-kb] .oc-nav { display: none !important; }
+html[data-kb] .oc-kb, html[data-kb] .oc-modal-bg { bottom: var(--oc-kb, 0px) !important; }

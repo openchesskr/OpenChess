@@ -31,8 +31,10 @@ const parts = (name) => {
 /** 옛 독일식·러시아식 철자를 앱에서 쓰는 영어 표기로(같은 사람이 두 이름으로 갈라지지 않게). 성과 이름의 철자만 바꾸고 나머지는 그대로. */
 const SURNAME_ALIAS = { kortschnoj: "Korchnoi", kortchnoi: "Korchnoi", korchnoy: "Korchnoi", bogoljubow: "Bogoljubov", bogoljubov: "Bogoljubov", janowsky: "Janowski", jussupow: "Yusupov", tschigorin: "Chigorin", aljechin: "Alekhine", botwinnik: "Botvinnik", smyslow: "Smyslov", petrosjan: "Petrosian", tajmanov: "Taimanov", lilienthal: "Lilienthal", rubinstein: "Rubinstein", flohr: "Flohr", keres: "Keres", bronstein: "Bronstein", geller: "Geller", stein: "Stein", tal: "Tal" };
 const GIVEN_ALIAS = { mihail: "Mikhail", wiktor: "Viktor", wassily: "Vasily", wassili: "Vasily", wassilij: "Vasily", dawid: "David", jefim: "Efim", artur: "Artur" };
+/** 원본 기보가 동명이인을 가르려고 붙인 끝 번호("Fedoseev, Vladimir3", "Li Chao2", "Li, Chao b")를 뗀다. 붙은 채 두면 번호 없이 오는 새 자료와 다른 사람으로 갈린다(BUG-334). */
+export const plainName = (raw) => { const s = String(raw || "").trim().replace(/([A-Za-z])\d+$/, "$1"); return /^Li,? Chao( b)?$/i.test(s) ? "Li Chao" : s; };
 export function aliasName(raw) {
-  const s = String(raw || "").trim(); const c = s.indexOf(",");
+  const s = plainName(raw); const c = s.indexOf(",");
   if (c < 0) return s;
   let sur = s.slice(0, c).trim(), given = s.slice(c + 1).trim();
   const sa = SURNAME_ALIAS[norm(sur)]; if (sa) sur = sa;

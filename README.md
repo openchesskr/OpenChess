@@ -57,6 +57,16 @@
   - 세계 챔피언 계보(`src/data/worldChampions.js`)는 자동 갱신 대상이 아니다. 세계선수권이 끝나면 손으로 고친다.
 - **`public/`에 새 이미지·오디오를 커밋하기 전에 옛날 파일을 지웠는지 확인한다(Vercel Deployment Storage 대응).** Vercel의 "Deployment Storage"는 최신 배포 하나의 용량이 아니라 지금까지 보관된 모든 배포(프리뷰 포함)의 빌드 결과물 총합이다 — `public/`에 안 쓰는 파일이 하나 쌓일 때마다 그 무게가 배포 횟수만큼 곱해져 누적된다(v0.5.2에서 실제로 이 이유로 무료 한도를 13배 초과한 적이 있음 — 원본 png를 `-web.webp`로 교체하고 원본을 안 지웠거나, 폐기한 기능의 썸네일이 그대로 남아 있는 식). 이미지를 webp 등으로 교체하거나 기능을 없앨 때는 그 자리에서 옛 파일도 `git rm`으로 함께 지운다. `npm run check:assets`(`scripts/check-unused-public-assets.mjs`)로 `public/` 안에서 `src/` 어디에도 파일명이 등장하지 않는 파일을 미리 찾아볼 수 있다 — 다만 동적으로 조합되는 경로는 놓칠 수 있으므로 삭제 전 항상 직접 grep으로 한 번 더 확인한다. (v0.8.0) 큰 데이터 원본은 `public/`이 아니라 `data/`에 두고 빌드 때 나눠 만든다 — 마스터 대국 DB `data/master-games.json` → `public/master/`(scripts/build-master-shards.mjs, git 제외, BUG-208). (v0.8.0) 원본 그림을 그대로 넣는 것도 막는다 — `check-public-image-size`(prebuild)가 이미지 한 장 300KB 초과·PNG 1024px 초과를 빌드 실패로 잡는다: 표시 크기의 2배 정도로 줄인 webp로 넣을 것(BUG-201). `public/engine`(빌드마다 재생성되는 엔진 파일)은 이미 알려진 별도 문제라 이 스크립트 대상에서 제외돼 있다 — 그 용량은 파일 개수가 아니라 애초에 서빙해야 하는 엔진 자체의 크기 문제라(README v0.5.1 이전 기록 참고, Vercel Blob·GitHub Release 외부 저장소 시도 둘 다 실패해 같은 출처 서빙으로 되돌림) 해결책이 다르다.
 
+### 링크 미리보기 카드
+- 글은 `share/cards.mjs`, 그림은 `scripts/lib/shareArt.mjs`. 고치면 `npm run share:cards`로 그림을 다시 만들어 함께 커밋한다.
+- 마스터는 선수마다 카드가 따로 있다(`/master/<선수>`). 새 마스터가 들어오거나 이름이 바뀌면 `node scripts/build-share-masters.mjs`(자료 `share/masters.json`), `npm run share:cards -- masters-each`(그림), `node scripts/check-share-cards.mjs --write`(주소) 순서로 돌린다. 카드에 실을 대국을 직접 고르려면 `share/masterGames.mjs`, 그림 틀과 소개말은 `scripts/lib/shareMasters.mjs`.
+- 새 화면 주소를 만들면 `share/cards.mjs`의 `ROUTES`에 넣고 `node scripts/check-share-cards.mjs --write`로 `vercel.json`을 맞춘다.
+- 밖으로 보내는 링크는 `shareLink()`(`src/lib/shareLang.js`)를 거친다. 보낸 사람의 언어가 담긴다.
+
+### 마스터 자료 합치기
+
+같은 선수가 다른 로마자 표기로 갈라지면 `src/lib/masterAlias.js`에 표기를 넣고 차례로 실행한다: `node scripts/merge-master-profiles.mjs`, `node scripts/build-db-masters.mjs`, `node scripts/build-master-styles.mjs`(수 분), `node scripts/build-share-masters.mjs`, `npm run share:cards -- masters-each <주소>`, `node scripts/check-share-cards.mjs --write`. 옛 주소는 `masterSlugs.json`의 `moved`에 남아 합쳐진 페이지로 열린다.
+
 ## 새 기능 아이디어(백로그)
 
 아직 아무 버전에도 배정되지 않은, 떠오른 대로 적어 둔 목록이다. 실제로 만들기로 확정되면 이 목록에서 지우고 버전 기록으로 옮긴다.
@@ -148,6 +158,32 @@
 ## 버전 기록
 
 참여 개발자(모든 버전): openchesskr, G13sus4
+
+### OpenChess v0.9.4 - 2026/12/31
+
+테마: 앱 사용감과 링크 미리보기. 끊긴 동안의 기록과 대국 수 보존, 주소와 언어별 미리보기 카드, 마스터 자료 정리. 버그 수정 14건(P1 3건), 기록만 2건(BUG-361, BUG-367). DB 변경 없음.
+
+**안정성**
+- 계정 저장(`src/lib/accountSync.js`): 못 보낸 변경을 기기에 남겨 다시 보내고, 토큰 만료 시 갱신 뒤 재전송, 기기 간 기록은 항목별로 합침(BUG-356, P1).
+- 실시간 대국(`src/lib/pvpSend.js`): 끊긴 순간 둔 수를 다시 연결되면 전송(BUG-357, P1).
+- 화면 파일(`src/lib/chunkLoad.js`): 끊긴 채 새 화면을 열어도 앱을 유지하고 연결되면 이어서 받음(BUG-359, P1).
+- 연결 안내(`src/components/netNotice.jsx`).
+
+**UI**
+- 링크 미리보기: 카드 24종을 7개 언어로, 마스터 363명은 선수마다 따로. 공유 링크에 보낸 사람의 언어(`?lang=`)를 담고 `vercel.json` rewrites가 `dist/share`의 페이지로 연결(BUG-363). 갱신 방법은 "링크 미리보기 카드" 절.
+- 입력 중 하단 탭 숨김과 키보드 여백(`src/lib/keyboard.js`), 넘김 안내 위치(BUG-362), 360px 폭 머리말 여백(BUG-355).
+- 소개 페이지 CH.NEW를 링크 카드와 기록 보존 데모로 새로 디자인, 스크린샷 7개 언어 갱신.
+
+**성능**
+- 글꼴 서버를 기다리지 않고 첫 화면 표시(BUG-358).
+
+**버그 수정**
+- 마스터: 이름 오류(BUG-365), 둘로 나뉜 유수포프, 코르치노이, 브루손 통합과 옛 주소 연결(BUG-366), 이름 끝 숫자(BUG-334).
+- 블라인드 대국 안내 번역(BUG-335), 쓰지 않는 위키백과 조회 코드 제거(BUG-345), chess.com 아이디 변경 날짜 유지(BUG-360), 소개 페이지 탭 제목 번역(BUG-364).
+
+**시스템**
+- 검사 추가: `check-account-sync`, `check-app-feel`, `check-share-cards`. `check-master-pages`에 중복 선수 탐지 추가.
+- 자료 스크립트 추가: `merge-master-profiles`, `build-share-masters`, `build-share-cards`, `build-share-pages`(Vercel 빌드 마지막 단계).
 
 ### OpenChess v0.9.3 - 2026/12/27
 

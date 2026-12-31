@@ -119,6 +119,20 @@ eq("체크메이트로 자동 종료", G(mate).result, { kind: "checkmate", winn
   eq("수 말풍선 색", mc, { [idOf(2)]: "w", [idOf(4)]: "b", [idOf(6)]: "w" });
 }
 
+// (v0.9.4, BUG-335) 안내 문장은 한국어로 저장하고 볼 때 번역한다: 보내는 문장을 모두 알아봐야 하고, 보통 메시지는 건드리지 않는다.
+{
+  const { blindNotice, chatBodyText } = await import("../src/lib/blindNotice.js"), { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/lib/blindNotice.js", import.meta.url), "utf8"), chat = readFileSync(new URL("../src/app/social.jsx", import.meta.url), "utf8");
+  const probe = new Function("t", src.replace(/^import .*$/m, "").replace(/export /g, "") + "\nreturn { blindNotice, chatBodyText };")((k, ...p) => "[" + k + "|" + p.join(",") + "]");
+  for (const [k, ...n] of [["ready"], ["start"], ["resign", "가나", "b.c"], ["offer", "가나"], ["agreed"], ["checkmate", "가나"], ["stalemate"], ["threefold"], ["thinking"]]) {
+    const s = blindNotice(k, ...n);
+    eq("한국어로는 그대로: " + k, chatBodyText(s), s);
+    eq("번역 대상으로 알아봄: " + k, probe.chatBodyText(s).endsWith("|" + n.join(",") + "]"), true);
+  }
+  eq("보통 메시지는 그대로", ["체크메이트", "블라인드 대국 시작할까?", "1.e4", null].map(probe.chatBodyText), ["체크메이트", "블라인드 대국 시작할까?", "1.e4", null]);
+  eq("안내를 한국어 문장으로 직접 보내지 않음", /chatSend\([^\n]*"[^"\n]*[가-힣]/.test(chat), false);
+}
+
 if (fails.length) {
   console.error("✖ check-chat-commands: " + fails.length + "건 실패\n  · " + fails.join("\n  · "));
   process.exit(1);

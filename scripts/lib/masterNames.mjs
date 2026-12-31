@@ -3,9 +3,12 @@
 //  (v0.7.7 BUG-152) 이름 끝의 숫자("Fedoseev,Vl3" · "Sokolov,And1")는 FIDE가 동명이인을 가르는 표지라 지우지 않고 키에 남긴다("fedoseev|v#3").
 //  예전엔 숫자를 지워 1997~98년의 "Fedoseev, Vladimir"(2375)와 1995년생 GM "Fedoseev,Vl3"이 한 사람이 됐다. 숫자 없는 표기가 같은 사람의
 //  다른 표기일 수도 있어, 숫자 표지가 하나뿐이고 활동 연도가 겹치면(finish 단계) 다시 합친다.
+import { aliasSurname } from "../../src/lib/masterAlias.js";
 export const ascii = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]/g, "").trim();
 export const clean = (raw) => String(raw).replace(/\d+/g, "").replace(/\s+[A-Z]{3}$/, "").replace(/\.$/, "").replace(/\s+/g, " ").trim();
-export const split = (raw0) => { const raw = clean(raw0), i = raw.indexOf(","); if (i >= 0) return [raw.slice(0, i).trim(), raw.slice(i + 1).trim()]; const t = raw.split(" "); return t.length > 1 ? [t[0], t.slice(1).join(" ")] : [raw, ""]; };
+const split0 = (raw0) => { const raw = clean(raw0), i = raw.indexOf(","); if (i >= 0) return [raw.slice(0, i).trim(), raw.slice(i + 1).trim()]; const t = raw.split(" "); return t.length > 1 ? [t[0], t.slice(1).join(" ")] : [raw, ""]; };
+/** [성, 이름]. 표기가 갈리는 마스터는 대표 성으로 바꾼다(BUG-366). */
+export const split = (raw) => { const [sur, giv] = split0(raw); return [aliasSurname(sur, giv), giv]; };
 /** FIDE 동명이인 표지(이름 끝 숫자, 1~9) — 없으면 "". */
 export const fideTag = (raw) => { const m = /[A-Za-z.](\d)\s*(?:[A-Z]{3})?$/.exec(String(raw || "").trim()); return m ? m[1] : ""; };
 export const personKey = (raw) => { const [sur, giv] = split(raw), tag = fideTag(raw); return ascii(sur) + "|" + ascii(giv).slice(0, 1) + (tag ? "#" + tag : ""); };

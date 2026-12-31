@@ -1,4 +1,5 @@
 import { SITE_URL } from "./lib/siteConfig.js";
+import { plainPath } from "./lib/shareLang.js";
 import { decideSession, loadRefresh, loadSessUid, watchSession } from "./lib/sessionSync.js";
 import { onTabMessage, rememberSynced, shareIfChanged } from "./lib/tabSync.js";
 import { chatPath, parseWindowPath, popoutPath, WINDOW_PATH } from "./lib/windowPages.js";
@@ -14,7 +15,7 @@ import { parseMasterPath, masterPath, setMasterPageHandler } from "./lib/masterP
 import { setTitleNav } from "./lib/titleNav.js";
 import { useRef, useState, useEffect, useCallback, useMemo, useLayoutEffect } from "react";
 import { tierFromXp, rollLineXp, TIERS } from "./lib/tierSystem.js";
-import { SB_ON, sbRpc, sbSelect } from "./lib/supabaseClient.js";
+import { SB_ON, sbRpc, sbSelect, sbTokenLeftMs } from "./lib/supabaseClient.js";
 import { engineNeedsDownload, initDownloadedEngines } from "./lib/engineDownload.js";
 import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink, takePkceVerifier } from "./lib/nativeApp.js";
 import { REMINDER_EVENT, listenReminderTap, syncReminders } from "./lib/dailyReminder.js";
@@ -34,8 +35,9 @@ import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, 
 import { clearLearnPlace } from "./lib/learnPlace.js";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
 import { needsConsent } from "./lib/consent.js";
+import { NetNotice } from "./components/netNotice.jsx";
 import { ConsentModal } from "./components/consentChecks.jsx";
-import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, dropLocalToken, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn, sessionFromCode } from "./app/shell.jsx";
+import { initialTabForPath, lastTabStored, rememberLastTab, isPendingDeepLink, ALL_TITLE_IDS, accountSync, AnnouncementModal, AuthModal, CC_LIVE, ChesscomGameToast, DailyPuzzleNoticeModal, DailyQuestClearedModal, GlobalMinigameRematchBanner, GlobalPvpInviteBanner, HeaderProfileMenu, NewPasswordModal, NotificationBell, TABS, TAB_PATH, TierUpOverlay, UsernameSetupModal, authFromHash, authLogout, dropLocalToken, authRestore, ccFamilyCounts, dailyQuestQuestsValid, defaultEnginePref, familyCounts, findOpeningPathByName, genDailyQuest, isSameLocalDay, loadEnginePref, localKeyFor, parseOAuthError, parseOAuthHash, parseRecoveryHash, preloadMascotArt, progressSave, publishProfile, puzzleCreatorUsernames, puzzleLikeCounts, puzzleLikeToggle, puzzlePopularityScores, puzzleRepostCounts, puzzleRepostToggle, puzzleShareCounts, puzzleSolveCounts, puzzleSolveEventAdd, puzzleSolveInc, puzzleSolverAdd, puzzleSolversBatch, questOpeningCleared, questSlotLabel, refreshAccessToken, saveContent, saveEnginePref, store, tabFromPath, useDailyPuzzle, useEngine, useOpeningTreeAuto, economyGet, puzzleRatingResult, economyLineSolved, economyClaimQuest, economyClaimChapter, economyClaimTitles, economyClaimPlayQuest, playQuestStatus, economyClaimNotification, economyGacha, economyDevSet, economyDevBonus, attendCheckIn, sessionFromCode } from "./app/shell.jsx";
 import { APP_VERSION } from "./app/changelog.js";
 import { PLAY_PVP_GAMES } from "./app/playSpecialGames.jsx";
 import { DockHost, useDockWindows } from "./components/DockWindows.jsx";
@@ -64,9 +66,12 @@ const supportedPuzzleList = (arr) => (Array.isArray(arr) ? arr.filter((p) => isS
 const supportedPuzzleMap = (obj) => Object.fromEntries(Object.entries(obj && typeof obj === "object" ? obj : {}).filter(([, p]) => isSupportedPuzzle(p)));
 
 const LOCAL_SAVE_MS = 300;   // (v0.8.3) 기기 저장을 마지막 변경 뒤 이만큼 모아서 한 번에
+// 공개 프로필(profiles.pub) → 화면의 프로필 상태
+const profileFromPub = (pub) => ({ chesscom: pub.chesscom || "", chesscomChangedAt: pub.chesscomChangedAt || null, nickname: pub.nickname || "", bio: pub.bio || "", displayId: pub.displayId || "", photo: pub.photo || "", firstMoves: pub.firstMoves || null, legacies: pub.legacies || null, legacyHistory: pub.legacyHistory || null, featuredTitles: Array.isArray(pub.featuredPick) ? pub.featuredPick : null /* featuredPick: 사용자가 고른 대표 칭호(featuredTitles는 빈자리를 채운 표시용) */ });
 export default function App() {
   const narrowHeader = useNarrow(480);
   const tinyHeader = useNarrow(345);   // 320px대 폰, 로고·간격을 더 줄이지 않으면 계정 칩이 화면 오른쪽 밖으로 밀려난다
+  const smallPhone = useNarrow(375);   // (v0.9.4, BUG-355) 로그인 전에는 버튼 글자가 긴 언어(스페인어, 우즈베크어)에서 오른쪽 여백이 사라진다
   // (16차) 주소창의 서브패스(/analysis, /book, /puzzle, /learn, /setting)로 직접 들어온 경우 그 탭을 우선한다.
   const urlTabRef = useRef(typeof window !== "undefined" ? tabFromPath(window.location.pathname) : null);
   // (v0.7.5, 사용자 요청 — 새로고침 UX) 첫 렌더부터 맞는 탭(shell.jsx initialTabForPath): 탭 주소 → 그 탭, 퍼즐 딥링크 → 퍼즐, 그 밖 → 마지막으로 보던 탭.
@@ -265,6 +270,7 @@ export default function App() {
   const [lessonState, setLessonState] = useState(() => normalizeLessonState(null)); // (v0.7.5) 새 레슨 완료 기록 { done: { 레슨 id: 완료 시각 } } — 예전 mainQuest(페이지 답·챕터 보상)를 대신한다
   const [recentOpenings, setRecentOpenings] = useState([]);  // (17차) 최근 푼 퍼즐/집중분석한 오프닝 — 일일 퀘스트 후보 풀
   const [user, setUser] = useState(null); // username (표시/검색)
+  const tightHeader = smallPhone && !user;
   const [uid, setUid] = useState(null);    // auth uid (데이터 접근)
   const [deletionAt, setDeletionAt] = useState(null); // (v0.7.2) 탈퇴 유예 중이면 삭제 예정 시각(ISO)
   const [authOpen, setAuthOpen] = useState(false);
@@ -337,7 +343,7 @@ export default function App() {
   usePageTitle(viewedProfileMid ? t("프로필") : winPage ? { search: t("검색"), chat: t("채팅"), friend: t("친구"), user: t("프로필") }[winPage.kind] : (TABS.find((x) => x.key === tab) || {}).label);   // (v0.8.0) 탭 제목 "분석 · OpenChess"
   const openWinPage = useCallback((kind, peer) => {
     const path = kind === "chat" ? chatPath(peer) : WINDOW_PATH[kind];
-    try { if (window.location.pathname + window.location.search !== path) window.history.pushState({ winPage: true }, "", path); } catch { }
+    try { if (plainPath() !== path) window.history.pushState({ winPage: true }, "", path); } catch { }
     setViewedProfileMid(null); setViewedProfileAutoInvite(false);
     setWinPage({ kind, peer: peer || null });
   }, []);
@@ -1030,7 +1036,7 @@ export default function App() {
     // (버그 수정) 이전엔 각 필드를 "없으면 직전 상태(p) 값 유지"로 병합했다 — 새 계정에 닉네임/사진이
     // 아직 없으면 직전 계정(또는 게스트) 것이 화면에 그대로 남아 보이는, 훨씬 눈에 띄는 형태의 같은
     // 버그였다. 병합 대신 이 계정의 실제 값(없으면 빈 값)으로 완전히 교체한다.
-    const pub = acc.pub || {}; setProfile({ chesscom: pub.chesscom || "", nickname: pub.nickname || "", bio: pub.bio || "", displayId: pub.displayId || "", photo: pub.photo || "", firstMoves: pub.firstMoves || null, legacies: pub.legacies || null, legacyHistory: pub.legacyHistory || null, featuredTitles: Array.isArray(pub.featuredPick) ? pub.featuredPick : null /* featuredPick: 사용자가 고른 대표 칭호(featuredTitles는 빈자리를 채운 표시용) */ }); setAuthOpen(false); }, []);
+    setProfile(profileFromPub(acc.pub || {})); setAuthOpen(false); }, []);
   // (UX7) 로그아웃 시 메모리에 남아있던 이전 계정 데이터를 완전히 비운다 — 그대로 두면 로그아웃 화면에서도
   // 잠깐 보이거나, 다음 로그인이 서버에서 못 채운 필드에 이전 계정 값이 남는 사고로 이어질 수 있음.
   const resetAccountState = useCallback(() => {
@@ -1135,8 +1141,21 @@ export default function App() {
     if (!user) return;
     const REFRESH_INTERVAL_MS = 50 * 60 * 1000; // 50분마다(액세스 토큰 만료 전에 여유를 두고 갱신)
     const id = setInterval(() => { refreshAccessToken(uid).catch(() => { }); }, REFRESH_INTERVAL_MS);
-    return () => clearInterval(id);
+    // (v0.9.4, BUG-356) 폰은 화면이 꺼진 동안 위 타이머가 멈춘다. 돌아왔을 때 만료됐거나 곧 만료되면 먼저 갱신하고, 밀린 저장을 보내고 다른 기기의 변경을 받는다.
+    const back = async () => {
+      if (document.visibilityState === "hidden") { accountSync.left(); return; }
+      const left = sbTokenLeftMs();
+      if (left != null && left < 5 * 60 * 1000) await refreshAccessToken(uid).catch(() => { });
+      accountSync.resume();
+    };
+    document.addEventListener("visibilitychange", back); window.addEventListener("online", back);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", back); window.removeEventListener("online", back); };
   }, [user, uid]);
+  // 서버의 다른 기기 변경과 합쳐진 값을 화면에 반영한다
+  useEffect(() => accountSync.onMerged((d) => {
+    if (!sessionRef.current.ready || d.uid !== sessionRef.current.uid) return;
+    if (d.kind === "progress") { prevTierIndexRef.current = null; applyAccountProgress(d.value); } else setProfile(profileFromPub(d.value));
+  }), [applyAccountProgress]);
   const unlockOpening = useCallback((keyStr) => { let isNew = false; setUnlocked((p) => { if (p.has(keyStr)) return p; isNew = true; const n = new Set(p); const parts = keyStr.split(" ").filter(Boolean); for (let i = 1; i <= parts.length; i++) n.add(parts.slice(0, i).join(" ")); return n; }); if (isNew) setNewUnlocks((n) => n + 1); return isNew; }, []);
   // (v0.5.6, 사용자 요청) 도감 잠금 해제 토스트(onLearned)는 없앴다 — 같은 자리에 chess.com 대국 요약 알림(ChesscomGameToast)이 뜬다.
   const onSavePuzzle = useCallback((pzIn) => {
@@ -2204,7 +2223,7 @@ export default function App() {
               (v0.0.6 개편) 누르면 여정 지도(TierJourneyMap)가 열린다. */}
           {/* (v0.8.1, 사용자 요청) 티어 여정 아이콘 대신 연속 출석 일수(예전 소셜 탭 머리줄) — 누르면 소셜 탭(일일 퍼즐). 티어 여정 지도는 소셜 탭 티어 박스·프로필에서 연다. */}
           {/* (v0.8.4, 사용자 요청) 휴대폰에서 조금 왼쪽으로(오른쪽 여백 8 → 14). 숫자는 연속 출석(attendStreak), 출석 애니메이션을 닫으면 불꽃이 한 번 타오른다(ignite). */}
-          <span style={{ marginRight: tinyHeader ? 10 : narrowHeader ? 14 : 16, display: "inline-flex" }}><StreakCount count={attendShown(attendStreak, attendDay)} compact={narrowHeader} ignite={attendIgnite} onClick={openAttendCelebrate} /></span>
+          <span style={{ marginRight: tightHeader ? 6 : tinyHeader ? 10 : narrowHeader ? 14 : 16, display: "inline-flex" }}><StreakCount count={attendShown(attendStreak, attendDay)} compact={narrowHeader} ignite={attendIgnite} onClick={openAttendCelebrate} /></span>
           {/* 검색·친구·채팅을 하나의 세그먼트로 묶는다 — 비로그인 상태에선 검색만 남아 평범한 버튼처럼 보인다.
               (버그 수정) 컨테이너에 overflow:hidden을 걸어 양 끝을 둥글게 깎으면 친구·채팅 배지(음수
               오프셋으로 버튼 밖에 튀어나오는 원)까지 함께 잘려 안 보인다 — 대신 양 끝 버튼에만 바깥쪽
@@ -2237,8 +2256,8 @@ export default function App() {
               likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />
           ) : (
             <div className="flex items-center" style={{ gap: narrowHeader ? 5 : 10 }}>
-              <button onClick={() => openAuth("login")} className="press hit" style={{ "--hy": "-9px", "--hx": "-2px", padding: narrowHeader ? "5px 8px" : "6px 12px", borderRadius: 8, background: "transparent", color: T.ivory, border: "1px solid " + T.brass, fontSize: narrowHeader ? 11.5 : 12.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{t("로그인")}</button>
-              <button onClick={() => openAuth("signup")} className="press hit" style={{ "--hy": "-9px", "--hx": "-2px", padding: narrowHeader ? "5px 8px" : "6px 12px", borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", border: "none", fontSize: narrowHeader ? 11.5 : 12.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>{t("회원가입")}</button>
+              <button onClick={() => openAuth("login")} className="press hit" style={{ "--hy": "-9px", "--hx": "-2px", padding: tightHeader ? "5px 6px" : narrowHeader ? "5px 8px" : "6px 12px", borderRadius: 8, background: "transparent", color: T.ivory, border: "1px solid " + T.brass, fontSize: narrowHeader ? 11.5 : 12.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{t("로그인")}</button>
+              <button onClick={() => openAuth("signup")} className="press hit" style={{ "--hy": "-9px", "--hx": "-2px", padding: tightHeader ? "5px 6px" : narrowHeader ? "5px 8px" : "6px 12px", borderRadius: 8, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", border: "none", fontSize: narrowHeader ? 11.5 : 12.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>{t("회원가입")}</button>
             </div>
           )}
         </div>
@@ -2347,6 +2366,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <NetNotice loggedIn={!!uid} aboveNav={!winPage} />
       {/* (v0.6.4) 안드로이드 뒤로가기: 홈에서 한 번 눌렀을 때 뜨는 종료 안내 */}
       {toast && toast.type === "exitHint" && (
         <div role="status" style={{ position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 84px)", zIndex: 65, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
@@ -2460,7 +2480,7 @@ export default function App() {
           바뀌는데, 이때 하단 고정 내비게이션이 별도의 GPU 합성 레이어로 승격돼 있지 않으면 방금
           스크롤된 페이지 내용이 잠깐 다시 그려지며 내비게이션 위로 겹쳐 보이는 경우가 있었다.
           transform으로 강제로 자체 레이어를 만들고 z-index를 명시해 항상 맨 위에 고정되게 한다. */}
-      <nav style={{ display: winPage ? "none" : undefined, position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "linear-gradient(180deg,#2E1B10,#160C06)", borderTop: "1px solid #000", height: 66, paddingBottom: "env(safe-area-inset-bottom)", transform: "translateZ(0)", willChange: "transform" }}>
+      <nav className="oc-nav" style={{ display: winPage ? "none" : undefined, position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "linear-gradient(180deg,#2E1B10,#160C06)", borderTop: "1px solid #000", height: 66, paddingBottom: "env(safe-area-inset-bottom)", transform: "translateZ(0)", willChange: "transform" }}>
         {(
           /* (버그·모바일) 6개 탭을 균등 분배 — 고정폭+큰 gap이면 좁은 화면에서 버튼이 찌그러져 라벨이 세로로 깨졌다. */
           <div className="flex" style={{ margin: "0 auto", height: "100%", maxWidth: 560, padding: "0 4px" }}>

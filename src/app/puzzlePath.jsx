@@ -515,5 +515,5 @@ export default function PuzzleHub({ puzzles, solved, ctx, onOpenPuzzle, myUid })
   const path = <PathView solved={pathSolved} onOpen={(x) => setOpenIdx(x.idx)} height={H} friendsAt={friendsAt} />;
   const user = <UserPuzzles puzzles={puzzles} solved={solved} ctx={ctx} onOpenPuzzle={onOpenPuzzle} height={H} narrow={!wide} />;
   if (wide) return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16, width: "100%", fontFamily: SITE_FONT }}>{path}{user}</div>;
-  return <SwipePager pages={[{ key: "main", node: path }, { key: "user", node: user }]} />;
+  return <SwipePager pages={[{ key: "main", node: path }, { key: "user", node: user }]} label={false} />;
 }

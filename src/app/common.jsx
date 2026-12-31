@@ -18,6 +18,7 @@ import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { sbClient, SB_ON, SB_TOKEN, sbSelect, sbRpc, sbUpsert, sbInsert, sbPatch } from "../lib/supabaseClient.js";
 import { lazy } from "../lib/lazyView.jsx";
 import { apiUrl, SITE_URL } from "../lib/siteConfig.js";
+import { shareLink } from "../lib/shareLang.js";
 import { moveTactics, replyTactics, pinnedMoveFact, bestMoveTactic, checkmateInfo } from "../lib/mecTactics.js";
 import { strategicFact } from "../lib/mecStrategy.js";
 import { structureFactInGame } from "../lib/mecPawnStructure.js";
@@ -25,7 +26,7 @@ import { structurePhrase } from "../lib/mecStructureText.js";
 import { openingMoveFact } from "../lib/mecOpenings.js";
 import { positionKey, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
 import { matePliesOf, moverAttackTargets, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves, usableReviewResult } from "../lib/moveQuality.js";
-import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS, WIKI_API } from "../lib/lichessApi.js";
+import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS } from "../lib/lichessApi.js";
 import { bookPositionKey, isEcoBookPosition } from "../lib/ecoBook.js";
 import { chesscomDisplayUsername, extractChesscomGameId, loadChesscomCache, saveChesscomCache } from "../lib/chesscom.js";
 import { parsePgnSans, sansToPgnText, parsePgnMoves } from "../lib/pgn.js";
@@ -171,8 +172,12 @@ export function useRealtimeTable(table, filter, onEvent, enabled, fallbackMs) {
       .channel("rt:" + table + ":" + filter + ":" + chanIdRef.current)
       .on("postgres_changes", { event: "*", schema: "public", table, filter }, (payload) => cbRef.current && cbRef.current(payload))
       .subscribe();
-    const id = fallbackMs ? setInterval(() => cbRef.current && cbRef.current(null), fallbackMs) : null;
-    return () => { sbClient.removeChannel(channel); if (id) clearInterval(id); };
+    const again = () => cbRef.current && cbRef.current(null);
+    const id = fallbackMs ? setInterval(again, fallbackMs) : null;
+    // (v0.9.4) 끊긴 동안 온 변경은 다시 받지 못한다. 연결되거나 화면으로 돌아오면 다음 확인을 기다리지 않고 바로 읽는다.
+    const seen = () => { if (document.visibilityState !== "hidden") again(); };
+    if (id) { window.addEventListener("online", again); document.addEventListener("visibilitychange", seen); }
+    return () => { sbClient.removeChannel(channel); if (id) { clearInterval(id); window.removeEventListener("online", again); document.removeEventListener("visibilitychange", seen); } };
   }, [table, filter, enabled, fallbackMs]);
 }
 /* 실제 ECO 트리 스냅샷 — 데이터는 src/data/snapTree.js(v0.7.9, 별도 청크). */
@@ -892,19 +897,6 @@ export async function fetchLichess(sans, master) {
   const sum = moves.reduce((a, m) => a + m.games, 0);
   const complete = moves.length < 12 || (posTotal > 0 && sum === posTotal);
   return { posTotal, opening: j.opening || null, moves, wdl: { w: j.white || 0, d: j.draws || 0, b: j.black || 0 }, master: !!master, complete };
-}
-async function fetchWiki(name) {
-  if (!name) return null;
-  const tries = [name, name.split(":").pop().trim(), name.split(",")[0].trim()];
-  for (const t of tries) {
-    try {
-      const res = await fetch(WIKI_API + encodeURIComponent(t.replace(/ /g, "_")));
-      if (!res.ok) continue;
-      const j = await res.json();
-      if (j.extract && j.type !== "disambiguation") return { title: j.title, extract: j.extract, url: j.content_urls && j.content_urls.desktop ? j.content_urls.desktop.page : null };
-    } catch (_) {}
-  }
-  return null;
 }
 const BRANCH = {
   "": t("백의 첫 수. 게임 전체 성격(개방/폐쇄, 전술/전략)을 정하는 최상위 분기"),
@@ -6380,7 +6372,7 @@ export function LineStars({ total, solved }) {
 // 이게 무슨 링크인지 알 수 없었다 — "/puzzle/"을 붙여 리뷰 링크("/review/...")와 같은 방식으로
 // 용도가 URL만 봐도 드러나게 했다(번호-라인 사이는 그대로 "-"로 연결).
 function puzzleShareUrl(no, lineNo) {
-  return SITE_URL + "/puzzle/" + no + "-" + (lineNo || 1);
+  return shareLink(SITE_URL + "/puzzle/" + no + "-" + (lineNo || 1));
 }
 // (v0.6.3, 외부 공유 UI 정리) 공유 시트 3종(퍼즐·리뷰·유산)이 따로 복사해 쓰던 틀·섹션·친구 목록과, 퍼즐·리뷰·친구 초대가
 // 따로 만들던 링크 복사·공유 UI를 아래 공통 컴포넌트로 합쳤다. 복사·공유·바로가기 로직은 src/lib/share.js.
@@ -7038,7 +7030,7 @@ export function FacebookLogo() {
 // 자동으로 나에게 친구 요청이 간다(UserProfilePage의 autoInvite).
 export function InviteLinkBox({ mid }) {
   if (!mid) return null;
-  const inviteLink = SITE_URL + "/user/" + mid + "?invite=friend";
+  const inviteLink = shareLink(SITE_URL + "/user/" + mid + "?invite=friend");
   return (
     <InfoBox label={t("친구 초대 링크")}>
       <ShareLinkBlock url={inviteLink} title={t("OpenChess 친구 초대")} text={t("OpenChess에서 함께 체스 두기")} />

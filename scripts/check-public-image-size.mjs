@@ -2,6 +2,7 @@
 // 디자이너가 만든 원본(2048px PNG·장당 수 MB)이 그대로 public/에 들어가 사용자에게 그 크기로 전송되던 문제를 막는다.
 //  ① 이미지 한 장이 MAX_BYTES를 넘으면 실패: 표시 크기의 2배 정도로 줄인 webp로 바꾸고 원본은 git rm 할 것.
 //  ② PNG가 가로·세로 중 하나라도 MAX_PNG_SIDE를 넘으면 실패: 큰 그림은 webp로(투명도도 유지된다).
+//  public/og/(링크 미리보기, 1200×630)는 ②에서 뺀다: 화면에서는 쓰지 않고 메신저만 읽으며, webp를 읽지 못하는 메신저가 있다. ①은 그대로 지킨다(크기는 check-share-cards가 본다).
 // public/engine(엔진 파일)은 대상이 아니다. 꼭 큰 파일이 필요하면 ALLOW에 이유와 함께 적는다.
 import { readdirSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import path from "node:path";
@@ -37,7 +38,7 @@ for (const f of walk(PUB)) {
   if (ALLOW.has(rel)) continue;
   const size = statSync(f).size;
   if (size > MAX_BYTES) fails.push(`${rel}: ${Math.round(size / 1024)}KB > ${MAX_BYTES / 1024}KB`);
-  if (/\.png$/i.test(f)) {
+  if (/\.png$/i.test(f) && !rel.startsWith("public/og/")) {
     const wh = pngSize(f);
     if (wh && Math.max(...wh) > MAX_PNG_SIDE) fails.push(`${rel}: PNG ${wh[0]}×${wh[1]} — ${MAX_PNG_SIDE}px 넘는 그림은 webp로`);
   }

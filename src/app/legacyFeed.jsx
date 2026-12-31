@@ -7,6 +7,7 @@ import { LegacyPlayer, LegacyPanes, LEGACY_SCROLL_BOX, legacyHeadOf, legacyClose
 import { LegacyCard, LegacyHeading, LEGACY_INK, LEGACY_SOFT, LEGACY_LINE } from "../components/legacyKit.jsx";
 import { LegacyInfo } from "../components/legacyInfo.jsx";
 import { SITE_URL } from "../lib/siteConfig.js";
+import { shareLink } from "../lib/shareLang.js";
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
 import { T } from "../lib/theme.js";
 import { t, fmtDateOnly } from "../lib/i18n.js";
@@ -88,7 +89,7 @@ export async function doRepost(ctx, { owner, ownerName, id, entry }, was, setCou
 /* 공유 시트 — 주인의 MID를 읽어 공유 링크(openchess.kr/legacy/<MID>-<아이디>)를 함께 보여 준다. */
 function ShareWithLink({ item, viewerUid, zIndex, onClose }) {
   const mid = useOwnerMid(item.owner);
-  return <LegacyShareSheet slotKey={item.id} typeInfo={postTypeInfo(item.kind) || LEGACY_TYPES[0]} entry={item.entry} myUid={viewerUid} ownerUid={item.owner} zIndex={zIndex} link={mid ? SITE_URL + legacyPath(mid, item.id) : null} onClose={onClose} onShared={() => {}} />;
+  return <LegacyShareSheet slotKey={item.id} typeInfo={postTypeInfo(item.kind) || LEGACY_TYPES[0]} entry={item.entry} myUid={viewerUid} ownerUid={item.owner} zIndex={zIndex} link={mid ? shareLink(SITE_URL + legacyPath(mid, item.id)) : null} onClose={onClose} onShared={() => {}} />;
 }
 /* 공유 링크(openchess.kr/legacy/<MID>-<아이디>)로 여는 게시물 페이지 — 로그인 없이도 볼 수 있다. 좋아요·저장·보내기는 로그인했을 때만. */
 export function LegacyPostPage({ mid, id, viewerUid, onClose, onOpenProfile }) {

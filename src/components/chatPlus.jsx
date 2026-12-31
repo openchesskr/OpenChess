@@ -2,6 +2,7 @@
 //  1단계(메신저 기본기): 메시지 메뉴(반응·답장·복사·수정·삭제·신고), 반응 칩, 답장 인용, 신고 시트, 대화 검색
 //  2단계(체스 특화): 텍스트 속 FEN/수순 미니 보드, "여기서 뭐 둘래?" 수 투표, 같이 보기(실시간 공동 분석) 보드
 // 체스 보드는 앱의 Board(스킨·드래그 포함)를 그대로 쓰도록 prop(Board)으로 받는다 — App.jsx를 되부르는 순환 import를 피하려는 것.
+import { chatBodyText } from "../lib/blindNotice.js";
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Reply, Copy, Flag, Search, X, Pencil, Trash2, Ban, BarChart3, Users, Cpu, ExternalLink, RotateCcw, Undo2, Plus, MoreVertical, Send, Brain, Dices } from "./ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
@@ -69,7 +70,7 @@ export function ReactionChips({ list, myUid, onToggle, align = "flex-start", den
 // 답장·검색 결과에 쓰는 한 줄 요약 — 특수 메시지는 종류 이름으로.
 export function chatSnippet(m) {
   if (!m) return t("삭제된 메시지");
-  if (m.body) return m.body.length > 60 ? m.body.slice(0, 60) + "…" : m.body;
+  if (m.body) { const s = chatBodyText(m.body); return s.length > 60 ? s.slice(0, 60) + "…" : s; }
   if (m.emoji) return t("이모티콘");
   if (m.puzzle_no != null) return t("퍼즐 #{0}", m.puzzle_no);
   if (m.review_id != null) return t("리뷰 공유");
@@ -202,7 +203,7 @@ export function ChatSearchPanel({ onSearch, onPick, onClose, nameOf }) {
             : res && res.length ? res.map((m) => (
               <button key={m.id} onClick={() => onPick(m)} className="press" style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", border: "none", borderBottom: "1px solid #F1E6D0", background: "transparent", cursor: "pointer" }}>
                 <div style={{ fontSize: 10, color: T.inkSoft, fontWeight: 700 }}>{nameOf(m.from_uid)}, {fmtDate(m.created_at, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
-                <div style={{ fontSize: 12, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mark(m.body || "")}</div>
+                <div style={{ fontSize: 12, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mark(chatBodyText(m.body) || "")}</div>
               </button>
             )) : <div style={{ fontSize: 11.5, color: T.inkSoft, padding: 10 }}>{t("검색 결과 없음")}</div>}
         </div>

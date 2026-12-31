@@ -1,6 +1,5 @@
 import { apiUrl } from "./siteConfig.js";
 export const LICHESS_API = apiUrl("/api/lichess");
-export const WIKI_API = "https://en.wikipedia.org/api/rest_v1/page/summary/";
 
 const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const LICHESS_STATS_WINDOW_MONTHS = 12; // 전체 누적(수백만 표본) 대신 "최근 N개월간 실제로 두어진 대국"만 집계

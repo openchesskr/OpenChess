@@ -60,6 +60,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 웹뷰의 navigator.onLine과 online/offline 이벤트가 이 권한으로 동작한다(연결 끊김 안내, 다시 연결되면 저장) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 알림 플러그인이 넣는 "정확한 알람" 권한은 쓰지 않는다. 퍼즐 알림은 몇 분 늦어도 되고, 이 권한은 스토어 심사 대상이다 -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

@@ -11,11 +11,13 @@ import { OffscreenPause } from "./offscreenPause.jsx";
 
 const PAGER_SEEN_KEY = "oc_learn_pager_seen";
 const HINT_MS = 4500;   // (v0.8.0) 안내를 보여 주는 시간
-export function SwipePager({ pages, onIndexChange, stretch = false, apiRef = null }) {   // (v0.8.0) stretch: 페이지 내용이 페이지 높이(가장 긴 페이지)를 채운다 — 플레이 탭 퀘스트 페이지 아래 끝 맞춤   // (v0.7.6) onIndexChange(i): 지금 보이는 페이지가 바뀔 때(분석 탭 성장 분석이 보일 때만 자동 리뷰를 돌리려고)
+export function SwipePager({ pages, onIndexChange, stretch = false, apiRef = null, label = true }) {   // (v0.8.0) stretch: 페이지 내용이 페이지 높이(가장 긴 페이지)를 채운다 — 플레이 탭 퀘스트 페이지 아래 끝 맞춤   // (v0.7.6) onIndexChange(i): 지금 보이는 페이지가 바뀔 때(분석 탭 성장 분석이 보일 때만 자동 리뷰를 돌리려고)
   const scRef = useRef(null), pageRefs = useRef([]);
   const [idx, setIdx] = useState(0);
   const [hint, setHint] = useState(() => { try { return window.localStorage.getItem(PAGER_SEEN_KEY) !== "1"; } catch { return true; } });
-  // (v0.8.0, BUG-205) 안내가 페이지 오른쪽 위(제목·"새 게시물" 버튼 자리)를 덮고 있어, 몇 초 보여 준 뒤 이번 방문 동안은 접는다.
+  // (v0.9.4, BUG-362) 안내는 페이지 위 빈 띠(머리줄과 내용 사이)에 둔다. 페이지 안에 겹치면 보드 위 버튼과 제목을 가린다.
+  //  위 띠가 없는 화면(퍼즐 경로, 퍼즐 풀이)은 label={false}로 글자를 띄우지 않는다. 안내가 있는 탭을 거쳐 들어가고, 옆 페이지도 살짝 보인다.
+  // (v0.8.0, BUG-205) 몇 초 보여 준 뒤 이번 방문 동안은 접는다.
   //  한 번도 넘기지 않은 사용자에게는 다음 방문 때 다시 보인다(넘기면 영구히 사라짐 — PAGER_SEEN_KEY).
   const [hintShown, setHintShown] = useState(true);
   useEffect(() => { if (!hint) return undefined; const id = setTimeout(() => setHintShown(false), HINT_MS); return () => clearTimeout(id); }, [hint]);
@@ -49,11 +51,11 @@ export function SwipePager({ pages, onIndexChange, stretch = false, apiRef = nul
           ))}
         </div>
         <AnimatePresence>
-        {hint && hintShown && pages.length > 1 && (
+        {label && hint && hintShown && pages.length > 1 && (
           <motion.div key="pager-hint" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.6 } }} exit={{ opacity: 0, transition: { duration: 0.4 } }}
-            style={{ position: "absolute", right: 0, top: 10, zIndex: 5, pointerEvents: "none", display: "flex", alignItems: "center", gap: 2, padding: "9px 10px 9px 14px", borderRadius: "999px 0 0 999px", background: "linear-gradient(90deg,rgba(21,12,6,.0),rgba(21,12,6,.92) 35%)", color: T.brassHi, fontSize: 11.5, fontWeight: 900 }}>
+            style={{ position: "absolute", right: -8, bottom: "100%", height: 20, zIndex: 5, pointerEvents: "none", display: "flex", alignItems: "center", gap: 2, paddingRight: 6, whiteSpace: "nowrap", color: T.brassHi, fontSize: 11.5, lineHeight: 1, fontWeight: 900 }}>
             {t("옆으로 밀어서 이동")}
-            <motion.span animate={{ x: [0, 6, 0] }} transition={{ duration: 1.1, repeat: LOOP(), ease: "easeInOut" }} style={{ display: "flex" }}><ChevronsRight size={18} /></motion.span>
+            <motion.span animate={{ x: [0, 6, 0] }} transition={{ duration: 1.1, repeat: LOOP(), ease: "easeInOut" }} style={{ display: "flex" }}><ChevronsRight size={16} /></motion.span>
           </motion.div>
         )}
         </AnimatePresence>

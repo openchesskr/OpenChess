@@ -1,7 +1,7 @@
 {
   "name": "opening-lab",
   "private": true,
-  "version": "0.9.3",
+  "version": "0.9.4",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/copy-engine.mjs",
@@ -10,6 +10,8 @@
     "check:bot-repetition": "node scripts/check-bot-repetition.mjs",
     "prebuild": "node scripts/run-checks.mjs",
     "attack": "node scripts/attack/run.mjs",
+    "check:app-feel": "node scripts/check-app-feel.mjs",
+    "check:account-sync": "node scripts/check-account-sync.mjs",
     "check:session-sync": "node scripts/check-session-sync.mjs",
     "check:notation-strip": "node scripts/check-notation-strip.mjs",
     "check:play-hub": "node scripts/check-play-hub.mjs",
@@ -137,6 +139,8 @@
     "check:dex-hub": "node scripts/check-dex-hub.mjs",
     "check:dex-schematics": "node scripts/check-dex-schematics.mjs",
     "about:shots": "node scripts/capture-about-shots.mjs",
+    "share:cards": "node scripts/build-share-cards.mjs",
+    "check:share-cards": "node scripts/check-share-cards.mjs",
     "store:assets": "node scripts/build-store-assets.mjs",
     "check:no-middot": "node scripts/check-no-middot.mjs",
     "check:attendance": "node scripts/check-attendance.mjs",

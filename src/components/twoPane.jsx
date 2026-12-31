@@ -36,7 +36,7 @@ export function useViewportCenterShift(on) {
 /** left: 1페이지, right: 2페이지. inPage: 페이지 본문 안(스크롤바 폭 보정)인지, 전체 화면 창 안인지. stretch: 모바일에서도 두 페이지의 높이를 똑같이(긴 쪽에) 맞춘다 */
 export function TwoPane({ wide, left, right, apiRef, inPage = true, stretch = false, colW = TWO_PANE_COL_W }) {
   const shift = useViewportCenterShift(wide && inPage);
-  if (!wide) return <SwipePager stretch={stretch} apiRef={apiRef} pages={[{ key: "board", node: left }, { key: "info", node: right }]} />;
+  if (!wide) return <SwipePager label={false} stretch={stretch} apiRef={apiRef} pages={[{ key: "board", node: left }, { key: "info", node: right }]} />;
   return (
     <div data-two-pane="" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: TWO_PANE_GAP, maxWidth: "calc(2 * " + (typeof colW === "number" ? colW + "px" : colW) + " + " + TWO_PANE_GAP + "px)", margin: "0 auto", alignItems: "stretch", position: "relative", left: shift }}>
       <div style={{ minWidth: 0 }}>{left}</div>
