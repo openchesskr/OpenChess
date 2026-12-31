@@ -60,7 +60,7 @@ function lines(c, color) {
 }
 
 // before 포지션에서 mv(verbose)를 둔 뒤의 포지션 after에서, 이 수가 만든 전술 목록(우선순위 순)
-function analyzeMove(before, mv, after) {
+function analyzeMove(before, mv, after, mateCheck = true) {
   const color = mv.color, opp = color === "w" ? "b" : "w", to = mv.to, M = mv.piece;
   const res = [];
   const b = after.board();
@@ -120,7 +120,7 @@ function analyzeMove(before, mv, after) {
     if (passed && rel >= 5) res.push({ kind: "passedPawn", left: 8 - rel, squares: { to, goal: to[0] + (color === "w" ? "8" : "1") } });
   }
   // 메이트 위협(체크가 아닐 때): 상대 차례를 건너뛰고 내가 한 번 더 두면 체크메이트인가
-  if (!after.isCheck()) {
+  if (mateCheck && !after.isCheck()) {
     const m = mateThreat(after, color);
     if (m) res.push({ kind: "mateThreat", san: m.san, squares: { to, king: oppKing, mateFrom: m.from, mateTo: m.to } });
   }
@@ -137,10 +137,10 @@ function play(fen, san) {
   try { const after = new Chess(fen); const mv = after.move(san); return mv ? { before: new Chess(fen), after, mv } : null; } catch { return null; }
 }
 
-/** A. 이 수가 만든 전술(우선순위 순). 없으면 빈 배열. */
-export function moveTactics(fenBefore, san) {
+/** A. 이 수가 만든 전술(우선순위 순). 없으면 빈 배열. mateCheck=false면 오래 걸리는 메이트 위협 검사를 건너뛴다. */
+export function moveTactics(fenBefore, san, mateCheck = true) {
   const g = play(fenBefore, san); if (!g) return [];
-  try { return analyzeMove(g.before, g.mv, g.after); } catch { return []; }
+  try { return analyzeMove(g.before, g.mv, g.after, mateCheck); } catch { return []; }
 }
 
 /** B. 이 수를 둔 뒤 상대가 걸 수 있는 가장 강한 전술. { kind: "mate"|"doubleCheck"|"fork"|"skewer"|"discoveredAttack"|"discoveredCheck", san, ... } */

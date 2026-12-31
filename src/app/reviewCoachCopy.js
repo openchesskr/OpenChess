@@ -12,6 +12,7 @@ const REVIEW_COACH_COPY = {
   only: { head: t(": 유일한 수"), mascot: ["milku", "surprise"], body: [t("다른 수는 크게 불리하며, 반드시 이 수를 두어야 합니다."), t("이 수는 현재 포지션에서 유일한 수입니다.")] },
   excellent: { head: t(": 우수한 수"), mascot: ["milku", "wink"], body: [t("최선은 아니지만 아주 좋은 선택입니다."), t("이 포지션에서 둘 만한 좋은 수 가운데 하나입니다.")] },
   good: { head: t(": 좋은 수"), mascot: ["milku", "great"], body: [t("무난하고 안정적인 수입니다."), t("포지션을 잘 유지하는 수입니다.")] },
+  tricky: { head: t(": 까다로운 수"), mascot: ["kokoa", "wink"], body: [t("최선은 아니지만 상대가 전술이나 함정에 걸리기 쉬운 수입니다."), t("상대에게 까다로운 문제를 낸 수입니다. 상대가 정확히 받아야 합니다.")] },
   book: { head: t(": 이론 수"), mascot: ["milku", "wink"], body: [t("오래 검증된 정석 수입니다."), t("책에 나오는 잘 알려진 수입니다.")] },
   inaccuracy: { head: t(": 부정확한 수"), mascot: ["kokoa", "think"], body: [t("더 나은 수가 있습니다. 큰 손해는 아니지만 아쉬운 수입니다."), t("포지션이 약간 나빠졌습니다.")] },
   miss: { head: t(": 기회를 놓침"), mascot: ["kokoa", "surprise"], body: [t("상대의 실수를 응징할 기회를 활용하지 못했습니다."), t("더 강한 수가 있었습니다.")] },

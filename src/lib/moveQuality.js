@@ -554,8 +554,16 @@ export function repDrawKind(kind, bestCp, secondCp) {
   const cur = KIND_RANK[kind];
   return cur !== undefined && cur <= KIND_RANK[target] ? kind : target;   // 이미 더 나쁜 등급이면 그대로
 }
-export function gradeMoveKind({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "", repDraw = false }) {
-  const kind = gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac, singleRecapture, oppJustErred, san });
+// (v0.9.5, 사용자 요청) 까다로운 수(!?) — 좋은 수·부정확한 수이면서 TRICKY 키워드 조건을 만족하는 수. 키워드(lib/moveKeywords.js)와 등급이 같은 조건을
+//  쓴다: 희생·전술·함정 중 하나가 있고(lib/trickyMove.js trickyReason) 손실이 1.0 이하(사용자 결정 — 처음엔 희생이면서 0.5 이하뿐이라 거의 나오지 않았다).
+//  isTricky(trickyReason이 있는지 답하는 함수)를 넘긴 곳에서만 매긴다.
+export const TRICKY_MAX_LOSS_CP = 100;
+export const TRICKY_FROM = new Set(["good", "inaccuracy"]);
+export const trickyFits = (reason, lossCp) => !!reason && lossCp != null && lossCp <= TRICKY_MAX_LOSS_CP;
+export const trickyKind = (kind, hasKeyword) => (hasKeyword && TRICKY_FROM.has(kind) ? "tricky" : kind);
+export function gradeMoveKind({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "", repDraw = false, isTricky }) {
+  let kind = gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac, singleRecapture, oppJustErred, san });
+  if (isTricky && TRICKY_FROM.has(kind) && loss <= TRICKY_MAX_LOSS_CP) { try { kind = trickyKind(kind, trickyFits(isTricky(), Math.max(0, loss))); } catch { /* 판정 실패는 까다로운 수 아님 */ } }
   return repDraw ? repDrawKind(kind, bestCp, secondCp) : kind;
 }
 function gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "" }) {
@@ -612,7 +620,7 @@ export function stickyBrilliant(fenRoot, prevSans, san, kind) {
   }
   return brilliantLatch.has(k) && STICKY_BRILLIANT_FROM.includes(kind) ? "brilliant" : kind;
 }
-export const STICKY_BRILLIANT_FROM = ["best", "excellent", "good", "only"];
+export const STICKY_BRILLIANT_FROM = ["best", "excellent", "good", "only", "tricky"];
 /* (v0.7.5, 사용자 요청) 저장된 리뷰 결과 바로잡기 — 강제 수(합법 수 하나뿐)를 "유일한 수"로 매긴 예전 결과.
    gradeMoveKind가 바뀌기 전에 분석돼 이 기기 캐시·서버 공유 캐시에 남은 결과는 다시 분석하지 않고(캐시 버전을 올리면 프로필 퍼포먼스 레이팅 등
    모든 저장 분석이 한꺼번에 무효가 된다), 읽을 때 기보를 다시 두어 보며 그 수 직전의 합법 수가 하나뿐이었던 "only"만 "best"로 고친다.

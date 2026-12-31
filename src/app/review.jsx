@@ -217,7 +217,7 @@ async function onlyMoveRefutation(engine, sansBeforeMove, plies = 2, fenRoot) {
 // (v0.2.1 기능) 표시할 원을 고르는 규칙 — 탁월/유일/실수/블런더는 항상, 이론은 마지막 이론 수만,
 // 최선/부정확은 같은 등급끼리 최소 3수 간격을 두고(너무 자주 나와 그래프가 원으로 뒤덮이는 것을 방지).
 const EVAL_GRAPH_ALWAYS_KINDS = new Set(["brilliant", "only", "mistake", "blunder"]);
-const EVAL_GRAPH_SPACED_KINDS = new Set(["best", "inaccuracy"]);
+const EVAL_GRAPH_SPACED_KINDS = new Set(["best", "tricky", "inaccuracy"]);
 const EVAL_GRAPH_MIN_GAP = 3;
 function pickEvalGraphDots(moves) {
   let lastBookPly = -1;
@@ -350,7 +350,7 @@ function reviewGamePhases(moves) {
 }
 // 한 단계(구간) 안에서 한쪽 진영이 보여준 가장 인상적인 수 등급 — "이 구간의 하이라이트"를 고른다.
 // (v0.2.1) 이론 수(book)는 하이라이트 후보에서 제외 — 단계 아이콘에 이론 수를 표시하지 않기 위함.
-const REVIEW_PHASE_PRIORITY = ["brilliant", "only", "best", "excellent", "good", "miss", "inaccuracy", "mistake", "blunder"];
+const REVIEW_PHASE_PRIORITY = ["brilliant", "only", "best", "excellent", "tricky", "good", "miss", "inaccuracy", "mistake", "blunder"];
 function reviewPhaseHighlight(moves, fromPly, toPly, white) {
   let bestIdx = 999, bestKind = null;
   for (let i = fromPly; i <= toPly && i < moves.length; i++) {
@@ -1082,7 +1082,6 @@ const MiniAccCurve = React.memo(function MiniAccCurve({ curve, shownCount, moves
   // 알아볼 수 없었다 — 이 앱 다른 곳에서 이미 등급 아이콘을 쓰는 최소 크기(11~15px, badgeIcon 호출부
   // 참고)에 맞춰 원 자체를 그만큼 키운다.
   const dotBox = big ? 24 : 14;
-  const dotIconSize = dotBox - (big ? 4 : 3);
   return (
     <div>
       <div style={{ fontSize: pxMode ? 13.5 : (big ? 15 : 10.5), lineHeight: pxMode ? "17px" : undefined, fontWeight: 700, color: RV.soft, marginBottom: 3, fontFamily: SITE_FONT }}>{label}</div>
@@ -1122,12 +1121,11 @@ const MiniAccCurve = React.memo(function MiniAccCurve({ curve, shownCount, moves
           return (
             <div key={i} style={{
               position: "absolute", left: ((xx(i) - offset) / W2 * 100) + "%", top: (yy(v) / H2 * 100) + "%",
-              width: dotBox, height: dotBox, borderRadius: "50%", background: c,
-              border: "1.5px solid #241509", boxShadow: "0 1px 3px rgba(0,0,0,.4)",
+              width: dotBox, height: dotBox, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))",
               display: "flex", alignItems: "center", justifyContent: "center",
               transform: "translate(-50%,-50%) scale(0)", opacity: 0,
               animation: "miniAccDotPop .35s cubic-bezier(.34,1.56,.64,1) forwards",
-            }}>{badgeIcon(mv.kind, dotIconSize)}</div>
+            }}>{badgeIcon(mv.kind, dotBox)}</div>
           );
         })}
         {/* (사용자 요청) 정확도 숫자를 그래프 아래 별도 줄이 아니라 그래프 안쪽 우하단으로 옮긴다 —

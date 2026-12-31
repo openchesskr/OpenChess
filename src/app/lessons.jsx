@@ -1,5 +1,5 @@
 // (v0.7.5, 사용자 요청) 새 레슨 화면 — 도감 탭에 들어가는 "레슨 경로"(LessonPath)와 전체 화면 학습 화면(LessonPlayer).
-//  단계 색·상징 = 수 등급(좋음 → 우수 → 최선 → 유일 → 탁월)의 색과 아이콘(lib/moveKinds.js QCOLOR, /move-fx/*.png). 등급이 오를수록 단계도 오른다.
+//  단계 색·상징 = 수 등급(좋음 → 우수 → 최선 → 유일 → 탁월)의 색과 아이콘(lib/moveKinds.js QCOLOR, /move-fx/*.svg). 등급이 오를수록 단계도 오른다.
 //  경로: 입체 마름모 타일이 점선 길로 이어지며 아래에서 위로 올라간다(끝낸 구간은 등급 색으로 채워진다). 단계가 바뀌는 곳에는 등급 배지가 있는 장 제목.
 //        배경은 보이는 단계의 색으로 부드럽게 바뀌고, 은은한 체스판 결·기물 실루엣이 깔린다. 위는 코치 말풍선·진행 링, 아래는 단계 정보·다음 레슨(반투명 유리 막대).
 //  학습 화면: 보드 + 코치 + 진행 막대 + 하단 피드백 시트(정답은 등급 배지, 오답은 붉은 시트). 판정은 lib/lessons/engine.js(검사 스크립트와 같은 코드).
@@ -36,7 +36,7 @@ const themeCache = {};
 export function stageTheme(stage) {
   if (themeCache[stage.id]) return themeCache[stage.id];
   const c = stage.color || QCOLOR[stage.grade] || "#8FB55E";   // (v0.7.8) 오프닝 레파토리는 이론 색을 금빛 쪽으로 살짝 옮긴 색
-  return (themeCache[stage.id] = { c, hi: mix(c, "#FFFFFF", 0.42), lo: mix(c, "#000000", 0.32), edge: mix(c, "#000000", 0.58), bg: mix(c, "#0B0704", 0.88), bg2: mix(c, "#0B0704", 0.76), icon: stage.icon || "/move-fx/" + stage.grade + ".png" });
+  return (themeCache[stage.id] = { c, hi: mix(c, "#FFFFFF", 0.42), lo: mix(c, "#000000", 0.32), edge: mix(c, "#000000", 0.58), bg: mix(c, "#0B0704", 0.88), bg2: mix(c, "#0B0704", 0.76), icon: stage.icon || "/move-fx/" + stage.grade + ".svg" });
 }
 const stageNo = (id) => STAGES.findIndex((s) => s.id === id) + 1;
 export const CHECKER = { backgroundImage: "repeating-conic-gradient(rgba(255,255,255,.035) 0 25%, transparent 0 50%)", backgroundSize: "64px 64px",

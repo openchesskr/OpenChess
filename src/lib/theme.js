@@ -9,6 +9,7 @@ export const T = {
   brilliant: "#16B5A6", only: "#3E7CC4",
   best: "#3F7A3A", excellent: "#5C8A52", good: "#8FB55E",
   inaccuracy: "#E0B53A", mistake: "#D9822B", blunder: "#C8453B",
+  tricky: "#7966F4",   // (v0.9.5, 사용자 지정) 까다로운 수(!?)와 TRICKY 키워드
   book: "#8A5A2B", arrow: "#C49A50",
   // (v0.2.2 기능) 탁월한 수(브릴리언트)에서 "내 기물이 상대에게 공격받는다"를 보여주는 경고 화살표
   // 전용 붉은색 — 기존 blunder 색(C8453B, 벽돌빛 갈색 톤)과 달리 확실히 붉은색으로 구분되게 한다.

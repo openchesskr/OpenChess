@@ -153,6 +153,16 @@ const G = [
   ["상대 실수를 응징 못 하면 놓친 수", { loss: 150, matched: false, bestCp: 180, playedCp: 30, isSac: no, oppJustErred: true }, "miss"],
   ["언더프로모션은 탁월", { loss: 0, matched: true, bestCp: 50, playedCp: 50, isSac: no, san: "e8=N" }, "brilliant"],
 ];
+// (v0.9.5, 사용자 요청) 까다로운 수(!?) — 좋은 수·부정확한 수 + TRICKY 키워드 조건(희생·전술·함정, 손실 1.0 이하)
+G.push(
+  ["좋은 수 + TRICKY 조건 → 까다로운 수", { loss: 45, matched: false, bestCp: 30, playedCp: -15, isSac: no, isTricky: yes }, "tricky"],
+  ["희생·전술·함정이 없으면 좋은 수 그대로", { loss: 45, matched: false, bestCp: 30, playedCp: -15, isSac: no, isTricky: no }, "good"],
+  ["우수한 수는 대상이 아님", { loss: 25, matched: false, bestCp: 30, playedCp: 5, isSac: no, isTricky: yes }, "excellent"],
+  ["엔진이 확인한 희생은 탁월 그대로", { loss: 45, matched: false, bestCp: 30, playedCp: -15, isSac: yes, isTricky: yes }, "brilliant"],
+  ["부정확한 수 + TRICKY 조건 → 까다로운 수", { loss: 90, matched: false, bestCp: 30, playedCp: -60, isSac: no, isTricky: yes }, "tricky"],
+  ["손실 1.0 초과는 키워드가 없으므로 그대로", { loss: 120, matched: false, bestCp: 600, playedCp: 480, isSac: no, isTricky: yes }, "good"],
+  ["실수는 대상이 아님", { loss: 150, matched: false, bestCp: 30, playedCp: -120, isSac: no, isTricky: yes }, "mistake"],
+);
 for (const [name, args, want] of G) {
   const got = gradeMoveKind(args);
   if (got !== want) fails.push("gradeMoveKind — " + name + ": 기대 " + want + ", 실제 " + got);
