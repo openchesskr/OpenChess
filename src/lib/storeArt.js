@@ -33,6 +33,6 @@ export const KNIGHT_MONO = KNIGHT.replace(/ stroke.*?(?=\/>)/g, "").replace(/fil
 export function appBoot(html) {
   const b = KNIGHT_BOX, h = Math.round(288 * SPLASH_FRAC);
   const css = `#boot{background:${C.cr}!important;color:${C.dk}!important}#boot i{position:absolute;top:calc(50% + ${h / 2 + 32}px);border-color:rgba(42,26,15,.18)!important;border-top-color:${C.go2}!important}`;
-  return html.replace("</style></head>", css + "</style></head>")
+  return html.replace("</style>", css + "</style>")   // #boot 규칙이 있는 첫 <style> 끝. vite가 뒤에 태그를 더 넣으므로 </head>와 붙어 있지 않다
     .replace('<img src="/OpenChessLogo.webp" alt="OpenChess">', `<svg role="img" aria-label="OpenChess" width="${Math.round(h * b.w / b.h)}" height="${h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">${KNIGHT}</svg>`);
 }
