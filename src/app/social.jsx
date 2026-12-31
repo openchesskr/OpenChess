@@ -1,7 +1,7 @@
 // (v0.6.0, App.jsx 분할) 'social' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
-import { SB_ON, sbInsert, sbRpc, sbSelect, SB_URL, sbHeaders, sbUpsert, sbClient } from "../lib/supabaseClient.js";
+import { SB_ON, sbInsert, confirmFlag, sbRpc, sbSelect, SB_URL, sbHeaders, sbUpsert, sbClient } from "../lib/supabaseClient.js";
 import React, { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
 import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_DEPTH, fenOfRoot, pvUciToSans, parseFenFull, gameEndState, isDrawEnd, drawKindLabel, applySan, moveNumber, plyIsWhite } from "../lib/chessRules.js";
 import { T, MOTION_EASE } from "../lib/theme.js";
@@ -2693,7 +2693,7 @@ function PvpSpectateModal({ gameId, onClose }) {
     if (!displayClock || !game || game.status !== "active" || flagCheckedRef.current) return;
     if (displayClock.w <= 0 || displayClock.b <= 0) {
       flagCheckedRef.current = true;
-      sbRpc("pvp_check_flag", { p_game_id: game.id }).catch(() => {});
+      confirmFlag(game.id);
     }
   }, [displayClock, game && game.id, game && game.status]);
 

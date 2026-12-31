@@ -2098,10 +2098,15 @@ begin
   v_mover_ms := case when v_white_turn then v_game.white_ms else v_game.black_ms end;
   v_elapsed_ms := extract(epoch from (now() - v_game.clock_synced_at)) * 1000;
   if v_mover_ms - v_elapsed_ms > 0 then return v_game; end if;
+  -- (v0.9.5, BUG-377) 상대에게 킹만 남았으면 이길 방법이 없으므로 무승부여야 한다. 그러나 pvp_move는 수가 합법인지 확인하지 않아 기보의 x는 꾸며 낼 수 있다.
+  --  그래서 여기서는 무승부로 정하지 않고, 그럴 가능성(시간이 다 된 쪽의 x가 15번 이상)이 있을 때만 30초 동안 확정을 미룬다. 그사이 api/pvp-finish.js(action "flag")가
+  --  chess.js로 재생해 _pvp_finish_flag로 확정한다. 30초가 지나면 원래대로 시간패다(대국이 묶이지 않는다).
+  if v_game.game_type = 'chess' and v_elapsed_ms - v_mover_ms < 30000
+     and (select count(*) from jsonb_array_elements_text(v_game.sans) with ordinality s(san, n) where s.san like '%x%' and ((s.n % 2) = 1) = v_white_turn) >= 15 then
+    return v_game;
+  end if;
   update public.pvp_games
-    -- (v0.9.5, BUG-377) 상대에게 킹만 남았으면 이길 방법이 없으므로 무승부. 시간이 다 된 쪽이 상대 기물 15개를 모두 잡았는지(SAN의 x)로 안다.
-    set status = case when v_game.game_type = 'chess' and (select count(*) from jsonb_array_elements_text(v_game.sans) with ordinality s(san, n) where s.san like '%x%' and ((s.n % 2) = 1) = v_white_turn) >= 15 then 'draw'
-                      when v_white_turn then 'black_won' else 'white_won' end,
+    set status = case when v_white_turn then 'black_won' else 'white_won' end,
         result_reason = 'timeout', updated_at = now()
     where id = p_game_id returning * into v_game;
   return v_game;
@@ -2221,6 +2226,7 @@ begin
     v_inc_sec := coalesce(nullif(split_part(v_game.time_control, '-', 2), '')::int, 0);
     v_mover_ms := case when v_white_turn then v_game.white_ms else v_game.black_ms end;
     v_elapsed_ms := extract(epoch from (now() - v_game.clock_synced_at)) * 1000;
+    if v_mover_ms - v_elapsed_ms <= 0 then return v_game; end if;   -- (v0.9.5, BUG-377) 시간은 다 됐고 결과 확인만 기다리는 중: 더 둘 수 없다
     v_remaining_ms := greatest(v_mover_ms - v_elapsed_ms, 0) + (v_inc_sec * 1000);
     update public.pvp_games set
         sans = sans || to_jsonb(p_san), draw_offered_by = null, updated_at = now(),
@@ -2405,6 +2411,23 @@ begin
   return v_game;
 end; $$;
 grant execute on function public.pvp_finish_verified(bigint, text) to service_role;
+-- (v0.9.5, BUG-377) 시간 초과 확정(서버 전용). api/pvp-finish.js가 기보를 재생해 "상대에게 킹만 남았는가"(p_bare)를 넘긴다. 시계는 여기서 다시 확인하고,
+--  재생한 뒤 수가 더 두어졌으면(p_ply) 아무것도 하지 않는다.
+create or replace function public._pvp_finish_flag(p_game_id bigint, p_ply int, p_bare boolean)
+returns public.pvp_games language plpgsql security definer set search_path = public as $$
+declare v_game public.pvp_games; v_white_turn boolean;
+begin
+  select * into v_game from public.pvp_games where id = p_game_id for update;
+  if not found then raise exception 'game not found'; end if;
+  if v_game.status <> 'active' or v_game.game_type <> 'chess' or v_game.white_ms is null or v_game.black_ms is null or jsonb_array_length(v_game.sans) <> p_ply then return v_game; end if;
+  v_white_turn := (p_ply % 2) = 0;
+  if (case when v_white_turn then v_game.white_ms else v_game.black_ms end) - extract(epoch from (now() - v_game.clock_synced_at)) * 1000 > 0 then return v_game; end if;
+  update public.pvp_games set status = case when p_bare then 'draw' when v_white_turn then 'black_won' else 'white_won' end, result_reason = 'timeout', updated_at = now()
+    where id = p_game_id returning * into v_game;
+  return v_game;
+end; $$;
+revoke all on function public._pvp_finish_flag(bigint, int, boolean) from public, anon, authenticated;
+grant execute on function public._pvp_finish_flag(bigint, int, boolean) to service_role;
 
 -- ============================================================================
 -- N+2) puzzles 공개/비공개 — 퍼즐 생성 마법사 4단계 + 퍼즐 풀이 카드 2페이지(생성자 권한 박스)에서

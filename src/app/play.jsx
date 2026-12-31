@@ -23,7 +23,7 @@ import { PieceGlyph, SkinContext } from "../components/pieces.jsx";
 import { X, Clock, Cpu, Star, User, Users, Route, Swords, ArrowLeft, Crown, Play, Check, RotateCcw, Trophy, ChevronRight, ChevronLeft, TrendingUp, TrendingDown, Shuffle, Undo2, Eye, Wrench, ChevronUp, ChevronDown, Trash2, Settings, Handshake, Repeat2 } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { tierFromXp, tierGradientCss } from "../lib/tierSystem.js";
 import { apiUrl } from "../lib/siteConfig.js";
-import { sbRpc, sbSelect, SB_ON, SB_TOKEN, sbRpcRow, sbInsert, sbDelete, pvpFinishVerified } from "../lib/supabaseClient.js";
+import { confirmFlag, sbRpc, sbSelect, SB_ON, SB_TOKEN, sbRpcRow, sbInsert, sbDelete, pvpFinishVerified } from "../lib/supabaseClient.js";
 import { createPortal } from "react-dom";
 import { SITE_FONT, SEQ_FONT } from "../components/engineLines.jsx";
 import { Chess } from "chess.js";
@@ -5364,7 +5364,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     // 화면을 벗어나 있던 동안) 상대가 시간 초과됐는데도 아무도 서버에 보고하지 못한 채 그대로
     // active로 남아 있었을 수 있다 — 이어받는 즉시 서버 시계로 한 번 확인해 둔다(아직 시간이
     // 남았으면 그냥 그대로, 이미 다 됐으면 곧장 결과가 확정돼 realtime으로 반영된다).
-    if (g.id != null) sbRpc("pvp_check_flag", { p_game_id: g.id }).catch(() => {});
+    if (g.id != null) confirmFlag(g.id, [0]);
   }, [myUid]);
   const joinPvpQueue = async () => {
     if (!myUid) { setPvpErr(t("로그인 후 이용 가능")); return; }
@@ -5703,7 +5703,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   useEffect(() => {
     if (mode !== "pvp" || !pvpGame || pvpFinishedRef.current || !flagged) return;
     pvpFinishedRef.current = true;
-    sbRpc("pvp_check_flag", { p_game_id: pvpGame.id }).catch(() => {});
+    confirmFlag(pvpGame.id);
   }, [mode, pvpGame && pvpGame.id, flagged]);
 
   const go = useCallback((san) => {

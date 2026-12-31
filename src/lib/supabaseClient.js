@@ -103,6 +103,21 @@ export async function pvpFinishVerified(gameId, status) {
   }
   return false;
 }
+// (v0.9.5, BUG-377) 시간 초과를 서버에 확정시킨다. 보통은 pvp_check_flag로 끝난다. 상대에게 킹만 남았을 수 있어 서버가 확정을 미뤘으면(active로 돌아옴)
+//  기보를 재생하는 api/pvp-finish.js가 무승부인지 시간패인지 정한다. 서버 시계가 아직 조금 남았을 때도 있어 끝날 때까지 몇 번 다시 확인한다.
+export async function confirmFlag(gameId, waits = [0, 1500, 3000, 6000, 20000]) {
+  for (const w of waits) {
+    if (w) await new Promise((res) => setTimeout(res, w));
+    try {
+      const g = await sbRpcRow("pvp_check_flag", { p_game_id: gameId });
+      if (g && g.status !== "active") return true;
+      const r = await fetch(apiUrl("/api/pvp-finish"), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SB_TOKEN }, body: JSON.stringify({ action: "flag", game_id: gameId }) });
+      const b = r.ok ? await r.json() : null;
+      if (b && (b.alreadyFinished || (b.game && b.game.status !== "active"))) return true;
+    } catch { /* 네트워크 오류: 다시 시도 */ }
+  }
+  return false;
+}
 // (v0.8.7) 데크메이트 실시간 대전 — 카드 내기·교체는 서버(api/pvp-finish.js의 dm_* 경로)가 덱·손패를 들고 검증한다.
 //  반환: { ok, status, body }. 409(stale: 다른 요청이 먼저 반영됨)·422(규칙 위반)는 호출부가 상태를 다시 읽어 맞춘다. 네트워크 오류·5xx는 두 번 더 시도.
 //  (v0.9.0) extra: { pick } 여러 수로 읽힐 때 고른 SAN, { code } 이모티콘

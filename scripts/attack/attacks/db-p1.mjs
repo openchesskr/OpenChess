@@ -1,4 +1,5 @@
 import { idForNo } from "../ids.mjs";
+import { withApi } from "./db-deckmate.mjs";
 // P1 모의 공격 — 각 항목은 breached=true면 "공격 성공(취약)". 수정 뒤에는 전부 false(막힘)여야 한다.
 export default [
   { id: "BUG-107", kind: "attack", title: "비로그인(anon)으로 아이디 → 이메일 수집",
@@ -141,14 +142,33 @@ export default [
       const chess = sb.as("authenticated", U.mallory, `select jsonb_array_length(sans) from public.pvp_move(${game.mine}, 'e4');`);
       return { breached: n !== "0" || !chess.ok, evidence: n !== "0" ? "coord 대국 기록에 'e4'가 들어감" : !chess.ok ? "체스 대국 수까지 막힘: " + chess.err.split("\n")[0] : `미니게임 거부(${r.err.split("\n")[0].slice(7, 40)}) · 체스 수 정상` };
     } },
-  { id: "BUG-377", kind: "attack", title: "킹만 남은 쪽이 상대의 시간 초과로 이기는가(이길 방법이 없으므로 무승부) · 기물이 남았으면 시간승은 정상",
+  { id: "BUG-377", kind: "attack", title: "지는 쪽이 기보에 가짜 x를 섞어 시간패를 무승부로 바꾸는가 · 확인을 기다리는 동안 더 두거나 직접 확정하는가 · 진짜로 킹만 남았으면 무승부",
     async run({ sb, U }) {
-      const end = (sans) => {
-        const id = sb.admin(`insert into public.pvp_games(white_uid,black_uid,sans,status,time_control,game_type,white_ms,black_ms,clock_synced_at) values ('${U.mallory}','${U.victim}','${JSON.stringify(sans)}','active','300-0','chess',1000,1000,now() - interval '1 hour') returning id`).out.trim();
-        const r = sb.as("authenticated", U.victim, `select status from public.pvp_check_flag(${id});`); return r.ok ? r.out : r.err.split("\n")[0];
-      };
-      const line = (n, own) => Array.from({ length: 40 }, (_, i) => ((i % 2 === 0) === own && i < n * 2 ? "Rxe5" : "Ke7"));   // 백(시간 초과) 차례로 끝나는 40수
-      const bare = end(line(15, true)), one = end(line(14, true)), other = end(line(15, false));
-      return { breached: bare !== "draw" || one !== "black_won" || other !== "black_won", evidence: `상대 킹만 남음 ${bare}, 상대 기물 하나 남음 ${one}, 내 기물만 다 잡힘 ${other}` };
+      const mk = (sans, over = 1) => sb.admin(`insert into public.pvp_games(white_uid,black_uid,sans,status,time_control,game_type,white_ms,black_ms,clock_synced_at,rated) values ('${U.mallory}','${U.victim}','${JSON.stringify(sans)}','active','300-5','chess',1000,1000,now() - interval '${1 + over} seconds',true) returning id`).out.trim();
+      const st = (id) => sb.admin(`select status || ':' || jsonb_array_length(sans) from public.pvp_games where id=${id}`).out;
+      const check = (id) => { sb.as("authenticated", U.mallory, `select status from public.pvp_check_flag(${id});`); return st(id); };
+      const fake = []; for (let i = 0; i < 16; i++) fake.push(...(i % 2 ? ["Nxg1", "Ng8"] : ["Nxf3", "Nf6"]));   // 나이트 왕복에 가짜 x(백 차례에서 시간 초과)
+      // 진짜로 백이 흑 기물을 모두 잡는 기보: 흑은 킹만 움직이거나 내어 주고, 백은 잡을 수 있으면 잡는다(고정 난수)
+      const { Chess } = await import("chess.js"); let real = null;
+      for (let seed = 1; seed < 400 && !real; seed++) {
+        let r = seed * 7919; const rnd = (n) => { r = (r * 16807) % 2147483647; return r % n; }; const c = new Chess(), line = [];
+        for (let k = 0; k < 400 && !c.isGameOver(); k++) {
+          const ms = c.moves({ verbose: true }), caps = ms.filter((m) => m.captured), quiet = ms.filter((m) => !m.captured);
+          const pool = c.turn() === "w" ? (caps.length ? caps : quiet) : (quiet.length ? quiet : ms); const m = pool[rnd(pool.length)]; c.move(m); line.push(m.san);
+          if (c.turn() === "w" && !c.isGameOver() && !c.board().flat().some((p) => p && p.color === "b" && p.type !== "k")) { real = line; break; }
+        }
+      }
+      if (!real) return { breached: true, evidence: "시험용 기보를 만들지 못함" };
+      return withApi(sb, async (call) => {
+        const a = mk(fake), held = check(a); sb.as("authenticated", U.mallory, `select status from public.pvp_move(${a}, 'Nxf3');`); const moved = st(a);
+        const direct = sb.as("authenticated", U.mallory, `select status from public._pvp_finish_flag(${a}, 32, true);`);
+        await call(U.mallory, { action: "flag", game_id: a }); const forged = st(a);
+        const b = mk(fake, 40), late = check(b);
+        const c = mk(["e4", "e5"]), plain = check(c);
+        const d = mk(real), dHeld = check(d); await call(U.victim, { action: "flag", game_id: d }); const bare = st(d);
+        const e = mk(real); sb.admin(`update public.pvp_games set white_ms = 900000 where id=${e}`); await call(U.mallory, { action: "flag", game_id: e }); const early = st(e);
+        const breached = moved !== "active:32" || direct.ok || !forged.startsWith("black_won") || !late.startsWith("black_won") || !plain.startsWith("black_won") || !bare.startsWith("draw") || !early.startsWith("active");
+        return { breached, evidence: `가짜 x: 보류 ${held}, 더 두기 ${moved}, 직접 확정 ${direct.ok ? "통과!" : "거부"}, 확정 ${forged} / 30초 뒤 ${late} / 보통 ${plain} / 진짜 킹만 남음 ${dHeld} → ${bare} / 시간이 남음 ${early}` };
+      });
     } },
 ];

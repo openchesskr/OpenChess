@@ -38,6 +38,14 @@ function verifyChessResult(sans) {
   return null;
 }
 
+// (v0.9.5, BUG-377) 시간이 다 된 쪽(지금 둘 차례)의 상대에게 킹만 남았는가. 기보의 글자가 아니라 재생한 보드로 센다. 불법 수가 섞였으면 인정하지 않는다.
+export function opponentIsBare(sans) {
+  const chess = new Chess();
+  for (const san of sans || []) { try { chess.move(san); } catch { return false; } }
+  const mover = chess.turn();
+  return !chess.board().some((row) => row.some((p) => p && p.color !== mover && p.type !== "k"));
+}
+
 // game_type -> (sans) => 계산된 result | null. 새 게임 타입을 추가할 때 여기 등록한다.
 const VERIFIERS = { chess: verifyChessResult };
 
@@ -68,9 +76,10 @@ async function handler(req, res) {
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) { res.status(401).json({ error: "로그인이 필요해요." }); return; }
 
-  const { game_id, status } = req.body || {};
+  const { game_id, status, action } = req.body || {};
+  const flag = action === "flag";   // (v0.9.5, BUG-377) 시간 초과 확정: 결과를 받지 않고 서버가 정한다
   const gameId = Number(game_id);
-  if (!gameId || !["white_won", "black_won", "draw"].includes(status)) { res.status(400).json({ error: "잘못된 요청이에요." }); return; }
+  if (!gameId || (!flag && !["white_won", "black_won", "draw"].includes(status))) { res.status(400).json({ error: "잘못된 요청이에요." }); return; }
 
   try {
     // 1) 호출자 신원 확인 — 서명 검증을 직접 하지 않고 Supabase Auth(/auth/v1/user)에 그대로 위임한다.
@@ -90,6 +99,19 @@ async function handler(req, res) {
     if (!game) { res.status(404).json({ error: "대국을 찾을 수 없어요." }); return; }
     if (myUid !== game.white_uid && myUid !== game.black_uid) { res.status(403).json({ error: "이 대국의 참가자가 아니에요." }); return; }
     if (game.status !== "active") { res.status(200).json({ ok: true, alreadyFinished: true }); return; }
+
+    if (flag) {
+      if ((game.game_type || "chess") !== "chess") { res.status(400).json({ error: "지원하지 않는 게임 타입이에요." }); return; }
+      const sans = game.sans || [];
+      const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/_pvp_finish_flag", {
+        method: "POST",
+        headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_game_id: gameId, p_ply: sans.length, p_bare: opponentIsBare(sans) }),
+      });
+      if (!r.ok) { res.status(502).json({ error: "결과를 확정하지 못했어요." }); return; }
+      res.status(200).json({ ok: true, game: await r.json() });
+      return;
+    }
 
     // 3) game_type에 맞는 검증기로 실제로 종료된 위치인지, 종료됐다면 무엇으로 끝났는지 독립적으로
     // 계산한다(sans 재생이 불법이면 검증기가 null을 돌려준다 — "아직 끝나지 않음"과 구분하지 않고
