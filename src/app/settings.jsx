@@ -23,7 +23,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ReportsDevPanel } from "../components/chatPlus.jsx";
 import { BlockListBody, BlockListPage, BLOCK_INLINE_MAX } from "../components/blockList.jsx";
 import { CopyIconButton, InfoBox, ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
-import { t, tx, lang, LANGS, setLang, fmtDateOnly, WORD_BREAK } from "../lib/i18n.js";
+import { CONTACT_EMAIL } from "../lib/siteConfig.js";
+import { t, tx, lang, LANGS, setLang, fmtDate, fmtDateOnly, WORD_BREAK } from "../lib/i18n.js";
 import Dropdown from "../components/Dropdown.jsx";
 import { ToggleSwitch } from "../components/uiPrimitives.jsx";   // (v0.8.0, BUG-202) 공용 켜기/끄기 스위치
 
@@ -1373,6 +1374,19 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
   );
 }
 /** (v0.7.2) 탈퇴 유예 중인 계정으로 로그인했을 때 앱 전체를 막고 보여주는 창 — 남은 기간을 알리고 탈퇴를 취소하거나 로그아웃하게 한다. */
+/* (v0.9.5 BUG-370) 이용 정지 안내 — 접속할 때 한 번. 정지 중에도 분석, 학습, 탈퇴는 할 수 있어 앱을 막지는 않는다. */
+export function SuspendedNotice({ until, onClose }) {
+  return (
+    <div className="oc-modal-bg" role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.75)", zIndex: 390, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div style={{ width: "100%", maxWidth: 360, background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 22, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
+        <div style={{ fontSize: 17, fontWeight: 800, color: T.ink, marginBottom: 8 }}>{t("이용이 정지된 계정")}</div>
+        <p style={{ fontSize: 13, fontWeight: 700, color: T.ink, lineHeight: 1.65, marginBottom: 6 }}>{until ? t("정지 기간: {0}까지", fmtDate(until, { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })) : t("정지 기간: 무기한")}</p>
+        <p style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6, marginBottom: 14 }}>{t("신고 검토 결과에 따른 조치. 게시, 댓글, 채팅, 친구 요청, 온라인 대국 이용 불가. 분석, 학습, 퍼즐 풀이는 계속 이용 가능. 이의 제기: {0}", CONTACT_EMAIL)}</p>
+        <button onClick={onClose} className="press" style={{ width: "100%", padding: "10px 0", borderRadius: 10, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("확인")}</button>
+      </div>
+    </div>
+  );
+}
 export function DeletionPendingModal({ scheduledAt, onCancelled, onLogout }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

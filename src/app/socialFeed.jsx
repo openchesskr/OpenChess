@@ -6,13 +6,13 @@
 import { useState, useEffect, useMemo, useRef, useLayoutEffect, useContext, createContext } from "react";
 import { T } from "../lib/theme.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { Heart, Repeat2, Send, Trash2, MoreVertical, Flag, EyeOff, Puzzle as PuzzleIcon } from "../components/ocIcons.jsx";
+import { Heart, Repeat2, Send, Trash2, MoreVertical, Flag, Ban, EyeOff, Puzzle as PuzzleIcon } from "../components/ocIcons.jsx";
 import { createPortal } from "react-dom";
-import { ReportSheet } from "../components/chatPlus.jsx";
-import { userReport, chatBlockSet } from "../lib/chatApi.js";
+import { ReportSheet, BlockSheet } from "../components/chatPlus.jsx";
+import { userReport, chatBlockSet, chatBlocksFetch, onBlockChange } from "../lib/chatApi.js";
 import { isHiddenPost, hidePost, unhidePost, onHiddenChange } from "../lib/hiddenPosts.js";
 import { badgeIcon, postBadge } from "../components/badges.jsx";
-import { PUZZLE_THEME_SHOWN, puzzleThemeLabel, isSupportedPuzzle, AnimatedMove, Board, LineStars, GamePhaseBadge, puzzlePhase, GAME_PHASE_LABEL, puzzleNo, livePuzzleName, sortedThemesOf, themeAccentColor, solveCountText, puzzleTreeOf, treeLinesOf, starsOf, solvedLineTagsOf, firstNamedOpening, postTypeInfo, legacyRootOf, gamePostTitle, legacyMoveLabel, FadeIn } from "./common.jsx";
+import { usersProfiles, PUZZLE_THEME_SHOWN, puzzleThemeLabel, isSupportedPuzzle, AnimatedMove, Board, LineStars, GamePhaseBadge, puzzlePhase, GAME_PHASE_LABEL, puzzleNo, livePuzzleName, sortedThemesOf, themeAccentColor, solveCountText, puzzleTreeOf, treeLinesOf, starsOf, solvedLineTagsOf, firstNamedOpening, postTypeInfo, legacyRootOf, gamePostTitle, legacyMoveLabel, FadeIn } from "./common.jsx";
 import { parseFenFull } from "../lib/chessRules.js";
 import { SB_ON, sbRpc, sbSelect } from "../lib/supabaseClient.js";
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
@@ -83,6 +83,22 @@ export function useLegacyActions(viewerUid, posts) {
     if (r) setReposts((m) => ({ ...m, [k]: r.reposts }));
   };
   return { liked, likeCount, repostCount, isReposted, canRepost, toggleLike, toggleRepost, openPost: ctx && ctx.openPost, removeMine: ctx && ctx.removeMine };
+}
+/* (v0.9.5 BUG-371) 내가 차단한 사람 — 유산은 서버가 빼고 주지만, 퍼즐 목록은 앱이 갖고 있어 여기서 작성자 아이디로 거른다. 방금 차단한 사람의 글도 바로 사라진다. */
+function useBlocked(viewerUid) {
+  const [blocked, setBlocked] = useState({ uids: new Set(), names: new Set() });
+  useEffect(() => {
+    let seq = 0;
+    const load = async () => {
+      const my = ++seq, uids = await chatBlocksFetch(viewerUid);
+      const prof = uids.length ? await usersProfiles(uids) : {};
+      if (my === seq) setBlocked({ uids: new Set(uids), names: new Set(uids.map((u) => prof[u] && prof[u].username).filter(Boolean)) });
+    };
+    load();
+    const off = onBlockChange(load);
+    return () => { seq = -1; off(); };
+  }, [viewerUid]);
+  return blocked;
 }
 /* 서버의 유산 피드(최신순) — { posts, more, loading, loadMore } */
 function useLegacyFeed(enabled) {
@@ -174,11 +190,12 @@ const ViewerUidCtx = createContext(null);   // (v0.7.8) 게시물 메뉴의 "신
 /* 게시물 틀(공용) */
 /* (v0.7.8, 사용자 요청) 게시물 우상단 세로 점 3개 메뉴 — 재생·풀기 버튼 대신. 다른 사람의 게시물: 신고하기·관심 없음 / 내 게시물: 삭제(두 번 눌러 확정).
    postKey: 피드 항목 키(관심 없음 저장용), targetName·resolveTargetUid: 신고 대상, refLabel: 신고에 덧붙일 게시물 표시("퍼즐 #123"). */
-function PostMenu({ isMine, postKey, targetName, resolveTargetUid, refLabel, onDelete }) {
+function PostMenu({ isMine, postKey, targetName, resolveTargetUid, refLabel, content, onDelete }) {
   const btnRef = useRef(null);
   const [pos, setPos] = useState(null);
   const [armed, setArmed] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const viewerUid = useContext(ViewerUidCtx);
   const open = (e) => { e.stopPropagation(); const r = btnRef.current && btnRef.current.getBoundingClientRect(); if (r) setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) }); setArmed(false); };
@@ -186,13 +203,17 @@ function PostMenu({ isMine, postKey, targetName, resolveTargetUid, refLabel, onD
   const items = isMine
     ? (onDelete ? [{ key: "del", label: armed ? t("한 번 더 누르면 삭제") : t("삭제"), Icon: Trash2, danger: true, run: async () => { if (!armed) { setArmed(true); return; } setBusy(true); try { await onDelete(); } finally { setBusy(false); close(); } } }] : [])
     : [
-      { key: "report", label: t("신고하기"), Icon: Flag, danger: true, run: () => { close(); setReportOpen(true); } },
+      // 작성자를 모르는 퍼즐(OpenChess가 만든 것)과 로그인 전에는 신고와 차단할 대상이 없다
+      ...(viewerUid && targetName ? [
+        { key: "report", label: t("신고하기"), Icon: Flag, danger: true, run: () => { close(); setReportOpen(true); } },
+        { key: "block", label: t("차단"), Icon: Ban, run: () => { close(); setBlockOpen(true); } },
+      ] : []),
       { key: "hide", label: t("관심 없음"), Icon: EyeOff, run: () => { close(); hidePost(postKey); } },
     ];
   const submitReport = async (reason, detail, alsoBlock) => {
     const uid = await resolveTargetUid();
     if (!uid) return { ok: false, error: "failed" };
-    const r = await userReport(uid, null, reason, ("[" + refLabel + "] " + (detail || "")).trim().slice(0, 500));
+    const r = await userReport(uid, null, reason, detail, { ...content, label: refLabel });
     if (r.ok && alsoBlock && viewerUid) { try { await chatBlockSet(viewerUid, uid, true); } catch { /* 신고는 접수됨 */ } }
     return r;
   };
@@ -214,6 +235,7 @@ function PostMenu({ isMine, postKey, targetName, resolveTargetUid, refLabel, onD
           </div>
         </>, document.body)}
       {reportOpen && <ReportSheet targetName={targetName || "?"} snippet={refLabel} onSubmit={submitReport} onClose={() => setReportOpen(false)} note={t("신고한 게시물은 검토를 위해 운영진에게 전달. 상대에게는 알리지 않음")} />}
+      {blockOpen && <BlockSheet myUid={viewerUid} targetUid={resolveTargetUid} targetName={targetName} onClose={() => setBlockOpen(false)} />}
     </>
   );
 }
@@ -297,7 +319,7 @@ export function PuzzlePost({ p, creator, viewerName, onDelete, isSolved, onOpen,
   return (
     <PostShell label={t("퍼즐 #{0}", puzzleNo(p.id))} onOpen={onOpen} date={createdAt === undefined ? "" : dateOrToday(createdAt)} keywords={keywords}
       head={<PostHead username={creator} photo={photo} kindLabel={t("퍼즐")} detail={opening} onOpenProfile={onOpenProfile}
-        menu={<PostMenu isMine={!!viewerName && creator === viewerName} postKey={"p:" + p.id} targetName={creator} resolveTargetUid={() => uidOfUsername(creator)} refLabel={t("퍼즐 #{0}", puzzleNo(p.id))} onDelete={onDelete ? () => onDelete(p.id) : null} />}
+        menu={<PostMenu isMine={!!viewerName && creator === viewerName} postKey={"p:" + p.id} targetName={creator} resolveTargetUid={() => uidOfUsername(creator)} refLabel={t("퍼즐 #{0}", puzzleNo(p.id))} content={{ kind: "puzzle", ref: puzzleNo(p.id) }} onDelete={onDelete ? () => onDelete(p.id) : null} />}
         right={<span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 800, color: themeAccentColor(themes), fontFamily: SITE_FONT }}><PuzzleIcon size={14} color={themeAccentColor(themes)} />#{puzzleNo(p.id)}</span>} />}
       media={<PostMedia>
         <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 6, overflow: "hidden" }}>
@@ -332,7 +354,7 @@ export function LegacyPost({ post, actions: A, onOpenProfile, isOwn }) {
   return (
     <PostShell label={isGame ? t("대국 {0}", gamePostTitle(entry)) : t("유산 {0}", legacyMoveLabel(entry))} onOpen={open} date={dateOrToday(post.savedAt)}
       keywords={isGame ? [{ label: t("대국"), color: "#2E5A8A" }, { label: t("{0}수", Math.ceil(entry.sans.length / 2)), color: SOFT }] : [info ? { label: info.label, color: T[info.kind] || "#2E5A8A" } : null, entry.opening ? { label: entry.opening.split(":")[0], color: "#8A6C2F", title: entry.opening } : null]}
-      head={<PostHead menu={<PostMenu isMine={!!isOwn} postKey={"l:" + post.owner + ":" + post.id} targetName={name} resolveTargetUid={async () => post.owner} refLabel={isGame ? t("대국 {0}", gamePostTitle(entry)) : t("유산 {0}", legacyMoveLabel(entry))} onDelete={isOwn && A.removeMine ? () => A.removeMine(post.id) : null} />} username={name} photo={ownerInfo.photo || cachedPhoto} kindLabel={isGame ? t("대국") : t("유산")} detail={isGame ? t("{0}수", Math.ceil(entry.sans.length / 2)) : info ? info.label : ""} onOpenProfile={onOpenProfile} right={postBadge(kind, 22)} />}
+      head={<PostHead menu={<PostMenu isMine={!!isOwn} postKey={"l:" + post.owner + ":" + post.id} targetName={name} resolveTargetUid={async () => post.owner} content={{ kind: "legacy", ref: post.id }} refLabel={isGame ? t("대국 {0}", gamePostTitle(entry)) : t("유산 {0}", legacyMoveLabel(entry))} onDelete={isOwn && A.removeMine ? () => A.removeMine(post.id) : null} />} username={name} photo={ownerInfo.photo || cachedPhoto} kindLabel={isGame ? t("대국") : t("유산")} detail={isGame ? t("{0}수", Math.ceil(entry.sans.length / 2)) : info ? info.label : ""} onOpenProfile={onOpenProfile} right={postBadge(kind, 22)} />}
       media={<PostMedia>
         {/* (v0.8.6, 사용자 요청) 유산 액자·종류별 배경을 없애고 퍼즐과 같은 바탕·같은 보드 크기. 유산은 보드 위 배지로 구분한다 */}
         <div ref={ref} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 6, overflow: "hidden" }}>
@@ -397,12 +419,13 @@ function FeedStickyHead({ children, boxRef, ready }) {
 export function SocialFeed({ puzzles, cardProps, creatorOf, solved, onOpenPuzzle, viewerUid, viewerName, onDeletePuzzle, onOpenProfile, kind, setKind, tabsRight, belowTabs, aboveTabs, cols = 1 }) {
   const lf = useLegacyFeed(kind !== "puzzle");
   const la = useLegacyActions(viewerUid, lf.posts);
+  const blocked = useBlocked(viewerUid);
   // (v0.7.8) "관심 없음"으로 숨긴 게시물은 빼고 — 이번에 막 숨긴 것은 자리에 "숨김 · 되돌리기" 줄을 남긴다
   const [hidTick, setHidTick] = useState(0);
   const justHid = useRef(new Set()), itemsRef = useRef([]);
   // (BUG-322) 막 숨긴 것은 목록을 다시 거르기 전에 적어 둔다 — 예전엔 거른 뒤에 적어, 되돌리기 줄이 한 번도 나오지 않았다
   useEffect(() => onHiddenChange(() => { itemsRef.current.forEach((it) => { if (isHiddenPost(it.key)) justHid.current.add(it.key); }); setHidTick((n) => n + 1); }), []);
-  const items = useMemo(() => mixFeed(puzzles, lf.posts, kind).filter((it) => !isHiddenPost(it.key) || justHid.current.has(it.key)), [puzzles, lf.posts, kind, hidTick]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const items = useMemo(() => mixFeed(blocked.names.size ? puzzles.filter((p) => !blocked.names.has(creatorOf(p))) : puzzles, blocked.uids.size ? lf.posts.filter((p) => !blocked.uids.has(p.owner)) : lf.posts, kind).filter((it) => !isHiddenPost(it.key) || justHid.current.has(it.key)), [puzzles, lf.posts, kind, hidTick, blocked]);   // eslint-disable-line react-hooks/exhaustive-deps
   itemsRef.current = items;
   const [shown, setShown] = useState(PAGE);
   useEffect(() => { setShown(PAGE); }, [kind]);

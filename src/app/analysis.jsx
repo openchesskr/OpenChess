@@ -25,7 +25,9 @@ import { mateWhiteWins, SITE_FONT, dedupeEngineLines, SEQ_FONT, EngineLines } fr
 import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, startTransition } from "react";
 import { T, BOARD_GLOSS } from "../lib/theme.js";
 import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
-import { ListChecks, Check, Copy, ClipboardPaste, RefreshCw, Eraser, Trash2, Save, ChevronsLeft, RotateCcw, RotateCw, ChevronsRight, Play, X, ChevronLeft, ChevronRight, ThumbsUp, ThumbsDown, BookOpen, MessageSquare, ChevronUp, ChevronDown, ArrowLeft, Book, Pencil, Crown, Sparkles, Search, ArrowUpDown, Cpu, Plus, MoreVertical } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { ListChecks, Check, Copy, ClipboardPaste, RefreshCw, Eraser, Trash2, Save, ChevronsLeft, RotateCcw, RotateCw, ChevronsRight, Play, X, ChevronLeft, ChevronRight, ThumbsUp, ThumbsDown, BookOpen, MessageSquare, ChevronUp, ChevronDown, ArrowLeft, Book, Pencil, Crown, Sparkles, Search, ArrowUpDown, Cpu, Plus, MoreVertical, Flag, Ban } from "../components/ocIcons.jsx";
+import { createPortal } from "react-dom";
+import { NoteSafetySheet } from "./lazyScreens.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { PieceGlyph } from "../components/pieces.jsx";
 import { motion } from "framer-motion";
 import { QCOLOR } from "../lib/moveKinds.js";
@@ -2163,9 +2165,10 @@ function NoteInput({ value, onChange, placeholder, autoFocus, onFocus }) {
   );
 }
 const YT_CSS = ".oc-yt-input:focus{border-bottom:2px solid #241509 !important;padding-bottom:4px !important}.oc-yt-ib:hover{background:rgba(36,21,9,.08) !important}.oc-yt-ghost:hover{background:rgba(36,21,9,.08) !important}";
-function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans, onJump, onVote }) {
+function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans, onJump, onVote, onOpenProfile, onSafety }) {
   // (사용자 요청) 자기 글은 본인이, 개발자/공동개발자는 모든 글을 고치고 지울 수 있다(RLS도 같은 규칙, supabase-setup.sql 15번 섹션).
   const canEditThis = canModerate || (!!uid && n.uid === uid);
+  const canReport = !!uid && n.uid !== uid;   // (v0.9.5 BUG-368) 남의 글에는 신고와 차단
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(n.body);
   const [busy, setBusy] = useState(false);
@@ -2199,7 +2202,7 @@ function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans,
         ) : (
           <>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{name}</span>
+              <button type="button" disabled={!n.author_username || !onOpenProfile} onClick={() => onOpenProfile(n.author_username)} aria-label={t("{0} 프로필", name)} className="press" style={{ minWidth: 0, padding: 0, border: "none", background: "none", cursor: n.author_username && onOpenProfile ? "pointer" : "default", fontSize: 12.5, fontWeight: 700, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{name}</button>
               <span style={{ fontSize: 11.5, color: T.inkSoft, flexShrink: 0 }}>{relTime(n.created_at)}</span>
             </div>
             <UgcText text={n.body} kind="note" authorUid={n.uid} mine={!!uid && n.uid === uid} render={(shown) => <p style={{ fontSize: 13.5, color: T.ink, fontWeight: 500, lineHeight: 1.55, margin: "2px 0 0", wordBreak: "break-word" }}>{renderMoveNoteBody(shown, ownSans, onJump)}</p>} />
@@ -2216,12 +2219,16 @@ function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans,
           </>
         )}
       </div>
-      {canEditThis && !editing && (
+      {(canEditThis || canReport) && !editing && (
         <div style={{ position: "relative", flexShrink: 0 }}>
           <button onClick={() => setMenu((v) => !v)} aria-label={t("작업 더보기")} aria-haspopup="menu" aria-expanded={menu} className="press oc-yt-ib" style={ytIconBtn(false)}><MoreVertical size={16} /></button>
           <NoteMenu open={menu} onClose={() => setMenu(false)} items={[
-            { key: "edit", label: t("수정"), icon: <Pencil size={14} />, onPick: () => { setDraft(n.body); setEditing(true); } },
-            { key: "del", label: t("삭제"), icon: <Trash2 size={14} />, danger: true, onPick: () => { if (!busy) remove(); } },
+            ...(canReport ? [
+              { key: "report", label: t("신고하기"), icon: <Flag size={14} />, onPick: () => onSafety("report", n) },
+              { key: "block", label: t("차단"), icon: <Ban size={14} />, onPick: () => onSafety("block", n) },
+            ] : []),
+            ...(canEditThis ? [{ key: "edit", label: t("수정"), icon: <Pencil size={14} />, onPick: () => { setDraft(n.body); setEditing(true); } },
+            { key: "del", label: t("삭제"), icon: <Trash2 size={14} />, danger: true, onPick: () => { if (!busy) remove(); } }] : []),
           ]} />
         </div>
       )}
@@ -2233,7 +2240,7 @@ function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans,
 // 보여주는 폴백으로 남긴다. 가로 스와이프 대신 세로로 자동 스크롤되도록 축을 바꿨고(5초 간격),
 // 카드 좌상단에 "@아이디"를 보여준다. 손으로 위아래 스크롤하면 기존과 동일하게 6초간 자동 넘김을 쉰다.
 // (v0.8.1, 사용자 요청) scrollH를 주면 위 커뮤니티 블록과 같은 높이로 고정하고 안쪽만 황동 스크롤바로 스크롤한다.
-function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump, scrollH = null }) {
+function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump, scrollH = null, onOpenProfile }) {
   const [notes, setNotes] = useState(null); // null=로딩 중
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -2298,6 +2305,7 @@ function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump
   const [photos, setPhotos] = useState({});
   const [sortOpen, setSortOpen] = useState(false);
   const [composing, setComposing] = useState(false);
+  const [safety, setSafety] = useState(null);   // (v0.9.5) { mode: "report" | "block", note }
   const [shown, setShown] = useState(10);
   useEffect(() => { setShown(10); setComposing(false); }, [moveKey]);
   const photoUids = useMemo(() => [...new Set([...(notes || []).map((n) => n.uid), uid].filter((x) => x && !(x in photos)))], [notes, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -2317,6 +2325,8 @@ function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump
   return wrapNote(
     <>
       <style>{YT_CSS}</style>
+      {/* 닫힐 때 목록을 다시 읽는다 — 차단했으면 서버가 그 사람의 글을 빼고 준다 */}
+      {safety && createPortal(<NoteSafetySheet mode={safety.mode} note={safety.note} myUid={uid} onClose={() => { setSafety(null); load(); }} />, document.body)}
       {/* 머리: 댓글 N개 + 정렬 기준(인기순·날짜순·최신순) */}
       <div className="flex items-center" style={{ gap: 18, marginBottom: 12 }}>
         <span style={{ fontSize: 15, fontWeight: 800, color: T.ink }}>{notes === null ? t("댓글") : t("댓글 {0}개", count)}</span>
@@ -2361,7 +2371,7 @@ function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump
       ) : hasNotes ? (
         <div key={noteSort}>
           {notes.slice(0, shown).map((n) => (
-            <MoveNoteCard key={n.id} n={n} photo={photos[n.uid]} canModerate={canModerate} uid={uid} ownSans={ownSans} onJump={onJump} onVote={onVote}
+            <MoveNoteCard onOpenProfile={onOpenProfile} onSafety={(mode, note) => setSafety({ mode, note })} key={n.id} n={n} photo={photos[n.uid]} canModerate={canModerate} uid={uid} ownSans={ownSans} onJump={onJump} onVote={onVote}
               onSaved={(id, body) => setNotes((prev) => prev.map((x) => (x.id === id ? { ...x, body } : x)))}
               onDeleted={(id) => setNotes((prev) => prev.filter((x) => x.id !== id))} />
           ))}
@@ -2727,7 +2737,7 @@ function FocusPanel(props) {
   if (!props.fa.active) return null;
   return <FocusPanelBody {...props} />;
 }
-function FocusPanelBody({ boardSize, onOpenTournament, fa, onBack, onOpenPuzzleWizard, onJump, onOpenMasterGame, onOpenMasterGameReview, onOpenMyGame, onOpenMyGameAnalyze, nextMovesPanel, uid, username, noteCap }) {
+function FocusPanelBody({ boardSize, onOpenTournament, fa, onBack, onOpenPuzzleWizard, onJump, onOpenMasterGame, onOpenMasterGameReview, onOpenMyGame, onOpenMyGameAnalyze, nextMovesPanel, uid, username, noteCap, onOpenProfile }) {
   const {
     sans, san, m, ply, title, kind, evTxt, extraArrows, mkKey, focusVideoSans,
     editKey, devEdit, setDevEdit,
@@ -3118,7 +3128,7 @@ function FocusPanelBody({ boardSize, onOpenTournament, fa, onBack, onOpenPuzzleW
           {/* (v0.7.9, 사용자 요청) 커뮤니티 블록을 댓글 블록 위로 */}
           {/* (v0.8.1, 사용자 요청) 웹 검색(커뮤니티) 블록은 줄이고 댓글 블록은 늘려 두 블록을 같은 높이(communityBoxH)로, 둘 다 안쪽 스크롤 */}
           <CommunityBlock sans={focusVideoSans} name={dispName || null} dev={!!canEdit} scrollH={communityBoxH(wide)} />
-          <MoveExplainBlock moveKey={mkKey} canModerate={canEdit} uid={uid} username={username} noteCap={noteCap} onJump={onJump} scrollH={communityBoxH(wide)} />
+          <MoveExplainBlock moveKey={mkKey} canModerate={canEdit} uid={uid} username={username} noteCap={noteCap} onJump={onJump} scrollH={communityBoxH(wide)} onOpenProfile={onOpenProfile} />
         </div>
       {(canEdit || canAdd) && (
         <div style={{ background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, borderRadius: 12, padding: 12, marginTop: 12 }}>
@@ -3307,7 +3317,7 @@ function RestoreOfferCard({ offer, onLoad, onDismiss }) {
     </div>
   );
 }
-export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engine, liveOn, onFocusActive, unlockOpening, chesscom, contentVer, canEdit, canAdd, bumpContent, sans, setSans, future, setFuture, extra, setExtra, focus, setFocus, puzzles, onOpenPuzzle, onOpenPuzzleWizard, onOpenReview, onOpenPlay, dailyQuest, uid, user, noteCap, onQuestBadgeClick, fenSeed, onConsumeFenSeed, restoreOffer = null, onLoadRestoreOffer, onDismissRestoreOffer }) {
+export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engine, liveOn, onFocusActive, unlockOpening, chesscom, contentVer, canEdit, canAdd, bumpContent, sans, setSans, future, setFuture, extra, setExtra, focus, setFocus, puzzles, onOpenPuzzle, onOpenPuzzleWizard, onOpenReview, onOpenPlay, dailyQuest, uid, user, noteCap, onQuestBadgeClick, fenSeed, onConsumeFenSeed, restoreOffer = null, onLoadRestoreOffer, onDismissRestoreOffer, onOpenProfile }) {
   useActivity(focus || fenRoot || (sans && sans.length) ? "analysis" : null);   // 처음 화면이기도 해서, 수를 두거나 포지션을 열었을 때만
   const tileWindowOn = !useNarrow(1023);   // (v0.7.6) 데스크톱 두 칼럼 배치에서만 다음 수 블록 6개 창(MoveTileWindow)
   const tileLatestRef = useRef(null);
@@ -4152,7 +4162,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         {focus && (
           <CustomScroll hintBottom={6} style={{ position: "fixed", inset: 0, zIndex: 70, background: "radial-gradient(130% 120% at 50% -10%, #34230F 0%, #150C06 65%)" }}>
             <div style={{ maxWidth: focusWide ? 1180 : 620, margin: "0 auto", padding: "18px 16px 60px" }}>
-              <FocusPanel boardSize={boardSize} onOpenTournament={onOpenTournament} fa={fa} onBack={exitFocus} onOpenPuzzleWizard={onOpenPuzzleWizard} onJump={enterFocusAt} onOpenMasterGame={onOpenMasterGame} onOpenMasterGameReview={onOpenMasterGameReview} onOpenMyGame={onOpenMyGame} onOpenMyGameAnalyze={onOpenMyGameAnalyze} nextMovesPanel={nextMovesContent} uid={uid} username={user} noteCap={noteCap} />
+              <FocusPanel boardSize={boardSize} onOpenTournament={onOpenTournament} fa={fa} onBack={exitFocus} onOpenPuzzleWizard={onOpenPuzzleWizard} onJump={enterFocusAt} onOpenMasterGame={onOpenMasterGame} onOpenMasterGameReview={onOpenMasterGameReview} onOpenMyGame={onOpenMyGame} onOpenMyGameAnalyze={onOpenMyGameAnalyze} nextMovesPanel={nextMovesContent} uid={uid} username={user} noteCap={noteCap} onOpenProfile={onOpenProfile} />
             </div>
           </CustomScroll>
         )}

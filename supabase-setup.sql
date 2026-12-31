@@ -52,9 +52,32 @@ grant insert, update on public.profiles to authenticated;
 alter table public.profiles add column if not exists deletion_scheduled_at timestamptz;
 -- (v0.7.7 BUG-136) 내 계정이 탈퇴 유예 중인지 — 정책(with check)에서 쓰려고 인자 없이 auth.uid()만 본다(남의 유예 여부는 알려 주지 않는다).
 --  유예 중에는 연락·대국·게시 같은 새 행동을 서버가 막는다(예전엔 앱 팝업으로만 막아 API를 직접 부르면 그대로 됐다).
+-- (v0.9.5 BUG-370) 운영자 조치 기록 — 게시물 삭제, 프로필 항목 비우기, 이용 정지. 아래 moderate()만 쓰고, 브라우저는 표를 직접 읽거나 쓰지 못한다.
+--  · 정지: action 'suspend', lifted_at이 비었고 until이 없거나(무기한) 아직 지나지 않았으면 정지 중이다.
+--  · 삭제한 유산과 비운 프로필 값은 이 기록을 보고 _profiles_pub_guard가 계속 걸러 낸다. 이용자의 기기에 남은 값이 다시 올라와 되살아나지 않게.
+--  탈퇴하면 함께 지워진다. 정책과 함수가 앞에서부터 쓰므로 맨 앞에 둔다.
+create table if not exists public.moderation_actions (
+  id bigint generated always as identity primary key,
+  target_uid uuid not null references auth.users(id) on delete cascade,
+  action text not null check (action in ('remove_note', 'remove_legacy', 'remove_puzzle', 'clear_nickname', 'clear_bio', 'clear_photo', 'suspend')),
+  ref text,                 -- 지운 게시물의 번호나 아이디
+  value_md5 text,           -- 비운 프로필 값의 해시(값 자체는 남기지 않는다)
+  until timestamptz,        -- 정지가 풀리는 시각. 비어 있으면 무기한
+  lifted_at timestamptz,    -- 정지를 먼저 푼 시각
+  report_id bigint,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_moderation_actions_target on public.moderation_actions (target_uid, action);
+alter table public.moderation_actions enable row level security;
+revoke all on public.moderation_actions from public, anon, authenticated;
+create or replace function public._account_suspended(p_uid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.moderation_actions m where m.target_uid = p_uid and m.action = 'suspend' and m.lifted_at is null and (m.until is null or m.until > now()));
+$$;
+-- (v0.9.5 BUG-370) 이용 정지 중이어도 true다. 유예와 정지가 막는 행동(연락, 대국, 게시)이 같아, 모든 경로가 이미 거치는 이 함수 하나에 합쳤다.
 create or replace function public.my_deletion_pending()
 returns boolean language sql stable security definer set search_path = public as $$
-  select coalesce((select pr.deletion_scheduled_at is not null from public.profiles pr where pr.id = auth.uid()), false);
+  select coalesce((select pr.deletion_scheduled_at is not null from public.profiles pr where pr.id = auth.uid()), false) or public._account_suspended(auth.uid());
 $$;
 -- 비로그인(anon)은 늘 false — 정책이 이 함수를 부르므로 anon에게도 실행 권한을 준다(남의 정보는 다루지 않는다).
 grant execute on function public.my_deletion_pending() to anon, authenticated;
@@ -265,7 +288,8 @@ create or replace function public.chat_blocked_between(p_a uuid, p_b uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.user_blocks where (blocker = p_a and blocked = p_b) or (blocker = p_b and blocked = p_a))
     -- (v0.7.7 BUG-136) 둘 중 한쪽이 탈퇴 유예 중이어도 연락 불가(친구 요청·도전장·채팅 모두 이 함수를 거친다). 차단과 같은 응답이라 유예 여부는 드러나지 않는다.
-    or exists (select 1 from public.profiles pr where pr.id in (p_a, p_b) and pr.deletion_scheduled_at is not null);
+    or exists (select 1 from public.profiles pr where pr.id in (p_a, p_b) and pr.deletion_scheduled_at is not null)
+    or public._account_suspended(p_a) or public._account_suspended(p_b);   -- (v0.9.5 BUG-370) 이용 정지도 같은 응답
 $$;
 revoke all on function public.chat_blocked_between(uuid, uuid) from public, anon;
 grant execute on function public.chat_blocked_between(uuid, uuid) to authenticated;
@@ -457,6 +481,7 @@ grant update (read) on public.chat_messages to authenticated;
 create or replace function public.chat_edit_message(p_id bigint, p_body text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  if public.my_deletion_pending() then raise exception 'account restricted'; end if;   -- (v0.9.5 BUG-370) 정지 중에는 보낸 메시지를 고쳐 새 말을 할 수 없다
   update public.chat_messages
     set body = p_body, edited = true
     -- (v0.3.3) 유산 공유 카드(legacy_slot)도 puzzle_no/share_reward와 마찬가지로 텍스트로 "수정"할
@@ -1125,7 +1150,7 @@ drop policy if exists "move notes delete" on public.move_notes;
 -- master_games_dev와 동일한 is_content_editor 재사용, 모든 글) 둘 중 하나만 만족하면 된다.
 create policy "move notes read"   on public.move_notes for select using (true);
 create policy "move notes insert" on public.move_notes for insert with check (auth.uid() = uid and not public.my_deletion_pending());
-create policy "move notes update" on public.move_notes for update using (auth.uid() = uid or public.am_content_editor()) with check (auth.uid() = uid or public.am_content_editor());
+create policy "move notes update" on public.move_notes for update using (auth.uid() = uid or public.am_content_editor()) with check ((auth.uid() = uid and not public.my_deletion_pending()) or public.am_content_editor());
 create policy "move notes delete" on public.move_notes for delete using (auth.uid() = uid or public.am_content_editor());
 grant select on public.move_notes to anon, authenticated;
 grant insert on public.move_notes to authenticated;
@@ -1168,7 +1193,9 @@ left join (
     count(*) filter (where value = -1) as dislikes
   from public.move_note_votes
   group by note_id
-) v on v.note_id = mn.id;
+) v on v.note_id = mn.id
+-- (v0.9.5 BUG-371) 내가 차단한 사람의 글은 빼고 준다. 뷰는 소유자 권한으로 읽으므로 차단 표의 RLS와 상관없이 내 차단 목록만 본다.
+where not exists (select 1 from public.user_blocks b where b.blocker = auth.uid() and b.blocked = mn.uid);
 grant select on public.move_notes_with_votes to anon, authenticated;
 
 -- 좋아요/싫어요 토글 — puzzle_like_toggle과 같은 패턴으로, 이 호출 뒤의 집계값을 그 자리에서
@@ -1589,6 +1616,7 @@ declare
 begin
   v_name := btrim(p_name);
   if v_name = '' or char_length(v_name) > 60 then raise exception 'invalid_name'; end if;
+  if public.my_deletion_pending() then raise exception 'account restricted'; end if;   -- (v0.9.5 BUG-370)
   v_norm := lower(regexp_replace(v_name, '[^0-9a-zA-Zㄱ-ㆎ가-힣]', '', 'g'));
   foreach v_word in array v_words loop
     if v_norm like '%' || v_word || '%' then raise exception 'name_moderation_blocked'; end if;
@@ -2106,6 +2134,7 @@ begin
   end if;
   select uid into v_other from public.pvp_queue
     where uid <> v_me and time_control = p_time_control and game_type = p_game_type
+      and not public.chat_blocked_between(v_me, uid)   -- (v0.9.5 BUG-371) 어느 쪽이든 차단했으면 짝짓지 않는다(정지, 탈퇴 유예도)
     order by created_at asc limit 1 for update skip locked;
   if v_other is null then
     insert into public.pvp_queue(uid, time_control, game_type) values (v_me, p_time_control, p_game_type)
@@ -2297,6 +2326,7 @@ begin
   if not found then raise exception 'game not found'; end if;
   if v_me is distinct from v_game.white_uid and v_me is distinct from v_game.black_uid then raise exception 'not a participant'; end if;
   if v_game.status = 'active' then raise exception 'game still active'; end if;
+  if v_game.rematch_game_id is null and public.chat_blocked_between(v_game.white_uid, v_game.black_uid) then raise exception 'blocked'; end if;   -- (v0.9.5 BUG-371)
   if v_game.rematch_game_id is not null then
     select * into v_new from public.pvp_games where id = v_game.rematch_game_id;
     return v_new;
@@ -2423,6 +2453,9 @@ declare v_old jsonb; v_exists boolean; v_themes jsonb;
 begin
   if p_no is null or p_no <= 0 then raise exception 'invalid puzzle'; end if;
   if p_actor is not null and exists (select 1 from public.profiles pr where pr.id = p_actor and pr.deletion_scheduled_at is not null) then raise exception 'account deletion pending'; end if;   -- (v0.7.7 BUG-136)
+  -- (v0.9.5 BUG-370) 정지 중이거나, 운영자가 지운 내 퍼즐을 다시 올리는 경우
+  if p_actor is not null and (public._account_suspended(p_actor)
+     or exists (select 1 from public.moderation_actions m where m.target_uid = p_actor and m.action = 'remove_puzzle' and m.ref = p_no::text)) then raise exception 'account restricted'; end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'invalid data'; end if;
   if length(p_data::text) > 300000 then raise exception 'data too large'; end if;
   if public.puzzle_no_of(p_data ->> 'id') is distinct from p_no then raise exception 'puzzle number does not match id'; end if;
@@ -4489,7 +4522,10 @@ alter table public.user_reports enable row level security;
 drop policy if exists "reports read own" on public.user_reports;
 create policy "reports read own" on public.user_reports for select using (auth.uid() = reporter);
 grant select on public.user_reports to authenticated;
-create or replace function public.user_report(p_target uuid, p_message_id bigint, p_reason text, p_detail text)
+-- (v0.9.5 BUG-368, BUG-370) 게시물 신고 — p_kind('note' 수 설명, 'legacy' 유산과 대국, 'puzzle' 퍼즐)와 p_ref(번호나 아이디)를 받으면 신고 순간의 내용을 서버가 복사한다.
+--  인자가 늘어 예전 4개짜리 함수는 지운다(둘 다 있으면 예전 앱의 호출이 어느 쪽인지 정해지지 않는다). 예전 앱의 4개 인자 호출은 기본값으로 그대로 된다.
+drop function if exists public.user_report(uuid, bigint, text, text);
+create or replace function public.user_report(p_target uuid, p_message_id bigint, p_reason text, p_detail text, p_kind text default null, p_ref text default null)
 returns bigint language plpgsql security definer set search_path = public as $$
 declare v_me uuid := auth.uid(); v_snap jsonb; v_id bigint; v_ctx jsonb;
 begin
@@ -4506,6 +4542,18 @@ begin
         select c.id, c.from_uid, c.body, c.emoji, c.created_at from public.chat_messages c
         where (c.from_uid = v_me and c.to_uid = p_target) or (c.from_uid = p_target and c.to_uid = v_me)
         order by c.created_at desc, c.id desc limit 15) x;
+  elsif p_kind is not null then
+    if p_kind = 'note' and p_ref ~ '^[0-9]{1,18}$' then
+      select jsonb_build_object('kind', 'note', 'ref', p_ref, 'body', n.body, 'move_key', left(n.move_key, 2000)) into v_snap
+        from public.move_notes n where n.id = p_ref::bigint and n.uid = p_target;
+    elsif p_kind = 'legacy' then
+      select jsonb_build_object('kind', 'legacy', 'ref', p_ref, 'entry', case when length((pr.pub -> 'legacies' -> p_ref)::text) <= 20000 then pr.pub -> 'legacies' -> p_ref end) into v_snap
+        from public.profiles pr where pr.id = p_target and jsonb_typeof(pr.pub -> 'legacies' -> p_ref) = 'object';
+    elsif p_kind = 'puzzle' and p_ref ~ '^[0-9]{1,18}$' then
+      select jsonb_build_object('kind', 'puzzle', 'ref', p_ref, 'name', left(z.data ->> 'name', 200)) into v_snap
+        from public.puzzles z where z.no = p_ref::bigint and coalesce(z.creator_uid, p_target) = p_target;
+    end if;
+    if v_snap is null then raise exception 'content not found'; end if;
   else
     -- (v0.6.0) 프로필 신고 — 신고 순간의 아이디·닉네임·소개·사진 여부를 서버가 복사해 둔다(나중에 고쳐도 검토 가능, 위조 불가).
     select jsonb_build_object('kind', 'profile', 'username', pr.username, 'nickname', pr.pub ->> 'nickname',
@@ -4523,7 +4571,7 @@ begin
   returning id into v_id;
   return v_id;
 end; $$;
-grant execute on function public.user_report(uuid, bigint, text, text) to authenticated;
+grant execute on function public.user_report(uuid, bigint, text, text, text, text) to authenticated;
 
 -- (v0.6.1, 사용자 요청) 개발자 모드에서 신고 열람 — 개발자 계정(openchesskr)만. 신고한 사람·신고당한 사람 아이디, 사유, 신고된 메시지와 최근 대화를 돌려준다.
 -- 공동 개발자에게는 열지 않는다(개인 대화 내용이 들어 있어서). 표 자체는 신고자 본인만 읽을 수 있고(RLS), 이 함수만 개발자에게 전체를 보여 준다.
@@ -4531,11 +4579,17 @@ create or replace function public._is_dev_account(p_uid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles pr where pr.id = p_uid and pr.username = 'openchesskr');
 $$;
+-- (v0.9.5 BUG-370) 신고당한 사람(target_uid, 탈퇴했으면 null)과 지금 정지 상태, 그 신고로 한 조치(actions)를 함께 준다. 돌려주는 칸이 늘어 먼저 지우고 만든다.
+drop function if exists public.reports_for_dev(int);
 create or replace function public.reports_for_dev(p_limit int default 100)
-returns table (id bigint, reporter_username text, target_username text, reason text, detail text, message_id bigint, message_snapshot jsonb, context jsonb, status text, created_at timestamptz)
+returns table (id bigint, reporter_username text, target_username text, reason text, detail text, message_id bigint, message_snapshot jsonb, context jsonb, status text, created_at timestamptz,
+               target_uid uuid, suspended boolean, suspended_until timestamptz, actions jsonb)
 language sql stable security definer set search_path = public as $$
   -- (v0.7.7 BUG-064) 탈퇴한 사람의 신고도 보이게 left join + 신고 순간 아이디 사본
-  select r.id, coalesce(rp.username, r.reporter_username, '(탈퇴)'), coalesce(tp.username, r.target_username, '(탈퇴)'), r.reason, r.detail, r.message_id, r.message_snapshot, r.context, r.status, r.created_at
+  select r.id, coalesce(rp.username, r.reporter_username, '(탈퇴)'), coalesce(tp.username, r.target_username, '(탈퇴)'), r.reason, r.detail, r.message_id, r.message_snapshot, r.context, r.status, r.created_at,
+    tp.id, public._account_suspended(tp.id),
+    (select m.until from public.moderation_actions m where m.target_uid = tp.id and m.action = 'suspend' and m.lifted_at is null and (m.until is null or m.until > now()) order by m.id desc limit 1),
+    coalesce((select jsonb_agg(m.action order by m.id) from public.moderation_actions m where m.report_id = r.id), '[]'::jsonb)
   from public.user_reports r
   left join public.profiles rp on rp.id = r.reporter
   left join public.profiles tp on tp.id = r.target_uid
@@ -4551,6 +4605,54 @@ begin
   if p_status not in ('open', 'done') then raise exception 'bad status'; end if;
   update public.user_reports set status = p_status, resolved_at = case when p_status = 'done' then coalesce(resolved_at, now()) else null end where id = p_id;
 end; $$;
+-- (v0.9.5 BUG-370) 운영자 조치 — 개발자 계정만. 신고 화면의 버튼이 부른다. 조치는 모두 moderation_actions에 남는다.
+--  p_action: remove_note, remove_legacy, remove_puzzle(p_ref = 번호나 아이디) / clear_nickname, clear_bio, clear_photo / suspend(p_days, 비우면 무기한) / unsuspend
+--  반환: { changed: 실제로 바뀌었는지, suspended, until }. 이미 지워진 게시물이면 changed가 false다.
+create or replace function public.moderate(p_action text, p_target uuid, p_ref text default null, p_days int default null, p_report_id bigint default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_changed boolean := false; v_field text; v_val text; v_until timestamptz;
+begin
+  if not public._is_dev_account(auth.uid()) then raise exception 'dev only'; end if;
+  if not exists (select 1 from public.profiles where id = p_target) then raise exception 'target not found'; end if;
+  if p_action in ('remove_note', 'remove_puzzle') and coalesce(p_ref, '') !~ '^[0-9]{1,18}$' then raise exception 'bad ref'; end if;
+  if p_action = 'remove_note' then
+    delete from public.move_notes where id = p_ref::bigint and uid = p_target;
+    v_changed := found;
+  elsif p_action = 'remove_puzzle' then
+    delete from public.puzzles where no = p_ref::bigint and creator_uid = p_target;
+    v_changed := found;
+  elsif p_action = 'remove_legacy' then
+    v_changed := exists (select 1 from public.profiles where id = p_target and pub -> 'legacies' ? p_ref);
+  elsif p_action in ('clear_nickname', 'clear_bio', 'clear_photo') then
+    v_field := substr(p_action, 7);
+    select nullif(pub ->> v_field, '') into v_val from public.profiles where id = p_target;
+    v_changed := v_val is not null;
+  elsif p_action = 'suspend' then
+    if public._is_dev_account(p_target) then raise exception 'cannot suspend dev'; end if;
+    if p_days is not null and p_days not between 1 and 3650 then raise exception 'bad days'; end if;
+    update public.moderation_actions set lifted_at = now() where target_uid = p_target and action = 'suspend' and lifted_at is null;
+    delete from public.pvp_queue where uid = p_target;
+    v_changed := true;
+  elsif p_action = 'unsuspend' then
+    update public.moderation_actions set lifted_at = now() where target_uid = p_target and action = 'suspend' and lifted_at is null;
+    v_changed := found;
+  else raise exception 'bad action';
+  end if;
+  if v_changed and p_action <> 'unsuspend' then
+    insert into public.moderation_actions(target_uid, action, ref, value_md5, until, report_id)
+    values (p_target, p_action, p_ref, md5(v_val), case when p_action = 'suspend' then now() + make_interval(days => p_days) end, p_report_id);
+    -- 유산과 프로필 값은 위 기록을 보고 _profiles_pub_guard가 지운다. 지우는 규칙을 한 곳에만 두려고 여기서는 다시 저장만 한다.
+    if p_action = 'remove_legacy' or v_field is not null then update public.profiles set pub = pub where id = p_target; end if;
+  end if;
+  select m.until into v_until from public.moderation_actions m where m.target_uid = p_target and m.action = 'suspend' and m.lifted_at is null order by m.id desc limit 1;
+  return jsonb_build_object('changed', v_changed, 'suspended', public._account_suspended(p_target), 'until', v_until);
+end; $$;
+-- 내 정지 상태 — 정지 중이 아니면 null, 정지 중이면 { until }(무기한이면 until이 null).
+create or replace function public.my_suspension()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('until', m.until) from public.moderation_actions m
+  where m.target_uid = auth.uid() and m.action = 'suspend' and m.lifted_at is null and (m.until is null or m.until > now()) order by m.id desc limit 1;
+$$;
 -- (v0.7.7 BUG-064) 보관 기간이 지난 신고 삭제 — 처리 완료 후 1년, 처리되지 않은 신고는 접수 후 2년. 서버 전용(cron).
 create or replace function public.purge_old_reports()
 returns int language plpgsql security definer set search_path = public as $$
@@ -5211,6 +5313,7 @@ returns jsonb language sql stable security definer set search_path = public as $
       case when (e.value ->> 'savedAt') ~ '^[0-9]{10,14}$' then (e.value ->> 'savedAt')::bigint else 0 end as saved_at   -- 옛 슬롯 유산은 저장 시각이 없을 수 있다(맨 뒤로)
     from public.profiles pr, jsonb_each(case when jsonb_typeof(pr.pub -> 'legacies') = 'object' then pr.pub -> 'legacies' else '{}'::jsonb end) e
     where pr.deletion_scheduled_at is null and jsonb_typeof(e.value) = 'object'
+      and not exists (select 1 from public.user_blocks b where b.blocker = auth.uid() and b.blocked = pr.id)   -- (v0.9.5 BUG-371) 내가 차단한 사람의 게시물 제외
       and (p_before is null or (case when (e.value ->> 'savedAt') ~ '^[0-9]{10,14}$' then (e.value ->> 'savedAt')::bigint else 0 end) < p_before)
     order by saved_at desc limit (select n from lim)
   ),
@@ -5472,6 +5575,25 @@ begin
      or coalesce(jsonb_typeof(v_pub -> 'firstMoves' -> 'white'), 'string') not in ('string', 'null')
      or coalesce(jsonb_typeof(v_pub -> 'firstMoves' -> 'black'), 'object') not in ('object', 'null')
      or jsonb_path_exists(v_pub -> 'firstMoves', 'lax $.black.* ? (@.type() != "string" && @.type() != "null")')) then v_pub := v_pub - 'firstMoves'; end if;
+  -- (v0.9.5 BUG-370) 이용 정지 중에는 이름, 소개글, 사진, 유산을 새로 올리거나 고칠 수 없다. 지우는 것은 된다.
+  if tg_op = 'UPDATE' and public._account_suspended(new.id) then
+    foreach v_key in array array['nickname', 'bio', 'photo'] loop
+      if coalesce(v_pub ->> v_key, '') <> '' then v_pub := v_pub || jsonb_build_object(v_key, coalesce(old.pub -> v_key, '""'::jsonb)); end if;
+    end loop;
+    if jsonb_typeof(v_pub -> 'legacies') = 'object' then
+      v_pub := v_pub || jsonb_build_object('legacies', coalesce((select jsonb_object_agg(e.key, e.value)
+        from jsonb_each(case when jsonb_typeof(old.pub -> 'legacies') = 'object' then old.pub -> 'legacies' else '{}'::jsonb end) e where v_pub -> 'legacies' ? e.key), '{}'::jsonb));
+    end if;
+  end if;
+  -- (v0.9.5 BUG-370) 운영자가 비운 값과 지운 유산은 이용자의 기기에서 다시 올라와도 저장하지 않는다. 다른 값으로 바꾸는 것은 된다.
+  foreach v_key in array array['nickname', 'bio', 'photo'] loop
+    if coalesce(v_pub ->> v_key, '') <> '' and exists (select 1 from public.moderation_actions m
+       where m.target_uid = new.id and m.action = 'clear_' || v_key and m.value_md5 = md5(v_pub ->> v_key)) then v_pub := v_pub || jsonb_build_object(v_key, ''); end if;
+  end loop;
+  if jsonb_typeof(v_pub -> 'legacies') = 'object' then
+    v_pub := v_pub || jsonb_build_object('legacies', (v_pub -> 'legacies') - coalesce((select array_agg(m.ref) from public.moderation_actions m
+      where m.target_uid = new.id and m.action = 'remove_legacy' and m.ref is not null), '{}'::text[]));
+  end if;
   if length(v_pub::text) > 300000 then raise exception 'profile too large'; end if;
   -- (v0.8.7 6단계) 퍼즐 레이팅은 서버 값(puzzle_rating_state)만. 처음 쓰는 계정은 지금까지의 공개 값(바꾸기 전 old.pub)을 기준선으로 한 번 인정한다.
   if not exists (select 1 from public.puzzle_rating_state where uid = new.id) and exists (select 1 from auth.users where id = new.id) then
@@ -5839,7 +5961,7 @@ declare
     'pvp_rematch_offer', 'push_register', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
     'deckmate_view', 'deckmate_forfeit',
-    'touch_presence', 'set_presence_activity', 'user_report'
+    'touch_presence', 'set_presence_activity', 'user_report', 'moderate', 'my_suspension'
   ];
 begin
   for r in
