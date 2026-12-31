@@ -18,6 +18,7 @@ import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
 import { sbClient, SB_ON, SB_TOKEN, sbSelect, sbRpc, sbUpsert, sbInsert, sbPatch } from "../lib/supabaseClient.js";
 import { lazy } from "../lib/lazyView.jsx";
 import { apiUrl, SITE_URL } from "../lib/siteConfig.js";
+import { trickyReason } from "../lib/trickyMove.js";
 import { moveTactics, replyTactics, pinnedMoveFact, bestMoveTactic, checkmateInfo } from "../lib/mecTactics.js";
 import { strategicFact } from "../lib/mecStrategy.js";
 import { structureFactInGame } from "../lib/mecPawnStructure.js";
@@ -1392,7 +1393,7 @@ export async function gradeMoveKindConfirmed(args, sac) {
   // (v0.8.1, 사용자 요청) 3회 동형 반복으로 비기는 수인지 — 호출부가 따로 넘기지 않았으면 지나온 수순으로 직접 판정한다(대국 실시간 채점·리뷰 자유 탐색·퍼즐 등)
   if (args.repDraw === undefined) args = { ...args, repDraw: isRepetitionDraw(sac.prevSans || [], sac.san, sac.fenRoot) };
   const board = boardOfRoot(sac.fenRoot, sac.prevSans);
-  if (!args.trickySac) args = { ...args, trickySac: () => isSacrifice(board, sac.san, sac.color) };   // (v0.9.4) 까다로운 수(!?)
+  if (!args.isTricky) args = { ...args, isTricky: () => trickyReason(board, sac.san, sac.color) };   // (v0.9.4) 까다로운 수(!?)
   const withSac = gradeMoveKind({ ...args, isSac: () => isSacrifice(board, sac.san, sac.color) });
   if (withSac !== "brilliant") return withSac;
   const noSac = gradeMoveKind({ ...args, isSac: () => false });
@@ -1907,7 +1908,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       loss, matched, bestCp, playedCp, secondCp: posEval[i].second == null ? null : posEval[i].second,
       isSac, priorSac: i >= 2 && moves[i - 2].kind === "brilliant",
       singleRecapture: singleRecaptureCheck(fullSans.slice(0, i), fullSans[i], color, fenRoot),
-      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i], repDraw: repAfter[i], trickySac: () => isSacrifice(brd, fullSans[i], color),
+      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i], repDraw: repAfter[i], isTricky: () => trickyReason(brd, fullSans[i], color),
     });
     if (sacWait && kind === "brilliant") return sacWait;
     // (v0.8.1) 3회 동형 반복으로 비겨 등급이 내려간 수는 정확도도 "무승부(0.00)가 된 수"로 계산한다(엔진의 둔 뒤 평가는 반복을 모른다)
@@ -2108,7 +2109,7 @@ const QDESC = {
   best: t("엔진이 계산한 그 포지션의 가장 좋은 수"),
   excellent: t("최선은 아니지만 평가치 손실이 거의 없는 훌륭한 수"),
   good: t("무난하게 좋은 수. 포지션을 크게 해치지 않음"),
-  tricky: t("최선은 아니지만 함정이 있어 상대가 정확히 받기 어려운 수"),
+  tricky: t("최선은 아니지만 전술이나 함정이 있어 상대가 정확히 받기 어려운 수"),
   inaccuracy: t("더 나은 수가 있었던, 평가치 손실이 약간 있는 수"),
   miss: t("상대 실수로 생긴 기회를 살리지 못한 수"),
   mistake: t("평가치를 눈에 띄게 떨어뜨려 불리해진 수"),

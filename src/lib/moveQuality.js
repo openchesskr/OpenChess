@@ -554,16 +554,16 @@ export function repDrawKind(kind, bestCp, secondCp) {
   const cur = KIND_RANK[kind];
   return cur !== undefined && cur <= KIND_RANK[target] ? kind : target;   // 이미 더 나쁜 등급이면 그대로
 }
-// (v0.9.4, 사용자 요청) 까다로운 수(!?) — 좋은 수·부정확한 수이면서 TRICKY 키워드 조건을 만족하는 수. 키워드(lib/moveKeywords.js)와 등급이 같은 조건
-//  (trickyFits)을 쓴다. 희생은 정적 판정(isSacrifice)이다: 엔진이 확인한 진짜 희생은 이미 탁월한 수가 되므로, 여기 남는 것은 "공짜로 보이지만 따면 안 되는" 수다.
-//  trickySac(정적 희생인지 답하는 함수)를 넘긴 곳에서만 매긴다.
-export const TRICKY_MAX_LOSS_CP = 50;
+// (v0.9.4, 사용자 요청) 까다로운 수(!?) — 좋은 수·부정확한 수이면서 TRICKY 키워드 조건을 만족하는 수. 키워드(lib/moveKeywords.js)와 등급이 같은 조건을
+//  쓴다: 희생·전술·함정 중 하나가 있고(lib/trickyMove.js trickyReason) 손실이 1.0 이하(사용자 결정 — 처음엔 희생이면서 0.5 이하뿐이라 거의 나오지 않았다).
+//  isTricky(trickyReason이 있는지 답하는 함수)를 넘긴 곳에서만 매긴다.
+export const TRICKY_MAX_LOSS_CP = 100;
 export const TRICKY_FROM = new Set(["good", "inaccuracy"]);
-export const trickyFits = (sac, lossCp) => !!sac && lossCp != null && lossCp <= TRICKY_MAX_LOSS_CP;
+export const trickyFits = (reason, lossCp) => !!reason && lossCp != null && lossCp <= TRICKY_MAX_LOSS_CP;
 export const trickyKind = (kind, hasKeyword) => (hasKeyword && TRICKY_FROM.has(kind) ? "tricky" : kind);
-export function gradeMoveKind({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "", repDraw = false, trickySac }) {
+export function gradeMoveKind({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "", repDraw = false, isTricky }) {
   let kind = gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac, singleRecapture, oppJustErred, san });
-  if (trickySac && TRICKY_FROM.has(kind) && loss <= TRICKY_MAX_LOSS_CP) { try { kind = trickyKind(kind, trickyFits(trickySac(), Math.max(0, loss))); } catch { /* 판정 실패는 희생 아님 */ } }
+  if (isTricky && TRICKY_FROM.has(kind) && loss <= TRICKY_MAX_LOSS_CP) { try { kind = trickyKind(kind, trickyFits(isTricky(), Math.max(0, loss))); } catch { /* 판정 실패는 까다로운 수 아님 */ } }
   return repDraw ? repDrawKind(kind, bestCp, secondCp) : kind;
 }
 function gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "" }) {

@@ -2,7 +2,7 @@
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
 import { SideSquare } from "../components/sideSquare.jsx";
 import { lichessFetchWithRetry, lichessForeground, LICHESS_API, masterGamesFor, masterGameMoves } from "../lib/lichessApi.js";
-import { autoMoveKeywords, blockKeywords } from "../lib/moveKeywords.js";
+import { autoMoveKeywords, blockKeywords, withTricky } from "../lib/moveKeywords.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { CommunityBlock } from "../components/communityBlock.jsx";
 import { BRASS_SCROLLBAR, BrassScrollStyle, MoreBelowHint, BrassScrollArea } from "../components/brassScroll.jsx";
@@ -30,6 +30,7 @@ import { PieceGlyph } from "../components/pieces.jsx";
 import { motion } from "framer-motion";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { fmtEvalCp, matePliesOf, ownPriorMoveWasSacrifice, gradeMoveKind, isSacrifice, stickyBrilliant } from "../lib/moveQuality.js";
+import { trickyReason } from "../lib/trickyMove.js";
 import { KeywordScroll, MarqueeText, KW } from "../components/keywordScroll.jsx";
 import { PendingDots, QLABEL } from "../components/badges.jsx";
 import { computeRatingChanges } from "../lib/chesscom.js";
@@ -3471,7 +3472,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
             isSac: sacCheckSync(fenRoot, sans, san, col, board), priorSac: ownPriorMoveWasSacrifice(sans, col, fenRoot),   // 엔진 확인된 희생만(v0.5.9 BUG-038)
             singleRecapture: singleRecaptureCheck(sans, san, col, fenRoot), san,
             repDraw: isRepetitionDraw(sans, san, fenRoot),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
-            trickySac: () => isSacrifice(board, san, col),   // (v0.9.4) 까다로운 수(!?)
+            isTricky: () => trickyReason(board, san, col),   // (v0.9.4) 까다로운 수(!?)
           });
           kind = stickyBrilliant(fenRoot, sans, san, kind);   // (v0.7.8 BUG-177) depth가 바뀌어도 탁월 유지
         }
@@ -3630,7 +3631,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         priorSac: ownPriorMoveWasSacrifice(prevSans, col, fenRootParam),
         singleRecapture: singleRecaptureCheck(prevSans, san, col, fenRootParam), san,
         repDraw: isRepetitionDraw(prevSans, san, fenRootParam),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
-        trickySac: () => isSacrifice(boardOfRoot(fenRootParam, prevSans), san, col),   // (v0.9.4) 까다로운 수(!?)
+        isTricky: () => trickyReason(boardOfRoot(fenRootParam, prevSans), san, col),   // (v0.9.4) 까다로운 수(!?)
       };
     };
     const computeKind = (after) => stickyBrilliant(fenRootParam, prevSans, san, gradeMoveKind({ ...kindArgs(after), isSac: () => isSacrifice(boardOfRoot(fenRootParam, prevSans), san, col) && sacVerdict(fenRootParam, prevSans, san) === true }));
@@ -3942,7 +3943,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // 도달한 경우 등) 기존 방식으로 계산한다.
   const pinnedKw = lastSan ? pinnedKwRef.current[parentKey + "|" + stripSuffix(lastSan)] : null;
   // (v0.7.6) 블록을 거치지 않고 도달했으면(기보 이동 등) 직전 포지션에서 같은 자동 규칙으로 계산한다(평가·채택률을 모르면 그 조건만 건너뜀).
-  const curKws = pinnedKw || (lastSan && !fenRoot ? autoMoveKeywords({ san: lastSan, color: sans.length % 2 === 1 ? "w" : "b", board: (() => { try { return boardFromSans(sans.slice(0, -1)); } catch { return null; } })(), book: !!(curMove && curMove.book), ply: sans.length - 1, adopt: curMove ? (curMove.allAdopt !== undefined ? curMove.allAdopt : curMove.adopt) : null }) : []);
+  const curKws = withTricky(pinnedKw || (lastSan && !fenRoot ? autoMoveKeywords({ san: lastSan, color: sans.length % 2 === 1 ? "w" : "b", board: (() => { try { return boardFromSans(sans.slice(0, -1)); } catch { return null; } })(), book: !!(curMove && curMove.book), ply: sans.length - 1, adopt: curMove ? (curMove.allAdopt !== undefined ? curMove.allAdopt : curMove.adopt) : null }) : []), curKind);
   // (18차 UI9) 현재 수 블록에도 일반 수 블록과 동일한 통계(채택률 바·회수·승률 바)를 표기 —
   // 부모 포지션의 Lichess 통계에서 현재 수의 wdl/adopt/games를 가져온다.
   const [curStat, setCurStat] = useState(null);

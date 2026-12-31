@@ -9,7 +9,7 @@ export const KW = {
   "NORMAL": { bg: "#E3EDD9", fg: "#3F5B33", desc: t("가장 일반적으로 두어지는 수") },
   "TOP LEVEL": { bg: "#F3E6C2", fg: "#7A5A14", desc: t("마스터가 압도적으로 선택") },
   "LOW-LEVEL": { bg: "#E6E0D6", fg: "#6B6052", desc: t("낮은 레벨에서 주로 보이는 수") },
-  "TRICKY": { bg: T.tricky, fg: "#FFFFFF", desc: t("함정을 노리는 까다로운 수") },
+  "TRICKY": { bg: T.tricky, fg: "#FFFFFF", desc: t("전술이나 함정을 노리는 까다로운 수") },
   "INTUITIVE": { bg: "#DCE8EC", fg: "#3C5A63", desc: t("의도가 직관적으로 보이는 수") },
   "DRAWING-WEAPON": { bg: "#E2E2E2", fg: "#555", desc: t("무승부를 노리는 수단") },
   "ANTI-": { bg: "#EAD7D7", fg: "#8A3A3A", desc: t("특정 시스템에 대한 대응(안티) 수") },

@@ -34,7 +34,8 @@ const star = () => { const o = Array.from({ length: 10 }, (_, i) => { const a = 
 const cross = () => { const a = 7, b = 24, w = a * 1.25, o = [[-b, -b + w], [-b + w, -b], [0, -a * 1.3], [b - w, -b], [b, -b + w], [a * 1.3, 0], [b, b - w], [b - w, b], [0, a * 1.3], [-b + w, b], [-b, b - w], [-a * 1.3, 0]].map((q, i) => [...q, i % 3 === 2 ? 0.8 : 2.4]); return { shapes: [[o, 2]], shades: [[[[0, 0], [40, -40], [40, 0]], 0], [[[0, 0], [40, 0], [40, 40], [0, 40]], 1], [[[0, 0], [-40, 40], [0, 40]], 0]] }; };
 const page = (s) => [[-28, -19, 2], [-14, -21, 5], [-2, -15, 1.5], [-2, 22, 1.5], [-14, 16.5, 5], [-28, 18, 2]].map(([x, y, r]) => [x * -s, y, r]);
 const GLYPH = {
-  brilliant: [bang(-8.9), bang(8.9)], only: [bang(0)], tricky: [bang(-16.4), ask(5.8)], inaccuracy: [ask(-11.5), bang(17.6)], mistake: [ask(-2.4)],
+  // !?는 오른쪽으로, ?!는 왼쪽으로 똑같이 2만큼(사용자 요청) — 물음표 아래쪽이 비어 있어 폭 가운데에 두면 반대로 치우쳐 보인다
+  brilliant: [bang(-8.9), bang(8.9)], only: [bang(0)], tricky: [bang(-14.4), ask(7.8)], inaccuracy: [ask(-13.5), bang(15.6)], mistake: [ask(-2.4)],
   // 두 물음표는 한 글자처럼 붙인다 — 뒤 글자가 앞 글자 밑으로 들어가고 그 사이만 얇게 띄운다(over)
   blunder: [{ ...ask(10.6), under: mv(HOOK, -15.4) }, ask(-15.4)],
   best: [star()], miss: [cross()],

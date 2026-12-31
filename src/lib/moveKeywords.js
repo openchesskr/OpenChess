@@ -4,7 +4,7 @@
 //   1. LOW-LEVEL      최선보다 1.5 이상 나쁨 — 낮은 레벨에서 주로 보이는 수.
 //                     (v0.8.0, 사용자 요청) 이론 수·등급이 좋은 수 이상(탁월·유일·최선·우수·좋음)인 수·평가 1위인 수·
 //                     많이 두는 수(전체 채택률 5% 이상, 마스터 채택률 2% 이상 또는 마스터 상위 3수)에는 붙이지 않는다 — 1...c5 같은 정석에 붙던 문제.
-//   2. TRICKY         기물 희생인데 최선과의 차이 0.5 이하 — 함정·희생을 노리는 까다로운 수
+//   2. TRICKY         최선과의 차이 1.0 이하이면서 희생·전술(핀·스큐어·포크·디스커버드·메이트 위협·기물 가두기 등)·함정 중 하나가 있는 수(lib/trickyMove.js)
 //                     (v0.9.4) 좋은 수·부정확한 수에 이 키워드가 있으면 등급도 까다로운 수(!?)가 된다(조건은 lib/moveQuality.js trickyFits 하나)
 //   3. SHARP          최선(0.2 이내)인데 다른 모든 수가 0.8 이상 나쁨, 또는 유일한 수 — 정확히 둬야 하는 날카로운 수
 //   4. TOP LEVEL      평가 1위이면서 마스터 채택률 25% 이상 또는 마스터 상위 3수
@@ -40,7 +40,8 @@
 //  18. NORMAL         그 밖의 모든 수
 // 입력값이 아직 없으면(평가 계산 중) 그 조건만 건너뛴다 — 평가가 들어오면 다시 계산된다.
 import { sanSrc, decorateSan, applySan } from "./chessRules.js";
-import { isSacrifice, seeSquare, moverAttackTargets, trickyFits } from "./moveQuality.js";
+import { seeSquare, moverAttackTargets, trickyFits } from "./moveQuality.js";
+import { trickyReason } from "./trickyMove.js";
 import { gamePhaseOf } from "./gamePhase.js";
 
 export const AUTO_KEYWORDS = ["LOW-LEVEL", "TRICKY", "SHARP", "TOP LEVEL", "DRAWING-WEAPON", "ANTI-", "IMBALANCE", "OPEN", "CLOSED", "SWITCH", "STRAIGHT-LINE", "INTUITIVE", "BALANCE", "MAIN-LINE", "SIDESTEPPING", "FLEXIBLE", "QUIET", "GAMBIT", "EARLY QUEEN", "TEMPO LOSS", "KING WALK", "WEAKENING", "FIANCHETTO", "PROPHYLAXIS", "WING", "CENTER", "SPACE", "RELOCATE", "NORMAL"];
@@ -61,14 +62,14 @@ const mirror = (san) => strip(san).replace(/[1-8]/g, (d) => String(9 - Number(d)
 export function autoMoveKeywords({ san, color, board, lossCp = null, isBest = false, gapCp = null, nearBest = null, evalCp = null, kind = null, adopt = null, masterAdopt = null, masterTop = false, book = false, name = null, prevSan = null, history = null, ply = null }) {
   if (!san) return ["NORMAL"];
   const out = []; const add = (k) => { if (!out.includes(k)) out.push(k); };
-  const { info, check, sac, after, captured, capture, piece, afterKey, character } = boardFacts(board, san, color, ply);
+  const { info, check, after, captured, capture, piece, afterKey, character } = boardFacts(board, san, color, ply);
   const enemy = color === "w" ? "b" : "w", fwd = color === "w" ? -1 : 1;
   const quiet = !capture && !check;
 
   // (v0.8.0, 사용자 요청) LOW-LEVEL은 정말 드물고 나쁜 수에만 — 이론 수·좋은 등급·평가 1위·많이 두는 수에는 붙이지 않는다
   const popular = (adopt != null && adopt >= 5) || (masterAdopt != null && masterAdopt >= 2) || masterTop;
   if (lossCp != null && lossCp >= 150 && !book && !isBest && !(kind && GOOD_KINDS.has(kind)) && !popular) add("LOW-LEVEL");
-  if (trickyFits(sac, lossCp)) add("TRICKY");
+  if (kind === "tricky" || (trickyFits(true, lossCp) && trickyReason(board, san, color))) add("TRICKY");
   if (kind === "only" || (lossCp != null && lossCp <= 20 && gapCp != null && gapCp >= 80)) add("SHARP");
   if (isBest && (masterTop || (masterAdopt != null && masterAdopt >= 25))) add("TOP LEVEL");
   if (afterKey && history && history.has(afterKey)) add("DRAWING-WEAPON");
@@ -95,9 +96,9 @@ export function autoMoveKeywords({ san, color, board, lossCp = null, isBest = fa
   if (out.includes("FLEXIBLE")) return out.filter((k) => k !== "QUIET");   // FLEXIBLE은 "좋은 수가 여럿인 포지션의 조용한 수"라 QUIET을 이미 담고 있다 — 같은 뜻 두 번 표시하지 않음
   return out.length ? out : ["NORMAL"];
 }
-/* (v0.8.6 렉 수정, 사용자 요청: 분석 탭에서 수를 둘 때 렉 없이) 보드와 수만으로 정해지는 사실(희생 여부·둔 뒤 보드·포지션 성격 키워드 등)을
+/* (v0.8.6 렉 수정, 사용자 요청: 분석 탭에서 수를 둘 때 렉 없이) 보드와 수만으로 정해지는 사실(둔 뒤 보드·포지션 성격 키워드 등)을
    보드 객체별로 기억한다. 분석 탭은 엔진 평가가 들어올 때마다(초당 여러 번) 모든 후보 수의 키워드를 다시 매기는데, 평가와 무관한 이 계산
-   (특히 isSacrifice의 교환 계산)이 CPU 프로파일 1위였다. 보드는 포지션마다 한 번 만든 객체를 그대로 쓰므로(useMemo) 같은 포지션에선 다시 계산하지 않는다.
+   (특히 희생 판정의 교환 계산, 지금은 trickyMove.js가 따로 기억)이 CPU 프로파일 1위였다. 보드는 포지션마다 한 번 만든 객체를 그대로 쓰므로(useMemo) 같은 포지션에선 다시 계산하지 않는다.
    보드 객체는 바꾸지 않고 새로 만드는 것이 이 코드베이스의 약속이다(applySan은 새 보드를 돌려준다). */
 const _factCache = new WeakMap();
 function boardFacts(board, san, color, ply) {
@@ -105,13 +106,12 @@ function boardFacts(board, san, color, ply) {
   if (board && typeof board === "object") { byBoard = _factCache.get(board); if (!byBoard) { byBoard = new Map(); _factCache.set(board, byBoard); } }
   const ck = san + "|" + color + "|" + (ply == null ? "" : ply);
   if (byBoard && byBoard.has(ck)) return byBoard.get(ck);
-  let info = null, check = false, sac = false, after = null, captured = null;
+  let info = null, check = false, after = null, captured = null;
   try {
     if (board) {
       info = sanSrc(board, san, color);
       if (info) {
         check = /[+#]$/.test(decorateSan(board, san, color));
-        sac = isSacrifice(board, san, color);
         after = applySan(board, san, color);
         if (info.isCap && info.to) captured = board[info.to[0]][info.to[1]] || { t: "P", c: color === "w" ? "b" : "w" };   // 빈 칸 잡기 = 앙파상
       }
@@ -122,10 +122,12 @@ function boardFacts(board, san, color, ply) {
   const piece = info ? info.piece : (/^[KQRBN]/.test(san) ? san[0] : /^O-O/.test(san) ? "K" : "P");
   const character = [];
   positionCharacter({ san, color, board, info, after, piece, capture, check, ply, add: (k) => { if (!character.includes(k)) character.push(k); } });
-  const facts = { info, check, sac, after, captured, capture, piece, afterKey: after ? placementKey(after, color === "w" ? "b" : "w") : null, character };
+  const facts = { info, check, after, captured, capture, piece, afterKey: after ? placementKey(after, color === "w" ? "b" : "w") : null, character };
   if (byBoard) { if (byBoard.size > 400) byBoard.clear(); byBoard.set(ck, facts); }
   return facts;
 }
+// (v0.9.4) 등급이 까다로운 수인데 키워드는 평가를 모를 때 매긴 목록이면 TRICKY가 빠진다(현재 수 블록) — 등급과 키워드를 맞춘다
+export const withTricky = (kws, kind) => (kind !== "tricky" || kws.includes("TRICKY") ? kws : ["TRICKY", ...kws.filter((k) => k !== "NORMAL" && k !== "LOW-LEVEL")]);
 export const autoMoveKeyword = (args) => autoMoveKeywords(args)[0];   // 가장 앞선(우선순위 높은) 키워드 하나
 // 수 블록·현재 수 블록·집중 분석·도감이 함께 쓰는 표시용 목록(v0.7.8: 맞는 키워드 전부). assignTiers가 붙인 m.kwAutoAll(없으면 m.kwAuto)만 쓴다 — 예전 m.kw(개발자 지정·정적 데이터)는 보지 않는다.
 export const blockKeywords = (m) => (m && Array.isArray(m.kwAutoAll) && m.kwAutoAll.length ? m.kwAutoAll : m && typeof m.kwAuto === "string" ? [m.kwAuto] : []);
