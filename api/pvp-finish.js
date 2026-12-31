@@ -38,10 +38,15 @@ function verifyChessResult(sans) {
   return null;
 }
 
-// (v0.9.5, BUG-377) 시간이 다 된 쪽(지금 둘 차례)의 상대에게 킹만 남았는가. 기보의 글자가 아니라 재생한 보드로 센다. 불법 수가 섞였으면 인정하지 않는다.
+// (v0.9.5, BUG-377) 시간이 다 된 쪽(지금 둘 차례)의 상대에게 킹만 남았는가. 기보의 글자가 아니라 재생한 보드로 센다.
+//  불법 수가 섞여 재생할 수 없으면 그 수를 처음 보낸 쪽에 불리하게 정한다: 시간이 다 된 쪽이면 시간패, 상대면(무승부를 막으려고 기보를 망가뜨림) 무승부.
+//  상대 쪽 불법 수는 시간이 다 된 쪽이 15번 이상 잡은 대국에서만 따진다(그보다 적으면 킹만 남았을 수 없다).
 export function opponentIsBare(sans) {
   const chess = new Chess();
-  for (const san of sans || []) { try { chess.move(san); } catch { return false; } }
+  const list = sans || [], loser = list.length % 2;   // 시간이 다 된 쪽이 둔 수의 순번(홀짝)
+  for (let i = 0; i < list.length; i++) {
+    try { chess.move(list[i]); } catch { return i % 2 !== loser && list.filter((x, k) => k % 2 === loser && String(x).includes("x")).length >= 15; }
+  }
   const mover = chess.turn();
   return !chess.board().some((row) => row.some((p) => p && p.color !== mover && p.type !== "k"));
 }

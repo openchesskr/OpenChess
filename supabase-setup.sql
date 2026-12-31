@@ -2156,6 +2156,8 @@ begin
   if found then
     v_game := public._pvp_resolve_timeout(v_game.id);
     if v_game.status = 'active' then
+      -- (v0.9.5, BUG-379) 시계가 있는 대국은 중단시키지 않는다. 지는 쪽이 2분 넘게 생각한 뒤 상대 찾기를 눌러 레이팅 손실 없이 끝낼 수 있었다. 시계가 다 되면 결과가 정해진다.
+      if v_game.white_ms is not null and v_game.black_ms is not null then return v_game; end if;
       if v_game.updated_at > now() - interval '2 minutes' then return v_game; end if;
       update public.pvp_games set status = 'aborted', updated_at = now() where id = v_game.id;
     end if;

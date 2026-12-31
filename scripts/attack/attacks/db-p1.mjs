@@ -166,9 +166,22 @@ export default [
         const b = mk(fake, 40), late = check(b);
         const c = mk(["e4", "e5"]), plain = check(c);
         const d = mk(real), dHeld = check(d); await call(U.victim, { action: "flag", game_id: d }); const bare = st(d);
+        const spoil = real.slice(); spoil[1] = "Qh9"; const f = mk(spoil); check(f); await call(U.mallory, { action: "flag", game_id: f }); const spoiled = st(f);   // 상대(흑)가 불법 수를 섞어 무승부를 막으려 함
         const e = mk(real); sb.admin(`update public.pvp_games set white_ms = 900000 where id=${e}`); await call(U.mallory, { action: "flag", game_id: e }); const early = st(e);
-        const breached = moved !== "active:32" || direct.ok || !forged.startsWith("black_won") || !late.startsWith("black_won") || !plain.startsWith("black_won") || !bare.startsWith("draw") || !early.startsWith("active");
-        return { breached, evidence: `가짜 x: 보류 ${held}, 더 두기 ${moved}, 직접 확정 ${direct.ok ? "통과!" : "거부"}, 확정 ${forged} / 30초 뒤 ${late} / 보통 ${plain} / 진짜 킹만 남음 ${dHeld} → ${bare} / 시간이 남음 ${early}` };
+        const breached = moved !== "active:32" || direct.ok || !forged.startsWith("black_won") || !late.startsWith("black_won") || !plain.startsWith("black_won") || !bare.startsWith("draw") || !spoiled.startsWith("draw") || !early.startsWith("active");
+        return { breached, evidence: `가짜 x: 보류 ${held}, 더 두기 ${moved}, 직접 확정 ${direct.ok ? "통과!" : "거부"}, 확정 ${forged} / 30초 뒤 ${late} / 보통 ${plain} / 진짜 킹만 남음 ${dHeld} → ${bare} / 상대가 기보를 망가뜨림 ${spoiled} / 시간이 남음 ${early}` };
       });
+    } },
+  { id: "BUG-379", kind: "attack", title: "지는 쪽이 2분 넘게 멈춘 레이팅 체스 대국을 상대 찾기로 중단시켜 레이팅 손실을 피하는가 · 시계가 없는 미니게임의 좀비 정리는 정상",
+    async run({ sb, U }) {
+      const run = (type, w, b, ago, sans = ["e4", "e5"]) => {
+        sb.admin(`update public.pvp_games set status='aborted' where status='active' and '${U.mallory}' in (white_uid::text, black_uid::text)`);
+        const id = sb.admin(`insert into public.pvp_games(white_uid,black_uid,sans,status,time_control,game_type,white_ms,black_ms,clock_synced_at,updated_at,rated) values ('${U.mallory}','${U.victim}','${JSON.stringify(sans)}','active','600-0','${type}',${w},${b},now() - interval '${ago} seconds',now() - interval '${ago} seconds',true) returning id`).out.trim();
+        sb.as("authenticated", U.mallory, `select id from public.pvp_queue_join('600-0', '${type}');`);
+        const st = sb.admin(`select status from public.pvp_games where id=${id}`).out; sb.admin(`delete from public.pvp_queue where uid='${U.mallory}'`); return st;
+      };
+      const fake = []; for (let i = 0; i < 16; i++) fake.push(...(i % 2 ? ["Nxg1", "Ng8"] : ["Nxf3", "Nf6"]));
+      const think = run("chess", 600000, 600000, 300), held = run("chess", 295000, 600000, 300, fake), flagged = run("chess", 200000, 600000, 300), zombie = run("coord", "null", "null", 300);
+      return { breached: think !== "active" || held !== "active" || flagged !== "black_won" || zombie !== "aborted", evidence: `시간이 남음 ${think}, 확인 대기 중 ${held}, 시간 초과 ${flagged}, 시계 없는 미니게임 ${zombie}` };
     } },
 ];
