@@ -422,5 +422,9 @@
     "lifted_at",
     "report_id",
     "created_at"
+  ],
+  "removed_puzzles": [
+    "no",
+    "removed_at"
   ]
 }

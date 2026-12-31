@@ -111,6 +111,9 @@ try {
   ok("저장돼 있던 사칭 아이디 정리", box.admin(`select pub ->> 'displayId' from public.profiles where id = '${A}'`).out === "");
   ok("SQL 재적용 뒤에도 조치 기록 유지", Number(box.admin("select count(*) from public.moderation_actions").out) > 0);
   ok("탈퇴하면 조치 기록도 지워짐", box.admin(`select public._erase_account('${B}'); select count(*) from public.moderation_actions where target_uid = '${B}'`).out.endsWith("0"));
+  box.admin(`insert into public.puzzles(no, data, creator_uid) values (${NO}, '{"id":"x"}', '${C}')`);
+  val(DEV, `select public.moderate('remove_puzzle', '${C}', '${NO}');`); box.admin(`select public._erase_account('${C}')`);
+  svcDenied("작성자가 탈퇴해도 지운 퍼즐을 다시 못 올림", put(`'${A}'`));
 } catch (e) { fails.push(e.message); } finally { box.stop(); }
 if (fails.length) { console.error("moderation 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log(`✔ moderation: 신고, 차단, 운영자 조치 ${n}건을 실제 DB에서 확인(supabase-setup.sql 두 번 적용 포함)`);

@@ -70,6 +70,13 @@ create table if not exists public.moderation_actions (
 create index if not exists idx_moderation_actions_target on public.moderation_actions (target_uid, action);
 alter table public.moderation_actions enable row level security;
 revoke all on public.moderation_actions from public, anon, authenticated;
+-- (v0.9.5 BUG-374) 운영자가 지운 퍼즐 번호. 누구의 것이었는지는 적지 않으므로 작성자가 탈퇴해도 남아, 탈퇴로 삭제 기록을 지우고 같은 퍼즐을 되살리지 못한다.
+create table if not exists public.removed_puzzles (
+  no bigint primary key,
+  removed_at timestamptz not null default now()
+);
+alter table public.removed_puzzles enable row level security;
+revoke all on public.removed_puzzles from public, anon, authenticated;
 create or replace function public._account_suspended(p_uid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.moderation_actions m where m.target_uid = p_uid and m.action = 'suspend' and m.lifted_at is null and (m.until is null or m.until > now()));
@@ -2459,8 +2466,10 @@ begin
   -- (v0.9.5 BUG-370) 정지 중이거나, 운영자가 지운 내 퍼즐을 다시 올리는 경우
   --  (BUG-374) 지운 퍼즐은 누가 올리든 막는다. 올린 사람만 보면 로그아웃하거나 다른 계정으로 같은 퍼즐을 되살릴 수 있었다. 개발자는 되살릴 수 있다.
   if p_actor is not null and public._account_suspended(p_actor) then raise exception 'account restricted'; end if;
-  if exists (select 1 from public.moderation_actions m where m.action = 'remove_puzzle' and m.ref = p_no::text)
-     and (p_actor is null or not public.is_content_editor(p_actor)) then raise exception 'account restricted'; end if;
+  if exists (select 1 from public.removed_puzzles r where r.no = p_no) then
+    if p_actor is null or not public.is_content_editor(p_actor) then raise exception 'account restricted'; end if;
+    delete from public.removed_puzzles where no = p_no;   -- 개발자가 되살리면 보통 퍼즐로 돌아간다
+  end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'invalid data'; end if;
   if length(p_data::text) > 300000 then raise exception 'data too large'; end if;
   if public.puzzle_no_of(p_data ->> 'id') is distinct from p_no then raise exception 'puzzle number does not match id'; end if;
@@ -4626,6 +4635,7 @@ begin
   elsif p_action = 'remove_puzzle' then
     delete from public.puzzles where no = p_ref::bigint and creator_uid = p_target;
     v_changed := found;
+    if v_changed then insert into public.removed_puzzles(no) values (p_ref::bigint) on conflict (no) do nothing; end if;
   elsif p_action = 'remove_legacy' then
     v_changed := exists (select 1 from public.profiles where id = p_target and pub -> 'legacies' ? p_ref);
   elsif p_action in ('clear_nickname', 'clear_bio', 'clear_photo') then
