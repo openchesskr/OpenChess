@@ -1495,7 +1495,7 @@ create or replace function public.puzzle_claim_creator(p_no bigint)
 returns void language plpgsql security definer set search_path = public as $$
 declare v_username text;
 begin
-  if auth.uid() is null then return; end if;
+  if auth.uid() is null or public.my_deletion_pending() then return; end if;   -- (v0.9.5 BUG-374) 정지 중에는 작성자로 등록되지 않는다
   select username into v_username from public.profiles where id = auth.uid();
   update public.puzzles set creator_uid = auth.uid(), creator_username = coalesce(v_username, ''), creator_edited_at = null
   where no = p_no and creator_uid is null;
@@ -1523,6 +1523,7 @@ declare
   v_creator uuid; v_last timestamptz; v_is_editor boolean;
 begin
   if p_actor is null then raise exception 'not_puzzle_creator'; end if;
+  if public._account_suspended(p_actor) then raise exception 'account restricted'; end if;   -- (v0.9.5 BUG-374)
   if jsonb_typeof(p_tree) is distinct from 'object' or jsonb_typeof(p_lines) is distinct from 'array' or length(p_tree::text) > 300000 then raise exception 'invalid_tree'; end if;
   select creator_uid, creator_edited_at into v_creator, v_last from public.puzzles where no = p_no for update;
   if not found then raise exception 'puzzle_not_found'; end if;
@@ -1553,6 +1554,7 @@ create or replace function public.puzzle_quiz_save_verified(p_actor uuid, p_no b
 returns void language plpgsql security definer set search_path = public as $$
 declare v_creator uuid;
 begin
+  if p_actor is not null and public._account_suspended(p_actor) then raise exception 'account restricted'; end if;   -- (v0.9.5 BUG-374)
   if p_qtree is not null and (jsonb_typeof(p_qtree) is distinct from 'object' or length(p_qtree::text) > 300000) then raise exception 'invalid_tree'; end if;
   select creator_uid into v_creator from public.puzzles where no = p_no for update;
   if not found then raise exception 'puzzle_not_found'; end if;
@@ -2406,6 +2408,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare v_creator uuid; v_data jsonb; v_key text; v_len int; v_cnt int; v_max int;
 begin
   if auth.uid() is null then raise exception 'auth required'; end if;
+  if p_public and public.my_deletion_pending() then raise exception 'account restricted'; end if;   -- (v0.9.5 BUG-374) 숨기기는 정지 중에도 된다
   select creator_uid, data into v_creator, v_data from public.puzzles where no = p_no for update;
   if not found then raise exception 'puzzle not found'; end if;
   if v_creator is distinct from auth.uid() and not public.is_content_editor(auth.uid()) then
@@ -2454,8 +2457,10 @@ begin
   if p_no is null or p_no <= 0 then raise exception 'invalid puzzle'; end if;
   if p_actor is not null and exists (select 1 from public.profiles pr where pr.id = p_actor and pr.deletion_scheduled_at is not null) then raise exception 'account deletion pending'; end if;   -- (v0.7.7 BUG-136)
   -- (v0.9.5 BUG-370) 정지 중이거나, 운영자가 지운 내 퍼즐을 다시 올리는 경우
-  if p_actor is not null and (public._account_suspended(p_actor)
-     or exists (select 1 from public.moderation_actions m where m.target_uid = p_actor and m.action = 'remove_puzzle' and m.ref = p_no::text)) then raise exception 'account restricted'; end if;
+  --  (BUG-374) 지운 퍼즐은 누가 올리든 막는다. 올린 사람만 보면 로그아웃하거나 다른 계정으로 같은 퍼즐을 되살릴 수 있었다. 개발자는 되살릴 수 있다.
+  if p_actor is not null and public._account_suspended(p_actor) then raise exception 'account restricted'; end if;
+  if exists (select 1 from public.moderation_actions m where m.action = 'remove_puzzle' and m.ref = p_no::text)
+     and (p_actor is null or not public.is_content_editor(p_actor)) then raise exception 'account restricted'; end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'invalid data'; end if;
   if length(p_data::text) > 300000 then raise exception 'data too large'; end if;
   if public.puzzle_no_of(p_data ->> 'id') is distinct from p_no then raise exception 'puzzle number does not match id'; end if;
@@ -4551,7 +4556,7 @@ begin
         from public.profiles pr where pr.id = p_target and jsonb_typeof(pr.pub -> 'legacies' -> p_ref) = 'object';
     elsif p_kind = 'puzzle' and p_ref ~ '^[0-9]{1,18}$' then
       select jsonb_build_object('kind', 'puzzle', 'ref', p_ref, 'name', left(z.data ->> 'name', 200)) into v_snap
-        from public.puzzles z where z.no = p_ref::bigint and coalesce(z.creator_uid, p_target) = p_target;
+        from public.puzzles z where z.no = p_ref::bigint and z.creator_uid = p_target;   -- 작성자를 모르는 퍼즐을 아무에게나 씌우지 못하게
     end if;
     if v_snap is null then raise exception 'content not found'; end if;
   else
@@ -5575,15 +5580,15 @@ begin
      or coalesce(jsonb_typeof(v_pub -> 'firstMoves' -> 'white'), 'string') not in ('string', 'null')
      or coalesce(jsonb_typeof(v_pub -> 'firstMoves' -> 'black'), 'object') not in ('object', 'null')
      or jsonb_path_exists(v_pub -> 'firstMoves', 'lax $.black.* ? (@.type() != "string" && @.type() != "null")')) then v_pub := v_pub - 'firstMoves'; end if;
-  -- (v0.9.5 BUG-370) 이용 정지 중에는 이름, 소개글, 사진, 유산을 새로 올리거나 고칠 수 없다. 지우는 것은 된다.
-  if tg_op = 'UPDATE' and public._account_suspended(new.id) then
-    foreach v_key in array array['nickname', 'bio', 'photo'] loop
-      if coalesce(v_pub ->> v_key, '') <> '' then v_pub := v_pub || jsonb_build_object(v_key, coalesce(old.pub -> v_key, '""'::jsonb)); end if;
-    end loop;
-    if jsonb_typeof(v_pub -> 'legacies') = 'object' then
-      v_pub := v_pub || jsonb_build_object('legacies', coalesce((select jsonb_object_agg(e.key, e.value)
-        from jsonb_each(case when jsonb_typeof(old.pub -> 'legacies') = 'object' then old.pub -> 'legacies' else '{}'::jsonb end) e where v_pub -> 'legacies' ? e.key), '{}'::jsonb));
-    end if;
+  -- (v0.9.5 보안 BUG-375) 표시 아이디는 내 아이디의 대소문자 표기만 된다. 확인이 없어, API로 다른 사람의 아이디를 넣으면 화면에 그 사람의 @아이디로 보였다.
+  if coalesce(v_pub ->> 'displayId', '') <> '' and lower(v_pub ->> 'displayId') <> lower(new.username) then v_pub := v_pub || jsonb_build_object('displayId', ''); end if;
+  -- (v0.9.5 BUG-370, BUG-374) 이용 정지 중에는 공개 프로필을 새로 쓰거나 고칠 수 없다. 비우거나 유산을 지우는 것만 된다. 항목을 골라 막지 않고 전부 예전 값으로 두어, 새 항목이 생겨도 빠지지 않는다.
+  if tg_op = 'UPDATE' and public._account_suspended(new.id) and jsonb_typeof(old.pub) = 'object' then
+    v_pub := coalesce((select jsonb_object_agg(o.key, case
+        when o.key = 'legacies' and jsonb_typeof(o.value) = 'object' and jsonb_typeof(v_pub -> 'legacies') = 'object'
+          then coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each(o.value) e where v_pub -> 'legacies' ? e.key), '{}'::jsonb)
+        when v_pub ->> o.key = '' then '""'::jsonb
+        else o.value end) from jsonb_each(old.pub) o where v_pub ? o.key), '{}'::jsonb) || jsonb_build_object('xp', v_pub -> 'xp');
   end if;
   -- (v0.9.5 BUG-370) 운영자가 비운 값과 지운 유산은 이용자의 기기에서 다시 올라와도 저장하지 않는다. 다른 값으로 바꾸는 것은 된다.
   foreach v_key in array array['nickname', 'bio', 'photo'] loop
@@ -5627,6 +5632,8 @@ update public.profiles p set pub = p.pub || jsonb_build_object('xp', coalesce((s
 update public.chat_messages set read = true where share_reward is not null and not read;
 -- (BUG-118) 이미 저장된 외부 사진 주소를 정리한다: 가드 트리거가 no-op 갱신에도 실행되므로 사진이 있는 프로필만 한 번 갱신한다.
 update public.profiles set pub = pub where coalesce(pub ->> 'photo', '') <> '' and (pub ->> 'photo') !~ '^data:image/(png|jpeg|webp|gif);base64,';
+-- (v0.9.5 보안 BUG-375) 이미 저장된, 내 아이디와 다른 표시 아이디를 비운다(화면은 진짜 아이디를 보여 준다).
+update public.profiles set pub = pub where coalesce(pub ->> 'displayId', '') <> '' and lower(pub ->> 'displayId') <> lower(username);
 -- (v0.9.1 BUG-336) 이미 저장된 잘못된 형식도 가드를 한 번 거쳐 정리한다(글자 자리에 글자가 아닌 값이 있는 프로필만).
 update public.profiles set pub = pub where exists (select 1 from unnest(array['nickname', 'displayId', 'bio', 'title', 'chesscom', 'photo']) k where pub ? k and jsonb_typeof(pub -> k) <> 'string')
   or jsonb_typeof(pub -> 'firstMoves') not in ('object', 'null') or jsonb_path_exists(pub -> 'firstMoves', 'lax $.white ? (@.type() == "object" || @.type() == "array")') or jsonb_path_exists(pub -> 'firstMoves', 'lax $.black.* ? (@.type() == "object" || @.type() == "array")')

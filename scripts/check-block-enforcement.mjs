@@ -39,6 +39,11 @@ for (const [label, start, end] of [["social_legacy_feed", "create or replace fun
 // (v0.9.5 BUG-370) 이용 정지는 이미 있는 두 관문에 붙어 있어야 모든 경로에 걸린다. 조치 함수는 개발자 계정만.
 for (const f of ["my_deletion_pending", "chat_blocked_between"]) { const at = sql.indexOf("function public." + f + "("); if (!/_account_suspended\(/.test(sql.slice(at, sql.indexOf("$$;", at)))) fails.push(f + "이(가) 이용 정지를 확인하지 않음"); }
 { const at = sql.indexOf("function public.moderate("); if (at < 0 || !/_is_dev_account\(auth\.uid\(\)\)/.test(sql.slice(at, at + 700))) fails.push("moderate가 개발자 계정인지 확인하지 않음"); }
+// (v0.9.5 BUG-374) 퍼즐을 만들거나 고쳐 공개하는 함수는 모두 정지를 확인한다(하나만 빠져도 그 길로 우회한다)
+for (const f of ["puzzle_claim_creator", "puzzle_creator_save_verified", "puzzle_quiz_save_verified", "puzzle_set_name", "puzzle_set_visibility", "puzzle_share_put_verified"]) {
+  const at = sql.indexOf("create or replace function public." + f + "("); if (at < 0 || !/_account_suspended\(|my_deletion_pending\(/.test(sql.slice(at, sql.indexOf("$$;", at)))) fails.push(f + "이(가) 이용 정지를 확인하지 않음");
+}
+if (!/lower\(v_pub ->> 'displayId'\) <> lower\(new\.username\)/.test(sql)) fails.push("_profiles_pub_guard가 표시 아이디(displayId)를 본인 아이디로 제한하지 않음(BUG-375)");
 // (v0.9.5 BUG-368) 게시물마다 신고와 차단: 분석 탭 수 설명, 소셜 게시물
 for (const f of ["analysis.jsx", "socialFeed.jsx"]) { const s = readFileSync(new URL("../src/app/" + f, import.meta.url), "utf8"); for (const k of ["report", "block"]) if (!s.includes(`{ key: "${k}", label:`)) fails.push(`src/app/${f} 게시물 메뉴에 ${k} 항목이 없음`); }
 if (!/<MoveNoteCard [^>]*?onSafety=\{/.test(app0())) fails.push("수 설명 카드에 신고, 차단 동작(onSafety)이 연결되지 않음");
