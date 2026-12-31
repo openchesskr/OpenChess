@@ -174,8 +174,8 @@ function PhoneFrame({ src, alt, tilt = 0, delay = 0 }) {
 const SQ_LIGHT_BG = "repeating-linear-gradient(100deg, rgba(255,255,255,.16) 0px, rgba(255,255,255,.16) 1px, transparent 1px, transparent 3px), linear-gradient(155deg,#F2E1BE,#E8D2A6 55%,#DDC38F)";
 const SQ_DARK_BG = "repeating-linear-gradient(100deg, rgba(0,0,0,.14) 0px, rgba(0,0,0,.14) 1px, transparent 1px, transparent 3px), linear-gradient(155deg,#8C5D38,#7C4F2E 55%,#68401F)";
 const DECO_PIECE_SRC = {
-  wP: "/White Pawn.png", wN: "/White Knight.png", wB: "/White Bishop.png", wR: "/White Rook.png", wQ: "/White Queen.png", wK: "/White King.png",
-  bP: "/Black Pawn.png", bN: "/Black Knight.png", bB: "/Black Bishop.png", bR: "/Black Rook.png", bQ: "/Black Queen.png", bK: "/Black King.png",
+  wP: "/pieces/classic/white-pawn.webp", wN: "/pieces/classic/white-knight.webp", wB: "/pieces/classic/white-bishop.webp", wR: "/pieces/classic/white-rook.webp", wQ: "/pieces/classic/white-queen.webp", wK: "/pieces/classic/white-king.webp",
+  bP: "/pieces/classic/black-pawn.webp", bN: "/pieces/classic/black-knight.webp", bB: "/pieces/classic/black-bishop.webp", bR: "/pieces/classic/black-rook.webp", bQ: "/pieces/classic/black-queen.webp", bK: "/pieces/classic/black-king.webp",
 };
 const dpct = (n) => (n / 8 * 100) + "%";
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];

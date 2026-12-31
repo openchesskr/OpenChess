@@ -5,7 +5,7 @@ import { T, BOARD_SKINS, SKIN_SETS, boardSquareBg, BOARD_GLOSS } from "../lib/th
 import { PieceGlyph } from "../components/pieces.jsx";
 import { GACHA_POOL, GACHA_RARITY, ownsPiece, ownsBoard, ownedPieceTypes } from "../lib/gacha.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
-import { t, tx } from "../lib/i18n.js";
+import { t, tx, WORD_BREAK } from "../lib/i18n.js";
 import { CardHero, Section } from "../components/dexCardKit.jsx";
 import { SCHEMATIC_SELECT_GOLD, SCHEMATIC_SELECT_GLOW } from "../lib/schematicGeometry.js";
 
@@ -17,6 +17,7 @@ export const BOOK_PIECES = [
 export function bookSets() {
   return [
     { id: "classic", label: t("기본"), rarity: "common" },
+    { id: "openchess", label: "OpenChess", rarity: "founder", desc: t("OpenChess 초기 개발 단계 기념"), lockedLabel: t("v1.0.0 출시 전 가입자 전용") },
     ...SKIN_SETS.map((s) => ({ ...s, rarity: (GACHA_POOL.find((p) => p.id === s.id) || {}).rarity || "common" })),
     { id: "grandmaster", label: t("그랜드마스터"), rarity: "legend", lockedLabel: t("그랜드마스터 달성 시 해금") },
   ];
@@ -24,7 +25,8 @@ export function bookSets() {
 const none = new Set();
 export const ownedSetCount = (owned) => bookSets().filter((s) => ownedPieceTypes(owned || none, s.id).length > 0).length;
 
-const rarOf = (rarity) => GACHA_RARITY[rarity] || GACHA_RARITY.common;
+const FOUNDER = { label: "Founder", color: "#C08A3E" };   // 뽑기에 없는 기념 스킨(서버 economy_get이 지급)
+const rarOf = (rarity) => (rarity === "founder" ? FOUNDER : GACHA_RARITY[rarity] || GACHA_RARITY.common);
 
 /** 등급 표시 — 항상 영어. */
 export function RarityTag({ rarity, size = 10, light = false }) {
@@ -99,6 +101,7 @@ export function SetCard({ set, owned, pieceSkin, onEquipSet, onClose }) {
   return (
     <>
       <CardHero kind="skin" eyebrow={rarOf(set.rarity).label} title={set.label} chips={[types.length + "/6"]} onClose={onClose} />
+      {set.id === "openchess" && <div style={{ marginBottom: 10, fontSize: 13, fontWeight: 700, lineHeight: 1.5, color: T.ink, fontFamily: SITE_FONT, wordBreak: WORD_BREAK }}>{set.desc}</div>}
       {isOn(owned, pieceSkin, set) ? <div style={{ ...stateBox, marginTop: 0, border: "1px solid " + T.brass, color: "#7A5516" }}><Check size={14} />{t("장착중")}</div>
         : usable(owned, set) ? <button onClick={() => onEquipSet(set.id)} className="press" style={{ ...goldBtn, marginTop: 0 }}>{t("세트 장착하기")}</button>
           : <div style={{ ...stateBox, marginTop: 0, border: "1px dashed #C9B58C", color: T.inkSoft }}><Lock size={12} />{lockText(set)}</div>}

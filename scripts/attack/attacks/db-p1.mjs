@@ -141,4 +141,14 @@ export default [
       const chess = sb.as("authenticated", U.mallory, `select jsonb_array_length(sans) from public.pvp_move(${game.mine}, 'e4');`);
       return { breached: n !== "0" || !chess.ok, evidence: n !== "0" ? "coord 대국 기록에 'e4'가 들어감" : !chess.ok ? "체스 대국 수까지 막힘: " + chess.err.split("\n")[0] : `미니게임 거부(${r.err.split("\n")[0].slice(7, 40)}) · 체스 수 정상` };
     } },
+  { id: "BUG-377", kind: "attack", title: "킹만 남은 쪽이 상대의 시간 초과로 이기는가(이길 방법이 없으므로 무승부) · 기물이 남았으면 시간승은 정상",
+    async run({ sb, U }) {
+      const end = (sans) => {
+        const id = sb.admin(`insert into public.pvp_games(white_uid,black_uid,sans,status,time_control,game_type,white_ms,black_ms,clock_synced_at) values ('${U.mallory}','${U.victim}','${JSON.stringify(sans)}','active','300-0','chess',1000,1000,now() - interval '1 hour') returning id`).out.trim();
+        const r = sb.as("authenticated", U.victim, `select status from public.pvp_check_flag(${id});`); return r.ok ? r.out : r.err.split("\n")[0];
+      };
+      const line = (n, own) => Array.from({ length: 40 }, (_, i) => ((i % 2 === 0) === own && i < n * 2 ? "Rxe5" : "Ke7"));   // 백(시간 초과) 차례로 끝나는 40수
+      const bare = end(line(15, true)), one = end(line(14, true)), other = end(line(15, false));
+      return { breached: bare !== "draw" || one !== "black_won" || other !== "black_won", evidence: `상대 킹만 남음 ${bare}, 상대 기물 하나 남음 ${one}, 내 기물만 다 잡힘 ${other}` };
+    } },
 ];

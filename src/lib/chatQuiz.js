@@ -96,7 +96,7 @@ export function parseQuizInput(text) {
   if (!valid) return { ok: false, error: "illegal" };
   let end = null;
   try { end = gameEndState(sans, root); } catch { return { ok: false, error: "illegal" }; }
-  if (end && (end.end === "checkmate" || end.end === "stalemate")) return { ok: false, error: "over" };
+  if (end && (end.end === "checkmate" || end.end === "stalemate" || end.end === "material")) return { ok: false, error: "over" };
   const fen = fenOfRoot(root, sans);
   const at = parseFenFull(fen);
   if (!at) return { ok: false, error: "illegal" };

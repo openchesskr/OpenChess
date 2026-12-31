@@ -25,7 +25,7 @@ import { strategicFact } from "../lib/mecStrategy.js";
 import { structureFactInGame } from "../lib/mecPawnStructure.js";
 import { structurePhrase } from "../lib/mecStructureText.js";
 import { openingMoveFact } from "../lib/mecOpenings.js";
-import { positionKey, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
+import { trackGame, isDrawEnd, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
 import { trickyKind, matePliesOf, moverAttackTargets, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves, usableReviewResult } from "../lib/moveQuality.js";
 import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS } from "../lib/lichessApi.js";
 import { bookPositionKey, isEcoBookPosition } from "../lib/ecoBook.js";
@@ -1750,7 +1750,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
     // 않고, 이 한 번의 순회 안에서 함께 누적한다 — 매 수의 sanSrc 결과 하나로 rights 갱신과 그
     // 수가 진짜 더블 푸시였는지(다음 위치의 ep) 판정을 모두 얻으므로 추가 순회가 필요 없다.
     let board = fenRoot ? fenRoot.board : startBoard(), rights = fenRoot ? fenRoot.rights : { K: true, Q: true, k: true, q: true }, ep = fenRoot ? fenRoot.ep : null;
-    const posSeen = new Map([[positionKey(board, startColor), 1]]);
+    const track = trackGame(fenRoot);
     for (let i = 0; i <= N; i++) {
       fens[i] = boardToFen(board, i, castleRightsStr(rights), ep ? sqName(ep[0], ep[1]) : "-", startColor);
       const color = plyIsWhite(i, startColor) ? "w" : "b";
@@ -1760,9 +1760,8 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
         rights = updateCastleRights(rights, info, color);
         ep = epTargetFromMoveInfo(info);
         board = applySan(board, fullSans[i], color);
-        const pk = positionKey(board, color === "w" ? "b" : "w"), pc = (posSeen.get(pk) || 0) + 1;
-        posSeen.set(pk, pc);
-        repAfter[i] = pc >= 3;
+        track.push(fullSans[i]);
+        repAfter[i] = track.count() >= 3;
       }
     }
   }
@@ -2495,7 +2494,7 @@ function HalfGlyph({ size, color = "#fff" }) {
 function gameEndRole(endFx, pieceColor) {
   if (!endFx) return null;
   if (endFx.kind === "checkmate") return pieceColor === endFx.loser ? "mate" : "win";
-  if (endFx.kind === "stalemate" || endFx.kind === "threefold") return "draw";
+  if (isDrawEnd(endFx.kind)) return "draw";
   return null;
 }
 function gameEndBadgeIcon(role, px) {
@@ -2505,7 +2504,7 @@ function gameEndBadgeIcon(role, px) {
 }
 export function GameEndFx({ role, endFx, cell, vc, vr, clipTop }) {
   const color = GAME_END_COLOR[role];
-  const label = role === "mate" ? t("체크메이트") : role === "win" ? t("승자") : endFx.kind === "stalemate" ? t("스테일메이트") : t("3회 동형");
+  const label = role === "mate" ? t("체크메이트") : role === "win" ? t("승자") : endFx.kind === "stalemate" ? t("스테일메이트") : endFx.kind === "material" ? t("기물 부족") : endFx.kind === "fifty" ? t("50수 규칙") : t("3회 동형");
   const glyph = role === "mate" ? <MateGlyph size={cell * 0.62} />
     : role === "win" ? <Crown size={cell * 0.6} color="#fff" fill="#fff" strokeWidth={1.4} style={{ filter: "drop-shadow(0 1px 0 rgba(0,0,0,.25))" }} />
     : <HalfGlyph size={cell * 0.62} />;

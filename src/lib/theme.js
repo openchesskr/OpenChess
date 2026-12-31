@@ -75,11 +75,25 @@ export const PIECE_BASE_RATIO = 0.74; // 칸 크기(size) 대비 기물 받침 �
 // basePx: 그 스킨 이미지 세트가 공유하는 "받침" 폭(원본 픽셀) — 스킨마다 실제 이미지가 다르므로
 // 값도 다르다(기본은 정확히 79px, 바다는 제작 특성상 187~195px 사이로 약간의 편차가 있어 평균값 사용).
 export const PIECE_IMG_SETS = {
+  // (v0.9.5, 사용자 요청) 기본 기물 — 앱 아이콘, 링크 미리보기와 같은 2D 기물(scripts/build-default-pieces.mjs가 만든다). 그림이 기물에 꼭 맞게 잘려 있어 칸 정중앙에 놓인다.
+  //  basePx가 작을수록 크게 보인다(228: 킹 높이가 보통 보드에서 칸의 85%).
+  classic: {
+    basePx: 228,
+    images: {
+      P: { w: { src: "/pieces/classic/white-pawn.webp", w: 189, h: 289 }, b: { src: "/pieces/classic/black-pawn.webp", w: 185, h: 285 } },
+      N: { w: { src: "/pieces/classic/white-knight.webp", w: 211, h: 317 }, b: { src: "/pieces/classic/black-knight.webp", w: 207, h: 313 } },
+      B: { w: { src: "/pieces/classic/white-bishop.webp", w: 189, h: 337 }, b: { src: "/pieces/classic/black-bishop.webp", w: 185, h: 333 } },
+      R: { w: { src: "/pieces/classic/white-rook.webp", w: 189, h: 297 }, b: { src: "/pieces/classic/black-rook.webp", w: 185, h: 293 } },
+      Q: { w: { src: "/pieces/classic/white-queen.webp", w: 265, h: 339 }, b: { src: "/pieces/classic/black-queen.webp", w: 261, h: 335 } },
+      K: { w: { src: "/pieces/classic/white-king.webp", w: 205, h: 353 }, b: { src: "/pieces/classic/black-king.webp", w: 201, h: 349 } },
+    },
+  },
+  // (v0.9.5) 예전 기본 기물. 초기 개발 단계를 기념하는 OpenChess 스킨으로 v1.0.0 출시 전 가입자에게만 준다.
   // (21차) 사용자가 새로 제작한 기물 이미지 세트로 교체 — public 루트에 "White Pawn.png" 형식으로
   // 올라와 있다(옛 세트처럼 public/pieces 하위 소문자-하이픈 파일명이 아님). 새 세트는 폰·비숍·룩·
   // 퀸·킹의 캔버스 높이가 전부 116~117px로 거의 일치해(옛 세트는 91~118px로 들쭉날쭉했음), 기물마다
   // 다른 정렬을 줄 필요 없이 전부 동일하게 칸 정중앙에 두면 된다.
-  classic: {
+  openchess: {
     basePx: 80,
     images: {
       P: { w: { src: "/White Pawn.png", w: 80, h: 116 }, b: { src: "/Black Pawn.png", w: 80, h: 116 } },
@@ -116,6 +130,7 @@ export const PIECE_IMG_SETS = {
    \uB300\uAC01\uC120 \uD558\uC774\uB77C\uC774\uD2B8\uB97C \uACB9\uCE5C \uADF8\uB77C\uB514\uC5B8\uD2B8, \uAE30\uBB3C\uC740 \uBC18\uD22C\uBA85 rgba \uCC44\uC6C0 \uC704\uC5D0 \uD074\uB9BD\uB41C \uC720\uB9AC \uD558\uC774\uB77C\uC774\uD2B8\uB97C \uC5B9\uB294\uB2E4. */
 export const BOARD_SKINS = {
   classic: { label: t("기본"), price: 0, light: T.boardLight, dark: T.boardDark },
+  openchess: { label: "OpenChess", founder: true, light: T.boardLight, dark: T.boardDark },
   // (2\uCC28 \uAC1C\uD3B8) \uC0AC\uC6A9\uC790\uAC00 \uC9C1\uC811 \uB9CC\uB4E0 \uBC14\uB2E4 \uD14C\uB9C8 \uCE74\uD3B8(\uBAA8\uB798\uBE5B/\uBB3C\uACB0\u00B7\uBAA8\uB798) \uC774\uBBF8\uC9C0\uB85C \uAD50\uCCB4 \u2014
   // \uCE78\uB9C8\uB2E4 \uC804\uCCB4 8x8 \uC774\uBBF8\uC9C0\uC5D0\uC11C \uC790\uAE30 \uC704\uCE58\uC758 \uC870\uAC01\uB9CC background-position\uC73C\uB85C \uC798\uB77C \uBCF4\uC5EC\uC900\uB2E4(boardSquareBg).
   // (about \uD398\uC774\uC9C0 \uADF8\uB79C\uB4DC\uB9C8\uC2A4\uD130 \uCE74\uB4DC \uC5F0\uB3D9) \uCF54\uC778\uC73C\uB85C \uC0B4 \uC218 \uC5C6\uACE0 tierLocked \uD2F0\uC5B4\uC5D0 \uB3C4\uB2EC\uD574\uC57C\uB9CC
@@ -159,11 +174,11 @@ export function boardSquareBg(sk, light, r, c) {
   return { background: light ? sk.light : sk.dark };
 }
 // (v0.6.9) 세트 스킨 기물 이미지 — 기본 이미지의 SKIN_PIECE_SCALE(3)배 해상도 캔버스에 실루엣을 SKIN_PIECE_FIT(0.94)배로 줄여 아래 가운데에 붙인 것(위·옆 장식 여백).
-//  캔버스 크기는 기본 크기 표 × 3, 받침 폭 기준(basePx)은 기본(80) × 3 × 0.94라서 화면에서 받침이 기본 기물과 같은 폭으로 나온다. 같은 값을 scripts/build-skin-pieces.py(S·K)가 쓴다.
+//  캔버스 크기는 예전 기본(openchess) 크기 표 × 3, 받침 폭 기준(basePx)은 예전 기본(80) × 3 × 0.94라서 화면에서 받침이 기본 기물과 같은 폭으로 나온다. 같은 값을 scripts/build-skin-pieces.py(S·K)가 쓴다.
 export const SKIN_PIECE_SCALE = 3, SKIN_PIECE_FIT = 0.94;
 const SET_PIECE_NAMES = { P: "pawn", N: "knight", B: "bishop", R: "rook", Q: "queen", K: "king" };
 for (const id of ["deco", "coral", "forest", "stars", "crystal"]) {
-  const base = PIECE_IMG_SETS.classic, k = SKIN_PIECE_SCALE;
+  const base = PIECE_IMG_SETS.openchess, k = SKIN_PIECE_SCALE;
   PIECE_IMG_SETS[id] = { basePx: Math.round(base.basePx * k * SKIN_PIECE_FIT), images: Object.fromEntries(Object.entries(base.images).map(([key, v]) => [key, {
     w: { src: "/pieces/" + id + "/white-" + SET_PIECE_NAMES[key] + ".webp", w: v.w.w * k, h: v.w.h * k },
     b: { src: "/pieces/" + id + "/black-" + SET_PIECE_NAMES[key] + ".webp", w: v.b.w * k, h: v.b.h * k },
@@ -175,6 +190,7 @@ export const PIECE_SKINS = {
   // image:true\uB85C PieceGlyph\uC758 \uC774\uBBF8\uC9C0 \uB80C\uB354\uB9C1 \uACBD\uB85C\uB97C \uD0C0\uB418, PIECE_IMG_SETS.ocean\uC758 \uC790\uAE30 \uC774\uBBF8\uC9C0\uB97C \uC4F4\uB2E4.
   // (about 페이지 그랜드마스터 카드 연동) 코인으로 살 수 없고 그랜드마스터 티어에 도달해야만
   // 자동 해금되는 전용 기물 — 위 BOARD_SKINS.grandmaster와 같은 원리(tierLocked)로 동작한다.
+  openchess: { label: "OpenChess", founder: true, image: true },
   grandmaster: { label: t("그랜드마스터"), tierLocked: "grandmaster", image: true },
   // (v0.6.9) 세트 스킨의 기물 — 기본 기물의 바깥 실루엣만 바탕으로 쓰고(기본의 금색 분할선·삼각형은 쓰지 않는다), 받침·꼭대기 외형과 몸통 안쪽 설계·재질을 세트마다 새로 만든 이미지(scripts/build-skin-pieces.py가 public/pieces/<id>/에 만든다).
   deco: { label: t("아르데코"), gacha: true, set: "deco", image: true },

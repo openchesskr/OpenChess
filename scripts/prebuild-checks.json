@@ -103,6 +103,7 @@
     "check-account-deletion",
     "check-share-cards", "check-legal",
     "check-board-scan",
+    "check-game-end",
     "check-pvp-finish",
     "check-growth",
     "check-skins",

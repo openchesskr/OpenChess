@@ -112,6 +112,7 @@
     "check:local-server": "node scripts/check-local-server.mjs",
     "check:board-scan": "node scripts/check-board-scan.mjs",
     "check:account-deletion": "node scripts/check-account-deletion.mjs",
+    "check:game-end": "node scripts/check-game-end.mjs",
     "check:pvp-finish": "node scripts/check-pvp-finish.mjs",
     "check:release": "node scripts/check-release-ready.mjs",
     "check:growth": "node scripts/check-growth.mjs",

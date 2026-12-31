@@ -5,7 +5,7 @@ import { FacetCrosshair, FacetCrown, FacetDiamond, facetRamp, GOLD } from "../co
 import { MASTER_SIDE_COLOR } from "../components/sideSquare.jsx";
 import { FacetPieceAt, IVORY } from "../components/pieceIcons.jsx";
 import { REP_AWARE_MIN_ELO, repetitionAwareScores } from "../lib/botRepetition.js";
-import { sanSrc, legalDests, plyIsWhite, fenOfRoot, MAX_SEARCH_DEPTH, uciToSan, boardOfRoot, stripSuffix, parseFenFull, replayFromFen, epTarget, colorOfRoot, gameEndState, pvpStatusFromEnd, safeGameEndState, fenLegalDests, liveLegalDests, buildSan, plyMoveNum } from "../lib/chessRules.js";
+import { sanSrc, legalDests, plyIsWhite, fenOfRoot, MAX_SEARCH_DEPTH, uciToSan, boardOfRoot, stripSuffix, parseFenFull, replayFromFen, epTarget, colorOfRoot, flagEndState, gameEndState, isDrawEnd, pvpStatusFromEnd, safeGameEndState, fenLegalDests, liveLegalDests, buildSan, plyMoveNum } from "../lib/chessRules.js";
 import { DailyQuestCard, PlayQuestCard } from "./dailyQuest.jsx";
 import { SwipePager } from "../components/swipePager.jsx";
 import { useViewportCenterShift } from "../components/twoPane.jsx";
@@ -529,6 +529,8 @@ function MatchmakingScreen({ active, variant, opponent, timeControlLabel, onCanc
 // 보여준다 — 다만 OpenChess에는 chess.com 같은 실시간 레이팅·랭킹 집계가 없으므로, 없는 숫자를
 // 지어내는 대신 실제로 갖고 있는 정보(결과·사유·상대·타임 컨트롤)만으로 같은 무게감의 화면을
 // 구성한다. 코치 마스코트 말풍선이 chess.com 쪽의 호스트 코멘터리 자리를 대신한다.
+// (v0.9.5, BUG-376) 무승부 사유. 종료 판정(chessRules.js trackGame)의 무승부 종류마다 하나씩
+const DRAW_LABEL = { stalemate: () => t("스테일메이트"), threefold: () => t("3회 동형 반복"), material: () => t("기물 부족"), fifty: () => t("50수 규칙") };
 function playResultCopy(result, activeColor) {
   if (!result) return null;
   if (result.end === "checkmate") {
@@ -552,8 +554,7 @@ function playResultCopy(result, activeColor) {
       ? { kind: "win", title: t("승리"), subtitle: t("상대의 기권"), mascot: "kokoa", emotion: "celebrate" }
       : { kind: "loss", title: t("패배"), subtitle: t("상대의 승리"), mascot: "milku", emotion: "sad" };
   }
-  if (result.end === "stalemate") return { kind: "draw", title: t("무승부"), subtitle: t("스테일메이트"), mascot: "milku", emotion: "think" };
-  return { kind: "draw", title: t("무승부"), subtitle: t("3회 동형 반복"), mascot: "milku", emotion: "think" };
+  return { kind: "draw", title: t("무승부"), subtitle: (DRAW_LABEL[result.end] || DRAW_LABEL.threefold)(), mascot: "milku", emotion: "think" };
 }
 // (v0.7.1 디자인) 대국 종료 정산 카드 — 승·패·무가 색으로 한눈에 보이게(머리 칸 글로우·제목 색), 쓰이지 않던 마스코트(copy.mascot)를 얹고, 승자 표시(왕관)·
 // 내 진영(백/흑)·수 수·시간 규정을 칩으로 정리했다. 승리하면 화면 전체로 금빛 조각이 흩날린다. 버튼·핸들러는 이전과 같다.
@@ -5563,7 +5564,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   // 기권했거나 먼저 체크메이트를 보고한 경우)도 결과로 취급한다.
   const pvpResult = mode === "pvp" && pvpGame && pvpGame.status !== "active"
     ? { end: "pvp", status: pvpGame.status } : null;
-  const flagResult = flagged ? { end: "flag", color: flagged } : null;
+  const flagResult = flagged ? flagEndState(board, flagged) : null;
   const result = resigned ? { end: "resign", color: activeColor } : (endState.end ? endState : (flagResult || pvpResult));
   const userToMove = step === "playing" && !result && toMoveColor === activeColor;
   leaveCleanupRef.current = { mode, step, pvpGame, result, activeColor };
@@ -5581,7 +5582,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     if (shownResultKeyRef.current === resultKey) return;
     shownResultKeyRef.current = resultKey;
     // (v0.5.6) 체크메이트·스테일메이트·3회 동형 반복은 보드의 대국 종료 이펙트를 끝까지 보여 준 뒤 결과 창을 연다.
-    const boardFx = playMoveFxOn && result && (result.end === "checkmate" || result.end === "stalemate" || result.end === "threefold");
+    const boardFx = playMoveFxOn && result && (result.end === "checkmate" || isDrawEnd(result.end));
     if (!boardFx) { setResultModalOpen(true); return undefined; }
     const t = setTimeout(() => setResultModalOpen(true), END_FX_GAP_MS + GAME_END_MS + 250);
     return () => clearTimeout(t);
@@ -6234,7 +6235,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                        result.status === "aborted" ? t("대국 중단") :
                        ((result.status === "white_won" && activeColor === "w") || (result.status === "black_won" && activeColor === "b")) ? t("승리: 상대 기권") : t("패배: 상대 승리")
                      ) :
-                     result.end === "stalemate" ? t("무승부: 스테일메이트") : t("무승부: 3회 동형 반복")}
+                     t("무승부") + ": " + (DRAW_LABEL[result.end] || DRAW_LABEL.threefold)()}
                   </div>
                 </div>
               )}
@@ -6320,7 +6321,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                      result.status === "aborted" ? t("대국 중단") :
                      ((result.status === "white_won" && activeColor === "w") || (result.status === "black_won" && activeColor === "b")) ? t("승리: 상대 기권") : t("패배: 상대 승리")
                    ) :
-                   result.end === "stalemate" ? t("무승부: 스테일메이트") : t("무승부: 3회 동형 반복")}
+                   t("무승부") + ": " + (DRAW_LABEL[result.end] || DRAW_LABEL.threefold)()}
                 </div>
               </div>
             )}

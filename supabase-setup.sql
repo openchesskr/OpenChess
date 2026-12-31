@@ -2099,7 +2099,9 @@ begin
   v_elapsed_ms := extract(epoch from (now() - v_game.clock_synced_at)) * 1000;
   if v_mover_ms - v_elapsed_ms > 0 then return v_game; end if;
   update public.pvp_games
-    set status = case when v_white_turn then 'black_won' else 'white_won' end,
+    -- (v0.9.5, BUG-377) 상대에게 킹만 남았으면 이길 방법이 없으므로 무승부. 시간이 다 된 쪽이 상대 기물 15개를 모두 잡았는지(SAN의 x)로 안다.
+    set status = case when v_game.game_type = 'chess' and (select count(*) from jsonb_array_elements_text(v_game.sans) with ordinality s(san, n) where s.san like '%x%' and ((s.n % 2) = 1) = v_white_turn) >= 15 then 'draw'
+                      when v_white_turn then 'black_won' else 'white_won' end,
         result_reason = 'timeout', updated_at = now()
     where id = p_game_id returning * into v_game;
   return v_game;
@@ -4878,6 +4880,7 @@ returns jsonb language sql immutable as $$
     "attendWeekCoins": 100,
     "seedChapters": {"b_board": 20, "b_rook": 20, "b_bishop": 20, "b_queen": 20, "b_knight": 20, "b_pawn": 20, "b_king": 20, "r_check": 20, "r_mate": 20, "r_stalemate": 20, "r_castle": 20, "r_enpassant": 20, "r_values": 20, "t_hanging": 20, "t_fork": 20, "t_pin": 20, "t_skewer": 20, "t_discovered": 20, "m_backrank": 20, "m_queen": 20, "m_ladder": 20, "m_smothered": 20, "o_center": 20, "o_develop": 20, "o_safety": 20, "o_trap": 20, "e_square": 20, "e_opposition": 20, "e_rookmate": 20, "op_italian": 20, "op_ruy": 20, "op_scotch": 20, "op_qgd": 20, "op_london": 20, "op_najdorf": 20, "op_french": 20, "op_caro": 20, "op_scandi": 20, "op_slav": 20, "op_kid": 20, "op_nimzo": 20, "op_grunfeld": 20, "t_double": 20, "t_removal": 20, "t_doublecheck": 20, "m_arabian": 20, "st_openfile": 20, "st_outpost": 20, "st_passed": 20, "st_badbishop": 20, "e_activeking": 20, "e_rookbehind": 20, "e_keysquare": 20, "op_berlin": 20, "op_twoknights": 20, "op_petrov": 20, "op_philidor": 20, "op_kingsgambit": 20, "op_vienna": 20, "op_dragon": 20, "op_scheveningen": 20, "op_sveshnikov": 20, "op_alapin": 20, "op_closedsicilian": 20, "op_pirc": 20, "op_alekhine": 20, "op_qga": 20, "op_semislav": 20, "op_qid": 20, "op_catalan": 20, "op_benko": 20, "op_dutch": 20, "op_english": 20, "op_reti": 20, "t_trapped": 20, "t_counting": 20, "t_breakthrough": 20, "st_seventh": 20, "st_isolated": 20, "st_doubled": 20, "e_cutoff": 20, "e_promote": 20, "m_boden": 20, "m_epaulette": 20, "m_anastasia": 20, "m_h7": 20, "m_corridor": 20, "r_promotion": 20, "r_draws": 20, "r_notation": 20, "o_tempo": 20, "g_protect": 20, "g_candidate": 20, "g_threat": 20, "g_trade": 20, "g_activity": 20, "g_rooks": 20, "i_twice": 20, "i_earlyqueen": 20, "i_kingpawns": 20, "i_passive": 20, "x_ignore": 20, "x_scholar": 20, "x_f7": 20, "x_greedy": 20, "x_recapture": 20, "z_foolsmate": 20, "z_queenhang": 20, "z_forksq": 20, "z_stalemate": 20, "z_holes": 20, "n_free": 20, "n_mate1": 20, "n_checks": 20, "n_punish": 20, "n_promo": 20, "t_decoy": 20, "t_deflection": 20, "t_overload": 20, "t_intermezzo": 20, "t_xray": 20, "t_interference": 20, "st_space": 20, "st_goodtrade": 20, "st_prophylaxis": 20, "st_kingattack": 20, "e_lucena": 20, "e_philidor": 20, "e_perpetual": 20, "b_greek": 20, "b_legal": 20, "b_queensac": 20, "b_exchsac": 20, "c_mate2": 20, "c_quiet": 20, "c_mate3": 20, "c_sac": 20, "c_defense": 20},
     "playQuests": {"game": {"chapter": 1, "metric": "game", "target": 1, "coins": 50}, "win": {"chapter": 1, "metric": "win", "target": 1, "coins": 50}, "long": {"chapter": 1, "metric": "long", "target": 1, "coins": 50}, "mg": {"chapter": 1, "metric": "mg", "target": 2, "coins": 50}, "kinds": {"chapter": 1, "metric": "kinds", "target": 2, "coins": 50}, "ctwogame": {"chapter": 2, "metric": "game", "target": 5, "coins": 80}, "ctwowin": {"chapter": 2, "metric": "win", "target": 3, "coins": 80}, "ctwolong": {"chapter": 2, "metric": "long", "target": 3, "coins": 80}, "ctwomg": {"chapter": 2, "metric": "mg", "target": 5, "coins": 80}, "ctwokinds": {"chapter": 2, "metric": "kinds", "target": 4, "coins": 80}, "cthreegame": {"chapter": 3, "metric": "game", "target": 20, "coins": 120}, "cthreewin": {"chapter": 3, "metric": "win", "target": 10, "coins": 120}, "cthreelong": {"chapter": 3, "metric": "long", "target": 8, "coins": 120}, "cthreemg": {"chapter": 3, "metric": "mg", "target": 15, "coins": 120}, "cthreemgwin": {"chapter": 3, "metric": "mgwin", "target": 5, "coins": 120}},
+    "founderCutoff": null,
     "devBonusCoins": 10000,
     "titleCoins": [10, 20, 40, 80, 150],
     "titleRareCoins": 100,
@@ -4908,7 +4911,7 @@ begin
     if jsonb_typeof(v_prog -> 'ownedSkins') = 'array' then
       select coalesce(array_agg(s), '{}') into v_owned from (
         select distinct s from jsonb_array_elements_text(v_prog -> 'ownedSkins') s
-        where s ~ '^(pc:[a-z]{2,20}:[PNBRQK]|piece:[a-z]{2,20}|board:[a-z]{2,20})$' limit 200
+        where s ~ '^(pc:[a-z]{2,20}:[PNBRQK]|piece:[a-z]{2,20}|board:[a-z]{2,20})$' and s !~ ':openchess(:|$)' limit 200   -- 기념 스킨은 economy_get만 준다
       ) q;
     end if;
     if v_xp > 250000 or v_coins > 50000 then
@@ -5107,6 +5110,12 @@ declare v_uid uuid := auth.uid(); v_row public.economy;
 begin
   if v_uid is null then raise exception 'auth required'; end if;
   perform public._economy_ensure(v_uid);
+  -- (v0.9.5, 사용자 결정) 초기 개발 단계 기념 OpenChess 스킨: v1.0.0 출시 전에 가입한 계정에만 준다. 가입 시각으로 판정하므로 출시 뒤에 다시 접속해도 받는다.
+  --  founderCutoff(economy_params)가 null이면 아직 출시 전이라 모두 대상이다. v1.0.0 때 출시 시각을 넣는다(check-skins가 빠뜨리면 빌드를 막는다).
+  update public.economy e set owned_skins = e.owned_skins || 'piece:openchess'::text
+    where e.uid = v_uid and not ('piece:openchess' = any(e.owned_skins)) and exists (
+      select 1 from auth.users u where u.id = v_uid
+        and u.created_at < coalesce((public.economy_params() ->> 'founderCutoff')::timestamptz, 'infinity'::timestamptz));
   select * into v_row from public.economy where uid = v_uid;
   return jsonb_build_object('xp', v_row.xp, 'coins', v_row.coins, 'owned', to_jsonb(v_row.owned_skins), 'tierIndex', public._tier_index(v_row.xp),
     'puzzleRating', public._puzzle_rating_ensure(v_uid));   -- (v0.8.7 6단계) 퍼즐 레이팅도 서버 값

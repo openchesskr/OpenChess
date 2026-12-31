@@ -3,7 +3,7 @@
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
 import { SB_ON, sbInsert, sbRpc, sbSelect, SB_URL, sbHeaders, sbUpsert, sbClient } from "../lib/supabaseClient.js";
 import React, { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
-import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_DEPTH, fenOfRoot, pvUciToSans, parseFenFull, gameEndState, drawKindLabel, applySan, moveNumber, plyIsWhite } from "../lib/chessRules.js";
+import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_DEPTH, fenOfRoot, pvUciToSans, parseFenFull, gameEndState, isDrawEnd, drawKindLabel, applySan, moveNumber, plyIsWhite } from "../lib/chessRules.js";
 import { T, MOTION_EASE } from "../lib/theme.js";
 import { gmPhotoRingStyle, tierFromXp } from "../lib/tierSystem.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
@@ -1308,8 +1308,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
             const end = gameEndState([...blindGame.sans, mvTok]).end;
             finish(true);
             if (end === "checkmate") await chatSend(myUid, otherUid, blindNotice("checkmate", nameFor(myUid)), null);
-            else if (end === "stalemate") await chatSend(myUid, otherUid, blindNotice("stalemate"), null);
-            else if (end === "threefold") await chatSend(myUid, otherUid, blindNotice("threefold"), null);
+            else if (isDrawEnd(end)) await chatSend(myUid, otherUid, blindNotice(end), null);
           } else setCmdError(failMsg);
           setSending(false); return;
         }
