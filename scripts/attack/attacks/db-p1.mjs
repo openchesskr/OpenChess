@@ -203,6 +203,14 @@ export default [
       id = mk(30, 5); join(U.mallory); beat(U.victim, id); res["잠깐 비움"] = [st(id), "active"];
       id = mk(null, null); join(U.mallory); res["아무도 안 옴"] = [st(id), "aborted"];
       id = mk(200, 5, "deckmate"); beat(U.victim, id); res["데크메이트"] = [st(id), "black_won"];
+      const attack = (w, b) => { sb.admin(`update public.pvp_games set sans = jsonb_build_array(jsonb_build_object('endAt', now() - interval '1 minute', 'wr', 1500, 'br', 1500)) || '${JSON.stringify([...Array(w).fill({ ok: true, c: "w", g: "A" }), ...Array(b).fill({ ok: true, c: "b", g: "A" })])}'::jsonb where id=${id}`); };
+      id = mk(200, 5, "attack"); attack(3, 1); beat(U.victim, id); res["이긴 뒤 나감(점수로 판정)"] = [st(id), "white_won"];
+      id = mk(null, 5); beat(U.victim, id); res["한쪽이 들어온 적 없음"] = [st(id), "aborted"];
+      id = mk(null, 5); sb.as("authenticated", U.mallory, `select status from public.coord_reveal_next(${id});`); sb.admin(`update public.pvp_presence set seen_at = now() - interval '200 seconds' where uid='${U.mallory}'`); beat(U.victim, id); res["신호 없이 두다가 떠남"] = [st(id), "black_won"];
+      sb.admin(`update public.pvp_games set status='aborted' where status='active'; delete from public.pvp_queue; insert into public.pvp_queue(uid,time_control,game_type,created_at) values ('${U.victim}','0-0','coord',now() - interval '5 minutes')`); join(U.mallory);
+      res["오래된 대기열과 매칭"] = [sb.admin(`select count(*) from public.pvp_games where status='active'`).out, "0"];
+      sb.admin(`delete from public.pvp_queue; insert into public.pvp_queue(uid,time_control,game_type) values ('${U.victim}','0-0','coord')`); join(U.mallory);
+      res["방금 들어온 대기열과 매칭"] = [sb.admin(`select count(*) from public.pvp_games where status='active'`).out, "1"];
       id = mk(5, 5); const outsider = beat(U.bob, id), write = sb.as("authenticated", U.mallory, `update public.pvp_presence set seen_at = now() - interval '1 hour' where uid = '${U.victim}'; select count(*) from public.pvp_presence;`), inner = sb.as("authenticated", U.mallory, `select status from public._pvp_resolve_absent(${id});`);
       const bad = Object.entries(res).filter(([, [a, b]]) => a !== b);
       return { breached: bad.length > 0 || outsider.ok || write.ok || inner.ok, evidence: Object.entries(res).map(([k, [a]]) => k + " " + a).join(", ") + ` / 남의 대전 ${outsider.ok ? "통과!" : "거부"}, 표 고치기 ${write.ok ? "통과!" : "거부"}, 내부 함수 ${inner.ok ? "통과!" : "거부"}` };

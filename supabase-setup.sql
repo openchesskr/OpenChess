@@ -2149,16 +2149,37 @@ declare v_game public.pvp_games; v_w timestamptz; v_b timestamptz;
 begin
   select * into v_game from public.pvp_games where id = p_game_id for update;
   if not found or v_game.status <> 'active' or v_game.white_ms is not null or v_game.game_type = 'chess' then return v_game; end if;
-  v_w := coalesce((select seen_at from public.pvp_presence where game_id = p_game_id and uid = v_game.white_uid), v_game.created_at);
-  v_b := coalesce((select seen_at from public.pvp_presence where game_id = p_game_id and uid = v_game.black_uid), v_game.created_at);
-  if least(v_w, v_b) > now() - interval '2 minutes' then return v_game; end if;
-  -- 두 사람 모두 화면을 연 적이 없으면(같은 시각) 가릴 수 없으므로 중단
-  update public.pvp_games set status = case when v_w = v_b then 'aborted' when v_w < v_b then 'black_won' else 'white_won' end,
+  v_w := (select seen_at from public.pvp_presence where game_id = p_game_id and uid = v_game.white_uid);
+  v_b := (select seen_at from public.pvp_presence where game_id = p_game_id and uid = v_game.black_uid);
+  if least(coalesce(v_w, v_game.created_at), coalesce(v_b, v_game.created_at)) > now() - interval '2 minutes' then return v_game; end if;
+  -- 이미 승부가 난 대전이면 그 점수로 끝낸다(이긴 사람이 결과 확정 전에 나갔다고 지면 안 된다)
+  if v_game.game_type = 'attack' then v_game := public.attack_finish(p_game_id);
+  elsif v_game.game_type = 'knight' then v_game := public.knight_resolve_round(p_game_id);
+  elsif v_game.game_type = 'rush' then v_game := public.rush_resolve_round(p_game_id);
+  elsif v_game.game_type = 'coord' and jsonb_array_length(v_game.sans) >= 15 and (v_game.sans -> -1 ->> 'winner') is not null then v_game := public.coord_finish(p_game_id);
+  end if;
+  if v_game.status <> 'active' then delete from public.pvp_presence where game_id = p_game_id; return v_game; end if;
+  -- 데크메이트의 카드 내기는 서버를 거쳐 와 누가 냈는지 아래 트리거가 모른다. 진행된 대전이면 화면을 열었던 것으로 본다.
+  if v_game.game_type = 'deckmate' and jsonb_array_length(v_game.sans) >= 2 then v_w := coalesce(v_w, v_game.created_at); v_b := coalesce(v_b, v_game.created_at); end if;
+  -- 한 번도 들어오지 않은 사람이 있으면(대기열에 이름만 남은 채 매칭됨) 승패 없이 중단
+  update public.pvp_games set status = case when v_w is null or v_b is null or v_w = v_b then 'aborted' when v_w < v_b then 'black_won' else 'white_won' end,
       result_reason = v_game.game_type || '_forfeit', updated_at = now()
     where id = p_game_id returning * into v_game;
   delete from public.pvp_presence where game_id = p_game_id;
   return v_game;
 end; $$;
+-- 접속 신호를 일부러 보내지 않으면서 대전만 하는 화면도 들어온 것으로 센다: 참가자의 동작으로 기록(sans)이 바뀌면 소식으로 적는다
+create or replace function public._pvp_note_presence()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and auth.uid() in (new.white_uid, new.black_uid) then
+    insert into public.pvp_presence(game_id, uid, seen_at) values (new.id, auth.uid(), now()) on conflict (game_id, uid) do update set seen_at = now();
+  end if;
+  return null;
+end; $$;
+drop trigger if exists pvp_games_note_presence on public.pvp_games;
+create trigger pvp_games_note_presence after update of sans on public.pvp_games for each row
+  when (new.status = 'active' and new.game_type <> 'chess' and new.white_ms is null and new.sans is distinct from old.sans) execute function public._pvp_note_presence();
 create or replace function public.pvp_heartbeat(p_game_id bigint)
 returns public.pvp_games language plpgsql security definer set search_path = public as $$
 declare v_me uuid := auth.uid(); v_game public.pvp_games;
@@ -2212,6 +2233,8 @@ begin
       end if;
     end if;
   end if;
+  -- (v0.9.5, BUG-380) 기다리는 화면은 몇 초마다 이 함수를 다시 불러 created_at을 새로 고친다. 90초 넘게 그대로면 탭을 닫고 떠난 것이므로 짝짓지 않고 지운다.
+  delete from public.pvp_queue where created_at < now() - interval '90 seconds' and uid <> v_me;
   select uid into v_other from public.pvp_queue
     where uid <> v_me and time_control = p_time_control and game_type = p_game_type
       and not public.chat_blocked_between(v_me, uid)   -- (v0.9.5 BUG-371) 어느 쪽이든 차단했으면 짝짓지 않는다(정지, 탈퇴 유예도)
