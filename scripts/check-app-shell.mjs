@@ -84,7 +84,10 @@ try {
   for (const d of ["18", "19", "20", "lite", "lite19"]) mkdirSync(join(tmp, "engine", d), { recursive: true });
   for (const f of ["18/a.wasm", "19/a.wasm", "20/a.wasm", "lite/stockfish-18-lite-single.wasm", "lite/stockfish-18-lite.wasm"]) writeFileSync(join(tmp, "engine", f), "x");
   writeFileSync(join(tmp, "engine/manifest.json"), JSON.stringify(manifest));
+  const { aboutOgFiles } = await import("./lib/aboutOg.mjs"), og = aboutOgFiles()[0], ogDrop = "og/ko/home.png";   // 링크 미리보기 그림은 소개 페이지가 쓰는 것만 앱에 남는다
+  for (const f of [og, ogDrop]) { mkdirSync(join(tmp, f, ".."), { recursive: true }); writeFileSync(join(tmp, f), "x"); }
   const r = spawnSync(process.execPath, [root + "scripts/prune-app-engines.mjs", tmp]); eq(r.status, 0, "prune 실행");
+  eq([existsSync(join(tmp, og)), existsSync(join(tmp, ogDrop))], [true, false], "소개 페이지의 미리보기 그림만 남음");
   eq(["18", "19", "20", "lite/stockfish-18-lite.wasm", "lite/stockfish-18-lite-single.wasm", "manifest.json"].map((f) => existsSync(join(tmp, "engine", f))), [false, false, false, false, true, true], "큰 엔진은 모두 빠지고 Lite·목록은 남음");
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 const { HEAVY_ENGINE_IDS } = await import("../src/lib/engineDownload.js"), copy = rd("scripts/copy-engine.mjs");

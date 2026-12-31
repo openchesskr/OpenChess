@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Swords, Flame, TrendingUp, ScanLine, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Swords, Flame, TrendingUp, ScanLine, Wifi, WifiOff, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 
 import { t, tx, lang, LANGS, WORD_BREAK } from "./lib/i18n.js";
 import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
-import { C as ART, KNIGHT, KNIGHT_BOX, tiles } from "./lib/storeArt.js";
+import { C as ART } from "./lib/storeArt.js";
 import { QCOLOR } from "./lib/moveKinds.js";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
 import { usePageTitle } from "./lib/pageTitle.js";
@@ -482,54 +482,72 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.9.3) 이번 버전(최신)의 핵심: 새 앱 아이콘과 스토어 그림(src/lib/storeArt.js, 스토어에 올리는 것과 같은 그림).
-//  맨 위 넓은 칸: 대표 이미지의 타일이 왼쪽 위부터 한 칸씩 놓이고 물결처럼 뒤집힌다. 아래: 폰 홈 화면의 새 아이콘, 언어마다 그 언어로 찍은 화면.
-const POSTER_SVG = tiles();
-const POSTER_CSS = "@keyframes oc-lay{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}@keyframes oc-turn{0%,92%,100%{transform:none}96%{transform:scaleX(0)}}.oc-poster .oc-tile{transform-box:fill-box;transform-origin:center;opacity:0}.oc-poster.on .oc-tile{opacity:1;animation:oc-lay .45s calc(var(--i)*.09s) cubic-bezier(.22,.9,.32,1) backwards,oc-turn 8s calc(2.5s + var(--i)*.1s) infinite}.oc-poster.still .oc-tile{opacity:1;animation:none}@media (max-width:560px){.oc-langs{grid-template-columns:minmax(0,1fr)!important;justify-items:center}.oc-langs>:first-child{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))!important}}";
-function PosterDemo() {
-  const ref = useRef(null), seen = useInView(ref, { once: true, amount: 0.2 });
+// (v0.9.4) 이번 버전(최신)의 핵심: 링크 미리보기 카드(public/og, 메신저에 실제로 뜨는 그림)와 끊긴 동안 지키는 기록.
+//  맨 위 넓은 칸: 대화방에 링크를 보내면 카드가 뜨고, 옆으로 마스터 카드가 흐른다. 아래: 언어마다 다른 카드 더미, 기기에 담겼다가 계정으로 가는 수와 기록.
+const OG_SET = lang === "ko" ? "ko" : "intl", ogMaster = (s) => "/og/master/" + OG_SET + "/" + s + ".png";
+const CHAT_CARDS = ["mikhail-tal", "judit-polgar", "magnus-carlsen", "jose-raul-capablanca"];
+const WALL_CARDS = [["garry-kasparov", "paul-morphy", "anatoly-karpov", "hikaru-nakamura", "viktor-korchnoi"], ["adolf-anderssen", "viswanathan-anand", "aaron-nimzowitsch", "fabiano-caruana", "artur-yusupov"]];
+const OG_CSS = "@keyframes oc-drift{to{transform:translateY(-50%)}}.oc-drift{animation:oc-drift 44s linear infinite}.oc-drift.up{animation-direction:reverse;animation-duration:52s}.oc-share.still .oc-drift{animation:none}@media (max-width:560px){.oc-share{grid-template-columns:minmax(0,1fr)!important}}";
+const OgImg = ({ src, style }) => <img src={src} alt="" loading="lazy" draggable={false} style={{ display: "block", width: "100%", aspectRatio: "1200 / 630", objectFit: "cover", background: ART.dk, ...style }} />;
+function ShareCardDemo() {
+  const [k, cycRef] = useAutoCycle(CHAT_CARDS.length, 2800), slug = CHAT_CARDS[k];
   return (
-    <div ref={ref} aria-hidden="true" className={"oc-poster" + (isLite() ? " still" : seen ? " on" : "")} style={{ position: "relative", marginTop: 20, clipPath: octagon(12), background: ART.dk2 }}>
-      <style>{POSTER_CSS}</style>
-      <svg viewBox="0 0 1024 500" style={{ display: "block", width: "100%", height: "auto" }} dangerouslySetInnerHTML={{ __html: POSTER_SVG }} />
-      <span style={{ position: "absolute", left: "28.9%", top: "39.8%", width: "42.4%", aspectRatio: "488 / 112", overflow: "hidden" }}>
-        <span style={{ position: "absolute", left: "-31.1%", top: "-51.8%", width: "131.1%", aspectRatio: "722 / 240", background: ART.dk, WebkitMask: "url(/OpenChessLogo.webp) 0 0/100% 100%", mask: "url(/OpenChessLogo.webp) 0 0/100% 100%" }} />
-      </span>
-    </div>
-  );
-}
-// 폰 홈 화면 — 빈 앱 자리 가운데에 새 아이콘이 톡 놓인다. 바탕 모양이 기기마다 달라도(둥근 사각형, 원) 같은 나이트
-const APP_SHAPES = ["22%", "50%", "8%"], KNIGHT_VIEW = [KNIGHT_BOX.x + KNIGHT_BOX.w / 2 - 330, KNIGHT_BOX.y + KNIGHT_BOX.h / 2 - 330, 660, 660].join(" ");
-function AppIconDemo() {
-  const [k, cycRef] = useAutoCycle(APP_SHAPES.length, 1700);
-  return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, padding: "26px 18px 20px", background: "linear-gradient(160deg,#7A4E2C 50%,#653E22 50%)", clipPath: octagon(12) }}>
-      <motion.div key={k} initial={isLite() ? false : { scale: 0.86, y: -10 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 320, damping: 16 }} style={{ width: 132, margin: "0 auto" }}>
-        <svg viewBox={KNIGHT_VIEW} style={{ display: "block", width: "100%", background: ART.cr, borderRadius: APP_SHAPES[k], boxShadow: "0 14px 26px -12px rgba(0,0,0,.7)" }} dangerouslySetInnerHTML={{ __html: KNIGHT }} />
-      </motion.div>
-      <div style={{ textAlign: "center", marginTop: 10, fontSize: 13, fontWeight: 800, color: ART.cr }}>OpenChess</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 14, marginTop: 20 }}>
-        {[0, 1, 2, 3].map((i) => <span key={i} style={{ aspectRatio: "1", borderRadius: APP_SHAPES[k], background: "linear-gradient(135deg, rgba(243,233,214,.2) 50%, rgba(243,233,214,.12) 50%)", transition: "border-radius .3s" }} />)}
+    <div ref={cycRef} aria-hidden="true" className={"oc-share" + (isLite() ? " still" : "")} style={{ marginTop: 20, display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(0,1fr)", gap: 18, alignItems: "stretch" }}>
+      <style>{OG_CSS}</style>
+      <div style={{ padding: "22px 18px", background: "linear-gradient(160deg,#4A3120 50%,#3C2718 50%)", clipPath: octagon(12), display: "flex", flexDirection: "column", justifyContent: "center", gap: 10 }}>
+        <span style={{ width: "46%", height: 30, borderRadius: "4px 14px 14px 14px", background: "rgba(243,233,214,.14)" }} />
+        <span style={{ width: "30%", height: 30, borderRadius: "4px 14px 14px 14px", background: "rgba(243,233,214,.14)" }} />
+        <motion.div key={slug} initial={isLite() ? false : { opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} style={{ alignSelf: "flex-end", width: "88%", maxWidth: 400, borderRadius: "14px 4px 14px 14px", overflow: "hidden", background: ART.cr, boxShadow: "0 16px 30px -16px rgba(0,0,0,.8)" }}>
+          <OgImg src={ogMaster(slug)} />
+          <div style={{ padding: "10px 14px 12px", color: ART.dk2, fontSize: 12.5, fontWeight: 800, overflowWrap: "anywhere" }}>{"openchess.kr/master/" + slug}</div>
+        </motion.div>
       </div>
+      <div className="oc-wall" style={{ position: "relative", minHeight: 210, overflow: "hidden", clipPath: octagon(12), background: "#20140B" }}><div style={{ position: "absolute", inset: "0 10px", display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
+        {WALL_CARDS.map((row, c) => (
+          <div key={c} className={"oc-drift" + (c ? " up" : "")} style={{ alignSelf: "start" }}>
+            {[...row, ...row].map((s, i) => <OgImg key={i} src={ogMaster(s)} style={{ marginBottom: 10 }} />)}
+          </div>
+        ))}
+      </div></div>
     </div>
   );
 }
-// 언어마다 따로 찍은 화면 — 스토어 소개 글이 있는 여섯 언어(store/listing.json)
-const STORE_LANGS = LANGS.filter((l) => l.code !== "uz");
-function StoreLangDemo() {
-  const [k, cycRef] = useAutoCycle(STORE_LANGS.length, 1900), cur = STORE_LANGS[k];
+// 같은 페이지, 언어마다 다른 카드 — 맨 앞 카드가 넘어가면 다음 언어가 앞으로 온다
+function LangCardDemo() {
+  const [k, cycRef] = useAutoCycle(LANGS.length, 1900);
   return (
-    <div ref={cycRef} aria-hidden="true" className="oc-langs" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,190px)", gap: 24, alignItems: "center" }}>
-      <div style={{ display: "grid", gap: 7 }}>
-        {STORE_LANGS.map((l, i) => (
-          <div key={l.code} style={{ padding: "11px 20px", clipPath: para(9), background: i === k ? "linear-gradient(180deg," + ART.go + " 50%," + ART.go2 + " 50%)" : "linear-gradient(90deg,#3E2C1E,#2B1A0F)", color: i === k ? ART.dk2 : T.inkSoft, fontSize: 14, fontWeight: 900, transition: "color .25s" }}>{l.name}</div>
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, padding: "44px 16px 18px", background: "linear-gradient(160deg,#2F4A3A 50%,#263D30 50%)", clipPath: octagon(12) }}>
+      <div style={{ position: "relative", aspectRatio: "1200 / 630" }}>
+        {LANGS.map((l, i) => {
+          const d = (i - k + LANGS.length) % LANGS.length;   // 0 = 맨 앞
+          return <motion.div key={l.code} initial={false} animate={{ y: d < 3 ? d * -13 : -30, scale: 1 - Math.min(d, 3) * 0.07, opacity: d < 3 ? 1 : 0 }} transition={{ duration: isLite() ? 0 : 0.45, ease: [0.22, 0.9, 0.32, 1] }} style={{ position: "absolute", inset: 0, zIndex: LANGS.length - d, boxShadow: "0 12px 22px -14px rgba(0,0,0,.8)" }}><OgImg src={"/og/" + l.code + "/puzzle.png"} /></motion.div>;
+        })}
+      </div>
+      <div style={{ textAlign: "center", marginTop: 14, fontSize: 14, fontWeight: 900, color: ART.cr }}>{LANGS[k].name}</div>
+    </div>
+  );
+}
+// 끊긴 동안 기기에 쌓이고(1~4), 다시 연결되면 한꺼번에 계정으로 간다(5~7)
+const KEPT = [[Swords, "Nf3"], [Puzzle, "+3"], [Trophy, "+1"]];
+function KeepDemo() {
+  const [k, cycRef] = useAutoCycle(8, 1100), off = k >= 1 && k <= 4, sent = k >= 5, n = k === 0 ? 0 : Math.min(3, Math.max(0, k - 1));
+  const Net = off ? WifiOff : Wifi, side = (label, here) => (
+    <div style={{ minWidth: 0, padding: "14px 12px", background: here ? "linear-gradient(160deg,#4A3120 50%,#3F2919 50%)" : "linear-gradient(160deg,#3A2516 50%,#301E11 50%)", clipPath: octagon(10) }}>
+      <div style={{ fontSize: 12.5, fontWeight: 900, color: here ? ART.go : T.inkSoft, marginBottom: 10, textAlign: "center" }}>{label}</div>
+      <div style={{ display: "grid", gap: 8 }}>
+        {KEPT.map(([Icon, v], i) => (
+          <div key={v + i} style={{ height: 38, clipPath: para(8), background: "rgba(27,16,9,.42)" }}>
+            {here && i < n && <motion.div initial={isLite() ? false : { opacity: 0, x: sent ? -26 : 0, y: sent ? 0 : -12 }} animate={{ opacity: 1, x: 0, y: 0 }} transition={{ duration: 0.4, delay: sent ? i * 0.12 : 0 }} style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "linear-gradient(180deg," + ART.go + " 50%," + ART.go2 + " 50%)", color: ART.dk2, fontSize: 14, fontWeight: 900 }}><Icon size={17} />{v}</motion.div>}
+          </div>
         ))}
       </div>
-      <Phone width={190} tilt={3}>
-        <AnimatePresence initial={false}>
-          <motion.img key={cur.code} src={"/about/v3/" + cur.code + "/study-board.webp"} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-        </AnimatePresence>
-      </Phone>
+    </div>
+  );
+  return (
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "minmax(0,1fr) 46px minmax(0,1fr)", gap: 12, alignItems: "center" }}>
+      {side(t("이 기기"), !sent)}
+      <span style={{ width: 46, height: 46, clipPath: octagon(12), display: "flex", alignItems: "center", justifyContent: "center", background: off ? "#5B2A2A" : "#33502F", color: off ? "#F0B7A4" : "#BFE08C", transition: "background .3s, color .3s" }}><Net size={24} /></span>
+      {side(t("계정"), sent)}
     </div>
   );
 }
@@ -554,11 +572,11 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
 function WhatsNew({ version }) {
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("새 얼굴로 스토어에 갑니다")} desc={t("앱 아이콘을 새로 그리고, Google Play에 올릴 그림과 글을 갖췄습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("링크에도 얼굴이 생겼습니다")} desc={t("주소와 언어마다 미리보기 카드를 따로 그렸고, 연결이 끊겨도 기록과 수를 잃지 않게 했습니다.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={3} color="#E8C46A" Icon={Palette} tag={t("대표 이미지")} title={t("체스판 한 칸 한 칸이 모여 포스터가 됩니다")} desc={t("Google Play 소개 화면 맨 위에 걸릴 그림입니다. 여덟 칸 너비의 판에 기물과 도형을 채웠습니다.")}><PosterDemo /></NewPanel>
-        <NewPanel i={1} color="#D98A5B" Icon={Crown} tag={t("앱 아이콘")} title={t("어디서 열어도 같은 나이트")} desc={t("Android와 iOS 앱, 휴대폰 홈 화면에 추가한 웹사이트의 아이콘이 하나로 같아졌습니다.")}><AppIconDemo /></NewPanel>
-        <NewPanel i={2} span={2} color="#62C2A8" Icon={Rocket} tag={t("스토어 준비")} title={t("여섯 언어로 준비한 첫인사")} desc={t("언어마다 그 언어로 찍은 화면과 소개 글을 따로 만들었습니다. 비공개 테스트를 거쳐 공개합니다.")}><StoreLangDemo /></NewPanel>
+        <NewPanel i={0} span={3} color="#E07A6A" Icon={Share2} tag={t("링크 미리보기")} title={t("마스터 363명, 카드 363장")} desc={t("마스터 페이지의 링크를 보내면 그 선수가 둔 대국의 한 장면이 카드로 뜹니다.")}><ShareCardDemo /></NewPanel>
+        <NewPanel i={1} span={2} color="#E8C46A" Icon={Wifi} tag={t("연결 끊김")} title={t("끊긴 동안의 수와 기록을 지킵니다")} desc={t("연결이 끊기면 기기에 담아 두고, 다시 연결되면 계정으로 보냅니다.")}><KeepDemo /></NewPanel>
+        <NewPanel i={2} color="#7FC29A" Icon={MessageCircle} tag={t("일곱 언어")} title={t("보낸 사람의 언어로 소개합니다")} desc={t("같은 페이지라도 링크를 보낸 사람이 쓰는 언어의 카드가 뜹니다.")}><LangCardDemo /></NewPanel>
       </div>
     </section>
   );
@@ -1131,6 +1149,31 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.9.4", date: "2026.12.31",
+    summary: t("링크마다 다른 미리보기 카드를 만들고, 연결이 끊긴 동안의 기록과 대국 수를 지킵니다."),
+    highlight: { kind: "icon", Icon: Share2, color: T.brassHi, label: t("선수마다 따로 그린 링크 미리보기 카드.") },
+    sections: [
+      { cat: "ui", items: [
+        t("링크를 보내면 주소마다 다른 미리보기 카드가 뜹니다. 보낸 사람이 쓰는 언어에 맞춰 일곱 언어로 나옵니다."),
+        t("마스터 363명의 페이지는 선수마다 카드가 따로 있습니다. 대국의 한 장면과 최고 레이팅을 담았습니다."),
+        t("휴대폰에서 글자를 입력하는 동안 하단 탭을 숨겨 자리를 넓혔습니다."),
+        t("옆으로 밀어서 이동하는 안내를 버튼과 제목을 가리지 않는 자리로 옮겼습니다."),
+      ] },
+      { cat: "perf", items: [
+        t("글꼴을 다 받을 때까지 기다리지 않고 첫 화면을 바로 보여 줍니다."),
+      ] },
+      { cat: "fix", items: [
+        t("연결이 끊긴 동안 바뀐 기록을 기기에 남겨 두었다가, 다시 연결되면 계정에 저장합니다. 여러 기기의 기록도 합쳐서 저장합니다."),
+        t("실시간 대국에서 연결이 끊긴 순간 둔 수가 사라지던 문제를 고쳤습니다. 다시 연결되면 그 수를 보냅니다."),
+        t("연결이 끊긴 채 새 화면을 열면 앱 대신 오류 화면이 뜨던 문제를 고쳤습니다. 다시 연결되면 이어서 열립니다."),
+        t("유수포프, 코르치노이, 브루손의 마스터 페이지가 둘로 나뉘어 있던 문제를 고쳤습니다. 전적도 하나로 합쳤습니다."),
+        t("일부 마스터의 이름이 다른 사람 이름이나 잘린 이름으로 나오던 문제를 고쳤습니다."),
+        t("블라인드 대국의 기권, 무승부, 체크메이트 안내가 다른 언어에서도 한국어로 나오던 문제를 고쳤습니다."),
+        t("로그인하면 chess.com 아이디를 바꾼 날짜가 지워지던 문제를 고쳤습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.9.3", date: "2026.12.27",
     summary: t("앱 아이콘을 새로 디자인하고, Google Play에 올릴 소개 글과 그림을 여섯 언어로 준비했습니다."),
@@ -3944,7 +3987,7 @@ const PAGES_META = [{ key: "intro", label: t("사이트 소개"), Icon: Compass 
 const LATEST_VERSION = VERSION_HISTORY[0].version;
 
 export default function AboutPage() {
-  usePageTitle(t("소개"));
+  usePageTitle(t("사이트 소개"));
   usePerfLite(); // 가벼운 모드로 바뀌면 다시 그려 무한 반복 모션을 멈춘다
   // 공지 모달의 "자세히 보기"(?page=2)나 #history로 들어오면 버전 기록 페이지부터 보여준다.
   const initialPage = useMemo(() => {

@@ -159,6 +159,32 @@
 
 참여 개발자(모든 버전): openchesskr, G13sus4
 
+### OpenChess v0.9.4 - 2026/12/31
+
+테마: 앱 사용감과 링크 미리보기. 끊긴 동안의 기록과 대국 수 보존, 주소와 언어별 미리보기 카드, 마스터 자료 정리. 버그 수정 14건(P1 3건), 기록만 2건(BUG-361, BUG-367). DB 변경 없음.
+
+**안정성**
+- 계정 저장(`src/lib/accountSync.js`): 못 보낸 변경을 기기에 남겨 다시 보내고, 토큰 만료 시 갱신 뒤 재전송, 기기 간 기록은 항목별로 합침(BUG-356, P1).
+- 실시간 대국(`src/lib/pvpSend.js`): 끊긴 순간 둔 수를 다시 연결되면 전송(BUG-357, P1).
+- 화면 파일(`src/lib/chunkLoad.js`): 끊긴 채 새 화면을 열어도 앱을 유지하고 연결되면 이어서 받음(BUG-359, P1).
+- 연결 안내(`src/components/netNotice.jsx`).
+
+**UI**
+- 링크 미리보기: 카드 24종을 7개 언어로, 마스터 363명은 선수마다 따로. 공유 링크에 보낸 사람의 언어(`?lang=`)를 담고 `vercel.json` rewrites가 `dist/share`의 페이지로 연결(BUG-363). 갱신 방법은 "링크 미리보기 카드" 절.
+- 입력 중 하단 탭 숨김과 키보드 여백(`src/lib/keyboard.js`), 넘김 안내 위치(BUG-362), 360px 폭 머리말 여백(BUG-355).
+- 소개 페이지 CH.NEW를 링크 카드와 기록 보존 데모로 새로 디자인, 스크린샷 7개 언어 갱신.
+
+**성능**
+- 글꼴 서버를 기다리지 않고 첫 화면 표시(BUG-358).
+
+**버그 수정**
+- 마스터: 이름 오류(BUG-365), 둘로 나뉜 유수포프, 코르치노이, 브루손 통합과 옛 주소 연결(BUG-366), 이름 끝 숫자(BUG-334).
+- 블라인드 대국 안내 번역(BUG-335), 쓰지 않는 위키백과 조회 코드 제거(BUG-345), chess.com 아이디 변경 날짜 유지(BUG-360), 소개 페이지 탭 제목 번역(BUG-364).
+
+**시스템**
+- 검사 추가: `check-account-sync`, `check-app-feel`, `check-share-cards`. `check-master-pages`에 중복 선수 탐지 추가.
+- 자료 스크립트 추가: `merge-master-profiles`, `build-share-masters`, `build-share-cards`, `build-share-pages`(Vercel 빌드 마지막 단계).
+
 ### OpenChess v0.9.3 - 2026/12/27
 
 테마: 스토어 자료. 앱 아이콘과 대표 이미지, 여섯 언어 소개 글과 스크린샷, 심사용 계정 안내. 버그 1건(BUG-355, P3) 기록만.

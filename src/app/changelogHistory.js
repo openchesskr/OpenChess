@@ -4,6 +4,13 @@ import { CHANGELOG_LATEST } from "./changelog.js";
 // 설정 탭 개발자 기록 카드는 정적 import로 불러온다(설정 탭 자체가 지연 화면). 첫 화면 코드에서 정적으로 import하지 말 것(check-bundle-split).
 export const CHANGELOG_OLDER = [
   {
+    version: "0.9.3", date: "2026.12.27", dev: ["openchesskr", "G13sus4"], items: [
+      t("앱 아이콘을 새로 디자인했습니다. 크림색 바탕에 면으로 나눈 나이트를 담았습니다."),
+      t("Android와 iOS 앱, 휴대폰 홈 화면에 추가한 웹사이트가 모두 같은 아이콘을 씁니다."),
+      t("Google Play 공개를 준비하고 있습니다. 한국어, 영어, 일본어, 중국어, 스페인어, 힌디어로 소개 글과 화면 사진을 만들었습니다."),
+    ],
+  },
+  {
     version: "0.9.2", date: "2026.12.27", dev: ["openchesskr", "G13sus4"], items: [
       t("이미지 스캔을 새로 만들었습니다. 캡처한 이미지를 서버로 보내지 않고 기기 안에서 바로 읽습니다."),
       t("OpenChess와 다른 체스 사이트의 보드 캡처를 읽습니다. 확실하지 않은 칸은 표시해 주고, 눌러서 바로 고칠 수 있습니다."),
