@@ -11,6 +11,7 @@ import { masterBySlug, masterPath } from "../lib/masterPages.js";
 import { loadMasterProfiles } from "../lib/tournamentData.js";
 import { masterName, masterFlag } from "../data/masterNames.js";
 import { siteUrl } from "../lib/siteConfig.js";
+import { shareLink } from "../lib/shareLang.js";
 import { useNarrow } from "./common.jsx";
 import { t, WORD_BREAK } from "../lib/i18n.js";
 import { useActivity } from "../lib/myActivity.js";
@@ -40,7 +41,7 @@ export function MasterPage({ slug, onClose, onOpenGame, onOpenGameAnalyze, onOpe
   const ko = raw ? masterName(raw, "ko") : "";
   const flag = raw ? masterFlag(raw) : "";
   const score = useMemo(() => (p ? pct(p.wdl[0] + p.wdl[1] / 2, p.wdl[0] + p.wdl[1] + p.wdl[2]) : null), [p]);
-  const copy = async () => { try { await navigator.clipboard.writeText(siteUrl(masterPath(slug))); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { } };
+  const copy = async () => { try { await navigator.clipboard.writeText(shareLink(siteUrl(masterPath(slug)))); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { } };
   return (
     <div role="dialog" aria-label={info ? info.name : t("마스터")} style={{ position: "fixed", inset: 0, zIndex: 300, background: T.paper, overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
       <div className="flex items-center justify-between" style={{ padding: "14px 16px", borderBottom: "1px solid #E4D5B6", position: "sticky", top: 0, background: T.paper, zIndex: 5, gap: 8 }}>

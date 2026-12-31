@@ -59,6 +59,7 @@
 
 ### 링크 미리보기 카드
 - 글은 `share/cards.mjs`, 그림은 `scripts/lib/shareArt.mjs`. 고치면 `npm run share:cards`로 그림을 다시 만들어 함께 커밋한다.
+- 마스터는 선수마다 카드가 따로 있다(`/master/<선수>`). 새 마스터가 들어오거나 이름이 바뀌면 `node scripts/build-share-masters.mjs`(자료 `share/masters.json`), `npm run share:cards -- masters-each`(그림), `node scripts/check-share-cards.mjs --write`(주소) 순서로 돌린다. 카드에 실을 대국을 직접 고르려면 `share/masterGames.mjs`, 그림 틀과 소개말은 `scripts/lib/shareMasters.mjs`.
 - 새 화면 주소를 만들면 `share/cards.mjs`의 `ROUTES`에 넣고 `node scripts/check-share-cards.mjs --write`로 `vercel.json`을 맞춘다.
 - 밖으로 보내는 링크는 `shareLink()`(`src/lib/shareLang.js`)를 거친다. 보낸 사람의 언어가 담긴다.
 
