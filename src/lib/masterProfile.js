@@ -1,11 +1,13 @@
 // (v0.6.5) 마스터 이름 → 상세 프로필(src/data/masterProfiles.json)·출전 대회(tournamentSearch.json) 찾기 — 순수 함수(scripts/check-tournament-data.mjs가 검사).
 //  프로필 키는 "성(영문 소문자·공백 제거)|이름 첫 글자"(build-db-masters.mjs의 도감 선수 키와 같은 규칙). 도감 노드의 이름은 형식이 제각각이라
 //  ("Carlsen, Magnus" · "Garry Kasparov" · "Ding Liren" · "Maxime Vachier-Lagrave") 가능한 (성, 이름) 해석을 모두 만들어 첫 적중을 쓴다.
+import { aliasKey } from "./masterAlias.js";
 const strip = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
 const ini = (s) => strip(s).slice(0, 1);
 
 /** 이름 → 후보 키 목록(가능성 높은 순). */
-export function candidateKeys(name) {
+export const candidateKeys = (name) => rawKeys(name).map(aliasKey);
+function rawKeys(name) {
   const raw = String(name || "").replace(/\s+[A-Z]{3}$/, "").trim(); if (!raw) return [];
   const out = [], c = raw.indexOf(",");
   if (c >= 0) { out.push(strip(raw.slice(0, c)) + "|" + ini(raw.slice(c + 1))); return out; }
@@ -40,7 +42,7 @@ function indexSearch(search) {
   if (sidxCache.has(search)) return sidxCache.get(search);
   const m = new Map();
   for (const [name, list] of Object.entries(search.p)) {
-    const c = name.indexOf(","), key = strip(c >= 0 ? name.slice(0, c) : name.split(" ")[0]) + "|" + ini(c >= 0 ? name.slice(c + 1) : name.split(" ").slice(1).join(" "));
+    const c = name.indexOf(","), key = aliasKey(strip(c >= 0 ? name.slice(0, c) : name.split(" ")[0]) + "|" + ini(c >= 0 ? name.slice(c + 1) : name.split(" ").slice(1).join(" ")));
     const acc = m.get(key) || new Map();
     for (const [k, n, y0, y1] of list) { const x = acc.get(k) || [0, 9999, 0]; x[0] += n; x[1] = Math.min(x[1], y0); x[2] = Math.max(x[2], y1); acc.set(k, x); }
     m.set(key, acc);

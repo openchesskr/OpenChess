@@ -63,6 +63,10 @@
 - 새 화면 주소를 만들면 `share/cards.mjs`의 `ROUTES`에 넣고 `node scripts/check-share-cards.mjs --write`로 `vercel.json`을 맞춘다.
 - 밖으로 보내는 링크는 `shareLink()`(`src/lib/shareLang.js`)를 거친다. 보낸 사람의 언어가 담긴다.
 
+### 마스터 자료 합치기
+
+같은 선수가 다른 로마자 표기로 갈라지면 `src/lib/masterAlias.js`에 표기를 넣고 차례로 실행한다: `node scripts/merge-master-profiles.mjs`, `node scripts/build-db-masters.mjs`, `node scripts/build-master-styles.mjs`(수 분), `node scripts/build-share-masters.mjs`, `npm run share:cards -- masters-each <주소>`, `node scripts/check-share-cards.mjs --write`. 옛 주소는 `masterSlugs.json`의 `moved`에 남아 합쳐진 페이지로 열린다.
+
 ## 새 기능 아이디어(백로그)
 
 아직 아무 버전에도 배정되지 않은, 떠오른 대로 적어 둔 목록이다. 실제로 만들기로 확정되면 이 목록에서 지우고 버전 기록으로 옮긴다.

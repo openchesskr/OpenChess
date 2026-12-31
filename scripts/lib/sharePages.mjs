@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { CARDS, ROUTES, SHARE_LANGS } from "../../share/cards.mjs";
 import { ART } from "./shareArt.mjs";
-import { MASTERS, masterHash, masterSet, masterText } from "./shareMasters.mjs";
+import { MASTERS, MASTER_MOVED, masterHash, masterSet, masterText } from "./shareMasters.mjs";
 import { SITE_URL } from "../../src/lib/siteConfig.js";
 const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 export function cardHash(key, lang) {
@@ -29,9 +29,10 @@ function fillPage(html, lang, title, desc, image, alt) {
 /** 화면 주소의 rewrites. 링크의 ?lang=이 언어를 정하고, 없으면 한국어. */
 export function shareRewrites() {
   const langs = Object.keys(SHARE_LANGS).join("|"), rules = [...ROUTES, ["/", "home"], ["/((?!api/|\\.well-known/).*)", "home"]];
-  // 마스터 366명. 주소 규칙 하나는 4096자까지라 여러 묶음으로 나눈다. 목록에 없는 이름은 아래의 /master 카드로 간다
+  // 마스터 카드. 주소 규칙 하나는 4096자까지라 여러 묶음으로 나눈다. 목록에 없는 이름은 아래의 /master 카드로 간다
   const packs = [[]]; for (const s of Object.keys(MASTERS)) { if (packs.at(-1).join("|").length + s.length > 3500) packs.push([]); packs.at(-1).push(s); }
   const each = packs.flatMap((p) => { const source = `/master/:m(${p.join("|")})`; return [{ source, has: [{ type: "query", key: "lang", value: `(?<l>${langs})` }], destination: "/share/:l/master/:m.html" }, { source, destination: "/share/ko/master/:m.html" }]; });
+  for (const [old, now] of Object.entries(MASTER_MOVED)) each.push({ source: `/master/${old}`, has: [{ type: "query", key: "lang", value: `(?<l>${langs})` }], destination: `/share/:l/master/${now}.html` }, { source: `/master/${old}`, destination: `/share/ko/master/${now}.html` });
   return [...each, ...rules.flatMap(([source, key, query]) => {
     const has = Object.entries(query || {}).map(([k, value]) => ({ type: "query", key: k, value }));
     return [{ source, has: [...has, { type: "query", key: "lang", value: `(?<l>${langs})` }], destination: `/share/:l/${key}.html` }, { source, ...(has.length ? { has } : {}), destination: `/share/ko/${key}.html` }];

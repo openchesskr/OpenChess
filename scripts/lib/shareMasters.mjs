@@ -1,9 +1,11 @@
-// (v0.9.4, 사용자 요청) 마스터 366명의 미리보기 카드. 자료는 share/masters.json(build-share-masters.mjs), 그림 틀과 언어별 소개말이 여기 있다.
-//  그림은 두 벌이다: ko(한국어 이름)와 intl(로마자 이름, 숫자와 모양만 있어 나머지 6개 언어가 함께 쓴다). 366명 × 7개 언어를 다 그리면 용량이 3배가 넘는다. 제목과 소개말은 언어마다 다르다.
+// (v0.9.4, 사용자 요청) 마스터마다 다른 미리보기 카드. 자료는 share/masters.json(build-share-masters.mjs), 그림 틀과 언어별 소개말이 여기 있다.
+//  그림은 두 벌이다: ko(한국어 이름)와 intl(로마자 이름, 숫자와 모양만 있어 나머지 6개 언어가 함께 쓴다). 7개 언어를 다 그리면 용량이 3배가 넘는다. 제목과 소개말은 언어마다 다르다.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { C, piece } from "../../src/lib/storeArt.js";
 export const MASTERS = JSON.parse(readFileSync(new URL("../../share/masters.json", import.meta.url), "utf8"));
+/** 합쳐진 선수의 옛 주소 → 지금 주소(BUG-366) */
+export const MASTER_MOVED = JSON.parse(readFileSync(new URL("../../src/data/masterSlugs.json", import.meta.url), "utf8")).moved;
 export const MASTER_SETS = ["ko", "intl"], masterSet = (lang) => (lang === "ko" ? "ko" : "intl");
 const { cr, br, dk, dk2, go, go2 } = C;
 // [왼쪽 바탕, 밝은 칸, 어두운 칸, 마지막 수 칸(밝은, 어두운)]. 흰 말(크림)과 검은 말(짙은 갈색)이 모두 또렷하게 보이는 중간 밝기만 쓴다

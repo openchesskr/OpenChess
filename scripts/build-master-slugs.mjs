@@ -31,8 +31,9 @@ const OVERRIDE = { "gukesh|d": "Gukesh, Dommaraju", "praggnanandhaa|r": "Praggna
 const fullName = (raw) => { const k = keyOf(raw); if (sources[0].has(k)) return sources[0].get(k); const own = ownFull(raw); if (own) return own; if (OVERRIDE[k]) return OVERRIDE[k]; for (const m of sources.slice(1)) if (m.has(k) && ownFull(m.get(k))) return ownFull(m.get(k)); return split(raw).filter(Boolean).join(", "); };
 const display = (raw) => { const [sur, giv] = split(raw); if (!giv) return sur; return giv.split(" ").map((w) => (w.replace(/\./g, "").length === 1 ? w.replace(/\.?$/, ".") : w)).join(" ") + " " + sur; };
 const slugOf = (name) => strip(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")).bySlug || {} : {};
-const bySlug = { ...prev }, used = new Set(Object.keys(prev)), have = new Set(Object.values(prev).map((v) => v.key));
+const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {}, moved = old.moved || {};   // moved: 합쳐진 선수의 옛 주소 → 지금 주소(scripts/merge-master-profiles.mjs가 넣는다)
+const prev = old.bySlug || {};
+const bySlug = { ...prev }, used = new Set([...Object.keys(prev), ...Object.keys(moved)]), have = new Set(Object.values(prev).map((v) => v.key));
 let added = 0;
 for (const key of Object.keys(profiles).sort()) {
   if (have.has(key)) continue;
@@ -43,5 +44,5 @@ for (const key of Object.keys(profiles).sort()) {
   if (n > 1) slug += "-" + n;
   used.add(slug); bySlug[slug] = { key, name }; added++;
 }
-writeFileSync(OUT, JSON.stringify({ note: "마스터 페이지 고유 주소(/master/<slug>) — scripts/build-master-slugs.mjs가 만든다. 한 번 정한 값은 바꾸지 않는다.", bySlug }, null, 0) + "\n");
+writeFileSync(OUT, JSON.stringify({ note: "마스터 페이지 고유 주소(/master/<slug>) — scripts/build-master-slugs.mjs가 만든다. 한 번 정한 값은 바꾸지 않는다.", bySlug, moved }, null, 0) + "\n");
 console.log("✓ master slugs: " + Object.keys(bySlug).length + "명 (새로 " + added + "명)");

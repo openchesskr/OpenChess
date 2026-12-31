@@ -36,6 +36,8 @@ export function MasterPage({ slug, onClose, onOpenGame, onOpenGameAnalyze, onOpe
   const narrow = useNarrow(640);
   useEffect(() => { let off = false; loadMasterProfiles().then((x) => { if (!off) setProf(x); }); return () => { off = true; }; }, []);
   useEffect(() => { try { window.scrollTo(0, 0); } catch { } }, [slug]);
+  // 합쳐진 선수의 옛 주소(BUG-366)로 들어오면 주소창도 지금 주소로 바꾼다
+  useEffect(() => { try { const p = window.location.pathname; if (/^\/master\//.test(p) && p !== masterPath(slug)) window.history.replaceState(window.history.state, "", masterPath(slug) + window.location.search); } catch { } }, [slug]);
   const p = prof && info ? prof.p[info.key] : null;
   const raw = p ? p.name.split(":")[0] : "";
   const ko = raw ? masterName(raw, "ko") : "";

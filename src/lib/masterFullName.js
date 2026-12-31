@@ -6,6 +6,7 @@ import DBM from "../data/dbMasters.json";
 import { CHAMPIONS } from "../data/worldChampions.js";
 import { EXTRA_KO, enName } from "../data/playerNames.js";
 import { candidateKeys } from "./masterProfile.js";
+import { aliasSurname } from "./masterAlias.js";
 
 const givenOf = (n) => { const s = String(n || ""), c = s.indexOf(","); return c >= 0 ? s.slice(c + 1).trim() : s.split(/\s+/).slice(0, -1).join(" "); };
 const isFull = (n) => givenOf(n).replace(/[.\s]/g, "").length > 2;   // 이름이 이니셜(1~2자)뿐이면 풀네임이 아니다
@@ -24,8 +25,9 @@ const table = perFide((FIDE) => {
 });
 const cacheOf = perFide(() => new Map());
 /** "Carlsen,M" → "Magnus Carlsen". 풀네임을 모르면 enName의 기본 표기("M. Carlsen" 등). */
-export function fullPlayerName(raw) {
-  if (!raw) return "?";
+export function fullPlayerName(raw0) {
+  if (!raw0) return "?";
+  const i = String(raw0).indexOf(","), raw = i < 0 ? raw0 : aliasSurname(raw0.slice(0, i), raw0.slice(i + 1)) + raw0.slice(i);   // 표기가 갈리는 마스터는 한 이름으로(BUG-366)
   const cache = cacheOf(), hit = cache.get(raw); if (hit) return hit;
   let out = enName(raw);
   if (!isFull(raw)) { const k = candidateKeys(raw)[0], f = k && table().get(k); if (f) out = enName(f); }
