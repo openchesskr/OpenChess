@@ -207,12 +207,28 @@ export default [
       id = mk(200, 5, "attack"); attack(3, 1); beat(U.victim, id); res["이긴 뒤 나감(점수로 판정)"] = [st(id), "white_won"];
       id = mk(null, 5); beat(U.victim, id); res["한쪽이 들어온 적 없음"] = [st(id), "aborted"];
       id = mk(null, 5); sb.as("authenticated", U.mallory, `select status from public.coord_reveal_next(${id});`); sb.admin(`update public.pvp_presence set seen_at = now() - interval '200 seconds' where uid='${U.mallory}'`); beat(U.victim, id); res["신호 없이 두다가 떠남"] = [st(id), "black_won"];
+      id = mk(200, 5); sb.as("authenticated", U.mallory, `select status from public.coord_reveal_next(${id});`); beat(U.victim, id); res["돌아와 한 번 움직임"] = [st(id), "black_won"];
+      id = mk(200, 5, "knight"); sb.admin(`update public.pvp_games set sans='[{"startedAt":"bad","timeLimitMs":"x","reports":{"w":null,"b":null}}]' where id=${id}`); beat(U.victim, id); res["망가진 기록"] = [st(id), "black_won"];
       sb.admin(`update public.pvp_games set status='aborted' where status='active'; delete from public.pvp_queue; insert into public.pvp_queue(uid,time_control,game_type,created_at) values ('${U.victim}','0-0','coord',now() - interval '5 minutes')`); join(U.mallory);
       res["오래된 대기열과 매칭"] = [sb.admin(`select count(*) from public.pvp_games where status='active'`).out, "0"];
       sb.admin(`delete from public.pvp_queue; insert into public.pvp_queue(uid,time_control,game_type) values ('${U.victim}','0-0','coord')`); join(U.mallory);
       res["방금 들어온 대기열과 매칭"] = [sb.admin(`select count(*) from public.pvp_games where status='active'`).out, "1"];
+      res["짝을 만든 사람의 입장 기록"] = [sb.admin(`select count(*) from public.pvp_presence p join public.pvp_games g on g.id=p.game_id where g.status='active' and p.uid='${U.mallory}'`).out, "1"];
       id = mk(5, 5); const outsider = beat(U.bob, id), write = sb.as("authenticated", U.mallory, `update public.pvp_presence set seen_at = now() - interval '1 hour' where uid = '${U.victim}'; select count(*) from public.pvp_presence;`), inner = sb.as("authenticated", U.mallory, `select status from public._pvp_resolve_absent(${id});`);
       const bad = Object.entries(res).filter(([, [a, b]]) => a !== b);
       return { breached: bad.length > 0 || outsider.ok || write.ok || inner.ok, evidence: Object.entries(res).map(([k, [a]]) => k + " " + a).join(", ") + ` / 남의 대전 ${outsider.ok ? "통과!" : "거부"}, 표 고치기 ${write.ok ? "통과!" : "거부"}, 내부 함수 ${inner.ok ? "통과!" : "거부"}` };
+    } },
+  { id: "BUG-381", kind: "attack", title: "나이트 레이스에서 칸이 아닌 값을 보고해 라운드 판정을 계속 실패시키는가",
+    async run({ sb, U }) {
+      const id = sb.admin(`insert into public.pvp_games(white_uid,black_uid,sans,status,time_control,game_type,rated) values ('${U.mallory}','${U.victim}','[]','active','0-0','knight',true) returning id`).out.trim();
+      const as = (u, q) => sb.as("authenticated", u, q);
+      const start = as(U.mallory, `select status from public.knight_start_round(${id});`);
+      const ping = as(U.mallory, `select status from public.knight_move_ping(${id}, 0, 'zz9', 1, array['??']);`);
+      const junk = sb.admin(`select sans::text like '%zz9%' from public.pvp_games where id=${id}`).out;
+      as(U.mallory, `select status from public.knight_report(${id}, 0, false, 1, 'zz9', false, array['??','a1']);`);
+      as(U.victim, `select status from public.knight_report(${id}, 0, false, 1, 'e4', false, '{}');`);
+      const r = as(U.victim, `select status from public.knight_resolve_round(${id});`);
+      const w = sb.admin(`select coalesce(sans #>> '{0,winner}', '없음') from public.pvp_games where id=${id}`).out;
+      return { breached: !start.ok || junk !== "f" || !r.ok || w === "없음", evidence: `시작 ${start.ok}, 위치 알림 ${ping.ok ? "무시" : "거부"}, 판정 ${r.ok ? "정상(" + w + ")" : "오류: " + r.err.split("\n")[0]}` };
     } },
 ];

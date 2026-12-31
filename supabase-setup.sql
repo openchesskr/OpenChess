@@ -2153,11 +2153,16 @@ begin
   v_b := (select seen_at from public.pvp_presence where game_id = p_game_id and uid = v_game.black_uid);
   if least(coalesce(v_w, v_game.created_at), coalesce(v_b, v_game.created_at)) > now() - interval '2 minutes' then return v_game; end if;
   -- 이미 승부가 난 대전이면 그 점수로 끝낸다(이긴 사람이 결과 확정 전에 나갔다고 지면 안 된다)
+  --  점수를 계산하다 오류가 나도(망가진 기록) 자리를 비운 판정은 그대로 한다. 오류를 그냥 두면 떠난 쪽이 상대를 끝나지 않는 대전에 묶어 둘 수 있다.
+  begin
   if v_game.game_type = 'attack' then v_game := public.attack_finish(p_game_id);
   elsif v_game.game_type = 'knight' then v_game := public.knight_resolve_round(p_game_id);
   elsif v_game.game_type = 'rush' then v_game := public.rush_resolve_round(p_game_id);
   elsif v_game.game_type = 'coord' and jsonb_array_length(v_game.sans) >= 15 and (v_game.sans -> -1 ->> 'winner') is not null then v_game := public.coord_finish(p_game_id);
   end if;
+  exception when others then
+    select * into v_game from public.pvp_games where id = p_game_id;
+  end;
   if v_game.status <> 'active' then delete from public.pvp_presence where game_id = p_game_id; return v_game; end if;
   -- 데크메이트의 카드 내기는 서버를 거쳐 와 누가 냈는지 아래 트리거가 모른다. 진행된 대전이면 화면을 열었던 것으로 본다.
   if v_game.game_type = 'deckmate' and jsonb_array_length(v_game.sans) >= 2 then v_w := coalesce(v_w, v_game.created_at); v_b := coalesce(v_b, v_game.created_at); end if;
@@ -2173,7 +2178,8 @@ create or replace function public._pvp_note_presence()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is not null and auth.uid() in (new.white_uid, new.black_uid) then
-    insert into public.pvp_presence(game_id, uid, seen_at) values (new.id, auth.uid(), now()) on conflict (game_id, uid) do update set seen_at = now();
+    insert into public.pvp_presence(game_id, uid, seen_at) values (new.id, auth.uid(), now())
+      on conflict (game_id, uid) do update set seen_at = now() where pvp_presence.seen_at > now() - interval '2 minutes';   -- 2분 넘게 비운 사람이 한 번 움직여 기록을 지우지 못하게
   end if;
   return null;
 end; $$;
@@ -2226,7 +2232,10 @@ begin
       -- (BUG-380) 시계 없는 미니게임은 중단시키지 않고 자리를 비운 쪽을 가려 끝낸다. 아직 아무도 2분을 넘기지 않았으면 그 대전으로 돌아간다.
       if v_game.game_type <> 'chess' then
         v_game := public._pvp_resolve_absent(v_game.id);
-        if v_game.status = 'active' then return v_game; end if;
+        if v_game.status = 'active' then
+          insert into public.pvp_presence(game_id, uid, seen_at) values (v_game.id, v_me, now()) on conflict (game_id, uid) do update set seen_at = now();   -- 대전을 돌려받았으면 들어온 것
+          return v_game;
+        end if;
       else
         if v_game.updated_at > now() - interval '2 minutes' then return v_game; end if;
         update public.pvp_games set status = 'aborted', updated_at = now() where id = v_game.id;
@@ -2252,6 +2261,8 @@ begin
   insert into public.pvp_games(white_uid, black_uid, time_control, game_type, white_ms, black_ms, clock_synced_at, rated)
     values (v_w, v_b, p_time_control, p_game_type, public._pvp_initial_ms(p_time_control), public._pvp_initial_ms(p_time_control), now(), true)
     returning * into v_game;
+  -- (BUG-380) 짝을 만든 사람은 대전을 바로 받으므로 들어온 것으로 적는다(접속 신호를 일부러 보내지 않고 무효로 만들지 못하게)
+  if v_game.game_type <> 'chess' then insert into public.pvp_presence(game_id, uid) values (v_game.id, v_me) on conflict (game_id, uid) do nothing; end if;
   return v_game;
 end; $$;
 grant execute on function public.pvp_queue_join(text, text) to authenticated;
@@ -3485,6 +3496,9 @@ begin
   v_reports := v_round -> 'reports';
   v_mine := v_reports -> v_mycolor;
   if v_mine is not null and jsonb_typeof(v_mine) <> 'null' then return v_game; end if; -- 이미 보고함
+  -- (v0.9.5, BUG-381) 칸 이름이 아닌 값이 들어가면 라운드 판정(knight_distance)이 계속 오류를 내 대전이 끝나지 않는다. 시작 칸에 머문 것으로 본다.
+  if p_final_sq is null or p_final_sq !~ '^[a-h][1-8]$' then p_final_sq := v_round ->> (case when v_mycolor = 'w' then 'whiteStart' else 'blackStart' end); p_reached := false; end if;
+  p_taken := array(select x from unnest(coalesce(p_taken, '{}')) x where x ~ '^[a-h][1-8]$' limit 64);
   v_reports := jsonb_set(v_reports, array[v_mycolor], jsonb_build_object(
     'reached', coalesce(p_reached, false) and not coalesce(p_captured, false), 'movesUsed', greatest(0, coalesce(p_moves_used, 0)), 'finalSq', p_final_sq,
     'captured', coalesce(p_captured, false), 'taken', to_jsonb(coalesce(p_taken, '{}')), 'at', now()
@@ -3516,6 +3530,8 @@ begin
   if not found then raise exception 'game not found'; end if;
   if v_game.game_type <> 'knight' or v_game.status <> 'active' then return v_game; end if;
   if v_me = v_game.white_uid then v_mycolor := 'w'; elsif v_me = v_game.black_uid then v_mycolor := 'b'; else raise exception 'not a participant'; end if;
+  if p_sq is null or p_sq !~ '^[a-h][1-8]$' then return v_game; end if;   -- (BUG-381)
+  p_taken := array(select x from unnest(coalesce(p_taken, '{}')) x where x ~ '^[a-h][1-8]$' limit 64);
   v_oppcolor := case when v_mycolor = 'w' then 'b' else 'w' end;
   v_rounds := v_game.sans;
   if p_round < 0 or p_round >= jsonb_array_length(v_rounds) then return v_game; end if;
