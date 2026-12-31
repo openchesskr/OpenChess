@@ -23,7 +23,16 @@ export function tiles(){let o='';const T=128,oy=-6;const rect=(c,r,f)=>`<rect x=
  return o+`<rect x="256" y="122" width="512" height="256" fill="${C.cr}"/>`}
 /** 앱 아이콘의 나이트. 좌표는 512×512 로고와 같고, 차지하는 자리는 KNIGHT_BOX다. mono면 테마 아이콘용 흰색 한 가지(면마다 농도만 다름). */
 export const KNIGHT_BOX = { x: 126, y: 32, w: 259, h: 448 };
+/** 앱 시작 화면에서 나이트 높이 / 288dp. 네이티브 시작 화면(PNG)과 이어지는 웹 로딩 화면(appBoot)이 같은 크기로 보이게 한 값을 쓴다. */
+export const SPLASH_FRAC = 0.56;
 const pl=(p,f)=>`<polygon points="${p}" fill="${f}" stroke="${f}" stroke-width=".8"/>`;
 export const KNIGHT = pl('209,32 249,69 209,95','#5A3A24')+pl('209,95 249,69 317,133 254,197 207,199 178,238 153,238 126,206 197,103','#5A3A24')+pl('126,206 160,180 190,217 178,238 153,238','#2F1C10')+pl('254,197 317,133 343,276 254,366 180,366 153,326 196,258','#38210F')+pl('249,69 324,88 355,127 378,178 385,238 382,293 332,366 343,276 317,133','#170D06')+pl('343,276 332,366 254,366',C.go)+pl('199,125 231,125 194,152',C.go)+pl('166,372 256,372 256,392 166,392','#5A3A24')+pl('256,372 346,372 346,392 256,392','#170D06')+pl('172,398 256,398 256,480 134,480 142,424','#38210F')+pl('256,398 340,398 370,424 377,480 256,480','#170D06');
 const TONE = { "#5A3A24": 0.78, "#38210F": 0.62, "#2F1C10": 0.5, "#170D06": 0.45, [C.go]: 1 };
 export const KNIGHT_MONO = KNIGHT.replace(/ stroke.*?(?=\/>)/g, "").replace(/fill="(#\w+)"/g, (_, f) => `fill="#fff" fill-opacity="${TONE[f]}"`);
+/** 앱의 로딩 화면(index.html #boot). 네이티브 시작 화면에서 색과 그림이 바뀌지 않고 이어지게 한다. scripts/build-app.mjs가 앱 빌드에만 넣고 웹은 그대로다. */
+export function appBoot(html) {
+  const b = KNIGHT_BOX, h = Math.round(288 * SPLASH_FRAC);
+  const css = `#boot{background:${C.cr}!important;color:${C.dk}!important}#boot i{position:absolute;top:calc(50% + ${h / 2 + 32}px);border-color:rgba(42,26,15,.18)!important;border-top-color:${C.go2}!important}`;
+  return html.replace("</style></head>", css + "</style></head>")
+    .replace('<img src="/OpenChessLogo.webp" alt="OpenChess">', `<svg role="img" aria-label="OpenChess" width="${Math.round(h * b.w / b.h)}" height="${h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">${KNIGHT}</svg>`);
+}

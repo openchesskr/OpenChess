@@ -2,7 +2,7 @@
   "appId": "kr.openchess.app",
   "appName": "OpenChess",
   "webDir": "dist",
-  "backgroundColor": "#1B1009",
+  "backgroundColor": "#F3E9D6",
   "loggingBehavior": "debug",
   "server": { "androidScheme": "https", "hostname": "localhost" },
   "android": { "allowMixedContent": false },

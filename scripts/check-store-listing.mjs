@@ -33,6 +33,15 @@ if (feat.w !== 1024 || feat.h !== 500 || feat.alpha) bad("대표 이미지는 10
 // 설치된 앱의 아이콘 바탕이 스토어 아이콘과 같은 크림색인지
 const cream = (read("src/lib/storeArt.js").toString().match(/cr:\s*'(#\w{6})'/) || [])[1], droid = read("android/app/src/main/res/values/ic_launcher_background.xml").toString();
 if (!cream || !droid.includes(cream)) bad("안드로이드 아이콘 바탕색(ic_launcher_background.xml)이 스토어 아이콘 색 " + cream + "과 다름");
+// (v0.9.5, 사용자 요청) 앱 시작 화면이 앱 아이콘과 같은 바탕색, 같은 나이트인지 — 네이티브(안드로이드, iOS) → 웹뷰 바탕 → 로딩 화면이 이어진다
+const { appBoot } = await import("../src/lib/storeArt.js");
+const html = read("index.html").toString(), boot = appBoot(html), sb = read("ios/App/App/Base.lproj/LaunchScreen.storyboard").toString();
+const rgb = ["red", "green", "blue"].map((c) => Math.round(255 * Number((sb.match(new RegExp(c + '="([\\d.]+)"')) || [])[1])).toString(16).padStart(2, "0")).join("").toUpperCase();
+if (!/windowSplashScreenBackground">@color\/ic_launcher_background</.test(read("android/app/src/main/res/values/styles.xml").toString())) bad("안드로이드 시작 화면 바탕이 앱 아이콘 바탕색이 아님");
+if ("#" + rgb !== cream) bad("iOS 시작 화면 바탕 #" + rgb + "이 앱 아이콘 색과 다름");
+if (JSON.parse(read("capacitor.config.json").toString()).backgroundColor !== cream) bad("capacitor.config.json 바탕색이 앱 아이콘 색과 다름(시작 화면 뒤에 다른 색이 번쩍임)");
+if (!boot.includes("#boot{background:" + cream) || !boot.includes('<svg role="img"')) bad("앱의 로딩 화면(appBoot)이 index.html에 적용되지 않음");
+for (const [d, n] of [["mdpi", 288], ["hdpi", 432], ["xhdpi", 576], ["xxhdpi", 864], ["xxxhdpi", 1152]]) if (png("android/app/src/main/res/mipmap-" + d + "/ic_splash.png").w !== n) bad(d + " 시작 화면 그림이 " + n + "px이 아님(npm run store:assets -- art)");
 const jpg = (b) => { for (let i = 2; i < b.length;) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } return [0, 0]; };
 let shots = 0;
 if (existsSync(new URL("store/out/", root)) && process.argv.includes("--shots")) for (const loc of Object.keys(listing)) for (const [dev, w, h, n] of [["phone", 1080, 1920, scenes.length], ["tablet7", 1200, 1920, 4], ["tablet10", 2560, 1600, 4]]) {
