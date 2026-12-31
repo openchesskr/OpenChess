@@ -7428,6 +7428,7 @@ export default {
   "50수 규칙": "50 yurish qoidasi",
   "기물 부족으로 무승부": "Dona yetarli emas, durang",
   "50수 규칙으로 무승부": "50 yurish qoidasi, durang",
+  "실시간 대전 중 2분 넘게 자리를 비우면 자동으로 패배합니다.": "Jonli bellashuv paytida 2 daqiqadan koʻp uzoqlashsangiz, avtomatik ravishda magʻlub boʻlasiz.",
   "스테일메이트로 무승부": "Pat, durang",
   "3회 동형 반복으로 무승부": "Uch marta takrorlanish, durang",
   "인터넷 연결 끊김": "Internet aloqasi uzildi",

@@ -2867,6 +2867,17 @@ function MinigameHub({ title, gameType, myUid, onExit, onOpenProfile, initialGam
     const g = m.game, won = !!(g && myUid && ((liveStatus === "white_won" && g.white_uid === myUid) || (liveStatus === "black_won" && g.black_uid === myUid)));
     emitPlayEvent({ type: "minigame", game: gameType, won });
   }, [liveStatus, runKey, gameType, m.game]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // (v0.9.5, BUG-380, 사용자 결정) 실시간 대전 중에는 20초마다 접속 중임을 알린다. 2분 넘게 소식이 없는 쪽은 서버가 자동으로 패배시킨다(결과는 실시간 알림으로 온다).
+  const liveGameId = m.game && m.game.id != null && (!liveStatus || liveStatus === "active") ? m.game.id : null;
+  useEffect(() => {
+    if (liveGameId == null) return undefined;
+    const beat = () => { sbRpc("pvp_heartbeat", { p_game_id: liveGameId }).catch(() => { }); };
+    beat();
+    const id = setInterval(beat, 20000);
+    const onShow = () => { if (!document.hidden) beat(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onShow); };
+  }, [liveGameId]);
   // (v0.5.4) 로비로 돌아올 때마다 statsTick을 올려 방금 끝난 대전·기록이 로비 전적 바에 바로 반영되게 한다.
   const [statsTick, setStatsTick] = useState(0);
   const myStats = useMinigameMyStats(myUid, gameType, statsTick);
@@ -2912,7 +2923,7 @@ function MinigameHub({ title, gameType, myUid, onExit, onOpenProfile, initialGam
   const noScroll = !!m.game || (mode && mode.kind !== "rank" && !(mode.kind === "solo" && soloScroll));
   return (
     <MinigameScreen title={title} onBack={requestExit} noScroll={!!noScroll}
-      headerRight={inLobby ? <MinigameHelpButton title={title}>{rules}{lobbyExtra && <div style={{ marginTop: 12 }}>{lobbyExtra}</div>}</MinigameHelpButton> : null}>
+      headerRight={inLobby ? <MinigameHelpButton title={title}>{rules}{!pvpSoon && <div style={{ marginTop: 12 }}>{t("실시간 대전 중 2분 넘게 자리를 비우면 자동으로 패배합니다.")}</div>}{lobbyExtra && <div style={{ marginTop: 12 }}>{lobbyExtra}</div>}</MinigameHelpButton> : null}>
       {body}
       {confirmForfeit && <MinigameForfeitConfirm onCancel={() => setConfirmForfeit(false)} onConfirm={doForfeit} bot={!m.game} />}
     </MinigameScreen>

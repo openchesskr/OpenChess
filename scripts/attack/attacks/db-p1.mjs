@@ -172,7 +172,7 @@ export default [
         return { breached, evidence: `가짜 x: 보류 ${held}, 더 두기 ${moved}, 직접 확정 ${direct.ok ? "통과!" : "거부"}, 확정 ${forged} / 30초 뒤 ${late} / 보통 ${plain} / 진짜 킹만 남음 ${dHeld} → ${bare} / 상대가 기보를 망가뜨림 ${spoiled} / 시간이 남음 ${early}` };
       });
     } },
-  { id: "BUG-379", kind: "attack", title: "지는 쪽이 2분 넘게 멈춘 레이팅 체스 대국을 상대 찾기로 중단시켜 레이팅 손실을 피하는가 · 시계가 없는 미니게임의 좀비 정리는 정상",
+  { id: "BUG-379", kind: "attack", title: "지는 쪽이 2분 넘게 멈춘 레이팅 체스 대국을 상대 찾기로 중단시켜 레이팅 손실을 피하는가",
     async run({ sb, U }) {
       const run = (type, w, b, ago, sans = ["e4", "e5"]) => {
         sb.admin(`update public.pvp_games set status='aborted' where status='active' and '${U.mallory}' in (white_uid::text, black_uid::text)`);
@@ -181,7 +181,30 @@ export default [
         const st = sb.admin(`select status from public.pvp_games where id=${id}`).out; sb.admin(`delete from public.pvp_queue where uid='${U.mallory}'`); return st;
       };
       const fake = []; for (let i = 0; i < 16; i++) fake.push(...(i % 2 ? ["Nxg1", "Ng8"] : ["Nxf3", "Nf6"]));
-      const think = run("chess", 600000, 600000, 300), held = run("chess", 295000, 600000, 300, fake), flagged = run("chess", 200000, 600000, 300), zombie = run("coord", "null", "null", 300);
-      return { breached: think !== "active" || held !== "active" || flagged !== "black_won" || zombie !== "aborted", evidence: `시간이 남음 ${think}, 확인 대기 중 ${held}, 시간 초과 ${flagged}, 시계 없는 미니게임 ${zombie}` };
+      const think = run("chess", 600000, 600000, 300), held = run("chess", 295000, 600000, 300, fake), flagged = run("chess", 200000, 600000, 300);
+      return { breached: think !== "active" || held !== "active" || flagged !== "black_won", evidence: `시간이 남음 ${think}, 확인 대기 중 ${held}, 시간 초과 ${flagged}` };
+    } },
+  { id: "BUG-380", kind: "attack", title: "시계 없는 미니게임에서 지는 쪽이 자리를 비우거나 상대 찾기로 레이팅 손실을 피하는가 · 남의 대전에 접속 신호를 보내거나 표를 직접 고치는가",
+    async run({ sb, U }) {
+      const mk = (wAgo, bAgo, type = "coord") => {
+        sb.admin(`update public.pvp_games set status='aborted' where status='active' and ('${U.mallory}' in (white_uid::text, black_uid::text) or '${U.victim}' in (white_uid::text, black_uid::text)); delete from public.pvp_queue;`);
+        const id = sb.admin(`insert into public.pvp_games(white_uid,black_uid,sans,status,time_control,game_type,rated,created_at,updated_at) values ('${U.mallory}','${U.victim}','[]','active','0-0','${type}',true,now() - interval '1 hour',now() - interval '1 hour') returning id`).out.trim();
+        for (const [u, ago] of [[U.mallory, wAgo], [U.victim, bAgo]]) if (ago != null) sb.admin(`insert into public.pvp_presence(game_id,uid,seen_at) values (${id},'${u}',now() - interval '${ago} seconds')`);
+        return id;
+      };
+      const st = (id) => sb.admin(`select status from public.pvp_games where id=${id}`).out;
+      const beat = (u, id) => sb.as("authenticated", u, `select status from public.pvp_heartbeat(${id});`);
+      const join = (u) => sb.as("authenticated", u, `select id from public.pvp_queue_join('0-0', 'coord');`);
+      const res = {}; let id;
+      id = mk(200, 5); join(U.mallory); res["떠난 쪽이 상대 찾기"] = [st(id), "black_won"];
+      id = mk(200, 5); beat(U.mallory, id); res["떠났다가 돌아옴"] = [st(id), "black_won"];
+      id = mk(200, 5); beat(U.victim, id); res["남은 쪽 신호"] = [st(id), "black_won"];
+      id = mk(180, 300); join(U.mallory); res["둘 다 떠남(상대가 먼저)"] = [st(id), "white_won"];
+      id = mk(30, 5); join(U.mallory); beat(U.victim, id); res["잠깐 비움"] = [st(id), "active"];
+      id = mk(null, null); join(U.mallory); res["아무도 안 옴"] = [st(id), "aborted"];
+      id = mk(200, 5, "deckmate"); beat(U.victim, id); res["데크메이트"] = [st(id), "black_won"];
+      id = mk(5, 5); const outsider = beat(U.bob, id), write = sb.as("authenticated", U.mallory, `update public.pvp_presence set seen_at = now() - interval '1 hour' where uid = '${U.victim}'; select count(*) from public.pvp_presence;`), inner = sb.as("authenticated", U.mallory, `select status from public._pvp_resolve_absent(${id});`);
+      const bad = Object.entries(res).filter(([, [a, b]]) => a !== b);
+      return { breached: bad.length > 0 || outsider.ok || write.ok || inner.ok, evidence: Object.entries(res).map(([k, [a]]) => k + " " + a).join(", ") + ` / 남의 대전 ${outsider.ok ? "통과!" : "거부"}, 표 고치기 ${write.ok ? "통과!" : "거부"}, 내부 함수 ${inner.ok ? "통과!" : "거부"}` };
     } },
 ];

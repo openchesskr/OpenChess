@@ -7994,6 +7994,7 @@ export default {
   "50수 규칙": "Fifty-move rule",
   "기물 부족으로 무승부": "Draw by insufficient material",
   "50수 규칙으로 무승부": "Draw by the fifty-move rule",
+  "실시간 대전 중 2분 넘게 자리를 비우면 자동으로 패배합니다.": "If you are away for more than 2 minutes during a live match, you lose automatically.",
   "스테일메이트로 무승부": "Draw by stalemate",
   "3회 동형 반복으로 무승부": "Draw by threefold repetition",
   "인터넷 연결 끊김": "No internet connection",

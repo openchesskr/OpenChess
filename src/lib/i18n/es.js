@@ -7994,6 +7994,7 @@ export default {
   "50수 규칙": "Regla de los 50 movimientos",
   "기물 부족으로 무승부": "Tablas por material insuficiente",
   "50수 규칙으로 무승부": "Tablas por la regla de los 50 movimientos",
+  "실시간 대전 중 2분 넘게 자리를 비우면 자동으로 패배합니다.": "Si te ausentas más de 2 minutos durante una partida en vivo, pierdes automáticamente.",
   "스테일메이트로 무승부": "Tablas por ahogado",
   "3회 동형 반복으로 무승부": "Tablas por triple repetición",
   "인터넷 연결 끊김": "Sin conexión a internet",

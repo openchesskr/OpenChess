@@ -278,6 +278,11 @@
     "created_at",
     "updated_at"
   ],
+  "pvp_presence": [
+    "game_id",
+    "uid",
+    "seen_at"
+  ],
   "pvp_queue": [
     "uid",
     "created_at"

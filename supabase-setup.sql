@@ -2132,6 +2132,50 @@ begin
 end; $$;
 grant execute on function public.pvp_check_flag(bigint) to authenticated;
 
+-- (v0.9.5, BUG-380, 사용자 결정) 시계가 없는 실시간 대전(미니게임)에서 2분 넘게 자리를 비우면 자동으로 패배한다.
+--  대전 화면이 20초마다 pvp_heartbeat로 접속 중임을 알리고, 마지막 소식이 2분을 넘긴 쪽이 진다. 둘 다 떠났으면 먼저 떠난 쪽이 진다.
+--  소식을 pvp_games에 적으면 20초마다 두 사람에게 실시간 변경 알림이 가므로 따로 둔다. 브라우저는 이 표를 직접 읽거나 쓰지 못한다(정책 없음).
+create table if not exists public.pvp_presence (
+  game_id bigint not null references public.pvp_games(id) on delete cascade,
+  uid uuid not null references auth.users(id) on delete cascade,
+  seen_at timestamptz not null default now(),
+  primary key (game_id, uid)
+);
+alter table public.pvp_presence enable row level security;
+revoke all on public.pvp_presence from anon, authenticated;
+create or replace function public._pvp_resolve_absent(p_game_id bigint)
+returns public.pvp_games language plpgsql security definer set search_path = public as $$
+declare v_game public.pvp_games; v_w timestamptz; v_b timestamptz;
+begin
+  select * into v_game from public.pvp_games where id = p_game_id for update;
+  if not found or v_game.status <> 'active' or v_game.white_ms is not null or v_game.game_type = 'chess' then return v_game; end if;
+  v_w := coalesce((select seen_at from public.pvp_presence where game_id = p_game_id and uid = v_game.white_uid), v_game.created_at);
+  v_b := coalesce((select seen_at from public.pvp_presence where game_id = p_game_id and uid = v_game.black_uid), v_game.created_at);
+  if least(v_w, v_b) > now() - interval '2 minutes' then return v_game; end if;
+  -- 두 사람 모두 화면을 연 적이 없으면(같은 시각) 가릴 수 없으므로 중단
+  update public.pvp_games set status = case when v_w = v_b then 'aborted' when v_w < v_b then 'black_won' else 'white_won' end,
+      result_reason = v_game.game_type || '_forfeit', updated_at = now()
+    where id = p_game_id returning * into v_game;
+  delete from public.pvp_presence where game_id = p_game_id;
+  return v_game;
+end; $$;
+create or replace function public.pvp_heartbeat(p_game_id bigint)
+returns public.pvp_games language plpgsql security definer set search_path = public as $$
+declare v_me uuid := auth.uid(); v_game public.pvp_games;
+begin
+  if v_me is null then raise exception 'auth required'; end if;
+  select * into v_game from public.pvp_games where id = p_game_id;
+  if not found then raise exception 'game not found'; end if;
+  if v_me is distinct from v_game.white_uid and v_me is distinct from v_game.black_uid then raise exception 'not a participant'; end if;
+  -- 먼저 판정하고 나서 소식을 적는다: 2분 넘게 비웠다가 돌아온 사람이 방금 온 것으로 바뀌어 상대를 지게 만들지 못한다
+  v_game := public._pvp_resolve_absent(p_game_id);
+  if v_game.status = 'active' then
+    insert into public.pvp_presence(game_id, uid, seen_at) values (p_game_id, v_me, now()) on conflict (game_id, uid) do update set seen_at = now();
+  end if;
+  return v_game;
+end; $$;
+grant execute on function public.pvp_heartbeat(bigint) to authenticated;
+
 drop function if exists public.pvp_queue_join() cascade;
 drop function if exists public.pvp_queue_join(text) cascade;
 -- (v0.4.8 기능) p_game_type 인자 추가 — 같은 time_control이면서 같은 game_type인 상대끼리만 짝짓는다.
@@ -2158,8 +2202,14 @@ begin
     if v_game.status = 'active' then
       -- (v0.9.5, BUG-379) 시계가 있는 대국은 중단시키지 않는다. 지는 쪽이 2분 넘게 생각한 뒤 상대 찾기를 눌러 레이팅 손실 없이 끝낼 수 있었다. 시계가 다 되면 결과가 정해진다.
       if v_game.white_ms is not null and v_game.black_ms is not null then return v_game; end if;
-      if v_game.updated_at > now() - interval '2 minutes' then return v_game; end if;
-      update public.pvp_games set status = 'aborted', updated_at = now() where id = v_game.id;
+      -- (BUG-380) 시계 없는 미니게임은 중단시키지 않고 자리를 비운 쪽을 가려 끝낸다. 아직 아무도 2분을 넘기지 않았으면 그 대전으로 돌아간다.
+      if v_game.game_type <> 'chess' then
+        v_game := public._pvp_resolve_absent(v_game.id);
+        if v_game.status = 'active' then return v_game; end if;
+      else
+        if v_game.updated_at > now() - interval '2 minutes' then return v_game; end if;
+        update public.pvp_games set status = 'aborted', updated_at = now() where id = v_game.id;
+      end if;
     end if;
   end if;
   select uid into v_other from public.pvp_queue
@@ -6009,7 +6059,7 @@ declare
     'attack_finish', 'attack_forfeit', 'attack_next', 'attack_progress',
     'attack_report', 'attack_start', 'chat_blocked_between',
     'chat_clear_conversation', 'chat_edit_message', 'chat_rooms', 'claim_username',
-    'coord_click', 'coord_finish', 'coord_forfeit', 'coord_reveal_next',
+    'pvp_heartbeat', 'coord_click', 'coord_finish', 'coord_forfeit', 'coord_reveal_next',
     'puzzle_rating_result', 'puzzle_difficulty_of',
     'daily_puzzle_cache_put', 'daily_puzzle_pick_run', 'request_account_deletion', 'cancel_account_deletion', 'my_account_deletion', 'record_consent', 'my_consent', 'friend_accept', 'friend_remove',
     'friend_request', 'friend_request_by_mid', 'friend_suggestions', 'game_analysis_put',
