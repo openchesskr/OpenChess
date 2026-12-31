@@ -105,6 +105,10 @@ try {
   mod("suspend", "null", "1"); box.admin("update public.moderation_actions set until = now() - interval '1 minute' where action='suspend' and lifted_at is null");
   ok("기한이 지나면 저절로 풀림", val(B, "select public.my_suspension();") === "" && val(B, "select public.my_deletion_pending();") === "f");
   denied("개발자 계정은 정지할 수 없음", DEV, `select public.moderate('suspend', '${DEV}');`, /cannot suspend/);
+  // 서포터 구독 기한
+  denied("구독을 스스로 켜기", A, `insert into public.supporters(uid, until) values ('${A}', now() + interval '1 year');`, /permission denied/);
+  box.admin(`insert into public.supporters(uid, until) values ('${A}', now() + interval '1 day'), ('${B}', now() - interval '1 day')`);
+  ok("구독 기한은 본인 것만, 지나면 없음", val(A, "select public.my_supporter();") !== "" && val(B, "select public.my_supporter();") === "" && val(C, "select public.my_supporter();") === "");
   // 이미 저장된 사칭 아이디는 SQL을 다시 실행할 때 정리된다
   box.admin(`alter table public.profiles disable trigger profiles_pub_guard; update public.profiles set pub = pub || '{"displayId":"openchesskr"}' where id = '${A}'; alter table public.profiles enable trigger profiles_pub_guard;`);
   const again = box.admin(readFileSync("supabase-setup.sql", "utf8")); ok("자료가 있는 DB에 SQL 다시 적용", again.ok, again.err);

@@ -54,7 +54,7 @@ if (!/\{ quick: !!quick, background: true \}\)/.test(ar)) fails.push("autoReview
 // (v0.8.9, 사용자 요청 "정확도 손실 없이 더 빨리") 깊이·후보 수·시간 상한은 그대로, 낭비만 없앤 최적화가 연결돼 있는지
 if (!/const useMain = !!\(dedicated\.length && quick && opts\.foreground/.test(cm)) fails.push("common.jsx: 빠른 리뷰에서 쉬고 있는 메인 엔진을 함께 쓰지 않음");
 if (!/if \(background\) await foregroundIdle\(\)/.test(cm)) fails.push("common.jsx: 백그라운드 자동 리뷰가 사용자가 기다리는 리뷰에 자리를 내주지 않음");
-if (!/if \(p0 && p0\.depth >= depth\)/.test(cm)) fails.push("common.jsx: 정해진 깊이까지 다 보지 못한 평가까지 재사용함(정확도 손실)");
+if (!/if \(p0 && \(p0\.depth >= depth \|\| p0\.settled\)\)/.test(cm)) fails.push("common.jsx: 정해진 깊이까지 다 보지 못한 평가까지 재사용함(정확도 손실)");
 // 이미 분석된 대국도 2~3초 연출을 거친다(빠른 리뷰·일반 리뷰)
 const qi = readFileSync(new URL("../src/components/QuickReviewIntro.jsx", import.meta.url), "utf8");
 const num = (src, k) => { const x = new RegExp("\\b" + k + " = (\\d+)").exec(src); return x ? Number(x[1]) : NaN; };
@@ -62,6 +62,24 @@ const qMs = num(qi, "CACHED_STAGE_MS") * 3 + num(qi, "FINALE_MS") + num(qi, "LEA
 if (!(qMs >= 2000 && qMs <= 3000)) fails.push("QuickReviewIntro: 이미 분석된 대국의 연출이 2~3초가 아님: " + qMs + "ms");
 if (!(nMs >= 2000 && nMs <= 3000) || !/cached=\{cachedEntry\}/.test(rv)) fails.push("review.jsx: 이미 분석된 대국의 일반 리뷰 연출이 2~3초가 아님: " + nMs + "ms");
 if (!(num(qi, "DONE_STAGE_MS") <= 400 && num(qi, "FINALE_MS") <= 600)) fails.push("QuickReviewIntro: 분석이 끝난 뒤에도 연출이 오래 붙잡음");
+
+// (v0.9.5) 답이 굳은 포지션만 일찍 멈춘다(빠른 리뷰만) — 최선수가 바뀌거나 평가가 흔들리면 끝까지 본다
+const E = await import("../src/lib/reviewEarlyStop.js");
+const H = (from, to, f) => Array.from({ length: to - from + 1 }, (_, i) => ({ depth: from + i, best: "e2e4", cp: 30, second: 20, ...(f ? f(from + i) : null) }));
+eq("답이 굳으면 calmDepth에서 멈춤", [E.shouldStopEarly(H(1, 11)), E.shouldStopEarly(H(1, 12))], [false, true]);
+eq("차이가 뚜렷하면 minDepth에서 멈춤", [E.shouldStopEarly(H(1, 9, () => ({ cp: 300 }))), E.shouldStopEarly(H(1, 10, () => ({ cp: 300 })))], [false, true]);
+eq("최선수가 바뀌면 계속", E.shouldStopEarly(H(1, 13, (d) => (d === 12 ? { best: "d2d4" } : null))), false);
+eq("평가가 흔들리면 계속", E.shouldStopEarly(H(1, 13, (d) => ({ cp: d * 20 }))), false);
+eq("한 수뿐인 포지션(2순위 없음)", E.shouldStopEarly(H(1, 12, () => ({ second: null }))), true);
+if (!/const early = quick \? /.test(cm)) fails.push("common.jsx: 일반 리뷰까지 일찍 멈춤(빠른 리뷰에서만 해야 함)");
+// (v0.9.5) 서포터 — 결제를 열기 전에는 모두 빠른 리뷰를 쓰고 광고가 없다. 연 뒤에는 서포터만
+const S = await import("../src/lib/supporter.js");
+eq("결제 전", [S.quickReviewAllowed(false, false), S.reviewAdsOn(false, false)], [true, false]);
+eq("결제 후 무료", [S.quickReviewAllowed(false, true), S.reviewAdsOn(false, true)], [false, true]);
+eq("결제 후 서포터", [S.quickReviewAllowed(true, true), S.reviewAdsOn(true, true)], [true, false]);
+S.cacheSupporter("u1", "2030-01-01T00:00:00Z");
+eq("구독 기한 저장은 본인, 기한 안에서만", [S.cachedSupporter("u1", Date.parse("2029-01-01")), S.cachedSupporter("u2", Date.parse("2029-01-01")), S.cachedSupporter("u1", Date.parse("2031-01-01"))], [true, false, false]);
+if (!/const quickReview = quickReviewPref && quickReviewAllowed\(supporter\);/.test(app) || !/ads=\{reviewAdsOn\(supporter\)\}/.test(app)) fails.push("App.jsx: 빠른 리뷰와 광고가 구독 여부를 보지 않음");
 
 if (fails.length) { console.error("✗ 리뷰 속도·빠른 리뷰 검사 실패:"); fails.forEach((x) => console.error("  · " + x)); process.exit(1); }
 console.log("✓ review speed check: 15/20/25·빠른 리뷰 15 고정·Lite 엔진, 옛 저장값 이전, 공유 캐시는 표준 깊이 이상만, 빠른 리뷰 최적화(이론 구간 단축·MultiPV 2·다시 그리기 묶음) 연결");

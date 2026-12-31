@@ -426,5 +426,10 @@
   "removed_puzzles": [
     "no",
     "removed_at"
+  ],
+  "supporters": [
+    "uid",
+    "until",
+    "updated_at"
   ]
 }

@@ -19,6 +19,7 @@ import { SB_ON, sbRpc, sbSelect, sbTokenLeftMs } from "./lib/supabaseClient.js";
 import { engineNeedsDownload, initDownloadedEngines } from "./lib/engineDownload.js";
 import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink, takePkceVerifier } from "./lib/nativeApp.js";
 import { REMINDER_EVENT, listenReminderTap, syncReminders } from "./lib/dailyReminder.js";
+import { cachedSupporter, cacheSupporter, quickReviewAllowed, reviewAdsOn } from "./lib/supporter.js";
 import { loadBgmVolume, loadBgmPref, saveBgmPref, saveBgmVolume, loadSfxPref, loadSfxVolume, saveSfxPref, saveSfxVolume, playSfx, loadReviewSpeedPref, saveReviewSpeedPref, loadReviewVolatilityPref, saveReviewVolatilityPref, loadQuickReviewPref, saveQuickReviewPref, QUICK_REVIEW_ENGINE } from "./lib/prefs.js";
 import { PUSH_PREF_EVENT, askPushOnce, clearDeliveredPush, listenPushTap, syncPush } from "./lib/pushNotify.js";
 import { parseFenFull, sansToFen, stripSuffix } from "./lib/chessRules.js";
@@ -588,7 +589,10 @@ export default function App() {
   useEffect(() => { let off = false; initDownloadedEngines(ENGINE_PROFILES).then(() => { if (!off) setEnginePrefState(loadEnginePref()); }).catch(() => { }); return () => { off = true; }; }, []);
   // (v0.7.1, 사용자 요청) 빠른 리뷰 — 켜져 있는 동안은 엔진을 Stockfish 19 Lite(v0.7.5부터)로 고정한다(설정 탭 엔진 목록도 잠긴다). 사용자가 고른 엔진(enginePref)은
   // 그대로 저장돼 있어 끄면 원래 엔진으로 돌아간다. 리뷰 depth 15 고정·진입 연출 생략은 ReviewPage가 quick prop으로 처리한다.
-  const [quickReview, setQuickReviewState] = useState(loadQuickReviewPref);
+  // (v0.9.5) 서포터 구독 — 결제를 연 뒤에는 서포터만 빠른 리뷰를 쓴다. 켜 둔 설정은 지우지 않아 구독하면 바로 돌아온다(lib/supporter.js).
+  const [supporter, setSupporter] = useState(false);
+  const [quickReviewPref, setQuickReviewState] = useState(loadQuickReviewPref);
+  const quickReview = quickReviewPref && quickReviewAllowed(supporter);
   const setQuickReview = useCallback((v) => { setQuickReviewState(v); saveQuickReviewPref(v); }, []);
   const activeEnginePref = quickReview ? QUICK_REVIEW_ENGINE : enginePref;
   const engine = useEngine(activeEnginePref);
@@ -1108,13 +1112,14 @@ export default function App() {
   }, [profile, loaded, uid]);
   // (v0.7.2) 로그인하면 탈퇴 유예 중인 계정인지 서버에 묻고, 그렇다면 앱을 막고 탈퇴 취소·로그아웃만 고르게 한다.
   useEffect(() => {
-    setSuspension(null);
+    setSuspension(null); setSupporter(cachedSupporter(uid));
     if (!uid) { setDeletionAt(null); setConsentNeeded(false); return; }
     let cancelled = false;
     needsConsent().then((need) => { if (!cancelled) setConsentNeeded(need); });   // (v0.9.2) 약관 동의 기록이 없거나 예전 것이면 동의 창
     (async () => {
       try { const at = await sbRpc("my_account_deletion", {}); if (!cancelled) setDeletionAt(typeof at === "string" && at ? at : null); } catch { /* 조회 실패 시 막지 않음 */ }
     })();
+    sbRpc("my_supporter", {}).then((until) => { if (cancelled) return; setSupporter(!!until); cacheSupporter(uid, until || null); }, () => { /* 저장해 둔 기한을 그대로 쓴다 */ });
     sbRpc("my_suspension", {}).then((s) => { if (!cancelled) setSuspension(s || null); }, () => { /* 안내만 못 띄운다. 제한은 서버가 건다 */ });
     return () => { cancelled = true; };
   }, [uid]);
@@ -2305,7 +2310,7 @@ export default function App() {
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}</AnimatePresence>
       {shareSheetPuzzle && <PuzzleShareSheet puzzle={shareSheetPuzzle} myUid={uid} onClose={() => setShareSheetPuzzle(null)} onShared={() => bumpShareCount(shareSheetPuzzle.id)} />}
       {tierMapOpen && <TierJourneyMap totalXp={totalXp} onClose={() => { setTierMapOpen(false); popScreen("tiermap"); }} />}
-      {reviewGame && <ReviewPage game={reviewGame} onClose={closeReview} myUid={uid} engine={engine} reviewSpeed={reviewSpeed} quick={quickReview} sharpOn={reviewSharpOn} legacies={profile.legacies} legacyGM={tierFromXp(totalXp).tier.key === "grandmaster"} onSaveLegacy={saveLegacyFromReview} />}
+      {reviewGame && <ReviewPage game={reviewGame} onClose={closeReview} myUid={uid} engine={engine} reviewSpeed={reviewSpeed} quick={quickReview} ads={reviewAdsOn(supporter)} sharpOn={reviewSharpOn} legacies={profile.legacies} legacyGM={tierFromXp(totalXp).tier.key === "grandmaster"} onSaveLegacy={saveLegacyFromReview} />}
       {user && <GlobalPvpInviteBanner myUid={uid} onAccepted={enterPvpGame} />}
       {user && <GlobalMinigameRematchBanner myUid={uid} onAccepted={enterPvpGame} />}
       {/* (사용자 요청) /play에서 실시간 상대와 대국 중 나가려 하면(뒤로가기·닫기 버튼) 곧장 나가는
@@ -2477,7 +2482,7 @@ export default function App() {
             <PlayPage seed={playGame} playQuest={playQuestSrv || playQuest} loggedIn={!!uid} onClose={requestClosePlay} engine={engine} onOpenReview={openReview} profile={profile} username={user} myUid={uid} onOpenProfile={openUserProfileByUsername} onPvpActiveChange={onPvpActiveChange} specialResume={specialResume} onConsumeSpecialResume={() => setSpecialResume(null)} onResumeSpecial={(g) => setSpecialResume({ gameType: g.game_type, game: g })} myPuzzleRating={puzzleRating} canEditContent={isDev || isCodev} questActive={tab === "store"} dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={!!profile.chesscom} questHighlight={questHighlight} puzzles={puzzles} puzzleSolved={solved} onOpenPuzzle={onOpenPuzzle} puzzleCtx={{ engine, liveOn, coachBubbleOn, lineClearOn, deleted: deletedPuzzles, lineSolves, likedPuzzles, repostedPuzzles, creatorUsernames, popularityScores, puzzleMomentum, contentVer, myUsername: user, puzzleRating }} />
           </div></ActivityVisible.Provider>
         )}
-        {!winPage && tab === "set" && <SettingsTab onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
+        {!winPage && tab === "set" && <SettingsTab onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} quickLocked={!quickReviewAllowed(supporter)} supporter={supporter} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
       </main>
 
       {/* (버그 수정) 안드로이드 Chrome은 스크롤 중 주소창이 접히고 펼쳐지며 뷰포트 높이가 실시간으로

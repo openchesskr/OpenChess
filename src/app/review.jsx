@@ -774,6 +774,18 @@ function ReviewIntroCarousel({ narrow = true, width, height }) {
     </div>
   );
 }
+// (v0.9.5, 사용자 결정) 결제를 연 뒤 서포터가 아니면 삽화 자리에 나오는 광고 — 지금은 서포터 안내를 싣는다. 크기는 삽화와 같다(작은 폰 174×98 ~ PC 530×298).
+function ReviewIntroAd({ width, height }) {
+  const k = Math.max(0.62, Math.min(1.35, height / 200));
+  return (
+    <div style={{ position: "relative", width, maxWidth: "100%", height, margin: "0 auto", borderRadius: 12, overflow: "hidden", background: RV.panel, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7 * k, padding: 8 * k, boxSizing: "border-box" }}>
+      <span style={{ position: "absolute", top: 6, left: 8, fontSize: 9.5, fontWeight: 700, color: RV.soft }}>{t("광고")}</span>
+      <Star size={Math.round(38 * k)} style={{ color: T.brassHi }} />
+      <div style={{ fontSize: 17 * k, fontWeight: 800, color: RV.text, lineHeight: 1.2 }}>{t("OpenChess 서포터")}</div>
+      <div style={{ fontSize: Math.max(10, 12 * k), color: RV.soft, lineHeight: 1.35 }}>{t("빠른 리뷰, 광고 없는 분석 화면")}</div>
+    </div>
+  );
+}
 // ===================== (v0.3.9 신규, 사용자 요청) 리뷰 진입 "빨려들어가는" 체스보드 연출 =====================
 // 리뷰 페이지에 처음 들어온 순간(=분석을 기다리는 가장 이른 시점, 아직 그래프에 보여줄 데이터조차
 // 없을 수 있는 구간)의 시각적 주의를 끌기 위한 1회성 연출 — 실제 분석 데이터와 무관하게 항상 같은
@@ -1213,7 +1225,7 @@ function useElementBox() {
   useEffect(() => () => { if (roRef.current) roRef.current.disconnect(); }, []);
   return [box, ref];
 }
-function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onDone, narrow, sharpOn, sans, startWhite = true, visible = true, progressPct = 0, cached = false }) {
+function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onDone, narrow, sharpOn, sans, startWhite = true, visible = true, progressPct = 0, cached = false, ads = false }) {
   const [box, boxRef] = useElementBox();
   const data = useMemo(() => buildRevealData(result, sharpOn), [result, sharpOn]);
   const { moves, evalWin, wCurve, bCurve, wMoves, bMoves, moveMeta } = data;
@@ -1407,7 +1419,7 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
     accValue={wVal} layoutId="review-acc-w" calculatingSan={wCalcSan} toast={wToast} />;
   const accB = <MiniAccCurve curve={bCurve} shownCount={bShown} moves={bMoves} color="#B8A78C" label={t("⬛ 흑 정확도")} big pxW={graphW} pxH={L.accH}
     accValue={bVal} layoutId="review-acc-b" calculatingSan={bCalcSan} toast={bToast} />;
-  const car = L.carH ? <ReviewIntroCarousel width={L.carW} height={L.carH} /> : null;
+  const car = !L.carH ? null : ads ? <ReviewIntroAd width={L.carW} height={L.carH} /> : <ReviewIntroCarousel width={L.carW} height={L.carH} />;
   if (L.mode === "row") {
     return (
       <div ref={boxRef} style={measureStyle}>
@@ -1432,7 +1444,7 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
 }
 // (v0.3.5 기능) 사용자 요청 — 게임 리뷰도 이제 설정 탭에서 고른 분석 엔진(engine, App 루트의
 // useEngine(enginePref))을 그대로 prop으로 받아 쓴다(예전엔 항상 Stockfish 16으로 고정).
-export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, sharpOn, legacies, legacyGM, onSaveLegacy }) {
+export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, ads = false, sharpOn, legacies, legacyGM, onSaveLegacy }) {
   useActivity("review");
   // (v0.3.9 기능) 사용자 요청 — "더 정확하게"를 고르면 depth 상한을 20→25로 올린다(movetime은
   // 그대로 — 상한이 높아진 만큼 예전엔 depth 20에서 일찍 멈추던 쉬운 포지션들도 남은 시간을 더 써서
@@ -2252,7 +2264,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
       {/* (v0.5.7, 사용자 요청) 삽화·상태 문구·그래프·진행 막대를 모두 ReviewAccuracyRevealAnim이 헤더 아래 남은 영역에 맞춰 한 번에 배치한다
           (reviewIntroLayout). 진행 막대는 예전처럼 채점된 수(gradedCount — 순서대로 채점, 애니메이션과 같은 속도) 기준. */}
       <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", padding: narrow ? "10px 14px 14px" : "16px 24px 20px", textAlign: "center" }}>
-        <ReviewAccuracyRevealAnim result={result} resultDone={resultDone} totalPlies={sans.length} instant={introRevealSeededRef.current} onDone={() => { setIntroRevealDone(true); setBoardIntroDone(true); setCachedIntroDone(true); }} cached={cachedEntry} narrow={narrow} sharpOn={sharpOn} sans={sans} startWhite={fenRoot ? fenRoot.turn === "w" : true} visible={boardIntroDone || cachedEntry}
+        <ReviewAccuracyRevealAnim result={result} resultDone={resultDone} totalPlies={sans.length} instant={introRevealSeededRef.current} onDone={() => { setIntroRevealDone(true); setBoardIntroDone(true); setCachedIntroDone(true); }} cached={cachedEntry} ads={ads} narrow={narrow} sharpOn={sharpOn} sans={sans} startWhite={fenRoot ? fenRoot.turn === "w" : true} visible={boardIntroDone || cachedEntry}
           progressPct={sans.length ? gradedCount / sans.length : 0} />
       </div>
     </div>

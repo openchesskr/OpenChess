@@ -77,6 +77,18 @@ create table if not exists public.removed_puzzles (
 );
 alter table public.removed_puzzles enable row level security;
 revoke all on public.removed_puzzles from public, anon, authenticated;
+-- (v0.9.5) 서포터 구독 기한. 결제 확인(서버)만 쓴다. 브라우저는 표를 읽거나 쓰지 못하고, 본인 기한만 my_supporter()로 묻는다.
+create table if not exists public.supporters (
+  uid uuid primary key references auth.users(id) on delete cascade,
+  until timestamptz not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.supporters enable row level security;
+revoke all on public.supporters from public, anon, authenticated;
+create or replace function public.my_supporter()
+returns timestamptz language sql stable security definer set search_path = public as $$
+  select s.until from public.supporters s where s.uid = auth.uid() and s.until > now();
+$$;
 create or replace function public._account_suspended(p_uid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.moderation_actions m where m.target_uid = p_uid and m.action = 'suspend' and m.lifted_at is null and (m.until is null or m.until > now()));
@@ -5978,7 +5990,7 @@ declare
     'pvp_rematch_offer', 'push_register', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
     'deckmate_view', 'deckmate_forfeit',
-    'touch_presence', 'set_presence_activity', 'user_report', 'moderate', 'my_suspension'
+    'touch_presence', 'set_presence_activity', 'user_report', 'moderate', 'my_suspension', 'my_supporter'
   ];
 begin
   for r in

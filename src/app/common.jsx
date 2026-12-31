@@ -46,6 +46,7 @@ import { layoutDexTree, DEX_LAYOUT, dexEdgeGeometry, placeDexLabels } from "../l
 import { tierFromXp, tierGradientCss, TIERS } from "../lib/tierSystem.js";
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
 import { poolFallbackWorker, isConstrainedDevice, poolSizeFor } from "../lib/enginePool.js";
+import { EARLY_STOP, lineCp, shouldStopEarly } from "../lib/reviewEarlyStop.js";
 
 import { t, tx, lcLatin, lang, WORD_BREAK } from "../lib/i18n.js";
 import { KO_TITLE_TEXT, KO_TITLE_CATEGORY, KO_OPENING_TIERS } from "../lib/titleKoText.js";
@@ -1487,6 +1488,7 @@ export function bootAnalysisWorker(urls, bootTimeoutMs = engineBootTimeoutMs()) 
     function handleLine(line) {
       const job = queue[0]; if (!job) return;
       const sc = line.match(/score (cp|mate) (-?\d+)/);
+      if (job.stopped && line.startsWith("info")) return;   // (v0.9.5) 일찍 멈춘 뒤 늦게 오는 줄은 버린다 — 멈춘 깊이의 1·2순위를 짝이 맞게 남긴다
       if (line.startsWith("info") && job.multi) {
         const mp = line.match(/multipv (\d+)/);
         // (v0.2.1) 예전엔 " pv " 뒤 첫 수만 뽑았다(analyzeGame은 최선수 UCI 하나만 필요) — /review
@@ -1497,6 +1499,12 @@ export function bootAnalysisWorker(urls, bootTimeoutMs = engineBootTimeoutMs()) 
         const dm = line.match(/^info depth (\d+)/);
         if (mp && pvList && pvList.length && sc) {
           job.lines[parseInt(mp[1], 10)] = { uci: pvList[0], pv: pvList, depth: dm ? parseInt(dm[1], 10) : null, cp: sc[1] === "cp" ? parseInt(sc[2], 10) : null, mate: sc[1] === "mate" ? parseInt(sc[2], 10) : null };
+          // (v0.9.5) 빠른 리뷰 — 마지막 순위 줄까지 나온 깊이만 "끝난 깊이"로 센다(중간 bound 줄은 제외). 답이 굳었으면 멈춘다.
+          if (job.early && !job.stopped && dm && +mp[1] === job.multipvTarget && !/ (upper|lower)bound /.test(line)) {
+            const L = job.lines, d0 = +dm[1];
+            if (L[1] && L[1].depth === d0) { job.hist.push({ depth: d0, best: L[1].uci, cp: lineCp(L[1]), second: job.multipvTarget > 1 ? lineCp(L[2]) : null });
+              if (shouldStopEarly(job.hist, job.early)) { job.stopped = true; for (const k in L) L[k].settled = true; try { worker.postMessage("stop"); } catch (_) { } } }
+          }
           // (v0.2.1) 실시간 스트리밍 — depth가 깊어질 때마다(throttle ~90ms) 현재 라인들을 흘려보낸다.
           if (job.onLines) { const now = Date.now(); if (!job.lastLinesEmit || now - job.lastLinesEmit >= engineLineGapMs()) { job.lastLinesEmit = now; job.onLines(Object.keys(job.lines).sort((a, b) => a - b).map((k) => job.lines[k])); } }
         }
@@ -1532,12 +1540,12 @@ export function bootAnalysisWorker(urls, bootTimeoutMs = engineBootTimeoutMs()) 
                   pump();
                 });
               },
-              evaluateMulti(fen, d, multipv, mt, onLines, slot, hardBuffer) {
+              evaluateMulti(fen, d, multipv, mt, onLines, slot, hardBuffer, early) {
                 return new Promise((res) => {
                   supersede(slot);
                   // (버그 수정) movetime을 "go" 명령에 직접 넣지 않는다 — pump()의 soft-stop 타이머가
                   // multipvTarget개 순위가 전부 보고될 때까지 기다렸다가 stop을 보낸다(위 pump() 참고).
-                  queue.push({ resolve: res, multi: true, lines: {}, onLines, mt, multipvTarget: multipv, slot, hardBuffer, cmds: ["setoption name MultiPV value " + multipv, "position fen " + fen, "go depth " + d] });
+                  queue.push({ resolve: res, multi: true, lines: {}, onLines, mt, multipvTarget: multipv, slot, hardBuffer, early, hist: [], cmds: ["setoption name MultiPV value " + multipv, "position fen " + fen, "go depth " + d] });
                   pump();
                 });
               },
@@ -2012,6 +2020,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   const chunkSize = quick ? REVIEW_CHUNK : 1;
   for (let k = 0; k < todo.length; k += chunkSize) chunks.push(todo.slice(k, k + chunkSize).reverse());
   const background = !!(opts && opts.background);
+  const early = quick ? (opts.early !== undefined ? opts.early : EARLY_STOP) : null;   // (v0.9.5) 답이 굳은 포지션은 일찍 넘어간다(lib/reviewEarlyStop.js)
   async function runWorker(w) {
     let mine = [];
     for (;;) {
@@ -2041,7 +2050,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       // 나머지 포지션들(soft-stop이 movetime 근처에서 정상적으로 멈추는 대다수)에는 전혀 영향이
       // 없다 — 이 호출부(리뷰 전용)만 hardBuffer로 더 짧은 여유(1500ms)를 요청한다.
       const REVIEW_HARD_BUFFER_MS = 1500;
-      let lines = await withTimeout(w.evaluateMulti(fens[i], depth, multipvTarget, mt, undefined, REVIEW_SLOT, REVIEW_HARD_BUFFER_MS), mt + REVIEW_HARD_BUFFER_MS + 100);
+      let lines = await withTimeout(w.evaluateMulti(fens[i], depth, multipvTarget, mt, undefined, REVIEW_SLOT, REVIEW_HARD_BUFFER_MS, early), mt + REVIEW_HARD_BUFFER_MS + 100);
       // (v0.3.4 버그 수정 → v0.3.9 강화) 몇몇 포지션이 타임아웃(워커가 그 순간 다른 요청으로 바빴거나
       // 일시적으로 응답이 늦었을 뿐인 경우가 대부분)으로 실패하면, 예전엔 그 자리에서 그대로
       // "pending"으로 영영 남아 그 수의 등급·평가치가 다시는 채워지지 않고 정확도 집계에서도
@@ -2062,7 +2071,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       posEval[i] = { cp: cpOfLine(p0), mate: p0 && p0.mate != null ? p0.mate : null, best: p0 && p0.uci, second: p1 ? cpOfLine(p1) : null, third: p2 ? cpOfLine(p2) : null, ok: !!p0,
         // (v0.7.4) 상위 후보 수(UCI)와 평가 — 나쁜 등급의 수에서 "대신 둘 수 있는 수"를 보여 주려고 이 수 채점 때 SAN·승률로 바꿔 함께 저장한다(moves[].alts).
         cands: [p0, p1, p2].filter((l) => l && l.uci).map((l) => ({ uci: l.uci, cp: cpOfLine(l) })) };
-      if (p0 && p0.depth >= depth) {   // 정해진 깊이까지 다 본 결과만 남긴다(시간에 잘린 결과는 다음에 다시 본다)
+      if (p0 && (p0.depth >= depth || p0.settled)) {   // 정해진 깊이까지 다 봤거나 답이 굳어 일찍 끝낸 결과만 남긴다(시간에 잘린 결과는 다음에 다시 본다)
         const ck = cacheKeyOf(i); reviewEvalCache.delete(ck); reviewEvalCache.set(ck, { ...posEval[i] });
         if (reviewEvalCache.size > REVIEW_EVAL_CACHE_MAX) reviewEvalCache.delete(reviewEvalCache.keys().next().value);
       }
