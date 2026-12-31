@@ -626,7 +626,7 @@ function FloatChip({ children, x, y, delay = 0, rot = 0, z = 3 }) {
     </motion.div>
   );
 }
-const MOVE_IMG = (k) => encodeURI("/Move Classifications_" + k + ".png");
+const MOVE_IMG = (k) => "/move-badges/" + k.toLowerCase() + ".svg";
 const HERO_SHOTS = [
   { n: "study-board", label: t("분석") }, { n: "dex-tree", label: t("도감") }, { n: "dex-skin", label: t("스킨 뽑기") }, { n: "play", label: t("플레이") }, { n: "learn", label: t("학습") },
 ];

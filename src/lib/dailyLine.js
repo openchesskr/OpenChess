@@ -48,7 +48,7 @@ export function dailyLineMeta(tree, sans) {
   });
 }
 // (BUG-319) 서버 캐시의 내용은 로그인한 사람이면 누구나 먼저 올릴 수 있다 — 등급·평가치·동등 정답은 정해진 모양만 남기고 나머지는 버린다.
-const KINDS = new Set(["brilliant", "only", "best", "excellent", "good", "book", "inaccuracy", "miss", "mistake", "blunder"]);
+const KINDS = new Set(["brilliant", "only", "best", "excellent", "good", "book", "tricky", "inaccuracy", "miss", "mistake", "blunder"]);
 const num = (v, max) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= max;
 function cleanEv(ev) {
   if (num(ev, 1e5)) return ev;

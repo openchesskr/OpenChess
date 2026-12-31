@@ -2,13 +2,14 @@ import React, { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 
 import { t } from "../lib/i18n.js";
+import { T } from "../lib/theme.js";
 // KW는 이 컴포넌트뿐 아니라 App.jsx의 학습 콘텐츠 편집기(키워드 칩 선택 UI)에서도 함께 쓰여 여기서
 // export하고 App.jsx가 다시 import해서 쓴다(SITE_FONT/QLABEL과 같은 패턴).
 export const KW = {
   "NORMAL": { bg: "#E3EDD9", fg: "#3F5B33", desc: t("가장 일반적으로 두어지는 수") },
   "TOP LEVEL": { bg: "#F3E6C2", fg: "#7A5A14", desc: t("마스터가 압도적으로 선택") },
   "LOW-LEVEL": { bg: "#E6E0D6", fg: "#6B6052", desc: t("낮은 레벨에서 주로 보이는 수") },
-  "TRICKY": { bg: "#E8D8C4", fg: "#7A4E22", desc: t("함정을 노리는 까다로운 수") },
+  "TRICKY": { bg: T.tricky, fg: "#FFFFFF", desc: t("함정을 노리는 까다로운 수") },
   "INTUITIVE": { bg: "#DCE8EC", fg: "#3C5A63", desc: t("의도가 직관적으로 보이는 수") },
   "DRAWING-WEAPON": { bg: "#E2E2E2", fg: "#555", desc: t("무승부를 노리는 수단") },
   "ANTI-": { bg: "#EAD7D7", fg: "#8A3A3A", desc: t("특정 시스템에 대한 대응(안티) 수") },

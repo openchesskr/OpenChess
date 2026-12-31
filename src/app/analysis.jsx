@@ -906,7 +906,7 @@ const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColo
   return <FadeIn layout={reorder} layoutDependency={index}>{tile}</FadeIn>;
 }, (a, b) => TILE_PROPS.every((k) => a[k] === b[k]) && (a.m === b.m || tileSig(a.m) === tileSig(b.m)));
 /* 수 품질·상황 → 마스코트 이모트 */
-const Q_MASCOT = { brilliant: ["kokoa", "celebrate"], best: ["milku", "great"], excellent: ["milku", "wink"], good: ["milku", "great"], book: ["milku", "wink"], only: ["milku", "surprise"], pending: ["milku", "think"], inaccuracy: ["kokoa", "think"], miss: ["kokoa", "surprise"], mistake: ["kokoa", "surprise"], blunder: ["kokoa", "angry"] };
+const Q_MASCOT = { brilliant: ["kokoa", "celebrate"], best: ["milku", "great"], excellent: ["milku", "wink"], good: ["milku", "great"], book: ["milku", "wink"], only: ["milku", "surprise"], tricky: ["kokoa", "wink"], pending: ["milku", "think"], inaccuracy: ["kokoa", "think"], miss: ["kokoa", "surprise"], mistake: ["kokoa", "surprise"], blunder: ["kokoa", "angry"] };
 function mascotForKind(kind) { return Q_MASCOT[kind] || ["milku", "great"]; }
 /* ============================================================ 병합 훅 (Lichess 우선 + 사용자 착수 블록 + 백관점 평가) ============================================================ */
 // (v0.6.6 → v0.8.0) 엔진 평가·라인 갱신을 묶던 throttled()는 useMergedMoves의 공용 박자(onTick)로 바꿨다 — 여러 갱신이 같은 타이머에서 한 번에 그려진다.
@@ -3471,6 +3471,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
             isSac: sacCheckSync(fenRoot, sans, san, col, board), priorSac: ownPriorMoveWasSacrifice(sans, col, fenRoot),   // 엔진 확인된 희생만(v0.5.9 BUG-038)
             singleRecapture: singleRecaptureCheck(sans, san, col, fenRoot), san,
             repDraw: isRepetitionDraw(sans, san, fenRoot),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
+            trickySac: () => isSacrifice(board, san, col),   // (v0.9.4) 까다로운 수(!?)
           });
           kind = stickyBrilliant(fenRoot, sans, san, kind);   // (v0.7.8 BUG-177) depth가 바뀌어도 탁월 유지
         }
@@ -3629,6 +3630,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         priorSac: ownPriorMoveWasSacrifice(prevSans, col, fenRootParam),
         singleRecapture: singleRecaptureCheck(prevSans, san, col, fenRootParam), san,
         repDraw: isRepetitionDraw(prevSans, san, fenRootParam),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
+        trickySac: () => isSacrifice(boardOfRoot(fenRootParam, prevSans), san, col),   // (v0.9.4) 까다로운 수(!?)
       };
     };
     const computeKind = (after) => stickyBrilliant(fenRootParam, prevSans, san, gradeMoveKind({ ...kindArgs(after), isSac: () => isSacrifice(boardOfRoot(fenRootParam, prevSans), san, col) && sacVerdict(fenRootParam, prevSans, san) === true }));

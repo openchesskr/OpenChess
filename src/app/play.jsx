@@ -1470,8 +1470,8 @@ function MgPuzzleReplay({ cellPx }) {
       {/* 수 등급 아이콘 — 보드 오른쪽 끝, 맨 윗줄이면 잘리지 않게 안쪽으로 */}
       {st.badge && QCOLOR[st.badge.kind] && (
         <motion.span key={st.pi + "-" + st.badge.key} initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 20, delay: PZ_STEP_MS * 0.45 / 1000 }}
-          style={{ position: "absolute", zIndex: 3, left: "calc(" + (vc(st.badge.c) + 1) * 12.5 + "% - " + cellPx * (vc(st.badge.c) === 7 ? 0.46 : 0.3) + "px)", top: "calc(" + vr(st.badge.r) * 12.5 + "% " + (vr(st.badge.r) === 0 ? "+ " + cellPx * 0.02 : "- " + cellPx * 0.14) + "px)", width: cellPx * 0.44, height: cellPx * 0.44, borderRadius: "50%", background: QCOLOR[st.badge.kind], display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #fff", boxShadow: "0 2px 5px rgba(0,0,0,.55)", boxSizing: "border-box" }}>
-          {badgeIcon(st.badge.kind, cellPx * 0.34)}
+          style={{ position: "absolute", zIndex: 3, left: "calc(" + (vc(st.badge.c) + 1) * 12.5 + "% - " + cellPx * (vc(st.badge.c) === 7 ? 0.46 : 0.3) + "px)", top: "calc(" + vr(st.badge.r) * 12.5 + "% " + (vr(st.badge.r) === 0 ? "+ " + cellPx * 0.02 : "- " + cellPx * 0.14) + "px)", width: cellPx * 0.44, height: cellPx * 0.44, display: "flex", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.45))" }}>
+          {badgeIcon(st.badge.kind, cellPx * 0.44)}
         </motion.span>
       )}
     </div>

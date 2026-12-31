@@ -38,5 +38,13 @@ if (/MOVE_FX\[lastQ\.kind\]/.test(common)) fails.push("Board가 MOVE_FX[lastQ.ki
 if (!/id="move-fx-mode"/.test(set) || /setMoveFxOn/.test(set) || /setMoveFxOn|moveFxOn\b/.test(app)) fails.push("설정 탭·App이 토글(moveFxOn)이 아니라 표시 범위(moveFxMode) 선택 박스를 쓰지 않음");
 if (!/moveFxModeFromSaved\(d\)/.test(app) || !/moveFxModeFromSaved\(pr\)/.test(app)) fails.push("App이 로컬·서버 저장값(예전 moveFxOn 포함)을 moveFxModeFromSaved로 읽지 않음");
 if (!/mgDangerOn, moveFxMode \}/.test(app)) fails.push("App이 moveFxMode를 저장하지 않음");
+// ④ (v0.9.4 BUG-357) 아이콘은 직접 그린 십각형 배지: 생성 코드와 파일이 같고, 예전 PNG로 돌아가지 않으며, 색 원으로 다시 감싸지 않는다
+{ const { spawnSync } = await import("node:child_process"), { T } = await import("../src/lib/theme.js"), { BADGE_HEX } = await import("./build-move-badges.mjs");
+  const r = spawnSync(process.execPath, ["scripts/build-move-badges.mjs", "--check"], { encoding: "utf8" }); if (r.status) fails.push(r.stderr.trim());
+  eq(BADGE_HEX.tricky, T.tricky, "까다로운 수 아이콘 색이 T.tricky와 다름");
+  if (!/"TRICKY": \{ bg: T\.tricky,/.test(readFileSync("src/components/keywordScroll.jsx", "utf8"))) fails.push("TRICKY 키워드 칩이 T.tricky 색을 쓰지 않음");
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(d + "/" + e.name) : /\.jsx?$/.test(e.name) ? [d + "/" + e.name] : []);
+  for (const f of walk("src")) { const src = readFileSync(f, "utf8"); if (src.includes("/Move Classifications_")) fails.push(f + ": 예전 수 등급 PNG를 가리킴");
+    for (const l of src.split("\n")) if (/borderRadius: "50%"[^>]*background: QCOLOR\[[^>]*>\s*\{badgeIcon\(/.test(l)) fails.push(f + ": 수 등급 배지를 색 원으로 감쌈(배지에 테두리가 들어 있다) — " + l.trim().slice(0, 80)); } }
 if (fails.length) { console.error("✖ check-move-fx 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-move-fx: 수 등급 " + P.MOVE_FX_KINDS.length + "종 이펙트·색·기호 이미지, 표시 범위 판정·예전 저장값 호환, Board·퍼즐·체크메이트·설정 연결이 유지된다");

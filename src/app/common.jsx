@@ -24,7 +24,7 @@ import { structureFactInGame } from "../lib/mecPawnStructure.js";
 import { structurePhrase } from "../lib/mecStructureText.js";
 import { openingMoveFact } from "../lib/mecOpenings.js";
 import { positionKey, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
-import { matePliesOf, moverAttackTargets, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves, usableReviewResult } from "../lib/moveQuality.js";
+import { trickyKind, matePliesOf, moverAttackTargets, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves, usableReviewResult } from "../lib/moveQuality.js";
 import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS, WIKI_API } from "../lib/lichessApi.js";
 import { bookPositionKey, isEcoBookPosition } from "../lib/ecoBook.js";
 import { chesscomDisplayUsername, extractChesscomGameId, loadChesscomCache, saveChesscomCache } from "../lib/chesscom.js";
@@ -933,7 +933,7 @@ export function roleIcon(username) {
   if (Array.isArray(CONTENT.codev) && CONTENT.codev.includes(username)) return " 🔧";
   return "";
 }
-const SYM2KIND = [["??", "blunder"], ["?!", "inaccuracy"], ["!!", "brilliant"], ["☆", "best"], ["★", "best"], ["👍", "excellent"], ["✅️", "good"], ["✅", "good"], ["?", "mistake"], ["!", "only"]];
+const SYM2KIND = [["??", "blunder"], ["?!", "inaccuracy"], ["!?", "tricky"], ["!!", "brilliant"], ["☆", "best"], ["★", "best"], ["👍", "excellent"], ["✅️", "good"], ["✅", "good"], ["?", "mistake"], ["!", "only"]];
 function splitSym(tok) { for (const [sym, kind] of SYM2KIND) { if (tok.endsWith(sym)) return { san: tok.slice(0, -sym.length), kind }; } return { san: tok, kind: null }; }
 export let CONTENT = { treeAdds: {}, forceKind: {}, branches: {}, branches18: {}, recommends: {}, explains: {}, names: {}, unbook: {}, mainline: {}, codev: [], puzzleOverrides: {} };
 let CONTENT_SEEDED = false;
@@ -1392,6 +1392,7 @@ export async function gradeMoveKindConfirmed(args, sac) {
   // (v0.8.1, 사용자 요청) 3회 동형 반복으로 비기는 수인지 — 호출부가 따로 넘기지 않았으면 지나온 수순으로 직접 판정한다(대국 실시간 채점·리뷰 자유 탐색·퍼즐 등)
   if (args.repDraw === undefined) args = { ...args, repDraw: isRepetitionDraw(sac.prevSans || [], sac.san, sac.fenRoot) };
   const board = boardOfRoot(sac.fenRoot, sac.prevSans);
+  if (!args.trickySac) args = { ...args, trickySac: () => isSacrifice(board, sac.san, sac.color) };   // (v0.9.4) 까다로운 수(!?)
   const withSac = gradeMoveKind({ ...args, isSac: () => isSacrifice(board, sac.san, sac.color) });
   if (withSac !== "brilliant") return withSac;
   const noSac = gradeMoveKind({ ...args, isSac: () => false });
@@ -1906,7 +1907,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       loss, matched, bestCp, playedCp, secondCp: posEval[i].second == null ? null : posEval[i].second,
       isSac, priorSac: i >= 2 && moves[i - 2].kind === "brilliant",
       singleRecapture: singleRecaptureCheck(fullSans.slice(0, i), fullSans[i], color, fenRoot),
-      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i], repDraw: repAfter[i],
+      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i], repDraw: repAfter[i], trickySac: () => isSacrifice(brd, fullSans[i], color),
     });
     if (sacWait && kind === "brilliant") return sacWait;
     // (v0.8.1) 3회 동형 반복으로 비겨 등급이 내려간 수는 정확도도 "무승부(0.00)가 된 수"로 계산한다(엔진의 둔 뒤 평가는 반복을 모른다)
@@ -2107,6 +2108,7 @@ const QDESC = {
   best: t("엔진이 계산한 그 포지션의 가장 좋은 수"),
   excellent: t("최선은 아니지만 평가치 손실이 거의 없는 훌륭한 수"),
   good: t("무난하게 좋은 수. 포지션을 크게 해치지 않음"),
+  tricky: t("최선은 아니지만 함정이 있어 상대가 정확히 받기 어려운 수"),
   inaccuracy: t("더 나은 수가 있었던, 평가치 손실이 약간 있는 수"),
   miss: t("상대 실수로 생긴 기회를 살리지 못한 수"),
   mistake: t("평가치를 눈에 띄게 떨어뜨려 불리해진 수"),
@@ -2188,7 +2190,7 @@ export function assignTiers(moves, ply, board, keyStr, sans, kwPool, kwOpts) {
     const gapCp = allEval && mv != null && others.length ? mv - Math.max(...others) : null;
     const kwAutoAll = autoMoveKeywords({ san: m.san, color, board, lossCp: mv != null && kwBest != null ? Math.max(0, kwBest - mv) : null, isBest: mv != null && kwBest != null && mv >= kwBest, gapCp, nearBest, evalCp: mv, kind: out.kind,
       adopt: m.allAdopt !== undefined ? m.allAdopt : m.adopt, masterAdopt: m.masterAdopt, masterTop: !!m.masterTop, book: !!out.book, name: m.name || null, prevSan, history, ply });   // (v0.7.8 BUG-180) 기준(전체/마스터)과 무관한 전체 채택률
-    return { ...out, kwAuto: kwAutoAll[0], kwAutoAll };   // (v0.7.8, 사용자 요청) 조건에 맞는 키워드 전부 — kwAuto는 대표(첫) 키워드
+    return { ...out, kind: trickyKind(out.kind, !out.book && !out.forced && kwAutoAll.includes("TRICKY")), kwAuto: kwAutoAll[0], kwAutoAll };   // (v0.7.8, 사용자 요청) 조건에 맞는 키워드 전부 — kwAuto는 대표(첫) 키워드
   };
   return moves.map((m, i) => withKw(m, i, gradeTier(m, i)));
   function gradeTier(m, i) {
@@ -2377,22 +2379,21 @@ const HINT_GOLD_GLOW = "0 0 16px 5px rgba(255,196,64,.9), inset 0 0 10px rgba(25
 // 대국 종료 이펙트처럼 등급과 무관한 곳은 그대로 이 값을 본다.
 export { MOVE_FX_MODES, DEFAULT_MOVE_FX_MODE, normalizeMoveFxMode, moveFxModeFromSaved, moveFxKindOn };
 export const VisualPrefsContext = createContext({ moveFx: true, moveFxMode: DEFAULT_MOVE_FX_MODE });
-// (v0.5.6) 가운데 큰 기호는 글꼴 문자(!!)·lucide 별 대신, 수 체계 아이콘 PNG에서 흰 기호만 그대로 떼어낸 이미지(public/move-fx/)를
-// 쓴다 — 아이콘과 모양이 똑같다. 이미지는 기호에 딱 맞게 잘라 정사각형 가운데에 둔 것이고, glyph는 그 한 변이 칸의 몇 배인지다
-// (원래 아이콘 속 비율 0.632·0.653을 그대로 유지해 !!·!·★의 상대 크기가 아이콘과 같다).
+// 가운데 큰 기호는 수 체계 아이콘과 같은 모양의 그림(public/move-fx/, scripts/build-move-badges.mjs가 아이콘과 함께 만든다)이다.
+// 기호에 딱 맞게 잘라 정사각형 가운데에 둔 것이고, glyph는 그 한 변이 칸의 몇 배인지다.
 export const MOVE_FX = {
-  brilliant: { label: t("탁월한 수"), src: "/move-fx/brilliant.png", glyph: 0.6 },
-  only: { label: t("유일한 수"), src: "/move-fx/only.png", glyph: 0.6 },
-  best: { label: t("최선의 수"), src: "/move-fx/best.png", glyph: 0.62 },
-  // (v0.6.3, 사용자 요청) 나머지 등급도 같은 형식(등급 색 칸 + 큰 흰 기호 + 이름 알약 → 배지). 기호 이미지는 scripts/build-move-fx-glyphs.py가
-  // 수 체계 아이콘에서 떼어 만들고, glyph(기호 한 변 ÷ 칸)는 그 스크립트가 출력한 아이콘 속 비율 × 0.95다.
-  excellent: { label: t("우수한 수"), src: "/move-fx/excellent.png", glyph: 0.55 },
-  good: { label: t("좋은 수"), src: "/move-fx/good.png", glyph: 0.66 },
-  book: { label: t("이론"), src: "/move-fx/book.png", glyph: 0.63 },
-  inaccuracy: { label: t("부정확"), src: "/move-fx/inaccuracy.png", glyph: 0.6 },
-  mistake: { label: t("실수"), src: "/move-fx/mistake.png", glyph: 0.6 },
-  miss: { label: t("놓친 수"), src: "/move-fx/miss.png", glyph: 0.54 },
-  blunder: { label: t("블런더"), src: "/move-fx/blunder.png", glyph: 0.63 },
+  brilliant: { label: t("탁월한 수"), src: "/move-fx/brilliant.svg", glyph: 0.6 },
+  only: { label: t("유일한 수"), src: "/move-fx/only.svg", glyph: 0.6 },
+  best: { label: t("최선의 수"), src: "/move-fx/best.svg", glyph: 0.62 },
+  // (v0.6.3, 사용자 요청) 나머지 등급도 같은 형식(등급 색 칸 + 큰 흰 기호 + 이름 알약 → 배지).
+  excellent: { label: t("우수한 수"), src: "/move-fx/excellent.svg", glyph: 0.55 },
+  good: { label: t("좋은 수"), src: "/move-fx/good.svg", glyph: 0.66 },
+  book: { label: t("이론"), src: "/move-fx/book.svg", glyph: 0.63 },
+  tricky: { label: t("까다로운 수"), src: "/move-fx/tricky.svg", glyph: 0.6 },
+  inaccuracy: { label: t("부정확"), src: "/move-fx/inaccuracy.svg", glyph: 0.6 },
+  mistake: { label: t("실수"), src: "/move-fx/mistake.svg", glyph: 0.6 },
+  miss: { label: t("놓친 수"), src: "/move-fx/miss.svg", glyph: 0.54 },
+  blunder: { label: t("블런더"), src: "/move-fx/blunder.svg", glyph: 0.63 },
 };
 // 이펙트는 1.3초만 뜨므로 처음 재생 때 이미지를 받느라 기호가 빠지지 않게 미리 받아 둔다(세 장 합쳐 약 22KB).
 if (typeof window !== "undefined") Object.values(MOVE_FX).forEach((d) => { const im = new Image(); im.src = d.src; });
@@ -2417,7 +2418,7 @@ export function MoveClassFx({ kind, cell, vc = 0, vr = 0, clipTop = false }) {
   const color = QCOLOR[kind];
   if (!def || !color) return null;
   return (
-    <SquareFx color={color} label={def.label} cell={cell} vc={vc} vr={vr} clipTop={clipTop} badge={badgeIcon(kind, cell * 0.38)}
+    <SquareFx color={color} label={def.label} cell={cell} vc={vc} vr={vr} clipTop={clipTop} badge={badgeIcon(kind, cell * 0.44 + 4)} badgeBare
       glyph={/* 아이콘처럼 기호 바로 아래로 짧게 떨어지는 진한 그림자를 준다. */
         <img src={def.src} alt="" draggable={false} width={cell * def.glyph} height={cell * def.glyph}
           style={{ display: "block", filter: "drop-shadow(0 " + Math.max(1, cell * 0.022).toFixed(1) + "px 0 rgba(0,0,0,.28))" }} />} />
@@ -2434,7 +2435,8 @@ const FX_EASE = [0.4, 0, 0.2, 1];
 // 합성기(WAAPI)로 도는 키프레임 애니메이션에 ease를 하나만 주면 framer가 그 곡선을 "전체 타임라인"에 걸어 times가 틀어진다(구간
 // 비율이 휘어 기호가 일찍 사라지는 등) — 구간마다 같은 곡선을 주도록 키프레임 수 - 1개짜리 배열로 넘긴다.
 export const fxEase = (n, e = FX_EASE) => Array.from({ length: n - 1 }, () => e);
-function SquareFx({ color, label, labelColor, glyph, badge, cell, vc = 0, vr = 0, clipTop = false, timing = [MOVE_FX_IN, MOVE_FX_HOLD, MOVE_FX_END] }) {
+// badgeBare: badge가 테두리까지 갖춘 완성된 그림(수 등급 십각형 배지)이면 알약의 흰 바탕·색 원을 끝에서 지워 배지만 남긴다.
+function SquareFx({ color, label, labelColor, glyph, badge, badgeBare = false, cell, vc = 0, vr = 0, clipTop = false, timing = [MOVE_FX_IN, MOVE_FX_HOLD, MOVE_FX_END] }) {
   const D = timing[2], a = timing[0] / D, b = timing[1] / D;
   const bs = cell * 0.44 + 4;                     // 배지 바깥 지름(테두리 포함) — Board 평소 배지와 같다
   const top = clipTop && vr === 0 ? cell * 0.03 : -cell * 0.18;
@@ -2459,9 +2461,11 @@ function SquareFx({ color, label, labelColor, glyph, badge, cell, vc = 0, vr = 0
         <motion.div initial={{ opacity: 0, transform: tf(0, 0.6), clipPath: clipOpen }}
           animate={{ opacity: [0, 1, 1, 1], transform: [tf(0, 0.6), tf(0, 1), tf(0, 1), tf(shift, 1)], clipPath: [clipOpen, clipOpen, clipOpen, clipBadge] }}
           transition={{ duration: D, times: [0, a, b, 1], ease: fxEase(4) }}
-          style={{ position: "absolute", inset: 0, borderRadius: 999, background: "#fff", overflow: "hidden", transformOrigin: vc >= 5 ? "100% 50%" : "0% 50%", willChange: "transform, clip-path, opacity" }}>
-          <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 1] }} transition={{ duration: D, times: [0, b, 1], ease: fxEase(3) }}
-            style={{ position: "absolute", inset: 2, borderRadius: 999, background: color }} />
+          style={{ position: "absolute", inset: 0, borderRadius: 999, background: badgeBare ? "transparent" : "#fff", overflow: badgeBare ? "visible" : "hidden", transformOrigin: vc >= 5 ? "100% 50%" : "0% 50%", willChange: "transform, clip-path, opacity" }}>
+          {badgeBare ? <motion.span initial={{ opacity: 1 }} animate={{ opacity: [1, 1, 0] }} transition={{ duration: D, times: [0, b + 0.06, 1], ease: fxEase(3, "linear") }}
+            style={{ position: "absolute", inset: 0, borderRadius: 999, background: "#fff" }} />
+          : <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 1] }} transition={{ duration: D, times: [0, b, 1], ease: fxEase(3) }}
+            style={{ position: "absolute", inset: 2, borderRadius: 999, background: color }} />}
           <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 1, 0, 0] }} transition={{ duration: D, times: [0, a, b, b + 0.05, 1], ease: fxEase(5, "linear") }}
             style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: labelColor || color, fontSize: fs, fontWeight: 900, whiteSpace: "nowrap", fontFamily: SITE_FONT, letterSpacing: "-0.02em" }}>{label}</motion.span>
           <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 1] }} transition={{ duration: D, times: [0, b + 0.1, 1], ease: fxEase(3, "linear") }}
@@ -2860,7 +2864,7 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
                 <>
                   <div style={{ position: "absolute", inset: 0, background: QCOLOR[lastQ.kind], opacity: 0.5, pointerEvents: "none" }} />
                   {/* (UI5) 수 블록과 동일한 아이콘(badgeIcon)으로 통일 — 예전엔 QSYM 텍스트/이모지를 따로 썼음 */}
-                  <div style={{ position: "absolute", top: -cell * 0.18, right: -cell * 0.18, width: cell * 0.44, height: cell * 0.44, borderRadius: "50%", background: QCOLOR[lastQ.kind], color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, border: "2px solid #fff", boxShadow: "0 2px 5px rgba(0,0,0,.55)", pointerEvents: "none", zIndex: 6 }}>{badgeIcon(lastQ.kind, cell * 0.38)}</div>
+                  <div style={{ position: "absolute", top: -cell * 0.18, right: -cell * 0.18, lineHeight: 0, filter: "drop-shadow(0 2px 3px rgba(0,0,0,.45))", pointerEvents: "none", zIndex: 6 }}>{badgeIcon(lastQ.kind, cell * 0.44 + 4)}</div>
                 </>
               )}
               {/* (v0.5.6, 사용자 요청) 오답 표시 — 예전 분홍 ✕ 배지 대신 좌표 인지 게임의 오답 이펙트(빨간 칸 + X, ccResult 튀어나옴)와 똑같이.
@@ -3067,13 +3071,13 @@ export function CircleBadge({ kind, big, descOnClick, children }) {
   return (
     <span style={{ position: "relative", flexShrink: 0, lineHeight: 0 }}>
       {children ? <span ref={anchorRef} role="button" tabIndex={0} onClick={toggleDesc} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") toggleDesc(e); }} style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer", lineHeight: "normal" }}>{children}</span>
-        : <span ref={anchorRef} onClick={descOnClick ? toggleDesc : undefined} style={{ width: sz, height: sz, borderRadius: "50%", background: QCOLOR[kind], color: "#fff", border: "2px solid rgba(255,255,255,.55)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 4px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4)", cursor: descOnClick ? "pointer" : "default" }}>{badgeIcon(kind, sz - 4)}</span>}
+        : <span ref={anchorRef} onClick={descOnClick ? toggleDesc : undefined} style={{ width: sz, height: sz, display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))", cursor: descOnClick ? "pointer" : "default" }}>{badgeIcon(kind, sz)}</span>}
       {descOpen && (descOnClick || children) && descPos && (
         <>
           <span onClick={(e) => { e.stopPropagation(); setDescOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
           <span style={{ position: "fixed", left: descPos.left, top: descPos.top, bottom: descPos.bottom, width: CIRCLE_BADGE_DESC_W, padding: "10px 12px", borderRadius: 10, background: T.ivoryHi, border: "1px solid " + QCOLOR[kind], boxShadow: "0 8px 20px -6px rgba(0,0,0,.55)", zIndex: 41, display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <span style={{ width: 22, height: 22, borderRadius: "50%", background: QCOLOR[kind], display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{badgeIcon(kind, 18)}</span>
+              {badgeIcon(kind, 24)}
               <span style={{ fontSize: 13, fontWeight: 800, color: QCOLOR[kind] }}>{QLABEL[kind]}</span>
             </span>
             <span style={{ fontSize: 11.5, fontWeight: 600, color: T.ink, lineHeight: 1.5, whiteSpace: "normal" }}>{QDESC[kind]}</span>
@@ -3243,7 +3247,7 @@ export function MoveLongPressPreview({ priorSans, san, kind, children, flip, boa
   const preview = show && pos && (
     <div style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, zIndex: 9999, background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, borderRadius: 12, padding: 9, boxShadow: "0 12px 30px -8px rgba(0,0,0,.6)", pointerEvents: "none" }}>
       <div className="flex items-center justify-center gap-2" style={{ marginBottom: 7 }}>
-        <span style={{ width: 17, height: 17, borderRadius: "50%", flexShrink: 0, background: QCOLOR[kind], color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{badgeIcon(kind, 12)}</span>
+        {badgeIcon(kind, 18)}
         <span style={{ fontFamily: SITE_FONT, fontWeight: 800, fontSize: 12, color: T.ivoryHi }}>{san}</span>
       </div>
       <AnimatedMove key={priorSans.length + san} sans={priorSans} san={san} size={boardSize} loopMs={1500} flip={!!flip} />
@@ -3438,7 +3442,7 @@ export function AnimatedMove({ sans, san, size = 140, extraArrows = [], loopMs =
           {/* (버그 수정) 캐슬링일 때 룩도 킹과 똑같은 방식으로 슬라이드시킨다 */}
           {isCastle && rp && <div key={"rook" + cyc} style={{ position: "absolute", top: (drf0 / 8 * 100) + "%", left: (drf1 / 8 * 100) + "%", width: "12.5%", height: "12.5%", display: "flex", alignItems: "center", justifyContent: "center", transform: slid ? "translate(" + rookDxPct + "%," + rookDyPct + "%)" : "translate(0,0)", transition: slid ? "transform .6s cubic-bezier(.4,1.1,.5,1)" : "none", zIndex: 5 }}><PieceGlyph type={rp.t} color={rp.c} size={cell * 0.72} /></div>}
           {/* (18차 UX10) 컴퓨터가 두는 첫 수에도 수 체계 아이콘을 표기 */}
-          {badge && QCOLOR[badge] && <div style={{ position: "absolute", top: ((dto0 - 0.16) / 8 * 100) + "%", left: ((dto1 + 0.7) / 8 * 100) + "%", width: "5.25%", height: "5.25%", borderRadius: "50%", background: QCOLOR[badge], color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #fff", boxShadow: "0 2px 5px rgba(0,0,0,.55)", zIndex: 6, opacity: slid ? 1 : 0, transition: "opacity .25s ease .5s" }}>{badgeIcon(badge, cell * 0.34)}</div>}
+          {badge && QCOLOR[badge] && <div style={{ position: "absolute", top: ((dto0 - 0.16) / 8 * 100) + "%", left: ((dto1 + 0.7) / 8 * 100) + "%", width: "5.25%", height: "5.25%", display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.45))", zIndex: 6, opacity: slid ? 1 : 0, transition: "opacity .25s ease .5s" }}>{badgeIcon(badge, cell * 0.44)}</div>}
           <svg viewBox="0 0 8 8" preserveAspectRatio="none" width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: slid ? 1 : 0, transition: "opacity .3s .5s" }}>
             {/* (v0.2.2 기능) "내 기물이 공격받는다" 경고 화살표(danger) 색을 T.blunder(벽돌빛 갈색)에서
                 확실한 붉은색(T.danger)으로 교체 — 리뷰 페이지의 같은 화살표와 색을 통일한다. */}
@@ -3818,7 +3822,7 @@ export function mecPick(variants, seed) { return variants[((seed % variants.leng
 // "잡지 않았지만 여전히 좋은 수"임을 짚어준다. bestSan(호출부가 activeMove.best로 넘김 — 실제
 // 둔 수가 엔진 최선수가 아닐 때만 채워짐)이 바로 그 기물을 잡는 수라면, 잡는 게 객관적으로
 // 최선이었다는 사실까지 구체적으로 밝힌다.
-const MEC_GOOD_KINDS = ["brilliant", "best", "only", "excellent", "good", "book"];
+const MEC_GOOD_KINDS = ["brilliant", "best", "only", "excellent", "good", "tricky", "book"];
 function declinedCaptureFact(sansBeforeMove, san, color, kind, bestSan, fenRoot) {
   if (!MEC_GOOD_KINDS.includes(kind)) return null;
   const enemy = color === "w" ? "b" : "w";

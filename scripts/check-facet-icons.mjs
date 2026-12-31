@@ -44,6 +44,7 @@ const ZONES = [
   ["src/components/introArrows.jsx", null, null],   // (v0.8.5) 도감 시작 연출: 칩 둘레 방향 화살표(FacetArrow 부품)   // (v0.8.5) 일일 퍼즐 전용 화면: 찾을 수 진행 보석·완료 왕관
   ["src/components/AboutKit.jsx", "function DriftShape(", "\n}\n"],   // (v0.7.8) /about 배경에 떠오르는 파셋 기물·보석·방패
   ["src/AboutPage.jsx", "function Diamond(", "\n}\n"],
+  ["scripts/build-move-badges.mjs", null, null],   // (v0.9.4) 수 등급 십각형 배지와 기호(public/move-badges, public/move-fx)
   ["src/lib/storeArt.js", null, null],   // (v0.9.3) 앱 아이콘 나이트와 대표 이미지 타일
 ];
 let n = 0;

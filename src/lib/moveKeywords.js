@@ -5,6 +5,7 @@
 //                     (v0.8.0, 사용자 요청) 이론 수·등급이 좋은 수 이상(탁월·유일·최선·우수·좋음)인 수·평가 1위인 수·
 //                     많이 두는 수(전체 채택률 5% 이상, 마스터 채택률 2% 이상 또는 마스터 상위 3수)에는 붙이지 않는다 — 1...c5 같은 정석에 붙던 문제.
 //   2. TRICKY         기물 희생인데 최선과의 차이 0.5 이하 — 함정·희생을 노리는 까다로운 수
+//                     (v0.9.4) 좋은 수·부정확한 수에 이 키워드가 있으면 등급도 까다로운 수(!?)가 된다(조건은 lib/moveQuality.js trickyFits 하나)
 //   3. SHARP          최선(0.2 이내)인데 다른 모든 수가 0.8 이상 나쁨, 또는 유일한 수 — 정확히 둬야 하는 날카로운 수
 //   4. TOP LEVEL      평가 1위이면서 마스터 채택률 25% 이상 또는 마스터 상위 3수
 //   5. DRAWING-WEAPON 같은 포지션이 반복되는 수, 또는 평가가 균형(±0.4)인 퀸 교환
@@ -39,12 +40,12 @@
 //  18. NORMAL         그 밖의 모든 수
 // 입력값이 아직 없으면(평가 계산 중) 그 조건만 건너뛴다 — 평가가 들어오면 다시 계산된다.
 import { sanSrc, decorateSan, applySan } from "./chessRules.js";
-import { isSacrifice, seeSquare, moverAttackTargets } from "./moveQuality.js";
+import { isSacrifice, seeSquare, moverAttackTargets, trickyFits } from "./moveQuality.js";
 import { gamePhaseOf } from "./gamePhase.js";
 
 export const AUTO_KEYWORDS = ["LOW-LEVEL", "TRICKY", "SHARP", "TOP LEVEL", "DRAWING-WEAPON", "ANTI-", "IMBALANCE", "OPEN", "CLOSED", "SWITCH", "STRAIGHT-LINE", "INTUITIVE", "BALANCE", "MAIN-LINE", "SIDESTEPPING", "FLEXIBLE", "QUIET", "GAMBIT", "EARLY QUEEN", "TEMPO LOSS", "KING WALK", "WEAKENING", "FIANCHETTO", "PROPHYLAXIS", "WING", "CENTER", "SPACE", "RELOCATE", "NORMAL"];
 // (v0.8.0) LOW-LEVEL을 붙이지 않는 등급 — 등급(최선·좋음 등)과 키워드가 서로 모순되지 않게
-const GOOD_KINDS = new Set(["brilliant", "only", "best", "excellent", "good", "book"]);
+const GOOD_KINDS = new Set(["brilliant", "only", "best", "excellent", "good", "tricky", "book"]);
 
 const strip = (s) => String(s || "").replace(/[+#!?]/g, "");
 // 보드 배치 문자열(반복 판정용) — 같은 배치 + 같은 차례면 같은 포지션으로 본다
@@ -67,7 +68,7 @@ export function autoMoveKeywords({ san, color, board, lossCp = null, isBest = fa
   // (v0.8.0, 사용자 요청) LOW-LEVEL은 정말 드물고 나쁜 수에만 — 이론 수·좋은 등급·평가 1위·많이 두는 수에는 붙이지 않는다
   const popular = (adopt != null && adopt >= 5) || (masterAdopt != null && masterAdopt >= 2) || masterTop;
   if (lossCp != null && lossCp >= 150 && !book && !isBest && !(kind && GOOD_KINDS.has(kind)) && !popular) add("LOW-LEVEL");
-  if (sac && lossCp != null && lossCp <= 50) add("TRICKY");
+  if (trickyFits(sac, lossCp)) add("TRICKY");
   if (kind === "only" || (lossCp != null && lossCp <= 20 && gapCp != null && gapCp >= 80)) add("SHARP");
   if (isBest && (masterTop || (masterAdopt != null && masterAdopt >= 25))) add("TOP LEVEL");
   if (afterKey && history && history.has(afterKey)) add("DRAWING-WEAPON");
