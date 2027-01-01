@@ -2,7 +2,7 @@ import { SITE_URL } from "./lib/siteConfig.js";
 import { plainPath } from "./lib/shareLang.js";
 import { decideSession, loadRefresh, loadSessUid, watchSession } from "./lib/sessionSync.js";
 import { onTabMessage, rememberSynced, shareIfChanged } from "./lib/tabSync.js";
-import { chatPath, parseWindowPath, popoutPath, WINDOW_PATH } from "./lib/windowPages.js";
+import { chatPath, forgetPopoutTab, isPopoutTab, nextWinDepth, notePopoutTab, parseWindowPath, popoutPath, windowReturnPlan, WINDOW_PATH } from "./lib/windowPages.js";
 import { setUgcSelf } from "./components/UgcText.jsx";
 import { PATH_KEY, PATH_EVENT, readPathAt } from "./lib/puzzlePathProgress.js";
 import { LEADERBOARD_EVENT } from "./lib/leaderboardNav.js";
@@ -322,7 +322,7 @@ export default function App() {
     setViewedProfileAutoInvite(!!(opts && opts.invite));
     try {
       const path = "/user/" + upperMid;
-      if (window.location.pathname !== path) window.history.pushState({ userProfile: true }, "", path);
+      if (window.location.pathname !== path) window.history.pushState({ userProfile: true, winDepth: nextWinDepth(window.history.state, window.location.pathname) }, "", path);
     } catch { }
   }, [dockOn, dock.open]);   // eslint-disable-line react-hooks/exhaustive-deps
   const openUserProfileByUsername = useCallback(async (username, opts) => {
@@ -345,9 +345,19 @@ export default function App() {
   usePageTitle(viewedProfileMid ? t("프로필") : winPage ? { search: t("검색"), chat: t("채팅"), friend: t("친구"), user: t("프로필") }[winPage.kind] : (TABS.find((x) => x.key === tab) || {}).label);   // (v0.8.0) 탭 제목 "분석 · OpenChess"
   const openWinPage = useCallback((kind, peer) => {
     const path = kind === "chat" ? chatPath(peer) : WINDOW_PATH[kind];
-    try { if (plainPath() !== path) window.history.pushState({ winPage: true }, "", path); } catch { }
+    try { if (plainPath() !== path) window.history.pushState({ winPage: true, winDepth: nextWinDepth(window.history.state, window.location.pathname) }, "", path); } catch { }
     setViewedProfileMid(null); setViewedProfileAutoInvite(false);
     setWinPage({ kind, peer: peer || null });
+  }, []);
+  // (v0.9.5, 사용자 요청) 전용 페이지 상단 바의 돌아가기 — 열기 전에 있던 창으로(lib/windowPages.js windowReturnPlan).
+  useEffect(() => { notePopoutTab(); }, []);
+  useEffect(() => { if (!winPage && !viewedProfileMid) forgetPopoutTab(); }, [winPage, viewedProfileMid]);
+  const leaveWinPage = useCallback(() => {
+    const home = () => { setViewedProfileMid(null); setViewedProfileAutoInvite(false); setWinPage(null); try { window.history.replaceState(null, "", "/"); } catch { } };
+    const plan = windowReturnPlan(window.history.state, isPopoutTab());
+    if (plan === "home") { home(); return; }
+    if (plan === "close") { window.close(); setTimeout(home, 300); return; }   // 브라우저가 닫기를 막으면 이 탭에서 홈으로
+    window.history.go(-plan.back);
   }, []);
   const openMyProfilePage = useCallback(async () => {
     if (!user) return;
@@ -2299,7 +2309,7 @@ export default function App() {
         return <DockHost dock={dock} popoutOf={(w) => popoutPath(w, myMid)} renderBody={body} titleOf={(w) => (w.type === "search" ? t("검색") : w.type === "friends" ? t("친구") : w.type === "chats" ? t("채팅") : w.type === "profile" ? t("프로필") : w.type === "blocklist" ? t("차단 목록") : (w.username || t("채팅")))} />;
       })()}
       {/* (v0.8.8, 사용자 요청) 외부 창(새 탭) 전용 페이지 /search·/chat·/friend·/user — 데스크톱 비율로 새로 짠 레이아웃 */}
-      {winPage && !(winPage.kind === "user" && shownProfileMid) && <WindowPage page={winPage} ready={loaded} onNav={openWinPage} onLogin={() => openAuth("login")} me={user} myUid={uid} unread={unreadChatTotal} requests={pendingFriendCount} profile={profile}
+      {winPage && !(winPage.kind === "user" && shownProfileMid) && <WindowPage page={winPage} ready={loaded} onNav={openWinPage} onBack={leaveWinPage} onLogin={() => openAuth("login")} me={user} myUid={uid} unread={unreadChatTotal} requests={pendingFriendCount} profile={profile}
         onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} engine={engine}
         puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze}
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
@@ -2333,7 +2343,7 @@ export default function App() {
       {masterSlug && <MasterPage key={masterSlug} slug={masterSlug} onClose={closeMasterPage}
         onOpenGame={(sans) => { dismissMasterPage(); onOpenGame(sans); }} onOpenGameAnalyze={(g) => { dismissMasterPage(); onOpenGameAnalyze(g); }} onOpenTour={(id) => { dismissMasterPage(); onOpenTournament({ tourId: id }); }} />}
       {legacyLink && <LegacyPostPage key={legacyLink.mid + legacyLink.id} mid={legacyLink.mid} id={legacyLink.id} viewerUid={uid} onClose={closeLegacyLink} onOpenProfile={(mid) => { closeLegacyLink(); openUserProfile(mid); }} />}
-      {shownProfileMid && <UserProfilePage onNav={openWinPage} unread={unreadChatTotal} requests={pendingFriendCount} myPhoto={profile.photo} onEditProfile={() => { setProfileWinOpen(true); pushScreen("profile"); }} mid={shownProfileMid} autoInvite={viewedProfileAutoInvite} onClose={closeUserProfile} me={user} myUid={uid} onOpenOpening={onOpenOpening} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} mySolved={solved} myLineSolves={lineSolves} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
+      {shownProfileMid && <UserProfilePage onNav={openWinPage} onBack={leaveWinPage} unread={unreadChatTotal} requests={pendingFriendCount} myPhoto={profile.photo} onEditProfile={() => { setProfileWinOpen(true); pushScreen("profile"); }} mid={shownProfileMid} autoInvite={viewedProfileAutoInvite} onClose={closeUserProfile} me={user} myUid={uid} onOpenOpening={onOpenOpening} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} mySolved={solved} myLineSolves={lineSolves} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
       {profileWinOpen && user && (
         <ProfileEditSheet onClose={() => { setProfileWinOpen(false); popScreen("profile"); }} profile={profile} setProfile={setProfile} totalXp={totalXp} earnedTitles={earnedTitles} chesscom={chesscom} isDev={isDev} isCodev={isCodev} devOn={devOn} codevOn={codevOn} />
       )}

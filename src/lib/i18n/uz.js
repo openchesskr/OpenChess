@@ -6589,6 +6589,7 @@ export default {
   "{0}님이 푸는 중": "{0} shu yerda yechmoqda",
   "{0} 쪽으로 이동": "{0} tomon oʻtish",
   "새 업적": "Yangi yutuq",
+  "돌아가기": "Orqaga",
   "달성한 업적만 보기": "Faqat erishilganlar",
   "아직 달성한 업적이 없습니다.": "Hali erishilgan yutuq yoʻq.",
   // (v0.8.6) 데크메이트

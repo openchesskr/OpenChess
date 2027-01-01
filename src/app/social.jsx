@@ -331,7 +331,7 @@ function ProfileMoreMenu({ items, label }) {
     </div>
   );
 }
-export function UserProfilePage({ onNav, unread, requests, myPhoto, onEditProfile, docked, embedded, compact, hideRecentGames, onViewChange, mid, autoInvite, onClose, me, myUid, onOpenOpening, onOpenTitle, onOpenGame, onOpenGameAnalyze, onOpenPuzzle, mySolved, myLineSolves, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare }) {
+export function UserProfilePage({ onNav, onBack, unread, requests, myPhoto, onEditProfile, docked, embedded, compact, hideRecentGames, onViewChange, mid, autoInvite, onClose, me, myUid, onOpenOpening, onOpenTitle, onOpenGame, onOpenGameAnalyze, onOpenPuzzle, mySolved, myLineSolves, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare }) {
   const [pub, setPub] = useState(null);
   const [pubUid, setPubUid] = useState(null);
   const [pubUsername, setPubUsername] = useState(null);
@@ -531,7 +531,7 @@ export function UserProfilePage({ onNav, unread, requests, myPhoto, onEditProfil
   );
   return (
     <div style={embedded ? { borderRadius: 16, overflow: "hidden", border: "1px solid #C9B58C", background: T.paper } : docked ? { minHeight: "100%", background: T.paper } : { position: "fixed", inset: 0, zIndex: 300, background: desk ? "linear-gradient(180deg,#E9DCC2,#DDCCAA)" : T.paper, overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
-      {desk && onNav && <DeskHeader current={isSelf ? "user" : null} me={me} photo={myPhoto} unread={unread} requests={requests} onNav={onNav} />}
+      {desk && onNav && <DeskHeader current={isSelf ? "user" : null} me={me} photo={myPhoto} unread={unread} requests={requests} onNav={onNav} onBack={onBack} />}
       {safetyMsg && <div role="status" style={{ position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", zIndex: 410, padding: "10px 16px", borderRadius: 12, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, border: "1px solid " + T.brass, fontSize: 12.5, fontWeight: 700 }}>{safetyMsg}</div>}
       <AnimatePresence>
         {reportOpen && <ReportSheet key="profile-report" targetName={(pub && pub.nickname) || pubUsername || t("사용자")} snippet={null} alreadyBlocked={blockedByMe} onSubmit={submitProfileReport} onClose={() => setReportOpen(false)} />}

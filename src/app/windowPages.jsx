@@ -10,7 +10,7 @@ import { ChatsModal, FriendsModal, SearchModal } from "./social.jsx";
 //  /user는 내 MID를 알고 나면 UserProfilePage가 그리고(App.jsx), 여기서는 그 전의 불러오는 중·로그인 안내만 그린다.
 const Notice = ({ children }) => <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: "80px 20px", color: T.inkSoft, fontSize: 14, fontWeight: 700, textAlign: "center" }}>{children}</div>;
 
-export function WindowPage({ page, ready, onNav, onLogin, me, myUid, unread, requests, profile, ...rest }) {
+export function WindowPage({ page, ready, onNav, onBack, onLogin, me, myUid, unread, requests, profile, ...rest }) {
   const { kind, peer } = page;
   // 대화를 고를 때마다 뒤로 가기 기록을 쌓지 않는다(목록 ↔ 대화는 한 페이지 안의 일).
   const syncPeer = (username) => { try { window.history.replaceState(window.history.state, "", chatPath(username)); } catch { /* 주소를 못 바꿔도 대화는 열린다 */ } };
@@ -18,7 +18,7 @@ export function WindowPage({ page, ready, onNav, onLogin, me, myUid, unread, req
   const common = { ...rest, me, myUid, page: true, onClose: () => { } };
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "linear-gradient(180deg,#E9DCC2,#DDCCAA)", display: "flex", flexDirection: "column", overflowY: kind === "chat" ? "hidden" : "auto", WebkitOverflowScrolling: "touch" }}>
-      <DeskHeader current={kind} me={me} photo={profile && profile.photo} unread={unread} requests={requests} onNav={onNav} onLogin={ready ? onLogin : undefined} />
+      <DeskHeader current={kind} me={me} photo={profile && profile.photo} unread={unread} requests={requests} onNav={onNav} onBack={onBack} onLogin={ready ? onLogin : undefined} />
       {!ready ? <Notice>{t("불러오는 중…")}</Notice>
         : needLogin ? (
           <Notice>

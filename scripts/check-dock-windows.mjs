@@ -41,5 +41,18 @@ for (const [p, q, want] of [["/search", "", "search"], ["/chat/", "", "chat"], [
   if (((parseWindowPath(p, q) || {}).kind || null) !== want) fails.push("parseWindowPath(" + p + ") 종류가 틀림");
 if (parseWindowPath("/chat", "?with=Kim7").peer !== "Kim7" || parseWindowPath("/chat", "?with=%3Cb%3E").peer !== null || chatPath("a b") !== "/chat") fails.push("/chat?with= 상대 읽기가 틀림");
 for (const name of ["ChatsModal", "FriendsModal", "SearchModal"]) { const at = soc.indexOf("export function " + name + "("); if (!/\n  if \(page\) (return|\{)/.test(soc.slice(at, soc.indexOf("\nexport ", at + 10)))) fails.push(name + ": 전용 페이지(page) 배치 없음"); }
+// ④ (v0.9.5, 사용자 요청) 전용 페이지 상단 바 맨 오른쪽의 돌아가기 — 처음 있던 창으로 한 번에 돌아간다
+{
+  const { nextWinDepth, windowReturnPlan } = await import("../src/lib/windowPages.js"), eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) fails.push("돌아가기: " + m + " = " + JSON.stringify(a)); };
+  const d1 = nextWinDepth(null, "/setting"), d2 = nextWinDepth({ winDepth: d1 }, "/user/ABCDE1234"), d3 = nextWinDepth({ winDepth: d2 }, "/chat");
+  eq([d1, d2, d3, nextWinDepth({ winDepth: 3 }, "/analysis")], [1, 2, 3, 1], "winDepth");
+  eq(windowReturnPlan({ winPage: true, winDepth: 3 }, false), { back: 3 }, "세 번 옮긴 뒤");
+  eq(windowReturnPlan({ userProfile: true, winDepth: 2 }, true), { back: 1 }, "목록에서 연 남의 프로필");
+  eq(windowReturnPlan({ winPage: true, winDepth: 2 }, true), "close", "외부 창으로 열린 탭"); eq(windowReturnPlan(null, false), "home", "주소로 바로 들어옴");
+  const hd = readFileSync(join(ROOT, "src/components/deskHeader.jsx"), "utf8");
+  if (!(hd.lastIndexOf('aria-label={t("돌아가기")}') > hd.lastIndexOf("onLogin && <button"))) fails.push("상단 바 맨 오른쪽에 돌아가기 버튼 없음");
+  if ((app.match(/onBack=\{leaveWinPage\}/g) || []).length !== 2 || !/<DeskHeader [^\n]*onBack=\{onBack\}/.test(soc)) fails.push("전용 페이지에 돌아가기 연결 없음");
+  if ((app.match(/winDepth: nextWinDepth\(/g) || []).length !== 2) fails.push("전용 페이지를 여는 pushState에 winDepth 없음");
+}
 if (fails.length) { console.error("✗ 도킹 창 검사 실패:\n" + fails.map((x) => "  - " + x).join("\n")); process.exit(1); }
 console.log("✓ 도킹 창: 폭 맞춤(오래된 창부터 접기)·float 보호·헤더 연결·프로필 창·모달 docked 지원");
