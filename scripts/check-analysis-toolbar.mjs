@@ -28,10 +28,10 @@ if (!/onLoadPgn=\{\(moves\) => \{ onLoadPgn\(moves\); setEditorOpen\(false\); \}
   const { positionProblem, cleanEp } = await import("../src/lib/positionCheck.js"), R = await import("../src/lib/chessRules.js"), { Chess } = await import("chess.js");
   const why = (fen) => { const p = R.parseFenFull(fen); return positionProblem(p.board, p.turn); };
   for (const [fen, word] of [["8/8/8/8/8/8/8/8 w - - 0 1", "백 킹"], ["4k3/8/8/8/8/8/8/3KK3 w - - 0 1", "백 킹"], ["8/8/8/8/8/8/8/4K3 w - - 0 1", "흑 킹"], ["3kk3/8/8/8/8/8/8/4K3 w - - 0 1", "흑 킹"],
-    ["P3k3/8/8/8/8/8/8/4K3 w - - 0 1", "랭크"], ["4k3/8/8/8/8/8/8/p3K3 w - - 0 1", "랭크"], ["4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1", "8개"], ["4k3/8/8/NN6/NNNNNNN1/QQQQQQQQ/8/4K3 w - - 0 1", "16개"],
-    ["4k3/8/8/8/8/Q7/PPPPPPPP/3QK3 w - - 0 1", "승격"], ["8/8/8/3kK3/8/8/8/8 w - - 0 1", "붙어"], ["4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", "차례"], ["4k3/4r3/8/8/8/8/8/4K3 b - - 0 1", "차례"],
+    ["8/8/8/3kK3/8/8/8/8 w - - 0 1", "붙어"], ["4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", "차례"], ["4k3/4r3/8/8/8/8/8/4K3 b - - 0 1", "차례"],
     ["4r1k1/8/8/8/7b/3n4/8/4K3 w - - 0 1", "셋"]]) if (!String(why(fen)).includes(word)) fails.push("막아야 할 포지션(" + word + "): " + fen + " → " + why(fen));
-  for (const fen of ["4k3/8/8/8/8/8/4R3/4K3 b - - 0 1", "4r1k1/8/8/8/8/3n4/8/4K3 w - - 0 1", "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "6k1/8/8/8/NNNNNNNN/NN6/8/6K1 w - - 0 1", "4k3/8/8/8/8/8/8/4K3 w - - 0 1"])
+  // 특이하기만 한 배치(끝 랭크 폰, 폰 9개, 기물 16개 초과)는 막지 않는다(사용자 결정)
+  for (const fen of ["P3k3/8/8/8/8/8/8/p3K3 w - - 0 1", "4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1", "k7/7p/8/NNNNNNN1/NNNNNNNN/PPPPPPPP/8/4K3 w - - 0 1", "4k3/8/8/8/8/8/4R3/4K3 b - - 0 1", "4r1k1/8/8/8/8/3n4/8/4K3 w - - 0 1", "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "6k1/8/8/8/NNNNNNNN/NN6/8/6K1 w - - 0 1", "4k3/8/8/8/8/8/8/4K3 w - - 0 1"])
     if (why(fen)) fails.push("막으면 안 되는 포지션: " + fen + " → " + why(fen));
   let seed = 7, seen = 0; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
   for (let g = 0; g < 40; g++) { const c = new Chess(); for (let i = 0; i < 160 && !c.isGameOver(); i++) { const m = c.moves(); c.move(m[rnd(m.length)]); const f = c.fen(), p = R.parseFenFull(f); seen++;

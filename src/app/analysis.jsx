@@ -494,7 +494,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   const copyFen = async () => { try { await navigator.clipboard.writeText(fenText); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { } };
   // 이미지 스캔: 확인 화면에서 적용한 배치, 차례, 캐슬링 권리를 보드에 올린다(되돌리기 가능).
   const onScan = (fen) => { const p = parseFenFull(fen); if (p) { pushSnap({ board: p.board, turn: p.turn, rights: p.rights, ep: null }); setFenErr(""); } };
-  // (v0.9.5, 사용자 요청) 실제 대국에서 나올 수 없는 포지션(킹 1개가 아님 등)이나 잘못 적은 FEN이 남아 있으면 저장하지 못한다.
+  // (v0.9.5, 사용자 요청) 킹과 체크가 규칙에 맞지 않는 포지션이나 잘못 적은 FEN이 남아 있으면 저장하지 못한다.
   const problem = useMemo(() => positionProblem(board, turn), [board, turn]);
   const blockReason = fenErr || problem;
   const handleDone = () => { if (blockReason) return; const p = parseFenFull(fenText); if (p) onApply(p); };

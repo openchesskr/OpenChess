@@ -1,25 +1,14 @@
-// (v0.9.5, 사용자 요청) 보드 편집 — 실제 대국에서 나올 수 없는 포지션은 저장하지 못하게 한다.
+// (v0.9.5, 사용자 요청) 보드 편집 — 킹과 체크가 규칙에 맞지 않는 포지션은 저장하지 못하게 한다.
+//  끝 랭크의 폰이나 많은 기물처럼 특이하기만 한 배치는 막지 않는다(사용자 결정).
 import { kingPos, isAttacked } from "./chessRules.js";
 import { t } from "./i18n.js";
 
 /** 저장할 수 없는 이유(문구) 하나, 문제없으면 null. 메이트·스테일메이트처럼 이미 끝난 포지션은 막지 않는다. */
 export function positionProblem(board, turn) {
-  const n = { w: { all: 0 }, b: { all: 0 } };
-  let edgePawn = false;
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-    const p = board[r][c]; if (!p) continue;
-    n[p.c].all++; n[p.c][p.t] = (n[p.c][p.t] || 0) + 1;
-    if (p.t === "P" && (r === 0 || r === 7)) edgePawn = true;
-  }
-  if (n.w.K !== 1) return t("백 킹은 정확히 1개 필요");
-  if (n.b.K !== 1) return t("흑 킹은 정확히 1개 필요");
-  if (edgePawn) return t("1랭크와 8랭크에는 폰을 둘 수 없음");
-  for (const s of [n.w, n.b]) {
-    if ((s.P || 0) > 8) return t("폰은 한쪽에 8개까지");
-    if (s.all > 16) return t("기물은 한쪽에 16개까지");
-    const promoted = [["Q", 1], ["R", 2], ["B", 2], ["N", 2]].reduce((a, [k, base]) => a + Math.max(0, (s[k] || 0) - base), 0);
-    if (promoted > 8 - (s.P || 0)) return t("승격으로도 나올 수 없는 기물 수");
-  }
+  const kings = { w: 0, b: 0 };
+  for (const row of board) for (const p of row) if (p && p.t === "K") kings[p.c]++;
+  if (kings.w !== 1) return t("백 킹은 정확히 1개 필요");
+  if (kings.b !== 1) return t("흑 킹은 정확히 1개 필요");
   const wk = kingPos(board, "w"), bk = kingPos(board, "b");
   if (Math.max(Math.abs(wk[0] - bk[0]), Math.abs(wk[1] - bk[1])) <= 1) return t("두 킹이 붙어 있을 수 없음");
   const other = turn === "w" ? "b" : "w", ok = turn === "w" ? bk : wk;
