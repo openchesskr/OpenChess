@@ -43,6 +43,9 @@ if (/@\{\(pub && pub\.displayId\) \|\| pubUsername\}\{roleIcon/.test(socialSrc))
 const titleNavSrc = fs.readFileSync(new URL("../src/lib/titleNav.js", import.meta.url), "utf8");
 if (!/export const takeTitleNav/.test(titleNavSrc) || !/setTitleNav\(id\); switchTab\("dex"/.test(appSrc0())) fail("칭호 이동 요청(titleNav)이 App과 연결되지 않음");
 if (!/spot=\{spot === id\}/.test(dexSrc) || !/data-title-id=\{id\}/.test(common)) fail("업적 화면이 칭호를 흔들어 보여 주지 않음(spot)");
+// (v0.9.5, 사용자 요청) "달성한 업적만 보기"는 화면 폭·전체 화면과 관계없이 전체 화면 버튼 바로 오른쪽 한 줄에 둔다
+const frameSrc = fs.readFileSync(new URL("../src/components/schematicFrame.jsx", import.meta.url), "utf8");
+if (!/\{tools && <div className="no-pan" style=\{\{ position: "absolute", left: fsv\.fs \? 44 : 40, top: fsv\.fs \? "calc\(env\(safe-area-inset-top\) \+ 10px\)" : 6,/.test(frameSrc)) fail("업적 도감의 도구가 전체 화면 버튼 바로 오른쪽에 있지 않음(schematicFrame tools)");
 // (v0.7.5) /user 페이지 "업적" 섹션의 대표 칭호 2개 — 누르면 도감 업적 화면으로 이동하고, 업적 수(달성/전체)를 보여 준다
 if (!/onClick=\{onOpenTitle \? \(\) => onOpenTitle\(id\)/.test(socialSrc) || !/<ProfileAchievements pub=\{pub\} onOpenTitle=\{onOpenTitle\} \/>/.test(socialSrc)) fail("/user 페이지의 대표 칭호를 눌러도 도감으로 이동하지 않음");
 if (!/featuredTitles: featuredTitlesFor\(profile\.featuredTitles, earnedTitles\)/.test(appSrc0()) || !/achv: \{ earned: earnedTitles\.size, total: ALL_TITLE_IDS\.length \}/.test(appSrc0())) fail("공개 프로필에 대표 칭호·업적 수가 올라가지 않음");

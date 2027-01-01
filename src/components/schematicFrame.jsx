@@ -77,7 +77,7 @@ function Plaque({ p, text, cls, style }) {
 
 /**
  * memKey: 보던 위치를 남길 이름("dex.titles" 등) · layout: lib/dexSmallLayouts.js 결과 · plaqueText: { N,E,S,W } · renderNode(n, picked)
- * selId/onSelect: 고른 블록 · card: 고른 블록의 상세 카드(노드, boxRef를 받는 함수) · search: { placeholder, empty, find(q) → [{ id, title, sub, tag, tagLabel }] } · tools: 전체 화면 버튼 옆(좁은 화면은 그 아래 줄) 도구
+ * selId/onSelect: 고른 블록 · card: 고른 블록의 상세 카드(노드, boxRef를 받는 함수) · search: { placeholder, empty, find(q) → [{ id, title, sub, tag, tagLabel }] } · tools: 전체 화면 버튼 바로 오른쪽 도구(v0.9.5, 사용자 요청: 화면 폭과 관계없이 항상 오른쪽)
  * apiRef: { flyTo(id, done) }
  */
 export function SchematicFrame({ memKey, layout, plaqueText, vertical, renderNode, selId, onSelect, onReset, card, search, tools, apiRef, empty }) {
@@ -257,7 +257,7 @@ export function SchematicFrame({ memKey, layout, plaqueText, vertical, renderNod
           <button onClick={() => zoomBy(SCHEMATIC_ZOOM_STEP)} title={t("확대")} style={zbtn}>＋</button>
         </div>
         <SchematicFsButton fs={fsv.fs} onToggle={fsv.toggle} hidden={introOn || flying} />
-        {tools && <div className="no-pan" style={{ position: "absolute", ...(vertical && !fsv.fs ? { left: 6, top: 40 } : { left: fsv.fs ? 46 : 40, top: fsv.fs ? "calc(env(safe-area-inset-top) + 10px)" : 6 }), zIndex: 60, display: "flex", flexWrap: "wrap", gap: 6, ...fade }}>{tools}</div>}
+        {tools && <div className="no-pan" style={{ position: "absolute", left: fsv.fs ? 44 : 40, top: fsv.fs ? "calc(env(safe-area-inset-top) + 10px)" : 6, maxWidth: "calc(100% - 144px)", zIndex: 60, display: "flex", gap: 6, ...fade }}>{tools}</div>}
         {empty && <div style={{ position: "absolute", left: 0, right: 0, top: "50%", marginTop: 64, textAlign: "center", fontSize: 12.5, fontWeight: 700, color: T.inkSoft, pointerEvents: "none" }}>{empty}</div>}
         <div ref={canvasRef} data-schem-canvas="" style={{ position: "absolute", left: 0, top: 0, width: 1, height: 1, transform: "translate(" + viewRef.current.x + "px," + viewRef.current.y + "px) scale(" + viewRef.current.z + ")", transformOrigin: "0 0" }}>
           <svg width={1} height={1} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", overflow: "visible" }}>

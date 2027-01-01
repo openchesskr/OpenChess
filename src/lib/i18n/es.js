@@ -7158,8 +7158,7 @@ export default {
   "{0}님이 푸는 중": "{0} está resolviendo aquí",
   "{0} 쪽으로 이동": "Ir a {0}",
   "새 업적": "Nuevo logro",
-  "달성한 업적만 보기": "Ver solo logros obtenidos",
-  "달성한 업적으로 이동": "Ir a logros obtenidos",
+  "달성한 업적만 보기": "Solo logros obtenidos",
   "아직 달성한 업적이 없습니다.": "Aún no has obtenido logros.",
   // (v0.8.6) 데크메이트
   "카드를 골라 기보를 만드세요": "Elige cartas para formar una jugada",

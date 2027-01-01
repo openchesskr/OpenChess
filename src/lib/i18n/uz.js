@@ -6589,8 +6589,7 @@ export default {
   "{0}님이 푸는 중": "{0} shu yerda yechmoqda",
   "{0} 쪽으로 이동": "{0} tomon oʻtish",
   "새 업적": "Yangi yutuq",
-  "달성한 업적만 보기": "Faqat erishilgan yutuqlar",
-  "달성한 업적으로 이동": "Erishilgan yutuqqa oʻtish",
+  "달성한 업적만 보기": "Faqat erishilganlar",
   "아직 달성한 업적이 없습니다.": "Hali erishilgan yutuq yoʻq.",
   // (v0.8.6) 데크메이트
   "카드를 골라 기보를 만드세요": "Yurish tuzish uchun kartalarni tanlang",

@@ -7159,7 +7159,6 @@ export default {
   "{0} 쪽으로 이동": "Go to {0}",
   "새 업적": "New achievement",
   "달성한 업적만 보기": "Show earned only",
-  "달성한 업적으로 이동": "Go to earned",
   "아직 달성한 업적이 없습니다.": "No achievements earned yet.",
   // (v0.8.6) 데크메이트
   "카드를 골라 기보를 만드세요": "Pick cards to build a move",
