@@ -47,7 +47,7 @@ const cm = readFileSync(new URL("../src/app/common.jsx", import.meta.url), "utf8
 if (!/export async function analyzeGame\(fullSans, engine, depth, onProgress, movetime = 250, onMove, fenRoot, opts = null\)/.test(cm)) fails.push("common.jsx: analyzeGame이 opts(quick)를 받지 않음");
 if (!/const mt = light \? /.test(cm) || !/lightCount \* QUICK_BOOK_MT_MULT/.test(cm)) fails.push("common.jsx: 빠른 리뷰의 이론 수 구간 단축·예산 차감이 빠짐");
 if (!/Math\.min\(quick \? QUICK_MULTIPV : 3, legalCounts\[i\]\)/.test(cm)) fails.push("common.jsx: 빠른 리뷰 MultiPV 2가 빠짐(일반 리뷰는 3)");
-if (!/fenRoot, \{ quick: !!quick, foreground: true \}\)/.test(rv) || !/setTimeout\(push, 150\)/.test(rv)) fails.push("review.jsx: 빠른 리뷰 옵션 전달·부분 결과 다시 그리기 묶음이 빠짐");
+if (!/fenRoot, \{ quick: !!quick, foreground: true, cancelled: closed/.test(rv) || !/setTimeout\(push, 150\)/.test(rv)) fails.push("review.jsx: 빠른 리뷰 옵션 전달·부분 결과 다시 그리기 묶음이 빠짐");
 const ar = readFileSync(new URL("../src/app/autoReview.js", import.meta.url), "utf8");
 if (!/\{ quick: !!quick, background: true \}\)/.test(ar)) fails.push("autoReview.js: 성장 분석 자동 리뷰에 빠른 리뷰 옵션이 전달되지 않음");
 

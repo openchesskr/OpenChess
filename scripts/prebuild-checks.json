@@ -79,6 +79,7 @@
     "check-pvp-entry",
     "check-sql-order",
     "check-review-intro-layout",
+    "check-review-reveal",
     "check-coord-finish",
     "check-sql-table-columns",
     "check-move-grading",
