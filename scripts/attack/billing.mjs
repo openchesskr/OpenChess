@@ -5,7 +5,7 @@ import { Sandbox } from "./sandbox.mjs";
 import { billingMode, charge, handleBilling, handleBillingCron } from "../../api/_lib/billing.js";
 const box = new Sandbox(), fails = []; let n = 0;
 const ok = (name, cond, extra = "") => { n++; if (!cond) fails.push(name + (extra !== "" ? " → " + JSON.stringify(extra).slice(0, 300) : "")); };
-const id = (k) => `0000000${k}-0000-4000-8000-000000000000`, DEV = id(1), A = id(2), B = id(3), C = id(4);
+const id = (k) => `0000000${k}-0000-4000-8000-000000000000`, DEV = id(1), A = id(2), B = id(3), C = id(4), D = id(5), F = id(6);
 const q = (v) => (v == null ? "null" : typeof v === "string" ? "'" + v.replace(/'/g, "''") + "'" : String(v));
 const sql = (s) => { const r = box.admin(s); if (!r.ok) throw new Error(r.err + "\n" + s); return r.out; };
 
@@ -47,8 +47,8 @@ const join = async (u, key = "k" + u[7], mode = live) => { const s = await call(
 const passMonth = (u) => sql(`update public.supporter_subs set next_charge_at = now() - interval '1 minute', updated_at = now() - interval '30 days' where uid = '${u}'; update public.supporters set until = now() + interval '20 hours' where uid = '${u}'; update public.supporter_payments set settled_at = settled_at - interval '30 days' where uid = '${u}'`);
 try {
   box.boot();
-  sql(`insert into auth.users(id, email) values ${[DEV, A, B, C].map((u, i) => `('${u}','u${i}@t.t')`).join(",")};
-    insert into public.profiles(id, username, pub) values ('${DEV}','openchesskr','{}'),('${A}','alice','{}'),('${B}','bob','{}'),('${C}','carol','{}') on conflict (id) do update set username = excluded.username;`);
+  sql(`insert into auth.users(id, email) values ${[DEV, A, B, C, D, F].map((u, i) => `('${u}','u${i}@t.t')`).join(",")};
+    insert into public.profiles(id, username, pub) values ('${DEV}','openchesskr','{}'),('${A}','alice','{}'),('${B}','bob','{}'),('${C}','carol','{}'),('${D}','dave','{}'),('${F}','frank','{}') on conflict (id) do update set username = excluded.username;`);
 
   // 열림과 닫힘
   ok("열기 전에는 실제 키를 거부", billingMode({ TOSS_CLIENT_KEY: "live_ck_1", TOSS_SECRET_KEY: "live_sk_1" }, false) === null);
@@ -99,6 +99,16 @@ try {
   sql(`update public.supporter_payments set created_at = now() - interval '1 day' where status = 'pending'`); T.next = "ok"; r = await cron();
   ok("다음 날 실패로 적고 하루 뒤 다시 결제", r.failed === 1 && r.done === 0 && sql(`select status from public.supporter_subs where uid = '${C}'`) === "past_due", r);
   sql(`update public.supporter_subs set next_charge_at = now() where uid = '${C}'`); r = await cron(); ok("다시 결제 성공", r.done === 1 && sql(`select status || fails from public.supporter_subs where uid = '${C}'`) === "active0", r);
+
+  // 첫 결제 결과를 기다리는 동안의 해지와 탈퇴(BUG-386): 늦게 확인된 결제가 구독을 되살리면 안 된다
+  const sub = (u) => sql(`select status || ':' || (next_charge_at is null) from public.supporter_subs where uid = '${u}'`);
+  for (const [u, name, stop] of [[D, "해지", () => call(D, "billing_cancel")], [F, "탈퇴 요청", async () => box.as("authenticated", F, "select public.request_account_deletion();")]]) {
+    T.next = "timeout"; T.lookup = false; await join(u); await stop(); T.next = "ok"; T.lookup = true;
+    sql(`update public.supporter_payments set created_at = now() - interval '1 hour' where status = 'pending'`); await cron();
+    ok("첫 결제 확인 중 " + name + "하면 기간만 주고 정기결제는 없음", sub(u) === "canceled:true" && until(u) >= 28, [sub(u), until(u)]);
+    passMonth(u); sql(`update public.supporter_subs set next_charge_at = null where uid = '${u}' and status = 'canceled'`); c0 = charges(); await cron(); ok(name + " 뒤 다음 달 결제 없음", charges() === c0);
+  }
+  sql(`update public.supporters set until = now() - interval '1 day' where uid = '${D}'`); const back = await join(D, "k8"); ok("해지하고 기간이 끝난 뒤 다시 구독하면 정상 구독", back.result === "done" && sub(D) === "active:false", back);
 
   // 환불
   ok("두 번 이상 결제했으면 직접 환불 불가", (await call(A, "billing_refund")).code === 409);

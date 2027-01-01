@@ -171,7 +171,8 @@ begin
       update public.supporter_subs set status = 'active', fails = 0, next_charge_at = greatest(now(), v_until - interval '1 day'), updated_at = now() where uid = p_uid and live = p_live;
       return jsonb_build_object('state', 'active');
     end if;
-    update public.supporter_subs set price = p_price, updated_at = now() where uid = p_uid and live = p_live returning * into s;
+    -- 이전 해지는 여기서 끝난다. 이 뒤의 'canceled'는 결제되는 사이에 해지했다는 뜻이라 billing_settle이 지킨다.
+    update public.supporter_subs set price = p_price, status = case when status = 'canceled' then 'none' else status end, updated_at = now() where uid = p_uid and live = p_live returning * into s;
   elsif s.status not in ('active', 'past_due') or s.next_charge_at is null or s.next_charge_at > now() then
     return jsonb_build_object('state', 'none');
   end if;
@@ -196,9 +197,9 @@ begin
     if pay.uid is not null then
       insert into public.supporters(uid, until) values (pay.uid, pay.period_end)
         on conflict (uid) do update set until = greatest(public.supporters.until, excluded.until), updated_at = now();
-      -- 결제되는 사이에 해지했으면 해지 상태를 지킨다(이번 달 기간만 준다).
-      update public.supporter_subs set status = case when pay.kind = 'renew' and status = 'canceled' then status else 'active' end,
-             next_charge_at = case when pay.kind = 'renew' and status = 'canceled' then null else pay.period_end - interval '1 day' end, fails = 0, updated_at = now()
+      -- 결제되는 사이에 해지하거나 탈퇴를 요청했으면 첫 결제든 정기결제든 해지 상태를 지킨다(낸 기간만 준다).
+      update public.supporter_subs set status = case when status = 'canceled' then status else 'active' end,
+             next_charge_at = case when status = 'canceled' then null else pay.period_end - interval '1 day' end, fails = 0, updated_at = now()
        where uid = pay.uid and live = pay.live;
     end if;
     return 'done';
@@ -212,9 +213,10 @@ begin
   end if;
   return 'failed';
 end; $$;
+-- 첫 결제 결과를 기다리는 중('none')에도 해지를 적는다. 적지 않으면 늦게 확인된 결제가 구독을 살린다.
 create or replace function public.billing_cancel(p_uid uuid, p_live boolean)
 returns void language sql security definer set search_path = public as $$
-  update public.supporter_subs set status = 'canceled', next_charge_at = null, updated_at = now() where uid = p_uid and live = p_live and status in ('active', 'past_due');
+  update public.supporter_subs set status = 'canceled', next_charge_at = null, updated_at = now() where uid = p_uid and live = p_live and status <> 'canceled';
 $$;
 -- 첫 결제 뒤 7일 안에는 전액 환불할 수 있다. 계정마다 한 번(반복해서 쓰고 환불받는 것을 막음), 그 밖의 환불은 문의로 받는다.
 create or replace function public._billing_refundable(p_uid uuid, p_live boolean)
