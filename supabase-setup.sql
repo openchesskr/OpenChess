@@ -89,6 +89,193 @@ create or replace function public.my_supporter()
 returns timestamptz language sql stable security definer set search_path = public as $$
   select s.until from public.supporters s where s.uid = auth.uid() and s.until > now();
 $$;
+-- (v0.9.6) 서포터 정기결제(토스페이먼츠 자동결제). 모두 서버(api/_lib/billing.js, service_role)만 쓴다.
+--  · supporter_subs: 카드 등록(빌링키)과 다음 결제 시각. 시험 키와 실제 키의 기록이 섞이지 않게 live로 나눈다. 빌링키는 그 카드로 결제할 수 있는 값이라 브라우저에 보내지 않는다.
+--  · supporter_payments: 결제 기록. 전자상거래법에 따라 5년 보관하므로 탈퇴하면 uid만 비운다. 한 사람에게 처리 중(pending)인 결제는 하나뿐이다(중복 결제 방지).
+--  · 순서: billing_begin이 pending 기록을 먼저 만들고 → 서버가 토스에 승인을 요청하고 → billing_settle이 결과를 적는다. 응답을 못 받으면 pending으로 남아, 나중에 주문번호로 조회해 맞춘다.
+create table if not exists public.supporter_subs (
+  uid uuid not null references auth.users(id) on delete cascade,
+  live boolean not null,
+  customer_key uuid not null unique default gen_random_uuid(),
+  billing_key text,
+  card text,
+  status text not null default 'none' check (status in ('none', 'active', 'canceled', 'past_due')),
+  price int,
+  next_charge_at timestamptz,
+  fails int not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (uid, live)
+);
+create table if not exists public.supporter_payments (
+  order_id text primary key,
+  uid uuid references auth.users(id) on delete set null,
+  live boolean not null,
+  kind text not null check (kind in ('start', 'renew')),
+  amount int not null check (amount > 0),
+  status text not null default 'pending' check (status in ('pending', 'done', 'failed', 'refunded')),
+  payment_key text,
+  receipt_url text,
+  fail_code text,
+  period_start timestamptz not null,
+  period_end timestamptz not null,
+  created_at timestamptz not null default now(),
+  settled_at timestamptz
+);
+create unique index if not exists supporter_payments_one_pending on public.supporter_payments (uid) where status = 'pending';
+create index if not exists supporter_payments_uid on public.supporter_payments (uid, created_at desc);
+alter table public.supporter_subs enable row level security;
+alter table public.supporter_payments enable row level security;
+revoke all on public.supporter_subs from public, anon, authenticated;
+revoke all on public.supporter_payments from public, anon, authenticated;
+-- 결제할 수 없는 계정: 탈퇴 유예 중이거나 이용 정지 중
+create or replace function public._billing_blocked(p_uid uuid)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  return public._account_suspended(p_uid) or not exists (select 1 from public.profiles p where p.id = p_uid and p.deletion_scheduled_at is null);
+end; $$;
+create or replace function public.billing_customer(p_uid uuid, p_live boolean)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v uuid;
+begin
+  if public._billing_blocked(p_uid) then raise exception 'account restricted'; end if;
+  insert into public.supporter_subs(uid, live) values (p_uid, p_live) on conflict do nothing;
+  select customer_key into v from public.supporter_subs where uid = p_uid and live = p_live;
+  return v;
+end; $$;
+-- 카드 등록. 이전 빌링키를 돌려준다(서버가 토스에서도 지운다).
+create or replace function public.billing_key_set(p_uid uuid, p_live boolean, p_customer uuid, p_key text, p_card text)
+returns text language plpgsql security definer set search_path = public as $$
+declare s public.supporter_subs;
+begin
+  select * into s from public.supporter_subs where uid = p_uid and live = p_live and customer_key = p_customer for update;
+  if s.uid is null or coalesce(p_key, '') = '' then raise exception 'customer mismatch'; end if;
+  update public.supporter_subs set billing_key = p_key, card = left(p_card, 60), updated_at = now() where uid = p_uid and live = p_live;
+  return nullif(s.billing_key, p_key);
+end; $$;
+-- 결제 시작. {state: 'charge'|'pending'|'active'|'none', order_id, amount, billing_key, customer_key}
+--  start: 이미 구독 중이면 결제하지 않는다(카드만 바뀜). 해지했지만 기간이 남았으면 결제 없이 되살린다.
+create or replace function public.billing_begin(p_uid uuid, p_live boolean, p_kind text, p_price int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.supporter_subs; pay public.supporter_payments; v_until timestamptz; v_from timestamptz;
+begin
+  if p_kind not in ('start', 'renew') then raise exception 'bad kind'; end if;
+  select * into s from public.supporter_subs where uid = p_uid and live = p_live for update;
+  if s.uid is null or s.billing_key is null then return jsonb_build_object('state', 'none'); end if;
+  if public._billing_blocked(p_uid) then raise exception 'account restricted'; end if;
+  select * into pay from public.supporter_payments where uid = p_uid and status = 'pending';
+  if pay.order_id is not null then return jsonb_build_object('state', 'pending', 'order_id', pay.order_id); end if;
+  select until into v_until from public.supporters where uid = p_uid and until > now();
+  if p_kind = 'start' then
+    if s.status = 'active' and v_until is not null then return jsonb_build_object('state', 'active'); end if;
+    if s.status = 'canceled' and v_until is not null then
+      update public.supporter_subs set status = 'active', fails = 0, next_charge_at = greatest(now(), v_until - interval '1 day'), updated_at = now() where uid = p_uid and live = p_live;
+      return jsonb_build_object('state', 'active');
+    end if;
+    update public.supporter_subs set price = p_price, updated_at = now() where uid = p_uid and live = p_live returning * into s;
+  elsif s.status not in ('active', 'past_due') or s.next_charge_at is null or s.next_charge_at > now() then
+    return jsonb_build_object('state', 'none');
+  end if;
+  v_from := coalesce(v_until, now());
+  insert into public.supporter_payments(order_id, uid, live, kind, amount, period_start, period_end)
+    values ('ocs_' || replace(gen_random_uuid()::text, '-', ''), p_uid, p_live, p_kind, coalesce(s.price, p_price), v_from, v_from + interval '1 month') returning * into pay;
+  return jsonb_build_object('state', 'charge', 'order_id', pay.order_id, 'amount', pay.amount, 'billing_key', s.billing_key, 'customer_key', s.customer_key);
+end; $$;
+-- 결제 결과 기록. 같은 주문을 두 번 적어도 기간은 한 번만 늘어난다. 금액이 다르면 거부한다.
+create or replace function public.billing_settle(p_order text, p_ok boolean, p_amount int default null, p_payment_key text default null, p_receipt text default null, p_fail text default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare pay public.supporter_payments; v_uid uuid; v_live boolean;
+begin
+  select uid, live into v_uid, v_live from public.supporter_payments where order_id = p_order;
+  perform 1 from public.supporter_subs where uid = v_uid and live = v_live for update;   -- billing_begin과 같은 순서로 잠근다
+  select * into pay from public.supporter_payments where order_id = p_order for update;
+  if pay.order_id is null then raise exception 'order not found'; end if;
+  if pay.status <> 'pending' then return pay.status; end if;
+  if p_ok then
+    if p_amount is distinct from pay.amount or coalesce(p_payment_key, '') = '' then raise exception 'amount mismatch'; end if;
+    update public.supporter_payments set status = 'done', payment_key = p_payment_key, receipt_url = left(p_receipt, 500), settled_at = now() where order_id = p_order;
+    if pay.uid is not null then
+      insert into public.supporters(uid, until) values (pay.uid, pay.period_end)
+        on conflict (uid) do update set until = greatest(public.supporters.until, excluded.until), updated_at = now();
+      -- 결제되는 사이에 해지했으면 해지 상태를 지킨다(이번 달 기간만 준다).
+      update public.supporter_subs set status = case when pay.kind = 'renew' and status = 'canceled' then status else 'active' end,
+             next_charge_at = case when pay.kind = 'renew' and status = 'canceled' then null else pay.period_end - interval '1 day' end, fails = 0, updated_at = now()
+       where uid = pay.uid and live = pay.live;
+    end if;
+    return 'done';
+  end if;
+  update public.supporter_payments set status = 'failed', fail_code = left(p_fail, 80), settled_at = now() where order_id = p_order;
+  -- 다음 달 결제 실패: 하루 간격으로 모두 세 번 시도하고 해지한다.
+  if pay.kind = 'renew' then
+    update public.supporter_subs set fails = fails + 1, status = case when fails >= 2 then 'canceled' else 'past_due' end,
+           next_charge_at = case when fails >= 2 then null else now() + interval '23 hours' end, updated_at = now()
+     where uid = pay.uid and live = pay.live and status in ('active', 'past_due');
+  end if;
+  return 'failed';
+end; $$;
+create or replace function public.billing_cancel(p_uid uuid, p_live boolean)
+returns void language sql security definer set search_path = public as $$
+  update public.supporter_subs set status = 'canceled', next_charge_at = null, updated_at = now() where uid = p_uid and live = p_live and status in ('active', 'past_due');
+$$;
+-- 첫 결제 뒤 7일 안에는 전액 환불할 수 있다. 계정마다 한 번(반복해서 쓰고 환불받는 것을 막음), 그 밖의 환불은 문의로 받는다.
+create or replace function public._billing_refundable(p_uid uuid, p_live boolean)
+returns text language sql stable security definer set search_path = public as $$
+  select min(order_id) from public.supporter_payments where uid = p_uid and live = p_live and status in ('done', 'refunded')
+  having count(*) = 1 and bool_and(status = 'done' and settled_at > now() - interval '7 days');
+$$;
+-- 환불 준비: 해지부터 하고(환불하는 사이 다음 결제가 나가지 않게) 취소할 결제를 돌려준다. 결제가 처리 중이면 거부한다.
+create or replace function public.billing_refund_begin(p_uid uuid, p_live boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v text;
+begin
+  perform 1 from public.supporter_subs where uid = p_uid and live = p_live for update;
+  v := public._billing_refundable(p_uid, p_live);
+  if v is null or exists (select 1 from public.supporter_payments where uid = p_uid and status = 'pending') then return null; end if;
+  perform public.billing_cancel(p_uid, p_live);
+  return (select jsonb_build_object('order_id', order_id, 'payment_key', payment_key, 'amount', amount) from public.supporter_payments where order_id = v);
+end; $$;
+-- 환불 완료: 그 결제로 받은 기간을 거둔다. 문의로 받은 환불은 토스 상점관리자에서 취소한 뒤 SQL Editor에서 select public.billing_refunded('주문번호'); 를 실행한다.
+create or replace function public.billing_refunded(p_order text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare pay public.supporter_payments;
+begin
+  update public.supporter_payments set status = 'refunded', settled_at = now() where order_id = p_order and status = 'done' returning * into pay;
+  if pay.order_id is null then return false; end if;
+  perform public.billing_cancel(pay.uid, pay.live);
+  update public.supporters set until = greatest(now(), until - (pay.period_end - pay.period_start)), updated_at = now() where uid = pay.uid;
+  return true;
+end; $$;
+-- 구독 화면에 보일 상태. 빌링키와 결제 키는 넣지 않는다.
+create or replace function public.billing_state(p_uid uuid, p_live boolean)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare s public.supporter_subs;
+begin
+  select * into s from public.supporter_subs where uid = p_uid and live = p_live;
+  return jsonb_build_object('status', coalesce(s.status, 'none'), 'card', s.card, 'has_card', s.billing_key is not null, 'price', s.price, 'next_charge_at', s.next_charge_at,
+    'until', (select until from public.supporters where uid = p_uid and until > now()),
+    'pending', (select order_id from public.supporter_payments where uid = p_uid and live = p_live and status = 'pending'),
+    'refundable', public._billing_refundable(p_uid, p_live) is not null,
+    'payments', coalesce((select jsonb_agg(x order by x.at desc) from (
+      select order_id, amount, status, coalesce(settled_at, created_at) as at, receipt_url from public.supporter_payments where uid = p_uid and live = p_live and status <> 'pending' order by created_at desc limit 24) x), '[]'::jsonb));
+end; $$;
+-- 매일 도는 정기결제 작업이 처리할 것: 결제할 사람, 결과를 모르는 결제, 더 쓰지 않는 카드
+create or replace function public.billing_work(p_live boolean, p_limit int default 100)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  return jsonb_build_object(
+    'due', coalesce((select jsonb_agg(uid) from (select uid from public.supporter_subs where live = p_live and status in ('active', 'past_due') and billing_key is not null and next_charge_at <= now() and not public._billing_blocked(uid) order by next_charge_at limit p_limit) a), '[]'::jsonb),
+    'pending', coalesce((select jsonb_agg(order_id) from (select order_id from public.supporter_payments where live = p_live and status = 'pending' and created_at < now() - interval '2 minutes' order by created_at limit p_limit) b), '[]'::jsonb),
+    'stale', coalesce((select jsonb_agg(jsonb_build_object('uid', uid, 'billing_key', billing_key)) from (select s.uid, s.billing_key from public.supporter_subs s where s.live = p_live and s.billing_key is not null and s.status in ('none', 'canceled') and s.updated_at < now() - interval '1 day'
+      and (not exists (select 1 from public.supporters u where u.uid = s.uid and u.until > now()) or exists (select 1 from public.profiles p where p.id = s.uid and p.deletion_scheduled_at is not null))
+      and not exists (select 1 from public.supporter_payments y where y.uid = s.uid and y.status = 'pending') limit p_limit) c), '[]'::jsonb));
+end; $$;
+create or replace function public.billing_key_clear(p_uid uuid, p_live boolean, p_key text)
+returns void language sql security definer set search_path = public as $$
+  update public.supporter_subs set billing_key = null, card = null, updated_at = now() where uid = p_uid and live = p_live and billing_key = p_key and status in ('none', 'canceled');
+$$;
+create or replace function public.purge_old_payments()
+returns void language sql security definer set search_path = public as $$
+  delete from public.supporter_payments where created_at < now() - interval '5 years';
+$$;
 create or replace function public._account_suspended(p_uid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.moderation_actions m where m.target_uid = p_uid and m.action = 'suspend' and m.lifted_at is null and (m.until is null or m.until > now()));
@@ -4347,6 +4534,7 @@ begin
   update public.profiles set deletion_scheduled_at = coalesce(deletion_scheduled_at, now() + interval '7 days')
    where id = v_me returning deletion_scheduled_at into v_at;
   if v_at is null then raise exception 'profile required'; end if;
+  perform public.billing_cancel(v_me, true), public.billing_cancel(v_me, false);   -- (v0.9.6) 탈퇴를 요청하면 정기결제도 그날 멈춘다
   return v_at;
 end; $$;
 -- 탈퇴 취소 — 유예 중에 다시 로그인한 본인만.
@@ -6246,4 +6434,10 @@ select cron.schedule(
   'user_reports_purge_daily',
   '20 18 * * *', -- UTC 18:20 = KST 03:20
   $$ select public.purge_old_reports(); $$
+);
+-- (v0.9.6) 보관 기간(5년)이 지난 결제 기록을 매일 지운다.
+select cron.schedule(
+  'supporter_payments_purge_daily',
+  '40 18 * * *', -- UTC 18:40 = KST 03:40
+  $$ select public.purge_old_payments(); $$
 );

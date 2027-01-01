@@ -516,7 +516,8 @@ export function buildSanBare(board, fr, fc, tr, tc, color, ep, promo) {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     if (r === fr && c === fc) continue;
     const o = board[r][c];
-    if (o && o.c === color && o.t === p.t && canMove(board, p.t, color, r, c, tr, tc, isCap)) others.push([r, c]);
+    // (v0.9.6, BUG-383) 핀에 걸려 실제로는 둘 수 없는 기물은 세지 않는다(PGN 표준, 서버 chess.js와 같은 표기)
+    if (o && o.c === color && o.t === p.t && canMove(board, p.t, color, r, c, tr, tc, isCap) && !exposesKing(board, r, c, tr, tc, color, null)) others.push([r, c]);
   }
   let disamb = "";
   if (others.length) {

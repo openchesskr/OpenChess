@@ -2,6 +2,7 @@
   "App.jsx",
   "FaqPage.jsx",
   "LegalPage.jsx",
+  "SupporterPage.jsx",
   "app/common.jsx",
   "app/dailyQuest.jsx",
   "app/legacyFeed.jsx",

@@ -31,6 +31,15 @@ function pngSize(file) {
 }
 
 const fails = [];
+// (v0.9.6, BUG-372) public/의 파일은 모두 사이트에 공개되고 앱에도 들어간다. 작업 메모처럼 정해진 종류가 아닌 파일은 실패시킨다.
+const OPEN = /\.(png|jpe?g|webp|svg|json|wasm|js|mp3|webmanifest)$/i, OPEN_NAMES = new Set(["apple-app-site-association", "robots.txt", "gpl-3.0.txt", "licenses.txt"]);
+(function names(dir) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) names(p);
+    else if (!OPEN.test(e.name) && !OPEN_NAMES.has(e.name) && !path.relative(PUB, p).startsWith("engine")) fails.push(`${path.relative(ROOT, p)}: 공개 폴더에 둘 종류가 아님(메모는 public/ 밖으로)`);
+  }
+})(PUB);
 let n = 0;
 for (const f of walk(PUB)) {
   n++;

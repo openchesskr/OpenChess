@@ -25,6 +25,9 @@ const LegalPage = lazy(afterFullCatalog(() => import("./LegalPage.jsx")));
 // (v0.8.8, 사용자 요청) 설정 탭 개발진 블록에서 떼어 낸 개발자 기록 전용 페이지.
 const DeveloperLogPage = lazy(afterFullCatalog(() => import("./DeveloperLogPage.jsx")));
 
+// (v0.9.6) 서포터 구독(/supporter) — 결제사 스크립트가 본 화면에 섞이지 않게 따로 연다. 이 주소만 보안 헤더가 달라(vercel.json) 항상 새로 불러와야 한다.
+const SupporterPage = lazy(afterFullCatalog(() => import("./SupporterPage.jsx")));
+
 const path = window.location.pathname.replace(/\/$/, "") || "/";
 // 배포 직후 예전 파일을 찾지 못해 동적 import가 실패하면 Vite가 이 이벤트를 보낸다. 파일이 정말 사라졌을 때만 한 번 새로고침한다(끊긴 것이면 그대로 둔다, BUG-359).
 window.addEventListener("vite:preloadError", (e) => { reloadIfStale(e && e.payload); });
@@ -34,6 +37,6 @@ if (!isNativeApp()) keepLangInAddress();
 initPerfMode(); // (v0.7.2) 저사양 기기 성능 모드(렉 방지) — 기기 성능만 본다
 createRoot(document.getElementById("root")).render(
   <AppErrorBoundary>
-    {path === "/about" ? <Suspense fallback={null}><AboutPage /></Suspense> : path === "/faq" ? <Suspense fallback={null}><FaqPage /></Suspense> : path === "/developer-log" ? <Suspense fallback={null}><DeveloperLogPage /></Suspense> : path === "/privacy" || path === "/terms" || path === "/account-deletion" || path === "/licenses" ? <Suspense fallback={null}><LegalPage kind={path.slice(1)} /></Suspense> : <App />}
+    {path === "/supporter" ? <Suspense fallback={null}><SupporterPage /></Suspense> : path === "/about" ? <Suspense fallback={null}><AboutPage /></Suspense> : path === "/faq" ? <Suspense fallback={null}><FaqPage /></Suspense> : path === "/developer-log" ? <Suspense fallback={null}><DeveloperLogPage /></Suspense> : path === "/privacy" || path === "/terms" || path === "/account-deletion" || path === "/licenses" ? <Suspense fallback={null}><LegalPage kind={path.slice(1)} /></Suspense> : <App />}
   </AppErrorBoundary>
 );

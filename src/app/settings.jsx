@@ -24,6 +24,7 @@ import { ReportsDevPanel } from "../components/chatPlus.jsx";
 import { BlockListBody, BlockListPage, BLOCK_INLINE_MAX } from "../components/blockList.jsx";
 import { CopyIconButton, InfoBox, ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
 import { CONTACT_EMAIL } from "../lib/siteConfig.js";
+import { supporterEntry } from "../lib/supporter.js";
 import { t, tx, lang, LANGS, setLang, fmtDate, fmtDateOnly, WORD_BREAK } from "../lib/i18n.js";
 import Dropdown from "../components/Dropdown.jsx";
 import { ToggleSwitch } from "../components/uiPrimitives.jsx";   // (v0.8.0, BUG-202) 공용 켜기/끄기 스위치
@@ -927,6 +928,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             <div className="flex items-center gap-1" style={{ fontSize: 13, fontWeight: 800, color: T.ink }}><Zap size={14} style={{ color: T.brass }} />{t("빠른 리뷰")}</div>
             {!supporter && <div style={{ fontSize: 11.5, color: T.inkSoft, marginTop: 3 }}>{quickLocked ? t("서포터 전용 기능") : t("서포터 기능, 지금은 무료 체험")}</div>}
           </div>
+          {supporterEntry(canEdit) && <a href="/supporter" className="press" style={{ marginLeft: "auto", flexShrink: 0, padding: "7px 11px", borderRadius: 9, background: T.brass, color: T.ink, fontSize: 12, fontWeight: 800, textDecoration: "none" }}>{supporter ? t("내 구독") : t("서포터 보기")}</a>}
           {quickLocked ? <Lock size={18} style={{ color: T.inkSoft, flexShrink: 0 }} /> : <ToggleSwitch on={quickReview} onChange={(v) => setQuickReview(v)} label={t("빠른 리뷰")} />}
         </div>
         <div style={{ fontSize: 11, fontWeight: 700, color: T.inkSoft, marginBottom: 6 }}>{t("분석 엔진")}</div>

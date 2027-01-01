@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할) 'review' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { supporterEntry } from "../lib/supporter.js";
 import { reviewCoachCopy } from "./reviewCoachCopy.js";   // (v0.8.9) 유산 해설 말풍선과 함께 쓴다
 import { sansToFen, uciToSan, boardFromSans, sanSrc, canMove, applySan, kingPos, isAttacked, hasAnyLegalMove, isInCheck, gameEndState, isBoardDrawn, boardOfRoot, stripSuffix, displaySans, colorOfRoot, sqName, startBoard, decorateLine, moveNumber, parseFenFull, replayFromFen, plyIsWhite, epTarget, boardToFen, castleRightsStr, fenLegalDests, liveLegalDests, buildSan, pvUciToSans, MAX_SEARCH_DEPTH, fenOfRoot } from "../lib/chessRules.js";
 import { seeSquare, canCaptureSquareLegally, VAL, hangingLossSq, lva, newCumulativeAccuracy, matePliesOf, ownPriorMoveWasSacrifice } from "../lib/moveQuality.js";
@@ -782,6 +783,7 @@ function ReviewIntroAd({ width, height }) {
       <Star size={Math.round(38 * k)} style={{ color: T.brassHi }} />
       <div style={{ fontSize: 17 * k, fontWeight: 800, color: RV.text, lineHeight: 1.2 }}>{t("OpenChess 서포터")}</div>
       <div style={{ fontSize: Math.max(10, 12 * k), color: RV.soft, lineHeight: 1.35 }}>{t("빠른 리뷰, 광고 없는 분석 화면")}</div>
+      {supporterEntry(false) && <a href="/supporter" target="_blank" rel="noopener" className="press" style={{ padding: 5 * k + "px " + 13 * k + "px", borderRadius: 9, background: T.brass, color: T.ink, fontSize: Math.max(10.5, 12 * k), fontWeight: 800, textDecoration: "none" }}>{t("서포터 보기")}</a>}
     </div>
   );
 }

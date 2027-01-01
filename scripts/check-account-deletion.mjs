@@ -16,6 +16,7 @@ const fails = [];
 const SET_NULL_OK = {
   "puzzle_solve_events.uid": "풀이 통계 — 사용자 식별 정보 없는 집계용 기록(uid만 비움)",
   "puzzle_line_solve_times.uid": "풀이 시간 통계 — uid만 비움",
+  "supporter_payments.uid": "전자상거래법의 결제 기록 보관(5년) — uid만 비우고, 기간이 지나면 purge_old_payments cron이 지운다",
   "master_games_dev.created_by": "개발자 콘텐츠의 작성자 표시",
   "daily_puzzle_themes.created_by": "개발자 콘텐츠의 작성자 표시",
   "daily_puzzles_dev.created_by": "개발자 콘텐츠의 작성자 표시",

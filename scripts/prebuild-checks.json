@@ -136,7 +136,8 @@
     "check-store-listing",
     "check-puzzle-path",
     "check-notation-strip",
-    "check-play-hub"
+    "check-play-hub",
+    "check-billing"
   ],
   "manual": {
     "check-bundle-size": "빌드 뒤 postbuild에서 실행",

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ArrowLeft } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { CONTACT_EMAIL } from "./lib/siteConfig.js";
 import { TERMS_VERSION } from "./lib/consent.js";
+import { PAYWALL_OPEN, SUPPORTER_PRICE } from "./lib/supporter.js";
 import LICENSES from "./data/licenses.json";
 
 import { t, tx, fmtDateOnly } from "./lib/i18n.js";
@@ -15,6 +16,7 @@ import { usePageTitle } from "./lib/pageTitle.js";
 const EFFECTIVE_ISO = TERMS_VERSION;
 const T = { ebony: "#1B1009", ivory: "#EBDDC4", ivoryHi: "#FAF2E2", inkSoft: "#B8A78C", brass: "#C49A50" };
 
+// (v0.9.6) 서포터 구독을 여는 날(PAYWALL_OPEN) 함께 나타나는 조항. 그날 TERMS_VERSION도 올린다(check-legal이 검사).
 const PRIVACY = [
   { h: t("1. 수집 항목"), list: [
     t("계정: 이메일, 로그인 수단(이메일, Google, Apple, Facebook)의 계정 식별값, 아이디, 닉네임, 회원 번호(MID)"),
@@ -24,6 +26,7 @@ const PRIVACY = [
     t("채팅: 친구와 주고받은 메시지, 신고, 차단 내역(신고 시 해당 메시지 사본 포함)"),
     t("공개 활동: 유산 게시물, 좋아요, 리포스트, 친구에게만 보이는 접속 여부와 지금 하는 일"),
     t("동의 기록: 약관과 방침에 동의한 버전과 시각"),
+    ...(PAYWALL_OPEN ? [t("서포터 구독: 결제 기록(주문번호, 금액, 일시, 결과), 카드사와 카드 번호 끝 네 자리, 자동 결제용 식별값(빌링키). 카드 번호 전체는 저장하지 않음")] : []),
     t("자동 수집: 접속 IP 주소(과도한 요청 차단용, 2일이 지나면 차례로 삭제), 접속 기록, 오류 로그"),
   ] },
   { h: t("2. 이용 목적"), list: [
@@ -35,11 +38,13 @@ const PRIVACY = [
   { h: t("3. 보유 기간"), list: [
     t("회원 탈퇴 시 계정 센터의 \"계정 탈퇴\"로 프로필, 진도, 퍼즐, 친구, 채팅 등 모든 데이터를 7일의 유예 기간 후 영구 삭제(유예 기간에 다시 로그인하면 취소 가능)"),
     t("신고 내역은 부정 이용 대응을 위해 처리 완료 후 1년(처리 전이면 접수 후 2년) 보관 후 삭제. 탈퇴해도 이 기간 동안 보관"),
+    ...(PAYWALL_OPEN ? [t("결제 기록은 전자상거래법에 따라 5년 보관. 탈퇴하면 계정과의 연결을 지움")] : []),
     t("법령에서 보관을 요구하는 정보는 해당 기간 동안 보관"),
   ] },
   { h: t("4. 제3자 제공, 처리 위탁"), list: [
     t("Supabase: 계정 인증, 데이터베이스 저장"),
     t("Vercel: 웹사이트, 서버 기능 호스팅"),
+    ...(PAYWALL_OPEN ? [t("토스페이먼츠: 서포터 구독의 카드 등록, 결제, 환불 처리")] : []),
     t("Google(Firebase Cloud Messaging): 앱 알림을 허용한 이용자에게 알림 전달. 보낸 사람 아이디와 알림 종류만 전송하며, 채팅 내용은 전송하지 않음"),
     t("OpenChess는 이용자가 올리거나 쓴 내용을 AI 학습에 쓰지 않음"),
     t("YouTube(Google), Tavily: 오프닝 영상, 웹 검색 시 수순과 오프닝 이름만 전송"),
@@ -114,6 +119,13 @@ const TERMS = [
     t("무료로 제공되는 서비스의 데이터 손실에 대해 고의, 중과실이 없는 한 책임지지 않음"),
   ] },
   { h: t("8. 문의 및 준거법"), list: [t("문의: {0}", CONTACT_EMAIL), t("이 약관은 대한민국 법령에 따라 해석")] },
+  ...(PAYWALL_OPEN ? [{ h: t("9. 서포터 구독"), list: [
+    t("서포터 구독은 월 {0}원(부가세 포함)이며 해지할 때까지 매달 자동 결제", SUPPORTER_PRICE.toLocaleString("en-US")),
+    t("해지는 구독 화면에서 언제든 가능. 이미 결제한 기간이 끝날 때까지 혜택 유지"),
+    t("첫 결제 후 7일 안에는 전액 환불. 그 밖의 환불은 관련 법령에 따라 문의로 접수"),
+    t("미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 취소 가능"),
+    t("요금을 올릴 때는 미리 알리고 다시 동의를 받음"),
+  ] }] : []),
 ];
 
 // (v0.6.4) 계정·데이터 삭제 안내(/account-deletion) — Google Play 데이터 삭제 요청 주소, App Store 계정 삭제 안내로 쓴다. 로그인 없이 열려야 한다.

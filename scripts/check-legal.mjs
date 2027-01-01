@@ -43,7 +43,7 @@ ok(/create table if not exists public\.user_consents/.test(sql) && /raw_user_met
 
 // ③ 외부 서비스: 주소 → 방침에 있어야 할 이름. 새 주소가 나오면 방침에 적은 뒤 여기에 추가한다.
 const SERVICES = [[/supabase\.co$/, "Supabase"], [/(^|\.)lichess\.(org|ovh)$/, "Lichess"], [/chess\.com$/, "chess.com"], [/^cdn\.jsdelivr\.net$/, "jsDelivr"], [/^raw\.githubusercontent\.com$/, "GitHub"], [/^fonts\.(googleapis|gstatic)\.com$/, "Google Fonts"],
-  [/^generativelanguage\.googleapis\.com$/, "Gemini"], [/^(fcm|oauth2)\.googleapis\.com$/, "Firebase"], [/^www\.googleapis\.com$/, "YouTube"], [/^i\.ytimg\.com$/, "YouTube"], [/^api\.tavily\.com$/, "Tavily"]];
+  [/^generativelanguage\.googleapis\.com$/, "Gemini"], [/^(fcm|oauth2)\.googleapis\.com$/, "Firebase"], [/^www\.googleapis\.com$/, "YouTube"], [/^i\.ytimg\.com$/, "YouTube"], [/^api\.tavily\.com$/, "Tavily"], [/(^|\.)tosspayments\.com$/, "토스페이먼츠"]];
 // 접속하지 않는 주소: 우리 사이트, 누르면 새 창으로 여는 링크, XML 이름공간.
 const LINK_ONLY = new Set(["openchess.kr", "www.openchess.kr", "localhost", "www.w3.org", "x.com", "www.instagram.com", "www.facebook.com", "story.kakao.com", "play.google.com", "apps.apple.com", "discord.gg", "www.youtube.com"]);
 const privacy = legal.slice(legal.indexOf("const PRIVACY"), legal.indexOf("const TERMS ="));
@@ -78,6 +78,15 @@ for (const [h, f] of hosts) {
   else if (s[1] === "Gemini" && !AI.BOARD_SCAN_ON && !AI.UGC_TRANSLATE_ON) ok(!privacy.includes("Gemini"), "Gemini 기능이 꺼져 있는데 개인정보처리방침에 남아 있음");
   else ok(privacy.includes(s[1]), "개인정보처리방침에 " + s[1] + "이 없음(" + f + "가 " + h + "에 접속)");
 }
+
+// (v0.9.6) 서포터 결제를 여는 날(PAYWALL_OPEN) 빠뜨리면 안 되는 것. 닫혀 있는 동안은 시험 결제만 되고(개발자 전용) 방침의 결제 조항도 나오지 않는다.
+const SUP = await import("../src/lib/supporter.js"), SITE = await import("../src/lib/siteConfig.js");
+if (SUP.PAYWALL_OPEN) {
+  ok(C && C.TERMS_VERSION > "2026-12-27", "결제를 열었는데 TERMS_VERSION이 예전 그대로임. 결제 조항에 다시 동의를 받아야 함");
+  for (const k of ["상호", "대표자", "사업자등록번호", "통신판매업 신고번호"]) ok(SITE.BUSINESS_INFO.some(([n, v]) => n === k && v), "결제를 열었는데 구독 화면의 사업자 정보(siteConfig.js BUSINESS_INFO)에 " + k + "가 없음");
+  ok(!/디지털 상품 구매 \| 아니요/.test(rd("STORE_POLICY.md")), "결제를 열었는데 STORE_POLICY.md의 디지털 상품 답이 '아니요'임");
+}
+ok(/\.\.\.\(PAYWALL_OPEN \? \[t\("토스페이먼츠/.test(legal) && legal.includes('t("9. 서포터 구독")'), "방침이나 약관에서 결제 조항이 사라짐");
 
 // ④ 스토어 답안
 const store = rd("STORE_POLICY.md");
