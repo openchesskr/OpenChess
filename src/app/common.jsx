@@ -2545,7 +2545,9 @@ function SlidePiece({ slide, flip, pieceSize, pieceSkin }) {
     </div>
   );
 }
-export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], slideMove, legalTargets = [], selected, onSquareClick, onPieceDrag, onDrop, onMove, evalCp, evalDepth, showCoords = true, showEval = true, interactive = true, lastQ, wrongAt, boardSkin, pieceSkin, belowEval, hintTo, hintFrom, hintPathSq, hintPathProgress, gridRef: externalGridRef, reserveEvalGap = false, endFx }) {
+export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], slideMove, legalTargets = [], selected, onSquareClick, onPieceDrag, onDrop, onMove, evalCp, evalDepth, showCoords = true, showEval = true, interactive = true, lastQ, wrongAt, boardSkin, pieceSkin, belowEval, hintTo, hintFrom, hintPathSq, hintPathProgress, gridRef: externalGridRef, reserveEvalGap = false, endFx, premoves, onCancelPremoves }) {
+  // (v0.9.5) 프리무브의 출발 칸과 도착 칸은 빨갛게 칠한다(기물 아래에 깔리도록 칸의 안쪽 그림자로)
+  const premoveSet = useMemo(() => new Set((premoves || []).flatMap((m) => [m.from + "", m.to + ""])), [premoves]);
   const haloSet = useMemo(() => new Set((haloSquares || []).map(([r, c]) => r + "," + c)), [haloSquares]);
   const ctx = useContext(SkinContext);
   const sk = BOARD_SKINS[boardSkin || ctx.boardSkin] || BOARD_SKINS.classic;
@@ -2686,7 +2688,7 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
   // 외삽이 크면 오히려 엉뚱한 칸으로 착수를 시도해 조용히 취소되는 부작용만 컸다. 이제는 "한 지점을
   // 밀어서 찾기" 대신 아래 resolveDropSquare가 진행 방향의 후보 칸 자체를 몇 개 두고 직접 채점한다.
   const onPiecePointerDown = (e, r, c) => {
-    if (!interactive || !onPieceDrag) return;
+    if (!interactive || !onPieceDrag || e.button > 0) return;   // 오른쪽 버튼으로는 기물을 집지 않는다
     e.preventDefault();
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { }
     dragStartRef.current = { r, c, x: e.clientX, y: e.clientY, hist: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
@@ -2813,7 +2815,10 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
           비율이 달라진 상자에 맞춰 늘어나며 왜곡됐다(바다 스킨처럼 이어진 이미지 텍스처에서 특히 눈에
           띔). aspectRatio:"1/1"인 CSS 그리드로 바꾸면 실제 렌더링 폭이 얼마로 계산되든 높이가 항상
           똑같이 따라가 칸이 항상 정사각형으로 유지된다. */}
-      <div ref={setGridEl} style={{ position: "relative", borderRadius: 4, overflow: "visible", ...BOARD_GLOSS, boxSizing: "border-box", width: inner, maxWidth: "100%", aspectRatio: "1 / 1", display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gridTemplateRows: "repeat(8, 1fr)",
+      <div ref={setGridEl}
+        onPointerDown={onCancelPremoves ? (e) => { if (e.button === 2) onCancelPremoves(); } : undefined}
+        onContextMenu={onCancelPremoves ? (e) => { e.preventDefault(); if (e.nativeEvent.pointerType !== "touch") onCancelPremoves(); } : undefined}
+        style={{ position: "relative", borderRadius: 4, overflow: "visible", ...BOARD_GLOSS, boxSizing: "border-box", width: inner, maxWidth: "100%", aspectRatio: "1 / 1", display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gridTemplateRows: "repeat(8, 1fr)",
         // (사용자 요청) 보드 위(또는 그 언저리)에서 손가락을 움직이면 항상 기물 드래그만 되고 페이지
         // 상하 스크롤로는 새지 않도록, 칸 하나하나가 아니라 보드 전체에 touch-action:none을 건다 —
         // 예전엔 기물 도형 크기(cell*0.74)만큼만 이 속성이 걸려 있어, 손가락이 기물을 살짝 벗어난
@@ -2843,7 +2848,7 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
               // (버그 수정) 기물을 하단(받침 기준) 정렬했더니, 폰처럼 짧은 기물은 칸 위쪽에 큰 빈
               // 공간이 남아 정중앙이 아니라 아래로 치우쳐 보였다(특히 바다 스킨처럼 기물 높이 편차가
               // 큰 스킨에서 두드러짐) — 모든 기물을 칸의 실제 정중앙에 오도록 되돌린다.
-              style={{ minWidth: 0, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", ...boardSquareBg(sk, light, r, c), position: "relative", cursor: interactive && onSquareClick ? "pointer" : "default", boxShadow: isSel ? "inset 0 0 0 3px " + T.only : isTarget ? "inset 0 0 0 3px rgba(62,124,196,.45)" : "none", zIndex: fxHere || (endRole && endAnimId) ? 7 : undefined }}>
+              style={{ minWidth: 0, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", ...boardSquareBg(sk, light, r, c), position: "relative", cursor: interactive && onSquareClick ? "pointer" : "default", boxShadow: [isSel ? "inset 0 0 0 3px " + T.only : isTarget ? "inset 0 0 0 3px rgba(62,124,196,.45)" : "", premoveSet.has(r + "," + c) ? "inset 0 0 0 " + cell + "px rgba(235,64,52,.68)" : ""].filter(Boolean).join(", ") || "none", zIndex: fxHere || (endRole && endAnimId) ? 7 : undefined }}>
               {/* (버그 수정) 좌표 글자 크기가 칸 크기와 무관하게 9px로 고정돼 있어, 보드가 커지면
                   (특히 텍스처가 있는 바다 스킨에서) 칸에 비해 좌표가 지나치게 작아 보이고 위치도
                   왜곡된 것처럼 어색해 보였다 — 다른 장식 요소들처럼 칸 크기(cell)에 비례하도록 맞춘다. */}

@@ -15,7 +15,8 @@ import { CHESS_RATING_CATS, TC_CAT_KEY, TC_KEY_CAT, chessRatingGame, isChessRati
 import { useMemo, useRef, useEffect, useState, useCallback, useContext, createContext } from "react";
 import { LazyBoundary, lazy } from "../lib/lazyView.jsx";
 import { ensureReview } from "./autoReview.js";
-import { loadLastGameQuality, loadQuickReviewPref, playSfx, saveLastGameQuality, playMoveSfx } from "../lib/prefs.js";
+import { canPremoveTo, isPromotion, legalSan, premoveBoard, premoveDests } from "../lib/premove.js";
+import { loadLastGameQuality, loadPremovePref, loadQuickReviewPref, playSfx, saveLastGameQuality, playMoveSfx } from "../lib/prefs.js";
 import { T, MOTION_EASE, BOARD_SKINS, boardSquareBg, BOARD_GLOSS } from "../lib/theme.js";
 import { badgeIcon, PendingDots } from "../components/badges.jsx";
 import { motion, AnimatePresence, useAnimationControls, LayoutGroup } from "framer-motion";
@@ -5717,11 +5718,22 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     confirmFlag(pvpGame.id);
   }, [mode, pvpGame && pvpGame.id, flagged]);
 
-  const go = useCallback((san) => {
+  // (v0.9.5, 사용자 요청) 프리무브 — 상대 차례에 미리 입력해 둔 수들(lib/premove.js). 내 차례가 되면 아래 효과가 앞에서부터 하나씩 둔다.
+  const [premoves, setPremoves] = useState([]);
+  const lastSentRef = useRef(null);   // 실시간 대국에서 내가 마지막으로 둔 자리 { id, ply }
+  const clearPremoves = useCallback(() => { setPremoves((v) => (v.length ? [] : v)); setPromoPrompt((v) => (v && v.pre ? null : v)); setSel(null); setDrag(null); }, []);
+  const premoveOn = useMemo(() => loadPremovePref(), [userToMove]);
+  const canPremove = premoveOn && step === "playing" && !result && !userToMove;
+  const handBoard = useMemo(() => premoveBoard(board, premoves, activeColor), [board, premoves, activeColor]);
+  const posNow = { board, sans, rights: fenRoot ? replay.rights : null, ep, color: activeColor };
+
+  // keepSel: 봇의 수나 프리무브는 내가 기물을 고르거나 끄는 도중에 두어지므로 그 선택을 지우지 않는다.
+  const go = useCallback((san, keepSel = false) => {
     if (result) return;
     playMoveSfx(san);
     setSans((prev) => [...prev, san]);
-    setSel(null); setDrag(null); setViewPly(null);
+    setViewPly(null);
+    if (!keepSel) { setSel(null); setDrag(null); setPromoPrompt(null); }
     // (버그 수정, 사용자 제보) pvp_move가 실패해도(네트워크 오류, 서버가 아직 이전 상태라 "내 차례가
     // 아님"으로 걸린 경우 등) 예전엔 조용히 무시해 버렸다 — 이미 위에서 낙관적으로 sans에 내 수를
     // 추가해 둔 상태라, 실제로는 서버에 반영되지 않은 수가 내 화면에만 영원히 남는다(상대는 여전히
@@ -5730,7 +5742,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
     if (mode === "pvp" && pvpGame) {
       // (v0.9.4, BUG-357) 연결이 끊겨 못 보낸 수는 다시 연결되면 보낸다(lib/pvpSend.js)
       const id = pvpGame.id, mine = { id, ply: sansLenRef.current };
-      unsentRef.current = mine;
+      unsentRef.current = mine; lastSentRef.current = mine;
       sendMoveReliably({
         send: () => sbRpc("pvp_move", { p_game_id: id, p_san: san }),
         read: async () => { const rows = await sbSelect("pvp_games?id=eq." + id + "&select=*"); return (rows && rows[0]) || null; },
@@ -5738,10 +5750,30 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
       }).then((row) => {
         if (unsentRef.current !== mine) return;
         unsentRef.current = null;
-        if (row) { setPvpGame(row); setSans(row.sans || []); }
+        if (row) { setPvpGame(row); setSans(row.sans || []); clearPremoves(); }
       });
     }
-  }, [result, mode, pvpGame]);
+  }, [result, mode, pvpGame, clearPremoves]);
+
+  // 내 차례가 되면 첫 프리무브를 둔다. 둘 수 없는 수가 됐으면 남은 프리무브까지 모두 취소한다.
+  useEffect(() => {
+    if (step !== "playing" || result) { clearPremoves(); return; }
+    if (!userToMove || !premoves.length) return;
+    // 늦게 도착한 예전 수순으로 화면이 잠깐 되돌아간 순간에는 두지 않는다(다음 수가 앞 수의 자리에 나가지 않게)
+    const last = lastSentRef.current;
+    if (mode === "pvp" && last && pvpGame && last.id === pvpGame.id && sans.length <= last.ply) return;
+    const san = legalSan(posNow, premoves[0]);
+    if (!san) { clearPremoves(); return; }
+    setPremoves((v) => v.slice(1));
+    go(san, true);
+  }, [step, result, userToMove, premoves, sans.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const addPremove = (from, to, promo) => { setPremoves((v) => [...v, { from, to, promo }]); setSel(null); setDrag(null); };
+  const tryPremove = (from, to) => {
+    if (!canPremoveTo(handBoard, from, to, activeColor)) return false;
+    if (isPromotion(handBoard, from, to)) { setPromoPrompt({ from, to, pre: true }); setSel(null); } else addPremove(from, to);
+    return true;
+  };
 
   const tryMove = useCallback((from, to) => {
     if (!userToMove) return false;
@@ -5759,20 +5791,39 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   const completePromo = useCallback((piece) => {
     if (!promoPrompt) return;
     const { from, to } = promoPrompt; setPromoPrompt(null); setSel(null); setDrag(null);
-    const san = buildSan(board, from[0], from[1], to[0], to[1], activeColor, ep, piece);
+    // (BUG-382) 창이 떠 있는 사이에 차례가 바뀌었을 수 있다. 내 차례면 합법인지 다시 보고, 상대 차례면 프리무브로 넣는다.
+    if (!userToMove) { if (canPremove) addPremove(from, to, piece); return; }
+    const san = legalSan(posNow, { from, to, promo: piece });
     if (san) go(san);
-  }, [promoPrompt, board, activeColor, ep, go]);
+  }, [promoPrompt, board, activeColor, ep, go, userToMove, canPremove]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onSquareClick = useCallback((sq) => {
+    if (canPremove) {
+      const mine = handBoard[sq[0]][sq[1]], own = !!mine && mine.c === activeColor;
+      if (sel && tryPremove(sel, sq)) return;
+      // 미리 옮겨 둔 기물이나 빈 곳을 누르면 모두 취소(PC는 오른쪽 클릭도 된다). 이어서 더 옮기려면 끈다
+      if (premoves.some((m) => m.to[0] === sq[0] && m.to[1] === sq[1]) || (!sel && !own)) { clearPremoves(); return; }
+      setSel(own ? sq : null);
+      return;
+    }
     if (!userToMove) return;
     const p = board[sq[0]][sq[1]];
     if (sel) { if (tryMove(sel, sq)) return; if (p && p.c === activeColor) { setSel(sq); return; } setSel(null); return; }
     if (p && p.c === activeColor) setSel(sq);
-  }, [sel, board, activeColor, tryMove, userToMove]);
-  const onPieceDrag = useCallback((sq) => { if (!userToMove) return; const p = board[sq[0]][sq[1]]; if (p && p.c === activeColor) { setDrag(sq); setSel(sq); } }, [board, activeColor, userToMove]);
-  const onDrop = useCallback((sq) => { if (drag) { tryMove(drag, sq); setDrag(null); setSel(null); } }, [drag, tryMove]);
+  }, [sel, board, activeColor, tryMove, userToMove, canPremove, handBoard, premoves]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onPieceDrag = useCallback((sq) => {
+    if (canPremove) {
+      const mine = handBoard[sq[0]][sq[1]]; if (!mine || mine.c !== activeColor) return;
+      setDrag(sq);
+      if (!(sel && canPremoveTo(handBoard, sel, sq, activeColor))) setSel(sq);   // 고른 기물이 갈 수 있는 내 기물 칸(되잡기)이면 누른 것이 도착 칸일 수 있다
+      return;
+    }
+    if (!userToMove) return; const p = board[sq[0]][sq[1]]; if (p && p.c === activeColor) { setDrag(sq); setSel(sq); }
+  }, [board, activeColor, userToMove, canPremove, handBoard, sel]);
+  const onDrop = useCallback((sq) => { if (drag) { if (canPremove) tryPremove(drag, sq); else tryMove(drag, sq); setDrag(null); setSel(null); } }, [drag, tryMove, canPremove, handBoard]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const legalTargets = userToMove && sel ? (fenRoot ? fenLegalDests(sel[0], sel[1], activeColor, board, replay.rights, ep) : liveLegalDests(sans, sel[0], sel[1], activeColor, board, ep)) : [];
+  const premoveTargets = canPremove && sel ? premoveDests(handBoard, sel[0], sel[1], activeColor) : null;
+  const legalTargets = premoveTargets ? premoveTargets : userToMove && sel ? (fenRoot ? fenLegalDests(sel[0], sel[1], activeColor, board, replay.rights, ep) : liveLegalDests(sans, sel[0], sel[1], activeColor, board, ep)) : [];
 
   // 봇 차례 — 유저 턴이 아니고 게임이 안 끝났으면 자동으로 둔다.
   useEffect(() => {
@@ -5792,7 +5843,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
       const bd = boardOfRoot(fenRoot, curSans);
       const mvColor = colorOfRoot(fenRoot, curSans.length);
       const san = uciToSan(bd, uci, mvColor, epNow);
-      if (san) go(san);
+      if (san) go(san, true);
     }).catch(() => { if (!cancelled) setBotThinking(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -6198,7 +6249,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
             <div style={{ minWidth: 0 }}>
               {playerBar(true)}
               <div style={{ width: "100%", maxWidth: boardSize, margin: "6px auto" }}>
-                <Board board={displayBoard} flip={flip} size={boardSize} selected={isLive ? sel : null} legalTargets={isLive ? legalTargets : []} onSquareClick={isLive ? onSquareClick : undefined} onPieceDrag={isLive ? onPieceDrag : undefined} onDrop={isLive ? onDrop : undefined} interactive={isLive && userToMove} showEval={false} showCoords
+                <Board board={isLive ? handBoard : displayBoard} premoves={isLive ? premoves : undefined} onCancelPremoves={isLive && canPremove ? clearPremoves : undefined} flip={flip} size={boardSize} selected={isLive ? sel : null} legalTargets={isLive ? legalTargets : []} onSquareClick={isLive ? onSquareClick : undefined} onPieceDrag={isLive ? onPieceDrag : undefined} onDrop={isLive ? onDrop : undefined} interactive={isLive && (userToMove || canPremove)} showEval={false} showCoords
                   endFx={isLive && endState.end ? { kind: endState.end, loser: endState.color } : null} />
               </div>
               {playerBar(false)}
@@ -6307,7 +6358,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
             </div>
             {playerBar(true)}
             <div style={{ width: "100%", maxWidth: boardSize, margin: "6px auto" }}>
-              <Board board={displayBoard} flip={flip} size={boardSize} selected={isLive ? sel : null} legalTargets={isLive ? legalTargets : []} onSquareClick={isLive ? onSquareClick : undefined} onPieceDrag={isLive ? onPieceDrag : undefined} onDrop={isLive ? onDrop : undefined} interactive={isLive && userToMove} showEval={false} showCoords
+              <Board board={isLive ? handBoard : displayBoard} premoves={isLive ? premoves : undefined} onCancelPremoves={isLive && canPremove ? clearPremoves : undefined} flip={flip} size={boardSize} selected={isLive ? sel : null} legalTargets={isLive ? legalTargets : []} onSquareClick={isLive ? onSquareClick : undefined} onPieceDrag={isLive ? onPieceDrag : undefined} onDrop={isLive ? onDrop : undefined} interactive={isLive && (userToMove || canPremove)} showEval={false} showCoords
                 endFx={isLive && endState.end ? { kind: endState.end, loser: endState.color } : null} />
             </div>
             {playerBar(false)}

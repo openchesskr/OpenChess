@@ -10,10 +10,10 @@ import { PUSH_KINDS, loadPushPref, pushAvailable, pushPermission, savePushPref }
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles, Swords } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
-import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
+import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, loadPremovePref, saveFriendProgressPref, savePremovePref } from "../lib/prefs.js";
 import { UGC_TRANSLATE_ON } from "../lib/aiFeatures.js";
 import { useFriendProgressPref } from "../components/friendPill.jsx";
 import { tierFromXp, TIER_XP_REQ, tierDisplayLabel, TIERS, DIVISION_ROMAN, xpForTierDivision, gmPhotoRingStyle } from "../lib/tierSystem.js";
@@ -822,6 +822,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
     return () => clearTimeout(t);
   }, [loginShakeTick]);
   const card = { background: T.paper, borderRadius: 14, padding: 16, border: "1px solid #DCCBA8", marginTop: 12, boxShadow: "0 1px 0 rgba(255,255,255,.5) inset, 0 4px 14px rgba(20,10,4,.12)" };
+  const [premoveOn, setPremoveOn] = useState(loadPremovePref);
   // (v0.6.0, 설정 탭 정리) 카드 제목을 아이콘 + 굵은 글씨로 통일. 카드마다 제각각이던 제목 크기·간격을 한 곳에서 맞춘다.
   const cardTitle = (Icon, text) => (
     <div className="flex items-center gap-2" style={{ marginBottom: 12 }}>
@@ -992,6 +993,18 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("날카로운 포지션의 실수를 더 엄격하게 반영")}</div>
           </div>
           <ToggleSwitch on={sharpOn} onChange={(v) => setSharpOn(v)} label={t("포지션 변동성 보정")} />
+        </div>
+      </div>
+
+      {/* (v0.9.5, 사용자 요청) 대국 설정 — 프리무브 켜기/끄기 */}
+      <div style={card}>
+        {cardTitle(Swords, t("대국 설정"))}
+        <div className="flex items-center justify-between" style={{ gap: 16 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("프리무브")}</div>
+            <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("상대 차례에 다음 수를 미리 입력, 오른쪽 클릭이나 옮긴 기물을 눌러 취소")}</div>
+          </div>
+          <ToggleSwitch on={premoveOn} onChange={(v) => { savePremovePref(v); setPremoveOn(v); }} label={t("프리무브")} />
         </div>
       </div>
 

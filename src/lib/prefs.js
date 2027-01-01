@@ -69,6 +69,10 @@ export const UGC_TRANSLATE_PREF_KEY = "occ_ugc_translate";
 export function loadUgcTranslatePref() { try { return window.localStorage.getItem(UGC_TRANSLATE_PREF_KEY) !== "0"; } catch { return true; } }
 export function saveUgcTranslatePref(v) { try { window.localStorage.setItem(UGC_TRANSLATE_PREF_KEY, v ? "1" : "0"); } catch { } try { window.dispatchEvent(new Event("occ-ugc-translate")); } catch { } }
 
+// (v0.9.5, 사용자 요청) 프리무브(대국 중 상대 차례에 다음 수를 미리 입력) — 설정 탭 대국 설정에서 켜고 끈다. 기본은 켜짐.
+export const PREMOVE_PREF_KEY = "occ_premove";
+export function loadPremovePref() { try { return window.localStorage.getItem(PREMOVE_PREF_KEY) !== "0"; } catch { return true; } }
+export function savePremovePref(v) { try { window.localStorage.setItem(PREMOVE_PREF_KEY, v ? "1" : "0"); } catch { } }
 // (v0.8.5, 사용자 요청) 메인 퍼즐 경로·레슨 경로에 친구 프로필(친구가 지금 하는 칸) 표시 — 설정 탭 소셜 카드에서 켜고 끈다. 기본은 켜짐.
 //  바뀌면 "occ-friend-progress" 이벤트로 열려 있는 경로 화면이 바로 따라온다(components/friendPill.jsx useFriendProgressPref).
 export const FRIEND_PROGRESS_PREF_KEY = "occ_friend_progress";
