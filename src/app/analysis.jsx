@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할 · v0.7.3 learn.jsx → analysis.jsx) 'analysis'(분석 탭) 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { positionProblem, cleanEp } from "../lib/positionCheck.js";
 import { SideSquare } from "../components/sideSquare.jsx";
 import { lichessFetchWithRetry, lichessForeground, LICHESS_API, masterGamesFor, masterGameMoves } from "../lib/lichessApi.js";
 import { autoMoveKeywords, blockKeywords, withTricky } from "../lib/moveKeywords.js";
@@ -307,7 +308,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   // 있을 수 있으므로, startSnap 계산 시점에도 한 번 정리해 둔다.
   const startSnap = useMemo(() => {
     const p = (initialFen && parseFenFull(initialFen)) || parseFenFull(STANDARD_START_FEN);
-    return { board: p.board, turn: p.turn, rights: clearInvalidCastleRights(p.board, p.rights), ep: p.ep || null };
+    return { board: p.board, turn: p.turn, rights: clearInvalidCastleRights(p.board, p.rights), ep: cleanEp(p.board, p.turn, p.ep) };
   }, [initialFen]);
   // (기능) 되감기/빨리감기(◀◀▶▶)·되돌리기/다시하기(↶↷) — 스냅샷 배열 하나 + 인덱스로 관리해
   // board/turn/rights 세 state를 따로 두고 동기화하다 어긋나는 사고를 원천 차단한다.
@@ -319,7 +320,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   // 변경(팔레트 배치·드래그·FEN 붙여넣기·이미지 스캔 등)이 무조건 이 검사를 받는다.
   const pushSnap = (patch) => setHist((h) => {
     const next = { ...h.list[h.idx], ...patch };
-    const list = [...h.list.slice(0, h.idx + 1), { ...next, rights: clearInvalidCastleRights(next.board, next.rights) }];
+    const list = [...h.list.slice(0, h.idx + 1), { ...next, rights: clearInvalidCastleRights(next.board, next.rights), ep: cleanEp(next.board, next.turn, next.ep) }];
     return { list, idx: list.length - 1 };
   });
   const canUndo = hist.idx > 0, canRedo = hist.idx < hist.list.length - 1;
@@ -483,7 +484,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   const fenText = useMemo(() => editorFenOf(board, turn, rights, ep), [board, turn, rights, ep]);
   const [fenInput, setFenInput] = useState(fenText);
   const [fenErr, setFenErr] = useState("");
-  useEffect(() => { setFenInput(fenText); }, [fenText]);
+  useEffect(() => { setFenInput(fenText); setFenErr(""); }, [fenText]);
   const applyFenInput = () => {
     const p = parseFenFull(fenInput.trim());
     if (!p) { setFenErr(t("올바른 FEN 형식이 아님")); return; }
@@ -493,7 +494,10 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   const copyFen = async () => { try { await navigator.clipboard.writeText(fenText); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { } };
   // 이미지 스캔: 확인 화면에서 적용한 배치, 차례, 캐슬링 권리를 보드에 올린다(되돌리기 가능).
   const onScan = (fen) => { const p = parseFenFull(fen); if (p) { pushSnap({ board: p.board, turn: p.turn, rights: p.rights, ep: null }); setFenErr(""); } };
-  const handleDone = () => { const p = parseFenFull(fenText); if (p) onApply(p); };
+  // (v0.9.5, 사용자 요청) 실제 대국에서 나올 수 없는 포지션(킹 1개가 아님 등)이나 잘못 적은 FEN이 남아 있으면 저장하지 못한다.
+  const problem = useMemo(() => positionProblem(board, turn), [board, turn]);
+  const blockReason = fenErr || problem;
+  const handleDone = () => { if (blockReason) return; const p = parseFenFull(fenText); if (p) onApply(p); };
   const boardSize = narrow ? Math.min(320, (typeof window !== "undefined" ? window.innerWidth : 360) - 64) : 400;
   // (v0.8.8, 사용자 요청) 기물 상자를 크게 — 데스크톱은 보드 폭, 모바일은 화면 폭에 맞춘다(안쪽 여백 8×2, 칸 사이 4×6, 테두리 2).
   const paletteSq = Math.min(54, Math.floor(((narrow ? window.innerWidth - 28 : boardSize + 15) - 42) / 7));
@@ -624,9 +628,12 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
     </div>
   );
   const footerButtons = (
+    <div>
+    <div role="status">{blockReason && <div style={{ marginBottom: 10, padding: "8px 11px", borderRadius: 9, background: "rgba(200,69,59,.18)", color: "#F4B4AE", fontSize: 12.5, fontWeight: 700, lineHeight: 1.45, wordBreak: WORD_BREAK }}>{t("저장할 수 없는 포지션")}: {blockReason}</div>}</div>
     <div className="flex gap-2">
       <button onClick={onClose} className="press" style={{ flex: 1, padding: "11px 0", borderRadius: 10, border: "1px solid rgba(255,255,255,.2)", background: "transparent", color: T.ivoryHi, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("취소")}</button>
-      <button onClick={handleDone} className="press" style={{ flex: 1.4, padding: "11px 0", borderRadius: 10, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("완료")}</button>
+      <button onClick={handleDone} disabled={!!blockReason} className="press" style={{ flex: 1.4, padding: "11px 0", borderRadius: 10, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 13, cursor: blockReason ? "not-allowed" : "pointer", opacity: blockReason ? 0.4 : 1 }}>{t("완료")}</button>
+    </div>
     </div>
   );
   const header = (

@@ -22,6 +22,24 @@ if (!/onLoadPgn=\{\(moves\) => \{ onLoadPgn\(moves\); setEditorOpen\(false\); \}
   if ((row.match(/\{toolBtn\(t\(/g) || []).length !== 7 || /<button/.test(row)) fails.push("보드 편집 도구 줄이 toolBtn 7개로만 이루어지지 않음");
   if (!/width: toolSq, height: toolSq/.test(ed) || !/title=\{label\} aria-label=\{label\}/.test(ed)) fails.push("보드 편집 도구 버튼이 정사각형이 아니거나 이름(title·aria-label)이 없음");
   if (!/\{boardEl\}\{toolRow\}\{paletteEl\}/.test(ed) || /const paletteCard/.test(ed)) fails.push("기물 상자가 도구 줄 바로 아래에 있지 않거나 바깥 카드로 감싸짐"); }
+// ②-3 (v0.9.5, 사용자 요청) 유효하지 않은 포지션은 저장하지 못한다. 실제 대국에서 나온 포지션은 하나도 막지 않는다.
+{
+  if (!/const handleDone = \(\) => \{ if \(blockReason\) return;/.test(ed) || !/onClick=\{handleDone\} disabled=\{!!blockReason\}/.test(ed) || !/const blockReason = fenErr \|\| problem;/.test(ed)) fails.push("보드 편집 완료 버튼이 유효하지 않은 포지션을 막지 않음");
+  const { positionProblem, cleanEp } = await import("../src/lib/positionCheck.js"), R = await import("../src/lib/chessRules.js"), { Chess } = await import("chess.js");
+  const why = (fen) => { const p = R.parseFenFull(fen); return positionProblem(p.board, p.turn); };
+  for (const [fen, word] of [["8/8/8/8/8/8/8/8 w - - 0 1", "백 킹"], ["4k3/8/8/8/8/8/8/3KK3 w - - 0 1", "백 킹"], ["8/8/8/8/8/8/8/4K3 w - - 0 1", "흑 킹"], ["3kk3/8/8/8/8/8/8/4K3 w - - 0 1", "흑 킹"],
+    ["P3k3/8/8/8/8/8/8/4K3 w - - 0 1", "랭크"], ["4k3/8/8/8/8/8/8/p3K3 w - - 0 1", "랭크"], ["4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1", "8개"], ["4k3/8/8/NN6/NNNNNNN1/QQQQQQQQ/8/4K3 w - - 0 1", "16개"],
+    ["4k3/8/8/8/8/Q7/PPPPPPPP/3QK3 w - - 0 1", "승격"], ["8/8/8/3kK3/8/8/8/8 w - - 0 1", "붙어"], ["4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", "차례"], ["4k3/4r3/8/8/8/8/8/4K3 b - - 0 1", "차례"],
+    ["4r1k1/8/8/8/7b/3n4/8/4K3 w - - 0 1", "셋"]]) if (!String(why(fen)).includes(word)) fails.push("막아야 할 포지션(" + word + "): " + fen + " → " + why(fen));
+  for (const fen of ["4k3/8/8/8/8/8/4R3/4K3 b - - 0 1", "4r1k1/8/8/8/8/3n4/8/4K3 w - - 0 1", "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "6k1/8/8/8/NNNNNNNN/NN6/8/6K1 w - - 0 1", "4k3/8/8/8/8/8/8/4K3 w - - 0 1"])
+    if (why(fen)) fails.push("막으면 안 되는 포지션: " + fen + " → " + why(fen));
+  let seed = 7, seen = 0; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let g = 0; g < 40; g++) { const c = new Chess(); for (let i = 0; i < 160 && !c.isGameOver(); i++) { const m = c.moves(); c.move(m[rnd(m.length)]); const f = c.fen(), p = R.parseFenFull(f); seen++;
+    if (positionProblem(p.board, p.turn)) { fails.push("실제로 둔 포지션을 막음: " + f); g = 99; break; }
+    if (p.ep && !cleanEp(p.board, p.turn, p.ep)) { fails.push("올바른 앙파상을 지움: " + f); g = 99; break; } } }
+  const sp = R.parseFenFull(R.STANDARD_START_FEN); if (cleanEp(sp.board, "w", [2, 4]) || cleanEp(sp.board, "b", [5, 4])) fails.push("맞지 않는 앙파상이 남음");
+  if (seen < 3000) fails.push("무작위 대국 포지션이 너무 적음: " + seen);
+}
 // ③
 // (v0.7.5) 내 프로필 카드(MyProfileCard)는 새 프로필 편집 화면으로 대체돼 없어졌다 — 남은 프로필 헤더(/user 페이지의 @아이디 줄)가 같은 말줄임 규칙을 지키는지 본다.
 const hdr = social.match(/minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" \}\}>\{pub \|\| pubUsername \? <>@/g) || [];
