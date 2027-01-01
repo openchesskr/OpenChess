@@ -119,7 +119,15 @@ export async function chatBlocksFetch(myUid) {
   if (!SB_ON || !myUid) return [];
   try { return ((await sbSelect("user_blocks?blocker=eq." + myUid + "&select=blocked")) || []).map((r) => r.blocked); } catch { return []; }
 }
+// (v0.9.5 BUG-371) 차단이 바뀌면 열려 있는 화면(소셜 피드, 수 설명)이 바로 다시 거른다.
+const blockSubs = new Set();
+export function onBlockChange(f) { blockSubs.add(f); return () => blockSubs.delete(f); }
 export async function chatBlockSet(myUid, otherUid, on) {
+  const ok = await blockWrite(myUid, otherUid, on);
+  if (ok) blockSubs.forEach((f) => { try { f(); } catch { /* 한 화면의 오류가 차단 결과를 바꾸지 않게 */ } });
+  return ok;
+}
+async function blockWrite(myUid, otherUid, on) {
   if (!SB_ON || !myUid || !otherUid || myUid === otherUid) return false;
   try {
     if (on) {
@@ -132,10 +140,19 @@ export async function chatBlockSet(myUid, otherUid, on) {
 }
 
 // 신고 — 서버가 그 메시지 본문을 복사해 둔다(user_report RPC). 실패 이유(하루 한도 등)를 구분해 돌려준다.
-export async function userReport(targetUid, messageId, reason, detail) {
+// (v0.9.5 BUG-368) content = { kind: "note" | "legacy" | "puzzle", ref, label } — 게시물 신고면 서버가 그 내용을 복사한다. 서버가 아직 모르거나(SQL 반영 전)
+//  그새 지워진 글이면 예전처럼 프로필 신고로 보내고 무엇이었는지(label)만 적는다. 신고 자체가 사라지지 않게.
+export async function userReport(targetUid, messageId, reason, detail, content) {
   if (!SB_ON || !targetUid) return { ok: false, error: "unavailable" };
-  try { await sbRpc("user_report", { p_target: targetUid, p_message_id: messageId == null ? null : messageId, p_reason: reason, p_detail: detail || null }); return { ok: true }; }
-  catch (e) { return { ok: false, error: /too many/.test(String(e && e.message)) ? "limit" : "failed" }; }
+  const base = { p_target: targetUid, p_message_id: messageId == null ? null : messageId, p_reason: reason, p_detail: detail || null };
+  try {
+    if (content && content.ref != null) {
+      try { await sbRpc("user_report", { ...base, p_kind: content.kind, p_ref: String(content.ref) }); return { ok: true }; }
+      catch (e) { if (!(e && (e.code === "PGRST202" || /content not found/.test(String(e.message))))) throw e; }
+    }
+    await sbRpc("user_report", content ? { ...base, p_detail: ("[" + content.label + "] " + (detail || "")).trim().slice(0, 500) } : base);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: /too many/.test(String(e && e.message)) ? "limit" : "failed" }; }
 }
 
 // (v0.6.1) 개발자 모드 신고 열람 — 개발자 계정만 서버가 돌려준다(그 밖은 빈 배열). 실패 이유는 error로 구분.
@@ -143,6 +160,12 @@ export async function reportsForDev(limit) {
   if (!SB_ON) return { ok: false, error: "unavailable", rows: [] };
   try { const rows = await sbRpc("reports_for_dev", { p_limit: limit || 100 }); return { ok: true, rows: Array.isArray(rows) ? rows : [] }; }
   catch (e) { return { ok: false, error: /PGRST202|42883|reports_for_dev/.test(String(e && (e.code || e.message))) ? "setup" : "failed", rows: [] }; }
+}
+// (v0.9.5 BUG-370) 운영자 조치 — action은 supabase-setup.sql의 moderate() 참고. 성공하면 { ok, changed, suspended, until }.
+export async function moderate(action, targetUid, { ref, days, reportId } = {}) {
+  if (!SB_ON || !targetUid) return { ok: false };
+  try { return { ok: true, ...(await sbRpc("moderate", { p_action: action, p_target: targetUid, p_ref: ref == null ? null : String(ref), p_days: days || null, p_report_id: reportId || null })) }; }
+  catch { return { ok: false }; }
 }
 export async function reportSetStatus(id, status) {
   if (!SB_ON) return false;

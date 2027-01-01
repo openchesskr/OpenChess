@@ -4,7 +4,7 @@ export const MOVE_FX_MODES = ["all", "key", "off"];
 export const DEFAULT_MOVE_FX_MODE = "all";
 export const MOVE_FX_KEY_KINDS = ["brilliant", "only"];
 // 이펙트가 있는 등급(수 체계 아이콘이 있는 모든 등급, "pending" 제외). common.jsx의 MOVE_FX 키와 같아야 한다.
-export const MOVE_FX_KINDS = ["brilliant", "only", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder"];
+export const MOVE_FX_KINDS = ["brilliant", "only", "best", "excellent", "good", "book", "tricky", "inaccuracy", "mistake", "miss", "blunder"];
 export function normalizeMoveFxMode(v) { return MOVE_FX_MODES.includes(v) ? v : DEFAULT_MOVE_FX_MODE; }
 /* 저장값 해석 — moveFxMode가 있으면 그대로, 없고 예전 moveFxOn === false면 "off", 그 외엔 null(= 저장된 선택 없음, 기본값 유지). */
 export function moveFxModeFromSaved(d) {

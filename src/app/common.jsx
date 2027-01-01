@@ -19,13 +19,14 @@ import { sbClient, SB_ON, SB_TOKEN, sbSelect, sbRpc, sbUpsert, sbInsert, sbPatch
 import { lazy } from "../lib/lazyView.jsx";
 import { apiUrl, SITE_URL } from "../lib/siteConfig.js";
 import { shareLink } from "../lib/shareLang.js";
+import { trickyReason } from "../lib/trickyMove.js";
 import { moveTactics, replyTactics, pinnedMoveFact, bestMoveTactic, checkmateInfo } from "../lib/mecTactics.js";
 import { strategicFact } from "../lib/mecStrategy.js";
 import { structureFactInGame } from "../lib/mecPawnStructure.js";
 import { structurePhrase } from "../lib/mecStructureText.js";
 import { openingMoveFact } from "../lib/mecOpenings.js";
-import { positionKey, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
-import { matePliesOf, moverAttackTargets, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves, usableReviewResult } from "../lib/moveQuality.js";
+import { trackGame, isDrawEnd, isRepetitionDraw, sanSrc, stripSuffix, fenOfRoot, boardOfRoot, plyIsWhite, uciToSan, decorateSan, pvUciToSans, sansToUci, boardFromSans, sansToFen, applySan, decorateLine, startBoard, boardToFen, castleRightsStr, sqName, countLegalMoves, updateCastleRights, epTargetFromMoveInfo, plyMoveNum, moveNumber, canMove, replayFromFen, replaySans, exposesKing, kingPos, legalDests, MAX_SEARCH_DEPTH, parseFenFull, looksLikeFen } from "../lib/chessRules.js";
+import { trickyKind, matePliesOf, moverAttackTargets, stickyBrilliant, ownPriorMoveWasSacrifice, posEvalToWhite, materialDiff, isDevelopingMove, pvLosesMaterial, sacrificeCaptureUci, sacPoisonVerdict, pvRegainsMaterial, isSacrifice, staticSacrificeSans, hangingLossSq, gradeMoveKind, winPctFromCp, NEW_ACC_PENALTY_MULT, stdev, newAccuracyFromAvgLoss, sharpLossMultiplier, newCumulativeAccuracy, VAL, seeSquare, canCaptureSquareLegally, countLegalCapturesOnSquare, lva, fixForcedOnlyMoves, usableReviewResult } from "../lib/moveQuality.js";
 import { lichessFetchWithRetry, LICHESS_API, lichessSinceParam, LICHESS_STATS_WINDOW_MONTHS } from "../lib/lichessApi.js";
 import { bookPositionKey, isEcoBookPosition } from "../lib/ecoBook.js";
 import { chesscomDisplayUsername, extractChesscomGameId, loadChesscomCache, saveChesscomCache } from "../lib/chesscom.js";
@@ -45,6 +46,7 @@ import { layoutDexTree, DEX_LAYOUT, dexEdgeGeometry, placeDexLabels } from "../l
 import { tierFromXp, tierGradientCss, TIERS } from "../lib/tierSystem.js";
 import { puzzleAverageRating } from "../lib/puzzleRating.js";
 import { poolFallbackWorker, isConstrainedDevice, poolSizeFor } from "../lib/enginePool.js";
+import { EARLY_STOP, lineCp, shouldStopEarly } from "../lib/reviewEarlyStop.js";
 
 import { t, tx, lcLatin, lang, WORD_BREAK } from "../lib/i18n.js";
 import { KO_TITLE_TEXT, KO_TITLE_CATEGORY, KO_OPENING_TIERS } from "../lib/titleKoText.js";
@@ -925,7 +927,7 @@ export function roleIcon(username) {
   if (Array.isArray(CONTENT.codev) && CONTENT.codev.includes(username)) return " 🔧";
   return "";
 }
-const SYM2KIND = [["??", "blunder"], ["?!", "inaccuracy"], ["!!", "brilliant"], ["☆", "best"], ["★", "best"], ["👍", "excellent"], ["✅️", "good"], ["✅", "good"], ["?", "mistake"], ["!", "only"]];
+const SYM2KIND = [["??", "blunder"], ["?!", "inaccuracy"], ["!?", "tricky"], ["!!", "brilliant"], ["☆", "best"], ["★", "best"], ["👍", "excellent"], ["✅️", "good"], ["✅", "good"], ["?", "mistake"], ["!", "only"]];
 function splitSym(tok) { for (const [sym, kind] of SYM2KIND) { if (tok.endsWith(sym)) return { san: tok.slice(0, -sym.length), kind }; } return { san: tok, kind: null }; }
 export let CONTENT = { treeAdds: {}, forceKind: {}, branches: {}, branches18: {}, recommends: {}, explains: {}, names: {}, unbook: {}, mainline: {}, codev: [], puzzleOverrides: {} };
 let CONTENT_SEEDED = false;
@@ -1384,6 +1386,7 @@ export async function gradeMoveKindConfirmed(args, sac) {
   // (v0.8.1, 사용자 요청) 3회 동형 반복으로 비기는 수인지 — 호출부가 따로 넘기지 않았으면 지나온 수순으로 직접 판정한다(대국 실시간 채점·리뷰 자유 탐색·퍼즐 등)
   if (args.repDraw === undefined) args = { ...args, repDraw: isRepetitionDraw(sac.prevSans || [], sac.san, sac.fenRoot) };
   const board = boardOfRoot(sac.fenRoot, sac.prevSans);
+  if (!args.isTricky) args = { ...args, isTricky: () => trickyReason(board, sac.san, sac.color) };   // (v0.9.5) 까다로운 수(!?)
   const withSac = gradeMoveKind({ ...args, isSac: () => isSacrifice(board, sac.san, sac.color) });
   if (withSac !== "brilliant") return withSac;
   const noSac = gradeMoveKind({ ...args, isSac: () => false });
@@ -1485,6 +1488,7 @@ export function bootAnalysisWorker(urls, bootTimeoutMs = engineBootTimeoutMs()) 
     function handleLine(line) {
       const job = queue[0]; if (!job) return;
       const sc = line.match(/score (cp|mate) (-?\d+)/);
+      if (job.stopped && line.startsWith("info")) return;   // (v0.9.5) 일찍 멈춘 뒤 늦게 오는 줄은 버린다 — 멈춘 깊이의 1·2순위를 짝이 맞게 남긴다
       if (line.startsWith("info") && job.multi) {
         const mp = line.match(/multipv (\d+)/);
         // (v0.2.1) 예전엔 " pv " 뒤 첫 수만 뽑았다(analyzeGame은 최선수 UCI 하나만 필요) — /review
@@ -1495,6 +1499,12 @@ export function bootAnalysisWorker(urls, bootTimeoutMs = engineBootTimeoutMs()) 
         const dm = line.match(/^info depth (\d+)/);
         if (mp && pvList && pvList.length && sc) {
           job.lines[parseInt(mp[1], 10)] = { uci: pvList[0], pv: pvList, depth: dm ? parseInt(dm[1], 10) : null, cp: sc[1] === "cp" ? parseInt(sc[2], 10) : null, mate: sc[1] === "mate" ? parseInt(sc[2], 10) : null };
+          // (v0.9.5) 빠른 리뷰 — 마지막 순위 줄까지 나온 깊이만 "끝난 깊이"로 센다(중간 bound 줄은 제외). 답이 굳었으면 멈춘다.
+          if (job.early && !job.stopped && dm && +mp[1] === job.multipvTarget && !/ (upper|lower)bound /.test(line)) {
+            const L = job.lines, d0 = +dm[1];
+            if (L[1] && L[1].depth === d0) { job.hist.push({ depth: d0, best: L[1].uci, cp: lineCp(L[1]), second: job.multipvTarget > 1 ? lineCp(L[2]) : null });
+              if (shouldStopEarly(job.hist, job.early)) { job.stopped = true; for (const k in L) L[k].settled = true; try { worker.postMessage("stop"); } catch (_) { } } }
+          }
           // (v0.2.1) 실시간 스트리밍 — depth가 깊어질 때마다(throttle ~90ms) 현재 라인들을 흘려보낸다.
           if (job.onLines) { const now = Date.now(); if (!job.lastLinesEmit || now - job.lastLinesEmit >= engineLineGapMs()) { job.lastLinesEmit = now; job.onLines(Object.keys(job.lines).sort((a, b) => a - b).map((k) => job.lines[k])); } }
         }
@@ -1530,12 +1540,12 @@ export function bootAnalysisWorker(urls, bootTimeoutMs = engineBootTimeoutMs()) 
                   pump();
                 });
               },
-              evaluateMulti(fen, d, multipv, mt, onLines, slot, hardBuffer) {
+              evaluateMulti(fen, d, multipv, mt, onLines, slot, hardBuffer, early) {
                 return new Promise((res) => {
                   supersede(slot);
                   // (버그 수정) movetime을 "go" 명령에 직접 넣지 않는다 — pump()의 soft-stop 타이머가
                   // multipvTarget개 순위가 전부 보고될 때까지 기다렸다가 stop을 보낸다(위 pump() 참고).
-                  queue.push({ resolve: res, multi: true, lines: {}, onLines, mt, multipvTarget: multipv, slot, hardBuffer, cmds: ["setoption name MultiPV value " + multipv, "position fen " + fen, "go depth " + d] });
+                  queue.push({ resolve: res, multi: true, lines: {}, onLines, mt, multipvTarget: multipv, slot, hardBuffer, early, hist: [], cmds: ["setoption name MultiPV value " + multipv, "position fen " + fen, "go depth " + d] });
                   pump();
                 });
               },
@@ -1740,7 +1750,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
     // 않고, 이 한 번의 순회 안에서 함께 누적한다 — 매 수의 sanSrc 결과 하나로 rights 갱신과 그
     // 수가 진짜 더블 푸시였는지(다음 위치의 ep) 판정을 모두 얻으므로 추가 순회가 필요 없다.
     let board = fenRoot ? fenRoot.board : startBoard(), rights = fenRoot ? fenRoot.rights : { K: true, Q: true, k: true, q: true }, ep = fenRoot ? fenRoot.ep : null;
-    const posSeen = new Map([[positionKey(board, startColor), 1]]);
+    const track = trackGame(fenRoot);
     for (let i = 0; i <= N; i++) {
       fens[i] = boardToFen(board, i, castleRightsStr(rights), ep ? sqName(ep[0], ep[1]) : "-", startColor);
       const color = plyIsWhite(i, startColor) ? "w" : "b";
@@ -1750,9 +1760,8 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
         rights = updateCastleRights(rights, info, color);
         ep = epTargetFromMoveInfo(info);
         board = applySan(board, fullSans[i], color);
-        const pk = positionKey(board, color === "w" ? "b" : "w"), pc = (posSeen.get(pk) || 0) + 1;
-        posSeen.set(pk, pc);
-        repAfter[i] = pc >= 3;
+        track.push(fullSans[i]);
+        repAfter[i] = track.count() >= 3;
       }
     }
   }
@@ -1898,7 +1907,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       loss, matched, bestCp, playedCp, secondCp: posEval[i].second == null ? null : posEval[i].second,
       isSac, priorSac: i >= 2 && moves[i - 2].kind === "brilliant",
       singleRecapture: singleRecaptureCheck(fullSans.slice(0, i), fullSans[i], color, fenRoot),
-      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i], repDraw: repAfter[i],
+      oppJustErred: i >= 1 && ["mistake", "blunder"].includes(moves[i - 1].kind), san: fullSans[i], repDraw: repAfter[i], isTricky: () => trickyReason(brd, fullSans[i], color),
     });
     if (sacWait && kind === "brilliant") return sacWait;
     // (v0.8.1) 3회 동형 반복으로 비겨 등급이 내려간 수는 정확도도 "무승부(0.00)가 된 수"로 계산한다(엔진의 둔 뒤 평가는 반복을 모른다)
@@ -2010,6 +2019,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   const chunkSize = quick ? REVIEW_CHUNK : 1;
   for (let k = 0; k < todo.length; k += chunkSize) chunks.push(todo.slice(k, k + chunkSize).reverse());
   const background = !!(opts && opts.background);
+  const early = quick ? (opts.early !== undefined ? opts.early : EARLY_STOP) : null;   // (v0.9.5) 답이 굳은 포지션은 일찍 넘어간다(lib/reviewEarlyStop.js)
   async function runWorker(w) {
     let mine = [];
     for (;;) {
@@ -2039,7 +2049,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       // 나머지 포지션들(soft-stop이 movetime 근처에서 정상적으로 멈추는 대다수)에는 전혀 영향이
       // 없다 — 이 호출부(리뷰 전용)만 hardBuffer로 더 짧은 여유(1500ms)를 요청한다.
       const REVIEW_HARD_BUFFER_MS = 1500;
-      let lines = await withTimeout(w.evaluateMulti(fens[i], depth, multipvTarget, mt, undefined, REVIEW_SLOT, REVIEW_HARD_BUFFER_MS), mt + REVIEW_HARD_BUFFER_MS + 100);
+      let lines = await withTimeout(w.evaluateMulti(fens[i], depth, multipvTarget, mt, undefined, REVIEW_SLOT, REVIEW_HARD_BUFFER_MS, early), mt + REVIEW_HARD_BUFFER_MS + 100);
       // (v0.3.4 버그 수정 → v0.3.9 강화) 몇몇 포지션이 타임아웃(워커가 그 순간 다른 요청으로 바빴거나
       // 일시적으로 응답이 늦었을 뿐인 경우가 대부분)으로 실패하면, 예전엔 그 자리에서 그대로
       // "pending"으로 영영 남아 그 수의 등급·평가치가 다시는 채워지지 않고 정확도 집계에서도
@@ -2060,7 +2070,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       posEval[i] = { cp: cpOfLine(p0), mate: p0 && p0.mate != null ? p0.mate : null, best: p0 && p0.uci, second: p1 ? cpOfLine(p1) : null, third: p2 ? cpOfLine(p2) : null, ok: !!p0,
         // (v0.7.4) 상위 후보 수(UCI)와 평가 — 나쁜 등급의 수에서 "대신 둘 수 있는 수"를 보여 주려고 이 수 채점 때 SAN·승률로 바꿔 함께 저장한다(moves[].alts).
         cands: [p0, p1, p2].filter((l) => l && l.uci).map((l) => ({ uci: l.uci, cp: cpOfLine(l) })) };
-      if (p0 && p0.depth >= depth) {   // 정해진 깊이까지 다 본 결과만 남긴다(시간에 잘린 결과는 다음에 다시 본다)
+      if (p0 && (p0.depth >= depth || p0.settled)) {   // 정해진 깊이까지 다 봤거나 답이 굳어 일찍 끝낸 결과만 남긴다(시간에 잘린 결과는 다음에 다시 본다)
         const ck = cacheKeyOf(i); reviewEvalCache.delete(ck); reviewEvalCache.set(ck, { ...posEval[i] });
         if (reviewEvalCache.size > REVIEW_EVAL_CACHE_MAX) reviewEvalCache.delete(reviewEvalCache.keys().next().value);
       }
@@ -2099,6 +2109,7 @@ const QDESC = {
   best: t("엔진이 계산한 그 포지션의 가장 좋은 수"),
   excellent: t("최선은 아니지만 평가치 손실이 거의 없는 훌륭한 수"),
   good: t("무난하게 좋은 수. 포지션을 크게 해치지 않음"),
+  tricky: t("최선은 아니지만 전술이나 함정이 있어 상대가 정확히 받기 어려운 수"),
   inaccuracy: t("더 나은 수가 있었던, 평가치 손실이 약간 있는 수"),
   miss: t("상대 실수로 생긴 기회를 살리지 못한 수"),
   mistake: t("평가치를 눈에 띄게 떨어뜨려 불리해진 수"),
@@ -2180,7 +2191,7 @@ export function assignTiers(moves, ply, board, keyStr, sans, kwPool, kwOpts) {
     const gapCp = allEval && mv != null && others.length ? mv - Math.max(...others) : null;
     const kwAutoAll = autoMoveKeywords({ san: m.san, color, board, lossCp: mv != null && kwBest != null ? Math.max(0, kwBest - mv) : null, isBest: mv != null && kwBest != null && mv >= kwBest, gapCp, nearBest, evalCp: mv, kind: out.kind,
       adopt: m.allAdopt !== undefined ? m.allAdopt : m.adopt, masterAdopt: m.masterAdopt, masterTop: !!m.masterTop, book: !!out.book, name: m.name || null, prevSan, history, ply });   // (v0.7.8 BUG-180) 기준(전체/마스터)과 무관한 전체 채택률
-    return { ...out, kwAuto: kwAutoAll[0], kwAutoAll };   // (v0.7.8, 사용자 요청) 조건에 맞는 키워드 전부 — kwAuto는 대표(첫) 키워드
+    return { ...out, kind: trickyKind(out.kind, !out.book && !out.forced && kwAutoAll.includes("TRICKY")), kwAuto: kwAutoAll[0], kwAutoAll };   // (v0.7.8, 사용자 요청) 조건에 맞는 키워드 전부 — kwAuto는 대표(첫) 키워드
   };
   return moves.map((m, i) => withKw(m, i, gradeTier(m, i)));
   function gradeTier(m, i) {
@@ -2369,22 +2380,21 @@ const HINT_GOLD_GLOW = "0 0 16px 5px rgba(255,196,64,.9), inset 0 0 10px rgba(25
 // 대국 종료 이펙트처럼 등급과 무관한 곳은 그대로 이 값을 본다.
 export { MOVE_FX_MODES, DEFAULT_MOVE_FX_MODE, normalizeMoveFxMode, moveFxModeFromSaved, moveFxKindOn };
 export const VisualPrefsContext = createContext({ moveFx: true, moveFxMode: DEFAULT_MOVE_FX_MODE });
-// (v0.5.6) 가운데 큰 기호는 글꼴 문자(!!)·lucide 별 대신, 수 체계 아이콘 PNG에서 흰 기호만 그대로 떼어낸 이미지(public/move-fx/)를
-// 쓴다 — 아이콘과 모양이 똑같다. 이미지는 기호에 딱 맞게 잘라 정사각형 가운데에 둔 것이고, glyph는 그 한 변이 칸의 몇 배인지다
-// (원래 아이콘 속 비율 0.632·0.653을 그대로 유지해 !!·!·★의 상대 크기가 아이콘과 같다).
+// 가운데 큰 기호는 수 체계 아이콘과 같은 모양의 그림(public/move-fx/, scripts/build-move-badges.mjs가 아이콘과 함께 만든다)이다.
+// 기호에 딱 맞게 잘라 정사각형 가운데에 둔 것이고, glyph는 그 한 변이 칸의 몇 배인지다.
 export const MOVE_FX = {
-  brilliant: { label: t("탁월한 수"), src: "/move-fx/brilliant.png", glyph: 0.6 },
-  only: { label: t("유일한 수"), src: "/move-fx/only.png", glyph: 0.6 },
-  best: { label: t("최선의 수"), src: "/move-fx/best.png", glyph: 0.62 },
-  // (v0.6.3, 사용자 요청) 나머지 등급도 같은 형식(등급 색 칸 + 큰 흰 기호 + 이름 알약 → 배지). 기호 이미지는 scripts/build-move-fx-glyphs.py가
-  // 수 체계 아이콘에서 떼어 만들고, glyph(기호 한 변 ÷ 칸)는 그 스크립트가 출력한 아이콘 속 비율 × 0.95다.
-  excellent: { label: t("우수한 수"), src: "/move-fx/excellent.png", glyph: 0.55 },
-  good: { label: t("좋은 수"), src: "/move-fx/good.png", glyph: 0.66 },
-  book: { label: t("이론"), src: "/move-fx/book.png", glyph: 0.63 },
-  inaccuracy: { label: t("부정확"), src: "/move-fx/inaccuracy.png", glyph: 0.6 },
-  mistake: { label: t("실수"), src: "/move-fx/mistake.png", glyph: 0.6 },
-  miss: { label: t("놓친 수"), src: "/move-fx/miss.png", glyph: 0.54 },
-  blunder: { label: t("블런더"), src: "/move-fx/blunder.png", glyph: 0.63 },
+  brilliant: { label: t("탁월한 수"), src: "/move-fx/brilliant.svg", glyph: 0.6 },
+  only: { label: t("유일한 수"), src: "/move-fx/only.svg", glyph: 0.6 },
+  best: { label: t("최선의 수"), src: "/move-fx/best.svg", glyph: 0.62 },
+  // (v0.6.3, 사용자 요청) 나머지 등급도 같은 형식(등급 색 칸 + 큰 흰 기호 + 이름 알약 → 배지).
+  excellent: { label: t("우수한 수"), src: "/move-fx/excellent.svg", glyph: 0.55 },
+  good: { label: t("좋은 수"), src: "/move-fx/good.svg", glyph: 0.66 },
+  book: { label: t("이론"), src: "/move-fx/book.svg", glyph: 0.63 },
+  tricky: { label: t("까다로운 수"), src: "/move-fx/tricky.svg", glyph: 0.6 },
+  inaccuracy: { label: t("부정확"), src: "/move-fx/inaccuracy.svg", glyph: 0.6 },
+  mistake: { label: t("실수"), src: "/move-fx/mistake.svg", glyph: 0.6 },
+  miss: { label: t("놓친 수"), src: "/move-fx/miss.svg", glyph: 0.54 },
+  blunder: { label: t("블런더"), src: "/move-fx/blunder.svg", glyph: 0.63 },
 };
 // 이펙트는 1.3초만 뜨므로 처음 재생 때 이미지를 받느라 기호가 빠지지 않게 미리 받아 둔다(세 장 합쳐 약 22KB).
 if (typeof window !== "undefined") Object.values(MOVE_FX).forEach((d) => { const im = new Image(); im.src = d.src; });
@@ -2409,7 +2419,7 @@ export function MoveClassFx({ kind, cell, vc = 0, vr = 0, clipTop = false }) {
   const color = QCOLOR[kind];
   if (!def || !color) return null;
   return (
-    <SquareFx color={color} label={def.label} cell={cell} vc={vc} vr={vr} clipTop={clipTop} badge={badgeIcon(kind, cell * 0.38)}
+    <SquareFx color={color} label={def.label} cell={cell} vc={vc} vr={vr} clipTop={clipTop} badge={badgeIcon(kind, cell * 0.44 + 4)} badgeBare
       glyph={/* 아이콘처럼 기호 바로 아래로 짧게 떨어지는 진한 그림자를 준다. */
         <img src={def.src} alt="" draggable={false} width={cell * def.glyph} height={cell * def.glyph}
           style={{ display: "block", filter: "drop-shadow(0 " + Math.max(1, cell * 0.022).toFixed(1) + "px 0 rgba(0,0,0,.28))" }} />} />
@@ -2426,7 +2436,8 @@ const FX_EASE = [0.4, 0, 0.2, 1];
 // 합성기(WAAPI)로 도는 키프레임 애니메이션에 ease를 하나만 주면 framer가 그 곡선을 "전체 타임라인"에 걸어 times가 틀어진다(구간
 // 비율이 휘어 기호가 일찍 사라지는 등) — 구간마다 같은 곡선을 주도록 키프레임 수 - 1개짜리 배열로 넘긴다.
 export const fxEase = (n, e = FX_EASE) => Array.from({ length: n - 1 }, () => e);
-function SquareFx({ color, label, labelColor, glyph, badge, cell, vc = 0, vr = 0, clipTop = false, timing = [MOVE_FX_IN, MOVE_FX_HOLD, MOVE_FX_END] }) {
+// badgeBare: badge가 테두리까지 갖춘 완성된 그림(수 등급 십각형 배지)이면 알약의 흰 바탕·색 원을 끝에서 지워 배지만 남긴다.
+function SquareFx({ color, label, labelColor, glyph, badge, badgeBare = false, cell, vc = 0, vr = 0, clipTop = false, timing = [MOVE_FX_IN, MOVE_FX_HOLD, MOVE_FX_END] }) {
   const D = timing[2], a = timing[0] / D, b = timing[1] / D;
   const bs = cell * 0.44 + 4;                     // 배지 바깥 지름(테두리 포함) — Board 평소 배지와 같다
   const top = clipTop && vr === 0 ? cell * 0.03 : -cell * 0.18;
@@ -2451,9 +2462,11 @@ function SquareFx({ color, label, labelColor, glyph, badge, cell, vc = 0, vr = 0
         <motion.div initial={{ opacity: 0, transform: tf(0, 0.6), clipPath: clipOpen }}
           animate={{ opacity: [0, 1, 1, 1], transform: [tf(0, 0.6), tf(0, 1), tf(0, 1), tf(shift, 1)], clipPath: [clipOpen, clipOpen, clipOpen, clipBadge] }}
           transition={{ duration: D, times: [0, a, b, 1], ease: fxEase(4) }}
-          style={{ position: "absolute", inset: 0, borderRadius: 999, background: "#fff", overflow: "hidden", transformOrigin: vc >= 5 ? "100% 50%" : "0% 50%", willChange: "transform, clip-path, opacity" }}>
-          <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 1] }} transition={{ duration: D, times: [0, b, 1], ease: fxEase(3) }}
-            style={{ position: "absolute", inset: 2, borderRadius: 999, background: color }} />
+          style={{ position: "absolute", inset: 0, borderRadius: 999, background: badgeBare ? "transparent" : "#fff", overflow: badgeBare ? "visible" : "hidden", transformOrigin: vc >= 5 ? "100% 50%" : "0% 50%", willChange: "transform, clip-path, opacity" }}>
+          {badgeBare ? <motion.span initial={{ opacity: 1 }} animate={{ opacity: [1, 1, 0] }} transition={{ duration: D, times: [0, b + 0.06, 1], ease: fxEase(3, "linear") }}
+            style={{ position: "absolute", inset: 0, borderRadius: 999, background: "#fff" }} />
+          : <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 1] }} transition={{ duration: D, times: [0, b, 1], ease: fxEase(3) }}
+            style={{ position: "absolute", inset: 2, borderRadius: 999, background: color }} />}
           <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 1, 0, 0] }} transition={{ duration: D, times: [0, a, b, b + 0.05, 1], ease: fxEase(5, "linear") }}
             style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: labelColor || color, fontSize: fs, fontWeight: 900, whiteSpace: "nowrap", fontFamily: SITE_FONT, letterSpacing: "-0.02em" }}>{label}</motion.span>
           <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 1] }} transition={{ duration: D, times: [0, b + 0.1, 1], ease: fxEase(3, "linear") }}
@@ -2481,7 +2494,7 @@ function HalfGlyph({ size, color = "#fff" }) {
 function gameEndRole(endFx, pieceColor) {
   if (!endFx) return null;
   if (endFx.kind === "checkmate") return pieceColor === endFx.loser ? "mate" : "win";
-  if (endFx.kind === "stalemate" || endFx.kind === "threefold") return "draw";
+  if (isDrawEnd(endFx.kind)) return "draw";
   return null;
 }
 function gameEndBadgeIcon(role, px) {
@@ -2491,7 +2504,7 @@ function gameEndBadgeIcon(role, px) {
 }
 export function GameEndFx({ role, endFx, cell, vc, vr, clipTop }) {
   const color = GAME_END_COLOR[role];
-  const label = role === "mate" ? t("체크메이트") : role === "win" ? t("승자") : endFx.kind === "stalemate" ? t("스테일메이트") : t("3회 동형");
+  const label = role === "mate" ? t("체크메이트") : role === "win" ? t("승자") : endFx.kind === "stalemate" ? t("스테일메이트") : endFx.kind === "material" ? t("기물 부족") : endFx.kind === "fifty" ? t("50수 규칙") : t("3회 동형");
   const glyph = role === "mate" ? <MateGlyph size={cell * 0.62} />
     : role === "win" ? <Crown size={cell * 0.6} color="#fff" fill="#fff" strokeWidth={1.4} style={{ filter: "drop-shadow(0 1px 0 rgba(0,0,0,.25))" }} />
     : <HalfGlyph size={cell * 0.62} />;
@@ -2532,7 +2545,9 @@ function SlidePiece({ slide, flip, pieceSize, pieceSkin }) {
     </div>
   );
 }
-export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], slideMove, legalTargets = [], selected, onSquareClick, onPieceDrag, onDrop, onMove, evalCp, evalDepth, showCoords = true, showEval = true, interactive = true, lastQ, wrongAt, boardSkin, pieceSkin, belowEval, hintTo, hintFrom, hintPathSq, hintPathProgress, gridRef: externalGridRef, reserveEvalGap = false, endFx }) {
+export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], slideMove, legalTargets = [], selected, onSquareClick, onPieceDrag, onDrop, onMove, evalCp, evalDepth, showCoords = true, showEval = true, interactive = true, lastQ, wrongAt, boardSkin, pieceSkin, belowEval, hintTo, hintFrom, hintPathSq, hintPathProgress, gridRef: externalGridRef, reserveEvalGap = false, endFx, premoves, onCancelPremoves }) {
+  // (v0.9.5) 프리무브의 출발 칸과 도착 칸은 빨갛게 칠한다(기물 아래에 깔리도록 칸의 안쪽 그림자로)
+  const premoveSet = useMemo(() => new Set((premoves || []).flatMap((m) => [m.from + "", m.to + ""])), [premoves]);
   const haloSet = useMemo(() => new Set((haloSquares || []).map(([r, c]) => r + "," + c)), [haloSquares]);
   const ctx = useContext(SkinContext);
   const sk = BOARD_SKINS[boardSkin || ctx.boardSkin] || BOARD_SKINS.classic;
@@ -2673,7 +2688,7 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
   // 외삽이 크면 오히려 엉뚱한 칸으로 착수를 시도해 조용히 취소되는 부작용만 컸다. 이제는 "한 지점을
   // 밀어서 찾기" 대신 아래 resolveDropSquare가 진행 방향의 후보 칸 자체를 몇 개 두고 직접 채점한다.
   const onPiecePointerDown = (e, r, c) => {
-    if (!interactive || !onPieceDrag) return;
+    if (!interactive || !onPieceDrag || e.button > 0) return;   // 오른쪽 버튼으로는 기물을 집지 않는다
     e.preventDefault();
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { }
     dragStartRef.current = { r, c, x: e.clientX, y: e.clientY, hist: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
@@ -2800,7 +2815,10 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
           비율이 달라진 상자에 맞춰 늘어나며 왜곡됐다(바다 스킨처럼 이어진 이미지 텍스처에서 특히 눈에
           띔). aspectRatio:"1/1"인 CSS 그리드로 바꾸면 실제 렌더링 폭이 얼마로 계산되든 높이가 항상
           똑같이 따라가 칸이 항상 정사각형으로 유지된다. */}
-      <div ref={setGridEl} style={{ position: "relative", borderRadius: 4, overflow: "visible", ...BOARD_GLOSS, boxSizing: "border-box", width: inner, maxWidth: "100%", aspectRatio: "1 / 1", display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gridTemplateRows: "repeat(8, 1fr)",
+      <div ref={setGridEl}
+        onPointerDown={onCancelPremoves ? (e) => { if (e.button === 2) onCancelPremoves(); } : undefined}
+        onContextMenu={onCancelPremoves ? (e) => { e.preventDefault(); if (e.nativeEvent.pointerType !== "touch") onCancelPremoves(); } : undefined}
+        style={{ position: "relative", borderRadius: 4, overflow: "visible", ...BOARD_GLOSS, boxSizing: "border-box", width: inner, maxWidth: "100%", aspectRatio: "1 / 1", display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gridTemplateRows: "repeat(8, 1fr)",
         // (사용자 요청) 보드 위(또는 그 언저리)에서 손가락을 움직이면 항상 기물 드래그만 되고 페이지
         // 상하 스크롤로는 새지 않도록, 칸 하나하나가 아니라 보드 전체에 touch-action:none을 건다 —
         // 예전엔 기물 도형 크기(cell*0.74)만큼만 이 속성이 걸려 있어, 손가락이 기물을 살짝 벗어난
@@ -2830,7 +2848,7 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
               // (버그 수정) 기물을 하단(받침 기준) 정렬했더니, 폰처럼 짧은 기물은 칸 위쪽에 큰 빈
               // 공간이 남아 정중앙이 아니라 아래로 치우쳐 보였다(특히 바다 스킨처럼 기물 높이 편차가
               // 큰 스킨에서 두드러짐) — 모든 기물을 칸의 실제 정중앙에 오도록 되돌린다.
-              style={{ minWidth: 0, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", ...boardSquareBg(sk, light, r, c), position: "relative", cursor: interactive && onSquareClick ? "pointer" : "default", boxShadow: isSel ? "inset 0 0 0 3px " + T.only : isTarget ? "inset 0 0 0 3px rgba(62,124,196,.45)" : "none", zIndex: fxHere || (endRole && endAnimId) ? 7 : undefined }}>
+              style={{ minWidth: 0, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", ...boardSquareBg(sk, light, r, c), position: "relative", cursor: interactive && onSquareClick ? "pointer" : "default", boxShadow: [isSel ? "inset 0 0 0 3px " + T.only : isTarget ? "inset 0 0 0 3px rgba(62,124,196,.45)" : "", premoveSet.has(r + "," + c) ? "inset 0 0 0 " + cell + "px rgba(235,64,52,.68)" : ""].filter(Boolean).join(", ") || "none", zIndex: fxHere || (endRole && endAnimId) ? 7 : undefined }}>
               {/* (버그 수정) 좌표 글자 크기가 칸 크기와 무관하게 9px로 고정돼 있어, 보드가 커지면
                   (특히 텍스처가 있는 바다 스킨에서) 칸에 비해 좌표가 지나치게 작아 보이고 위치도
                   왜곡된 것처럼 어색해 보였다 — 다른 장식 요소들처럼 칸 크기(cell)에 비례하도록 맞춘다. */}
@@ -2852,7 +2870,7 @@ export function Board({ board, flip, size = 336, arrows = [], haloSquares = [], 
                 <>
                   <div style={{ position: "absolute", inset: 0, background: QCOLOR[lastQ.kind], opacity: 0.5, pointerEvents: "none" }} />
                   {/* (UI5) 수 블록과 동일한 아이콘(badgeIcon)으로 통일 — 예전엔 QSYM 텍스트/이모지를 따로 썼음 */}
-                  <div style={{ position: "absolute", top: -cell * 0.18, right: -cell * 0.18, width: cell * 0.44, height: cell * 0.44, borderRadius: "50%", background: QCOLOR[lastQ.kind], color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, border: "2px solid #fff", boxShadow: "0 2px 5px rgba(0,0,0,.55)", pointerEvents: "none", zIndex: 6 }}>{badgeIcon(lastQ.kind, cell * 0.38)}</div>
+                  <div style={{ position: "absolute", top: -cell * 0.18, right: -cell * 0.18, lineHeight: 0, filter: "drop-shadow(0 2px 3px rgba(0,0,0,.45))", pointerEvents: "none", zIndex: 6 }}>{badgeIcon(lastQ.kind, cell * 0.44 + 4)}</div>
                 </>
               )}
               {/* (v0.5.6, 사용자 요청) 오답 표시 — 예전 분홍 ✕ 배지 대신 좌표 인지 게임의 오답 이펙트(빨간 칸 + X, ccResult 튀어나옴)와 똑같이.
@@ -3059,13 +3077,13 @@ export function CircleBadge({ kind, big, descOnClick, children }) {
   return (
     <span style={{ position: "relative", flexShrink: 0, lineHeight: 0 }}>
       {children ? <span ref={anchorRef} role="button" tabIndex={0} onClick={toggleDesc} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") toggleDesc(e); }} style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer", lineHeight: "normal" }}>{children}</span>
-        : <span ref={anchorRef} onClick={descOnClick ? toggleDesc : undefined} style={{ width: sz, height: sz, borderRadius: "50%", background: QCOLOR[kind], color: "#fff", border: "2px solid rgba(255,255,255,.55)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 4px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4)", cursor: descOnClick ? "pointer" : "default" }}>{badgeIcon(kind, sz - 4)}</span>}
+        : <span ref={anchorRef} onClick={descOnClick ? toggleDesc : undefined} style={{ width: sz, height: sz, display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))", cursor: descOnClick ? "pointer" : "default" }}>{badgeIcon(kind, sz)}</span>}
       {descOpen && (descOnClick || children) && descPos && (
         <>
           <span onClick={(e) => { e.stopPropagation(); setDescOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
           <span style={{ position: "fixed", left: descPos.left, top: descPos.top, bottom: descPos.bottom, width: CIRCLE_BADGE_DESC_W, padding: "10px 12px", borderRadius: 10, background: T.ivoryHi, border: "1px solid " + QCOLOR[kind], boxShadow: "0 8px 20px -6px rgba(0,0,0,.55)", zIndex: 41, display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <span style={{ width: 22, height: 22, borderRadius: "50%", background: QCOLOR[kind], display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{badgeIcon(kind, 18)}</span>
+              {badgeIcon(kind, 24)}
               <span style={{ fontSize: 13, fontWeight: 800, color: QCOLOR[kind] }}>{QLABEL[kind]}</span>
             </span>
             <span style={{ fontSize: 11.5, fontWeight: 600, color: T.ink, lineHeight: 1.5, whiteSpace: "normal" }}>{QDESC[kind]}</span>
@@ -3235,7 +3253,7 @@ export function MoveLongPressPreview({ priorSans, san, kind, children, flip, boa
   const preview = show && pos && (
     <div style={{ position: "fixed", left: pos.left, top: pos.top, bottom: pos.bottom, zIndex: 9999, background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, borderRadius: 12, padding: 9, boxShadow: "0 12px 30px -8px rgba(0,0,0,.6)", pointerEvents: "none" }}>
       <div className="flex items-center justify-center gap-2" style={{ marginBottom: 7 }}>
-        <span style={{ width: 17, height: 17, borderRadius: "50%", flexShrink: 0, background: QCOLOR[kind], color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{badgeIcon(kind, 12)}</span>
+        {badgeIcon(kind, 18)}
         <span style={{ fontFamily: SITE_FONT, fontWeight: 800, fontSize: 12, color: T.ivoryHi }}>{san}</span>
       </div>
       <AnimatedMove key={priorSans.length + san} sans={priorSans} san={san} size={boardSize} loopMs={1500} flip={!!flip} />
@@ -3430,7 +3448,7 @@ export function AnimatedMove({ sans, san, size = 140, extraArrows = [], loopMs =
           {/* (버그 수정) 캐슬링일 때 룩도 킹과 똑같은 방식으로 슬라이드시킨다 */}
           {isCastle && rp && <div key={"rook" + cyc} style={{ position: "absolute", top: (drf0 / 8 * 100) + "%", left: (drf1 / 8 * 100) + "%", width: "12.5%", height: "12.5%", display: "flex", alignItems: "center", justifyContent: "center", transform: slid ? "translate(" + rookDxPct + "%," + rookDyPct + "%)" : "translate(0,0)", transition: slid ? "transform .6s cubic-bezier(.4,1.1,.5,1)" : "none", zIndex: 5 }}><PieceGlyph type={rp.t} color={rp.c} size={cell * 0.72} /></div>}
           {/* (18차 UX10) 컴퓨터가 두는 첫 수에도 수 체계 아이콘을 표기 */}
-          {badge && QCOLOR[badge] && <div style={{ position: "absolute", top: ((dto0 - 0.16) / 8 * 100) + "%", left: ((dto1 + 0.7) / 8 * 100) + "%", width: "5.25%", height: "5.25%", borderRadius: "50%", background: QCOLOR[badge], color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #fff", boxShadow: "0 2px 5px rgba(0,0,0,.55)", zIndex: 6, opacity: slid ? 1 : 0, transition: "opacity .25s ease .5s" }}>{badgeIcon(badge, cell * 0.34)}</div>}
+          {badge && QCOLOR[badge] && <div style={{ position: "absolute", top: ((dto0 - 0.16) / 8 * 100) + "%", left: ((dto1 + 0.7) / 8 * 100) + "%", width: "5.25%", height: "5.25%", display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.45))", zIndex: 6, opacity: slid ? 1 : 0, transition: "opacity .25s ease .5s" }}>{badgeIcon(badge, cell * 0.44)}</div>}
           <svg viewBox="0 0 8 8" preserveAspectRatio="none" width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: slid ? 1 : 0, transition: "opacity .3s .5s" }}>
             {/* (v0.2.2 기능) "내 기물이 공격받는다" 경고 화살표(danger) 색을 T.blunder(벽돌빛 갈색)에서
                 확실한 붉은색(T.danger)으로 교체 — 리뷰 페이지의 같은 화살표와 색을 통일한다. */}
@@ -3810,7 +3828,7 @@ export function mecPick(variants, seed) { return variants[((seed % variants.leng
 // "잡지 않았지만 여전히 좋은 수"임을 짚어준다. bestSan(호출부가 activeMove.best로 넘김 — 실제
 // 둔 수가 엔진 최선수가 아닐 때만 채워짐)이 바로 그 기물을 잡는 수라면, 잡는 게 객관적으로
 // 최선이었다는 사실까지 구체적으로 밝힌다.
-const MEC_GOOD_KINDS = ["brilliant", "best", "only", "excellent", "good", "book"];
+const MEC_GOOD_KINDS = ["brilliant", "best", "only", "excellent", "good", "tricky", "book"];
 function declinedCaptureFact(sansBeforeMove, san, color, kind, bestSan, fenRoot) {
   if (!MEC_GOOD_KINDS.includes(kind)) return null;
   const enemy = color === "w" ? "b" : "w";

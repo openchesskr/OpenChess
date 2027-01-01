@@ -10,10 +10,10 @@ import { PUSH_KINDS, loadPushPref, pushAvailable, pushPermission, savePushPref }
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles, Swords } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
-import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, saveFriendProgressPref } from "../lib/prefs.js";
+import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, loadPremovePref, saveFriendProgressPref, savePremovePref } from "../lib/prefs.js";
 import { UGC_TRANSLATE_ON } from "../lib/aiFeatures.js";
 import { useFriendProgressPref } from "../components/friendPill.jsx";
 import { tierFromXp, TIER_XP_REQ, tierDisplayLabel, TIERS, DIVISION_ROMAN, xpForTierDivision, gmPhotoRingStyle } from "../lib/tierSystem.js";
@@ -23,7 +23,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ReportsDevPanel } from "../components/chatPlus.jsx";
 import { BlockListBody, BlockListPage, BLOCK_INLINE_MAX } from "../components/blockList.jsx";
 import { CopyIconButton, InfoBox, ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
-import { t, tx, lang, LANGS, setLang, fmtDateOnly, WORD_BREAK } from "../lib/i18n.js";
+import { CONTACT_EMAIL } from "../lib/siteConfig.js";
+import { t, tx, lang, LANGS, setLang, fmtDate, fmtDateOnly, WORD_BREAK } from "../lib/i18n.js";
 import Dropdown from "../components/Dropdown.jsx";
 import { ToggleSwitch } from "../components/uiPrimitives.jsx";   // (v0.8.0, BUG-202) 공용 켜기/끄기 스위치
 
@@ -772,7 +773,7 @@ function PushRows() {
     </>
   );
 }
-export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setProfile, engine, engineStatus, liveOn, setLiveOn, enginePref, setEnginePref, reviewSpeed, setReviewSpeed, quickReview, setQuickReview, sharpOn, setSharpOn, user, isDev, isCodev, devOn, setDevOn, codevOn, setCodevOn, canManageCodev, canEdit, bumpContent, contentVer, openAuth, totalXp, setTotalXp, ocCoins, setOcCoins, bgmOn, bgmVolume, onToggleBgm, onBgmVolumeChange, sfxOn, sfxVolume, onToggleSfx, onSfxVolumeChange, lineClearOn, setLineClearOn, puzzleClearOn, setPuzzleClearOn, coachBubbleOn, setCoachBubbleOn, mgDangerOn, setMgDangerOn, moveFxMode, setMoveFxMode,
+export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setProfile, engine, engineStatus, liveOn, setLiveOn, enginePref, setEnginePref, reviewSpeed, setReviewSpeed, quickReview, quickLocked = false, supporter = false, setQuickReview, sharpOn, setSharpOn, user, isDev, isCodev, devOn, setDevOn, codevOn, setCodevOn, canManageCodev, canEdit, bumpContent, contentVer, openAuth, totalXp, setTotalXp, ocCoins, setOcCoins, bgmOn, bgmVolume, onToggleBgm, onBgmVolumeChange, sfxOn, sfxVolume, onToggleSfx, onSfxVolumeChange, lineClearOn, setLineClearOn, puzzleClearOn, setPuzzleClearOn, coachBubbleOn, setCoachBubbleOn, mgDangerOn, setMgDangerOn, moveFxMode, setMoveFxMode,
   myUid, currentTitle, earnedTitles, onEquipTitle, onOpenOpening, onOpenGame, onOpenGameAnalyze, puzzleRating, solvedCount, lessonState, puzzles, solved, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle, reviewUnlocked, chesscomStatus, chesscom, onOpenAccountCenter, loginShakeTick, onOpenUserProfile }) {
   // (v0.6.3, 앱) 엔진 내려받기 진행·완료 상태가 바뀌면 이 탭을 다시 그린다(웹에서는 상태가 안 바뀌어 아무 일도 안 함).
   const [, setEngineUiTick] = useState(0);
@@ -821,6 +822,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
     return () => clearTimeout(t);
   }, [loginShakeTick]);
   const card = { background: T.paper, borderRadius: 14, padding: 16, border: "1px solid #DCCBA8", marginTop: 12, boxShadow: "0 1px 0 rgba(255,255,255,.5) inset, 0 4px 14px rgba(20,10,4,.12)" };
+  const [premoveOn, setPremoveOn] = useState(loadPremovePref);
   // (v0.6.0, 설정 탭 정리) 카드 제목을 아이콘 + 굵은 글씨로 통일. 카드마다 제각각이던 제목 크기·간격을 한 곳에서 맞춘다.
   const cardTitle = (Icon, text) => (
     <div className="flex items-center gap-2" style={{ marginBottom: 12 }}>
@@ -923,8 +925,9 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
         <div className="flex items-center justify-between" style={{ gap: 10, padding: "10px 12px", marginBottom: 14, borderRadius: 10, border: "1.5px solid " + (quickReview ? T.brass : "#DCCBA8"), background: quickReview ? "rgba(196,154,80,.14)" : "#fff" }}>
           <div style={{ minWidth: 0 }}>
             <div className="flex items-center gap-1" style={{ fontSize: 13, fontWeight: 800, color: T.ink }}><Zap size={14} style={{ color: T.brass }} />{t("빠른 리뷰")}</div>
+            {!supporter && <div style={{ fontSize: 11.5, color: T.inkSoft, marginTop: 3 }}>{quickLocked ? t("서포터 전용 기능") : t("서포터 기능, 지금은 무료 체험")}</div>}
           </div>
-          <ToggleSwitch on={quickReview} onChange={(v) => setQuickReview(v)} label={t("빠른 리뷰")} />
+          {quickLocked ? <Lock size={18} style={{ color: T.inkSoft, flexShrink: 0 }} /> : <ToggleSwitch on={quickReview} onChange={(v) => setQuickReview(v)} label={t("빠른 리뷰")} />}
         </div>
         <div style={{ fontSize: 11, fontWeight: 700, color: T.inkSoft, marginBottom: 6 }}>{t("분석 엔진")}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -990,6 +993,18 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("날카로운 포지션의 실수를 더 엄격하게 반영")}</div>
           </div>
           <ToggleSwitch on={sharpOn} onChange={(v) => setSharpOn(v)} label={t("포지션 변동성 보정")} />
+        </div>
+      </div>
+
+      {/* (v0.9.5, 사용자 요청) 대국 설정 — 프리무브 켜기/끄기 */}
+      <div style={card}>
+        {cardTitle(Swords, t("대국 설정"))}
+        <div className="flex items-center justify-between" style={{ gap: 16 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: T.ink }}>{t("프리무브")}</div>
+            <div style={{ fontSize: 11, color: T.inkSoft, marginTop: 1 }}>{t("상대 차례에 다음 수를 미리 입력, 오른쪽 클릭이나 옮긴 기물을 눌러 취소")}</div>
+          </div>
+          <ToggleSwitch on={premoveOn} onChange={(v) => { savePremovePref(v); setPremoveOn(v); }} label={t("프리무브")} />
         </div>
       </div>
 
@@ -1373,6 +1388,19 @@ export function AccountCenterModal({ onClose, myUid, username, chesscomUsername,
   );
 }
 /** (v0.7.2) 탈퇴 유예 중인 계정으로 로그인했을 때 앱 전체를 막고 보여주는 창 — 남은 기간을 알리고 탈퇴를 취소하거나 로그아웃하게 한다. */
+/* (v0.9.5 BUG-370) 이용 정지 안내 — 접속할 때 한 번. 정지 중에도 분석, 학습, 탈퇴는 할 수 있어 앱을 막지는 않는다. */
+export function SuspendedNotice({ until, onClose }) {
+  return (
+    <div className="oc-modal-bg" role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.75)", zIndex: 390, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div style={{ width: "100%", maxWidth: 360, background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 22, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
+        <div style={{ fontSize: 17, fontWeight: 800, color: T.ink, marginBottom: 8 }}>{t("이용이 정지된 계정")}</div>
+        <p style={{ fontSize: 13, fontWeight: 700, color: T.ink, lineHeight: 1.65, marginBottom: 6 }}>{until ? t("정지 기간: {0}까지", fmtDate(until, { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })) : t("정지 기간: 무기한")}</p>
+        <p style={{ fontSize: 12, color: T.inkSoft, lineHeight: 1.6, marginBottom: 14 }}>{t("신고 검토 결과에 따른 조치. 게시, 댓글, 채팅, 친구 요청, 온라인 대국 이용 불가. 분석, 학습, 퍼즐 풀이는 계속 이용 가능. 이의 제기: {0}", CONTACT_EMAIL)}</p>
+        <button onClick={onClose} className="press" style={{ width: "100%", padding: "10px 0", borderRadius: 10, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("확인")}</button>
+      </div>
+    </div>
+  );
+}
 export function DeletionPendingModal({ scheduledAt, onCancelled, onLogout }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

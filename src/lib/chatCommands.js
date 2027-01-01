@@ -5,7 +5,7 @@
 // (v0.9.1, 사용자 요청) 버튼으로 할 수 있는 /legacy·/review(공유 버튼), /quiz·/roulette(+ 메뉴)와 옛 형식 /puzzle -num은 없앴다.
 // 결과: null(명령어가 아님 — 평범한 텍스트로 보냄) | { name, ...인자 } | { error, usage }(명령어는 맞는데 형식이 틀림 — 보내지 않음)
 
-import { sanSrc, startBoard, boardFromSans, gameEndState, stripSuffix } from "./chessRules.js";
+import { sanSrc, startBoard, boardFromSans, gameEndState, isDrawEnd, stripSuffix } from "./chessRules.js";
 
 import { t } from "./i18n.js";
 // (v0.5.7, 사용자 요청) /play로 바로 신청할 수 있는 미니게임 — gameType은 pvp_invites.game_type·PLAY_SPECIAL_GAMES와 같은 값.
@@ -181,8 +181,7 @@ export function deriveBlindGame(msgs) {
     if (m.id != null) moveColors[m.id] = color;
     const end = gameEndState(sans).end;
     if (end === "checkmate") { active = false; result = { kind: "checkmate", winnerColor: color }; }
-    else if (end === "stalemate") { active = false; result = { kind: "stalemate" }; }
-    else if (end === "threefold") { active = false; result = { kind: "threefold" }; }
+    else if (isDrawEnd(end)) { active = false; result = { kind: end }; }
   }
   return { active, armed: !active && armed, sans: sans || [], result, whiteFromUid, drawOfferUid, moveColors };
 }

@@ -1,15 +1,16 @@
 // (v0.6.0, App.jsx 분할 · v0.7.3 learn.jsx → analysis.jsx) 'analysis'(분석 탭) 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { positionProblem, cleanEp } from "../lib/positionCheck.js";
 import { SideSquare } from "../components/sideSquare.jsx";
 import { lichessFetchWithRetry, lichessForeground, LICHESS_API, masterGamesFor, masterGameMoves } from "../lib/lichessApi.js";
-import { autoMoveKeywords, blockKeywords } from "../lib/moveKeywords.js";
+import { autoMoveKeywords, blockKeywords, withTricky } from "../lib/moveKeywords.js";
 import { apiUrl } from "../lib/siteConfig.js";
 import { CommunityBlock } from "../components/communityBlock.jsx";
 import { BRASS_SCROLLBAR, BrassScrollStyle, MoreBelowHint, BrassScrollArea } from "../components/brassScroll.jsx";
 import { MasterNameLink } from "../components/masterLink.jsx";   // (v0.7.6) 마스터 이름 → /master 페이지
 import { LOOP, engineLineGapMs } from "../lib/perfMode.js";
 import CustomScroll from "../components/CustomScroll.jsx";
-import { isRepetitionDraw, sansToUci, stripSuffix, looksLikeFen, parseFenFull, startBoard, sanSrc, legalDests, applySan, boardToFen, sqName, STANDARD_START_FEN, EDITOR_EMPTY_FEN, moveNumber, pvUciToSans, sansToFen, MAX_SEARCH_DEPTH, boardFromSans, uciToSan, decorateSan, canMove, drawKindLabel, replayFromFen, plyIsWhite, decorateLine, epTarget, countLegalMoves, gameEndState, fenOfRoot, colorOfRoot, boardOfRoot, fenLegalDests, liveLegalDests, buildSan } from "../lib/chessRules.js";
+import { isBoardDrawn, isRepetitionDraw, sansToUci, stripSuffix, looksLikeFen, parseFenFull, startBoard, sanSrc, legalDests, applySan, boardToFen, sqName, STANDARD_START_FEN, EDITOR_EMPTY_FEN, moveNumber, pvUciToSans, sansToFen, MAX_SEARCH_DEPTH, boardFromSans, uciToSan, decorateSan, canMove, drawKindLabel, replayFromFen, plyIsWhite, decorateLine, epTarget, countLegalMoves, gameEndState, fenOfRoot, colorOfRoot, boardOfRoot, fenLegalDests, liveLegalDests, buildSan } from "../lib/chessRules.js";
 import { fullPlayerName } from "../lib/masterFullName.js";
 import { masterInfoLine } from "../lib/masterSearchInfo.js";
 import { rankMasterMatches } from "../lib/masterNameSearch.js";
@@ -25,11 +26,14 @@ import { mateWhiteWins, SITE_FONT, dedupeEngineLines, SEQ_FONT, EngineLines } fr
 import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, startTransition } from "react";
 import { T, BOARD_GLOSS } from "../lib/theme.js";
 import { STRIP_TOUCH, useDragScroll } from "../lib/dragScroll.js";
-import { ListChecks, Check, Copy, ClipboardPaste, RefreshCw, Eraser, Trash2, Save, ChevronsLeft, RotateCcw, RotateCw, ChevronsRight, Play, X, ChevronLeft, ChevronRight, ThumbsUp, ThumbsDown, BookOpen, MessageSquare, ChevronUp, ChevronDown, ArrowLeft, Book, Pencil, Crown, Sparkles, Search, ArrowUpDown, Cpu, Plus, MoreVertical } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { ListChecks, Check, Copy, ClipboardPaste, RefreshCw, Eraser, Trash2, Save, ChevronsLeft, RotateCcw, RotateCw, ChevronsRight, Play, X, ChevronLeft, ChevronRight, ThumbsUp, ThumbsDown, BookOpen, MessageSquare, ChevronUp, ChevronDown, ArrowLeft, Book, Pencil, Crown, Sparkles, Search, ArrowUpDown, Cpu, Plus, MoreVertical, Flag, Ban } from "../components/ocIcons.jsx";
+import { createPortal } from "react-dom";
+import { NoteSafetySheet } from "./lazyScreens.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { PieceGlyph } from "../components/pieces.jsx";
 import { motion } from "framer-motion";
 import { QCOLOR } from "../lib/moveKinds.js";
 import { fmtEvalCp, matePliesOf, ownPriorMoveWasSacrifice, gradeMoveKind, isSacrifice, stickyBrilliant } from "../lib/moveQuality.js";
+import { trickyReason } from "../lib/trickyMove.js";
 import { KeywordScroll, MarqueeText, KW } from "../components/keywordScroll.jsx";
 import { PendingDots, QLABEL } from "../components/badges.jsx";
 import { computeRatingChanges } from "../lib/chesscom.js";
@@ -304,7 +308,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   // 있을 수 있으므로, startSnap 계산 시점에도 한 번 정리해 둔다.
   const startSnap = useMemo(() => {
     const p = (initialFen && parseFenFull(initialFen)) || parseFenFull(STANDARD_START_FEN);
-    return { board: p.board, turn: p.turn, rights: clearInvalidCastleRights(p.board, p.rights), ep: p.ep || null };
+    return { board: p.board, turn: p.turn, rights: clearInvalidCastleRights(p.board, p.rights), ep: cleanEp(p.board, p.turn, p.ep) };
   }, [initialFen]);
   // (기능) 되감기/빨리감기(◀◀▶▶)·되돌리기/다시하기(↶↷) — 스냅샷 배열 하나 + 인덱스로 관리해
   // board/turn/rights 세 state를 따로 두고 동기화하다 어긋나는 사고를 원천 차단한다.
@@ -316,7 +320,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   // 변경(팔레트 배치·드래그·FEN 붙여넣기·이미지 스캔 등)이 무조건 이 검사를 받는다.
   const pushSnap = (patch) => setHist((h) => {
     const next = { ...h.list[h.idx], ...patch };
-    const list = [...h.list.slice(0, h.idx + 1), { ...next, rights: clearInvalidCastleRights(next.board, next.rights) }];
+    const list = [...h.list.slice(0, h.idx + 1), { ...next, rights: clearInvalidCastleRights(next.board, next.rights), ep: cleanEp(next.board, next.turn, next.ep) }];
     return { list, idx: list.length - 1 };
   });
   const canUndo = hist.idx > 0, canRedo = hist.idx < hist.list.length - 1;
@@ -480,7 +484,7 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   const fenText = useMemo(() => editorFenOf(board, turn, rights, ep), [board, turn, rights, ep]);
   const [fenInput, setFenInput] = useState(fenText);
   const [fenErr, setFenErr] = useState("");
-  useEffect(() => { setFenInput(fenText); }, [fenText]);
+  useEffect(() => { setFenInput(fenText); setFenErr(""); }, [fenText]);
   const applyFenInput = () => {
     const p = parseFenFull(fenInput.trim());
     if (!p) { setFenErr(t("올바른 FEN 형식이 아님")); return; }
@@ -490,7 +494,10 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
   const copyFen = async () => { try { await navigator.clipboard.writeText(fenText); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { } };
   // 이미지 스캔: 확인 화면에서 적용한 배치, 차례, 캐슬링 권리를 보드에 올린다(되돌리기 가능).
   const onScan = (fen) => { const p = parseFenFull(fen); if (p) { pushSnap({ board: p.board, turn: p.turn, rights: p.rights, ep: null }); setFenErr(""); } };
-  const handleDone = () => { const p = parseFenFull(fenText); if (p) onApply(p); };
+  // (v0.9.5, 사용자 요청) 킹과 체크가 규칙에 맞지 않는 포지션이나 잘못 적은 FEN이 남아 있으면 저장하지 못한다.
+  const problem = useMemo(() => positionProblem(board, turn), [board, turn]);
+  const blockReason = fenErr || problem;
+  const handleDone = () => { if (blockReason) return; const p = parseFenFull(fenText); if (p) onApply(p); };
   const boardSize = narrow ? Math.min(320, (typeof window !== "undefined" ? window.innerWidth : 360) - 64) : 400;
   // (v0.8.8, 사용자 요청) 기물 상자를 크게 — 데스크톱은 보드 폭, 모바일은 화면 폭에 맞춘다(안쪽 여백 8×2, 칸 사이 4×6, 테두리 2).
   const paletteSq = Math.min(54, Math.floor(((narrow ? window.innerWidth - 28 : boardSize + 15) - 42) / 7));
@@ -621,9 +628,12 @@ function BoardEditorModal({ initialFen, onClose, onApply, onLoadPgn }) {
     </div>
   );
   const footerButtons = (
+    <div>
+    <div role="status">{blockReason && <div style={{ marginBottom: 10, padding: "8px 11px", borderRadius: 9, background: "rgba(200,69,59,.18)", color: "#F4B4AE", fontSize: 12.5, fontWeight: 700, lineHeight: 1.45, wordBreak: WORD_BREAK }}>{t("저장할 수 없는 포지션")}: {blockReason}</div>}</div>
     <div className="flex gap-2">
       <button onClick={onClose} className="press" style={{ flex: 1, padding: "11px 0", borderRadius: 10, border: "1px solid rgba(255,255,255,.2)", background: "transparent", color: T.ivoryHi, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("취소")}</button>
-      <button onClick={handleDone} className="press" style={{ flex: 1.4, padding: "11px 0", borderRadius: 10, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{t("완료")}</button>
+      <button onClick={handleDone} disabled={!!blockReason} className="press" style={{ flex: 1.4, padding: "11px 0", borderRadius: 10, border: "none", background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 13, cursor: blockReason ? "not-allowed" : "pointer", opacity: blockReason ? 0.4 : 1 }}>{t("완료")}</button>
+    </div>
     </div>
   );
   const header = (
@@ -906,7 +916,7 @@ const MoveTileItem = React.memo(function MoveTileItem({ m, index, ply, startColo
   return <FadeIn layout={reorder} layoutDependency={index}>{tile}</FadeIn>;
 }, (a, b) => TILE_PROPS.every((k) => a[k] === b[k]) && (a.m === b.m || tileSig(a.m) === tileSig(b.m)));
 /* 수 품질·상황 → 마스코트 이모트 */
-const Q_MASCOT = { brilliant: ["kokoa", "celebrate"], best: ["milku", "great"], excellent: ["milku", "wink"], good: ["milku", "great"], book: ["milku", "wink"], only: ["milku", "surprise"], pending: ["milku", "think"], inaccuracy: ["kokoa", "think"], miss: ["kokoa", "surprise"], mistake: ["kokoa", "surprise"], blunder: ["kokoa", "angry"] };
+const Q_MASCOT = { brilliant: ["kokoa", "celebrate"], best: ["milku", "great"], excellent: ["milku", "wink"], good: ["milku", "great"], book: ["milku", "wink"], only: ["milku", "surprise"], tricky: ["kokoa", "wink"], pending: ["milku", "think"], inaccuracy: ["kokoa", "think"], miss: ["kokoa", "surprise"], mistake: ["kokoa", "surprise"], blunder: ["kokoa", "angry"] };
 function mascotForKind(kind) { return Q_MASCOT[kind] || ["milku", "great"]; }
 /* ============================================================ 병합 훅 (Lichess 우선 + 사용자 착수 블록 + 백관점 평가) ============================================================ */
 // (v0.6.6 → v0.8.0) 엔진 평가·라인 갱신을 묶던 throttled()는 useMergedMoves의 공용 박자(onTick)로 바꿨다 — 여러 갱신이 같은 타이머에서 한 번에 그려진다.
@@ -2162,9 +2172,10 @@ function NoteInput({ value, onChange, placeholder, autoFocus, onFocus }) {
   );
 }
 const YT_CSS = ".oc-yt-input:focus{border-bottom:2px solid #241509 !important;padding-bottom:4px !important}.oc-yt-ib:hover{background:rgba(36,21,9,.08) !important}.oc-yt-ghost:hover{background:rgba(36,21,9,.08) !important}";
-function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans, onJump, onVote }) {
+function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans, onJump, onVote, onOpenProfile, onSafety }) {
   // (사용자 요청) 자기 글은 본인이, 개발자/공동개발자는 모든 글을 고치고 지울 수 있다(RLS도 같은 규칙, supabase-setup.sql 15번 섹션).
   const canEditThis = canModerate || (!!uid && n.uid === uid);
+  const canReport = !!uid && n.uid !== uid;   // (v0.9.5 BUG-368) 남의 글에는 신고와 차단
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(n.body);
   const [busy, setBusy] = useState(false);
@@ -2198,7 +2209,7 @@ function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans,
         ) : (
           <>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{name}</span>
+              <button type="button" disabled={!n.author_username || !onOpenProfile} onClick={() => onOpenProfile(n.author_username)} aria-label={t("{0} 프로필", name)} className="press" style={{ minWidth: 0, padding: 0, border: "none", background: "none", cursor: n.author_username && onOpenProfile ? "pointer" : "default", fontSize: 12.5, fontWeight: 700, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{name}</button>
               <span style={{ fontSize: 11.5, color: T.inkSoft, flexShrink: 0 }}>{relTime(n.created_at)}</span>
             </div>
             <UgcText text={n.body} kind="note" authorUid={n.uid} mine={!!uid && n.uid === uid} render={(shown) => <p style={{ fontSize: 13.5, color: T.ink, fontWeight: 500, lineHeight: 1.55, margin: "2px 0 0", wordBreak: "break-word" }}>{renderMoveNoteBody(shown, ownSans, onJump)}</p>} />
@@ -2215,12 +2226,16 @@ function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans,
           </>
         )}
       </div>
-      {canEditThis && !editing && (
+      {(canEditThis || canReport) && !editing && (
         <div style={{ position: "relative", flexShrink: 0 }}>
           <button onClick={() => setMenu((v) => !v)} aria-label={t("작업 더보기")} aria-haspopup="menu" aria-expanded={menu} className="press oc-yt-ib" style={ytIconBtn(false)}><MoreVertical size={16} /></button>
           <NoteMenu open={menu} onClose={() => setMenu(false)} items={[
-            { key: "edit", label: t("수정"), icon: <Pencil size={14} />, onPick: () => { setDraft(n.body); setEditing(true); } },
-            { key: "del", label: t("삭제"), icon: <Trash2 size={14} />, danger: true, onPick: () => { if (!busy) remove(); } },
+            ...(canReport ? [
+              { key: "report", label: t("신고하기"), icon: <Flag size={14} />, onPick: () => onSafety("report", n) },
+              { key: "block", label: t("차단"), icon: <Ban size={14} />, onPick: () => onSafety("block", n) },
+            ] : []),
+            ...(canEditThis ? [{ key: "edit", label: t("수정"), icon: <Pencil size={14} />, onPick: () => { setDraft(n.body); setEditing(true); } },
+            { key: "del", label: t("삭제"), icon: <Trash2 size={14} />, danger: true, onPick: () => { if (!busy) remove(); } }] : []),
           ]} />
         </div>
       )}
@@ -2232,7 +2247,7 @@ function MoveNoteCard({ n, photo, canModerate, uid, onSaved, onDeleted, ownSans,
 // 보여주는 폴백으로 남긴다. 가로 스와이프 대신 세로로 자동 스크롤되도록 축을 바꿨고(5초 간격),
 // 카드 좌상단에 "@아이디"를 보여준다. 손으로 위아래 스크롤하면 기존과 동일하게 6초간 자동 넘김을 쉰다.
 // (v0.8.1, 사용자 요청) scrollH를 주면 위 커뮤니티 블록과 같은 높이로 고정하고 안쪽만 황동 스크롤바로 스크롤한다.
-function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump, scrollH = null }) {
+function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump, scrollH = null, onOpenProfile }) {
   const [notes, setNotes] = useState(null); // null=로딩 중
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -2297,6 +2312,7 @@ function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump
   const [photos, setPhotos] = useState({});
   const [sortOpen, setSortOpen] = useState(false);
   const [composing, setComposing] = useState(false);
+  const [safety, setSafety] = useState(null);   // (v0.9.5) { mode: "report" | "block", note }
   const [shown, setShown] = useState(10);
   useEffect(() => { setShown(10); setComposing(false); }, [moveKey]);
   const photoUids = useMemo(() => [...new Set([...(notes || []).map((n) => n.uid), uid].filter((x) => x && !(x in photos)))], [notes, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -2316,6 +2332,8 @@ function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump
   return wrapNote(
     <>
       <style>{YT_CSS}</style>
+      {/* 닫힐 때 목록을 다시 읽는다 — 차단했으면 서버가 그 사람의 글을 빼고 준다 */}
+      {safety && createPortal(<NoteSafetySheet mode={safety.mode} note={safety.note} myUid={uid} onClose={() => { setSafety(null); load(); }} />, document.body)}
       {/* 머리: 댓글 N개 + 정렬 기준(인기순·날짜순·최신순) */}
       <div className="flex items-center" style={{ gap: 18, marginBottom: 12 }}>
         <span style={{ fontSize: 15, fontWeight: 800, color: T.ink }}>{notes === null ? t("댓글") : t("댓글 {0}개", count)}</span>
@@ -2360,7 +2378,7 @@ function MoveExplainBlock({ moveKey, canModerate, uid, username, noteCap, onJump
       ) : hasNotes ? (
         <div key={noteSort}>
           {notes.slice(0, shown).map((n) => (
-            <MoveNoteCard key={n.id} n={n} photo={photos[n.uid]} canModerate={canModerate} uid={uid} ownSans={ownSans} onJump={onJump} onVote={onVote}
+            <MoveNoteCard onOpenProfile={onOpenProfile} onSafety={(mode, note) => setSafety({ mode, note })} key={n.id} n={n} photo={photos[n.uid]} canModerate={canModerate} uid={uid} ownSans={ownSans} onJump={onJump} onVote={onVote}
               onSaved={(id, body) => setNotes((prev) => prev.map((x) => (x.id === id ? { ...x, body } : x)))}
               onDeleted={(id) => setNotes((prev) => prev.filter((x) => x.id !== id))} />
           ))}
@@ -2726,7 +2744,7 @@ function FocusPanel(props) {
   if (!props.fa.active) return null;
   return <FocusPanelBody {...props} />;
 }
-function FocusPanelBody({ boardSize, onOpenTournament, fa, onBack, onOpenPuzzleWizard, onJump, onOpenMasterGame, onOpenMasterGameReview, onOpenMyGame, onOpenMyGameAnalyze, nextMovesPanel, uid, username, noteCap }) {
+function FocusPanelBody({ boardSize, onOpenTournament, fa, onBack, onOpenPuzzleWizard, onJump, onOpenMasterGame, onOpenMasterGameReview, onOpenMyGame, onOpenMyGameAnalyze, nextMovesPanel, uid, username, noteCap, onOpenProfile }) {
   const {
     sans, san, m, ply, title, kind, evTxt, extraArrows, mkKey, focusVideoSans,
     editKey, devEdit, setDevEdit,
@@ -3117,7 +3135,7 @@ function FocusPanelBody({ boardSize, onOpenTournament, fa, onBack, onOpenPuzzleW
           {/* (v0.7.9, 사용자 요청) 커뮤니티 블록을 댓글 블록 위로 */}
           {/* (v0.8.1, 사용자 요청) 웹 검색(커뮤니티) 블록은 줄이고 댓글 블록은 늘려 두 블록을 같은 높이(communityBoxH)로, 둘 다 안쪽 스크롤 */}
           <CommunityBlock sans={focusVideoSans} name={dispName || null} dev={!!canEdit} scrollH={communityBoxH(wide)} />
-          <MoveExplainBlock moveKey={mkKey} canModerate={canEdit} uid={uid} username={username} noteCap={noteCap} onJump={onJump} scrollH={communityBoxH(wide)} />
+          <MoveExplainBlock moveKey={mkKey} canModerate={canEdit} uid={uid} username={username} noteCap={noteCap} onJump={onJump} scrollH={communityBoxH(wide)} onOpenProfile={onOpenProfile} />
         </div>
       {(canEdit || canAdd) && (
         <div style={{ background: "linear-gradient(180deg,#3A2516,#241509)", border: "1px solid " + T.brass, borderRadius: 12, padding: 12, marginTop: 12 }}>
@@ -3306,7 +3324,7 @@ function RestoreOfferCard({ offer, onLoad, onDismiss }) {
     </div>
   );
 }
-export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engine, liveOn, onFocusActive, unlockOpening, chesscom, contentVer, canEdit, canAdd, bumpContent, sans, setSans, future, setFuture, extra, setExtra, focus, setFocus, puzzles, onOpenPuzzle, onOpenPuzzleWizard, onOpenReview, onOpenPlay, dailyQuest, uid, user, noteCap, onQuestBadgeClick, fenSeed, onConsumeFenSeed, restoreOffer = null, onLoadRestoreOffer, onDismissRestoreOffer }) {
+export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engine, liveOn, onFocusActive, unlockOpening, chesscom, contentVer, canEdit, canAdd, bumpContent, sans, setSans, future, setFuture, extra, setExtra, focus, setFocus, puzzles, onOpenPuzzle, onOpenPuzzleWizard, onOpenReview, onOpenPlay, dailyQuest, uid, user, noteCap, onQuestBadgeClick, fenSeed, onConsumeFenSeed, restoreOffer = null, onLoadRestoreOffer, onDismissRestoreOffer, onOpenProfile }) {
   useActivity(focus || fenRoot || (sans && sans.length) ? "analysis" : null);   // 처음 화면이기도 해서, 수를 두거나 포지션을 열었을 때만
   const tileWindowOn = !useNarrow(1023);   // (v0.7.6) 데스크톱 두 칼럼 배치에서만 다음 수 블록 6개 창(MoveTileWindow)
   const tileLatestRef = useRef(null);
@@ -3400,7 +3418,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // (예전엔 "범위 밖"으로 미룬 항목) FEN 모드에서도 이제 정확히 판정한다 — sans는 이미 "이 FEN부터
   // 둔 수순"이라 gameEndState(sans, fenRoot)에 그대로 넘기면 된다.
   const drawState = useMemo(() => gameEndState(sans, fenRoot), [key, fenRoot]);
-  const gameDrawn = drawState.end === "stalemate" || drawState.end === "threefold";
+  const gameDrawn = isBoardDrawn(drawState.end);
   const [mode, setMode] = useTabMemory("analysis.mode", "normal");
   const [sortBy, setSortBy] = useTabMemory("analysis.sortBy", "eval");   // 비이론 수 정렬 기준: "eval"(평가치순) | "adopt"(채택률순)
   // (버그) 분석 모달이 열려 있는 동안엔 분석 탭의 실시간 평가를 멈춰 엔진을 분석에 양보한다(분석 멈춤/지연 방지).
@@ -3471,6 +3489,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
             isSac: sacCheckSync(fenRoot, sans, san, col, board), priorSac: ownPriorMoveWasSacrifice(sans, col, fenRoot),   // 엔진 확인된 희생만(v0.5.9 BUG-038)
             singleRecapture: singleRecaptureCheck(sans, san, col, fenRoot), san,
             repDraw: isRepetitionDraw(sans, san, fenRoot),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
+            isTricky: () => trickyReason(board, san, col),   // (v0.9.5) 까다로운 수(!?)
           });
           kind = stickyBrilliant(fenRoot, sans, san, kind);   // (v0.7.8 BUG-177) depth가 바뀌어도 탁월 유지
         }
@@ -3629,6 +3648,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         priorSac: ownPriorMoveWasSacrifice(prevSans, col, fenRootParam),
         singleRecapture: singleRecaptureCheck(prevSans, san, col, fenRootParam), san,
         repDraw: isRepetitionDraw(prevSans, san, fenRootParam),   // (v0.8.1) 이 수로 3회 동형 반복 무승부
+        isTricky: () => trickyReason(boardOfRoot(fenRootParam, prevSans), san, col),   // (v0.9.5) 까다로운 수(!?)
       };
     };
     const computeKind = (after) => stickyBrilliant(fenRootParam, prevSans, san, gradeMoveKind({ ...kindArgs(after), isSac: () => isSacrifice(boardOfRoot(fenRootParam, prevSans), san, col) && sacVerdict(fenRootParam, prevSans, san) === true }));
@@ -3940,7 +3960,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
   // 도달한 경우 등) 기존 방식으로 계산한다.
   const pinnedKw = lastSan ? pinnedKwRef.current[parentKey + "|" + stripSuffix(lastSan)] : null;
   // (v0.7.6) 블록을 거치지 않고 도달했으면(기보 이동 등) 직전 포지션에서 같은 자동 규칙으로 계산한다(평가·채택률을 모르면 그 조건만 건너뜀).
-  const curKws = pinnedKw || (lastSan && !fenRoot ? autoMoveKeywords({ san: lastSan, color: sans.length % 2 === 1 ? "w" : "b", board: (() => { try { return boardFromSans(sans.slice(0, -1)); } catch { return null; } })(), book: !!(curMove && curMove.book), ply: sans.length - 1, adopt: curMove ? (curMove.allAdopt !== undefined ? curMove.allAdopt : curMove.adopt) : null }) : []);
+  const curKws = withTricky(pinnedKw || (lastSan && !fenRoot ? autoMoveKeywords({ san: lastSan, color: sans.length % 2 === 1 ? "w" : "b", board: (() => { try { return boardFromSans(sans.slice(0, -1)); } catch { return null; } })(), book: !!(curMove && curMove.book), ply: sans.length - 1, adopt: curMove ? (curMove.allAdopt !== undefined ? curMove.allAdopt : curMove.adopt) : null }) : []), curKind);
   // (18차 UI9) 현재 수 블록에도 일반 수 블록과 동일한 통계(채택률 바·회수·승률 바)를 표기 —
   // 부모 포지션의 Lichess 통계에서 현재 수의 wdl/adopt/games를 가져온다.
   const [curStat, setCurStat] = useState(null);
@@ -4114,7 +4134,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
               좌우로 나란히 놓이는 데스크톱)에서만 흘러넘침 없이 기존처럼 360px로 묶어 옆 칼럼과
               균형을 맞춘다(className이 그 폭에서 margin/width를 다시 0/100%로 되돌린다). */}
           <div ref={boardRef} data-analysis-board="" className="lg:max-w-360 board-bleed" style={{ width: "calc(100% + 28px)", margin: "0 -14px", position: "relative", scrollMarginBottom: 84, scrollMarginTop: 72 }}>
-            <BoardWithMaterial board={board} endFx={drawState.end ? { kind: drawState.end, loser: drawState.color } : null} flip={flip} textColor={T.brassHi} size={boardSize} arrows={arrows} legalTargets={legalTargets} selected={sel} onSquareClick={!focus ? onSquareClick : undefined} onPieceDrag={!focus ? onPieceDrag : undefined} onDrop={!focus ? onDrop : undefined} onMove={!focus ? tryMove : undefined} evalCp={boardEval} evalDepth={liveOn ? curDepth : null} interactive={!focus} lastQ={lastQ} hideMaterial showEval={!forcedPosition} reserveEvalGap gridRef={setPromoGridEl}
+            <BoardWithMaterial board={board} endFx={drawState.end && drawState.end !== "fifty" ? { kind: drawState.end, loser: drawState.color } : null} flip={flip} textColor={T.brassHi} size={boardSize} arrows={arrows} legalTargets={legalTargets} selected={sel} onSquareClick={!focus ? onSquareClick : undefined} onPieceDrag={!focus ? onPieceDrag : undefined} onDrop={!focus ? onDrop : undefined} onMove={!focus ? tryMove : undefined} evalCp={boardEval} evalDepth={liveOn ? curDepth : null} interactive={!focus} lastQ={lastQ} hideMaterial showEval={!forcedPosition} reserveEvalGap gridRef={setPromoGridEl}
               belowEval={<div style={{ opacity: linesStale ? 0.45 : 1, transition: "opacity .2s" }}><EngineLines lines={engineLines} pending={linesPending} sans={linesStale ? linesSans : sans} startColor={startColor} width={Math.floor(boardSize / 8) * 8} onPlayFirst={!focus && !linesStale ? playEngineMove : undefined} forced={forcedPosition} maxLines={forcedPosition ? legalMoveCount : 3} /></div>} />
             {promoPrompt && (
               <ReviewPromoPrompt onPick={completePromo} onCancel={() => { setPromoPrompt(null); setSel(null); setDrag(null); }} color={promoPrompt.to[0] === 0 ? "w" : "b"} portalTo={promoGridEl} />
@@ -4149,7 +4169,7 @@ export function AnalysisTab({ fenRoot = null, setFenRoot, onOpenTournament, engi
         {focus && (
           <CustomScroll hintBottom={6} style={{ position: "fixed", inset: 0, zIndex: 70, background: "radial-gradient(130% 120% at 50% -10%, #34230F 0%, #150C06 65%)" }}>
             <div style={{ maxWidth: focusWide ? 1180 : 620, margin: "0 auto", padding: "18px 16px 60px" }}>
-              <FocusPanel boardSize={boardSize} onOpenTournament={onOpenTournament} fa={fa} onBack={exitFocus} onOpenPuzzleWizard={onOpenPuzzleWizard} onJump={enterFocusAt} onOpenMasterGame={onOpenMasterGame} onOpenMasterGameReview={onOpenMasterGameReview} onOpenMyGame={onOpenMyGame} onOpenMyGameAnalyze={onOpenMyGameAnalyze} nextMovesPanel={nextMovesContent} uid={uid} username={user} noteCap={noteCap} />
+              <FocusPanel boardSize={boardSize} onOpenTournament={onOpenTournament} fa={fa} onBack={exitFocus} onOpenPuzzleWizard={onOpenPuzzleWizard} onJump={enterFocusAt} onOpenMasterGame={onOpenMasterGame} onOpenMasterGameReview={onOpenMasterGameReview} onOpenMyGame={onOpenMyGame} onOpenMyGameAnalyze={onOpenMyGameAnalyze} nextMovesPanel={nextMovesContent} uid={uid} username={user} noteCap={noteCap} onOpenProfile={onOpenProfile} />
             </div>
           </CustomScroll>
         )}

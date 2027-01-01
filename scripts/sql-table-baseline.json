@@ -207,8 +207,16 @@
     "uid",
     "last_seen"
   ],
-  "presence_activity": ["uid", "kind", "updated_at"],
-  "user_consents":["uid","version","agreed_at"],
+  "presence_activity": [
+    "uid",
+    "kind",
+    "updated_at"
+  ],
+  "user_consents": [
+    "uid",
+    "version",
+    "agreed_at"
+  ],
   "profiles": [
     "id",
     "username",
@@ -269,6 +277,11 @@
     "game_id",
     "created_at",
     "updated_at"
+  ],
+  "pvp_presence": [
+    "game_id",
+    "uid",
+    "seen_at"
   ],
   "pvp_queue": [
     "uid",
@@ -403,5 +416,25 @@
     "kind",
     "ref",
     "created_at"
+  ],
+  "moderation_actions": [
+    "id",
+    "target_uid",
+    "action",
+    "ref",
+    "value_md5",
+    "until",
+    "lifted_at",
+    "report_id",
+    "created_at"
+  ],
+  "removed_puzzles": [
+    "no",
+    "removed_at"
+  ],
+  "supporters": [
+    "uid",
+    "until",
+    "updated_at"
   ]
 }

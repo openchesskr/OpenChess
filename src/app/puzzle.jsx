@@ -629,7 +629,7 @@ function LineEditAssist({ engine, fenRoot, sans, cands, onPick, busy, pickLabel 
                 <button key={c.san} onClick={() => onPick(c)} disabled={busy} onMouseEnter={() => setHover(c.san)} onMouseLeave={() => setHover(null)} className="press"
                   style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 8px", borderRadius: 7, border: "1px solid " + (i === 0 ? T.best : "#DCCBA8"), background: i === 0 ? "#EAF3E0" : "#FBF5E8", cursor: busy ? "default" : "pointer", textAlign: "left" }}>
                   <span style={{ width: 15, fontSize: 10.5, fontWeight: 900, color: T.inkSoft, fontFamily: SITE_FONT, flexShrink: 0 }}>{i + 1}</span>
-                  {c.kind && QCOLOR[c.kind] && <span title={QLABEL[c.kind]} style={{ width: 15, height: 15, borderRadius: "50%", flexShrink: 0, background: QCOLOR[c.kind], color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{badgeIcon(c.kind, 11)}</span>}
+                  {c.kind && QCOLOR[c.kind] && <span title={QLABEL[c.kind]} style={{ display: "inline-flex", flexShrink: 0 }}>{badgeIcon(c.kind, 16)}</span>}
                   <span style={{ fontFamily: SITE_FONT, fontSize: 12.5, fontWeight: 900, color: T.ink, flexShrink: 0, minWidth: 44 }}>{c.san}</span>
                   <span style={{ fontFamily: SITE_FONT, fontSize: 11.5, fontWeight: 800, color: T.ink, flexShrink: 0, minWidth: 44 }}>{evTxt(c)}</span>
                   {/* 최선 대비 손실 막대 — 짧을수록 좋다 */}
@@ -1028,7 +1028,7 @@ function PuzzleSchematic({ tree, rootLabel, meta, allLines, solvedNow, curKeys, 
                   <button onClick={() => !isRoot && onPick && onPick(it)} disabled={isRoot} className={isRoot ? "" : "press"}
                     style={{ flex: "1 1 auto", minHeight: 0, width: "100%", border: "none", background: "transparent", padding: "0 10px", cursor: isRoot ? "default" : "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
                     <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, maxWidth: "100%" }}>
-                      {!isRoot && kind && QCOLOR[kind] && <span style={{ width: 21, height: 21, borderRadius: "50%", flexShrink: 0, background: QCOLOR[kind], color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{badgeIcon(kind, 17)}</span>}
+                      {!isRoot && kind && QCOLOR[kind] && badgeIcon(kind, 22)}
                       <span style={{ fontFamily: SITE_FONT, fontSize: 18, fontWeight: 800, color: isRoot ? T.ivoryHi : T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
                     </span>
                     <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, maxWidth: "100%", fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", color: isRoot ? "rgba(244,238,226,.75)" : incomplete ? "#9A6A18" : T.inkSoft, fontFamily: SITE_FONT }}>
@@ -3470,7 +3470,7 @@ export function PuzzleTab({ onFriendShared, puzzles, archivedPuzzles, solved, li
                     <button key={k} onClick={() => pickPcThemeFen(k)} disabled={pcGenerating} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "7px 14px", borderRadius: 999, border: "1px solid " + (pcTheme === k ? T.brass : "#C9B58C"), background: pcTheme === k ? "linear-gradient(180deg," + T.brass + ",#A8842F)" : "transparent", color: pcTheme === k ? "#241509" : T.ink, fontWeight: 800, fontSize: 12, cursor: pcGenerating ? "default" : "pointer" }}>
                       <span style={{ display: "inline-flex", alignItems: "center" }}>
                         {PC_THEME_KINDS[k].map((kind, i) => (
-                          <span key={kind} style={{ width: 16, height: 16, borderRadius: "50%", background: QCOLOR[kind], color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", marginLeft: i > 0 ? -6 : 0, border: "1.5px solid " + (pcTheme === k ? T.brass : T.paper), boxSizing: "content-box" }}>{badgeIcon(kind, 11)}</span>
+                          <span key={kind} style={{ display: "inline-flex", marginLeft: i > 0 ? -6 : 0 }}>{badgeIcon(kind, 19)}</span>
                         ))}
                       </span>
                       {lb}
@@ -3492,7 +3492,7 @@ export function PuzzleTab({ onFriendShared, puzzles, archivedPuzzles, solved, li
                         <div className="flex items-center gap-2" style={{ marginBottom: 6 }}>
                           <span style={{ display: "inline-flex", alignItems: "center" }}>
                             {kinds.map((kind, i) => (
-                              <span key={kind} style={{ width: 16, height: 16, borderRadius: "50%", background: QCOLOR[kind], color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", marginLeft: i > 0 ? -6 : 0, border: "1.5px solid " + T.paper, boxSizing: "content-box" }}>{badgeIcon(kind, 11)}</span>
+                              <span key={kind} style={{ display: "inline-flex", marginLeft: i > 0 ? -6 : 0 }}>{badgeIcon(kind, 19)}</span>
                             ))}
                           </span>
                           <span style={{ fontWeight: 800, fontSize: 12, color: T.ink }}>{lb}</span>
@@ -3505,7 +3505,7 @@ export function PuzzleTab({ onFriendShared, puzzles, archivedPuzzles, solved, li
                             {qualifying.map((m) => (
                               <MoveLongPressPreview key={m.ply} priorSans={pcParsed.sans.slice(0, m.ply)} san={m.san} kind={m.kind}>
                                 <button onClick={() => pickPcMove(k, m)} disabled={pcGenerating} className="press" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 8, border: "1px solid " + (pcSelectedMove && pcSelectedMove.ply === m.ply && pcTheme === k ? T.brass : QCOLOR[m.kind]), background: pcSelectedMove && pcSelectedMove.ply === m.ply && pcTheme === k ? "rgba(196,154,80,.14)" : "#fff", cursor: pcGenerating ? "default" : "pointer" }}>
-                                  <span style={{ width: 18, height: 18, borderRadius: "50%", flexShrink: 0, background: QCOLOR[m.kind], color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{badgeIcon(m.kind, 12)}</span>
+                                  {badgeIcon(m.kind, 18)}
                                   <span style={{ fontFamily: SITE_FONT, fontWeight: 800, fontSize: 12.5, color: T.ink }}>{moveNumber(m.ply)}{m.san}</span>
                                   {m.mateIn != null && <span style={{ fontFamily: SITE_FONT, fontSize: 10.5, fontWeight: 800, color: QCOLOR.only }}>M{m.mateIn}</span>}
                                 </button>

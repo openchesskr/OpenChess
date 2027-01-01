@@ -19,6 +19,7 @@ const LOADERS = {
   windowPage: afterFullCatalog(() => import("./windowPages.jsx")),   // (v0.8.8) 외부 창 전용 페이지
   profileEdit: afterFullCatalog(() => import("./profileEdit.jsx")),
   legacy: afterFullCatalog(() => import("./legacyFeed.jsx")),
+  safety: afterFullCatalog(() => import("../components/chatPlus.jsx")),   // (v0.9.5) 수 설명 신고와 차단
   attend: afterFullCatalog(() => import("../components/attendCelebration.jsx")),   // (v0.8.4) 하루 첫 접속 출석 애니메이션
 };
 
@@ -46,6 +47,8 @@ export const CollectionTab = lazyScreen("dex", "CollectionTab", TAB_FALLBACK);
 export const SettingsTab = lazyScreen("settings", "SettingsTab", TAB_FALLBACK);
 export const AccountCenterModal = lazyScreen("settings", "AccountCenterModal");
 export const DeletionPendingModal = lazyScreen("settings", "DeletionPendingModal");
+export const SuspendedNotice = lazyScreen("settings", "SuspendedNotice");
+export const NoteSafetySheet = lazyScreen("safety", "NoteSafetySheet");
 export const ReviewPage = lazyScreen("review", "ReviewPage");
 export const MasterPage = lazyScreen("master", "MasterPage");
 export const LegacyPostPage = lazyScreen("legacy", "LegacyPostPage");

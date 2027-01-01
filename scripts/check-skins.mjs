@@ -40,6 +40,16 @@ for (const s of sets) {
     if (!sz || sz[0] !== want[0] || sz[1] !== want[1]) fails.push(f + " 크기 " + sz + " ≠ 기본의 3배 " + want);
   }
 }
+// (v0.9.5) 기본 기물 12장의 크기가 크기 표와 같고(다르면 칸 가운데에서 어긋난다), 예전 기본은 기념 스킨으로 남아 있으며, v1.0.0부터는 지급 마감 시각이 있어야 한다
+for (const nm of Object.keys(NAMES)) for (const col of ["white", "black"]) {
+  const f = "pieces/classic/" + col + "-" + nm.toLowerCase() + ".webp", u = new URL("../public/" + f, import.meta.url);
+  const m = theme.match(new RegExp('src: "/' + f + '", w: (\\d+), h: (\\d+)')), sz = existsSync(u) && webpSize(readFileSync(u));
+  ok(m && sz && sz[0] === +m[1] && sz[1] === +m[2], "기본 기물 " + f + " 크기 " + sz + "가 theme.js 크기 표와 다름(node scripts/build-default-pieces.mjs)");
+}
+const sql = read("supabase-setup.sql"), cutoff = (sql.match(/"founderCutoff": (null|"[^"]+")/) || [])[1];
+ok(/id: "openchess"/.test(read("src/app/skinbook.jsx")) && !/"openchess"/.test(read("src/lib/gacha.js")), "OpenChess 기념 스킨이 도감에 없거나 뽑기에 들어 있음");
+ok(cutoff && sql.includes("'piece:openchess'::text") && sql.includes("s !~ ':openchess(:|$)'"), "OpenChess 기념 스킨을 서버가 지급하거나 위조를 막는 부분이 없음");
+ok(+JSON.parse(read("package.json")).version.split(".")[0] < 1 || (cutoff && cutoff !== "null" && !isNaN(Date.parse(JSON.parse(cutoff)))), "v1.0.0부터는 supabase-setup.sql의 founderCutoff에 출시 시각이 있어야 함(없으면 출시 뒤 가입자도 기념 스킨을 받는다)");
 ok(/export const SKIN_PIECE_SCALE = 3, SKIN_PIECE_FIT = 0\.94;/.test(theme) && /^S = 3 /m.test(gen) && /^K = 0\.94 /m.test(gen), "theme.js의 SKIN_PIECE_SCALE·FIT과 생성기의 S·K가 다름");
 ok(/if \(sk\.texture\) return sk\.texture\(light, r, c\);/.test(theme), "boardSquareBg가 texture를 쓰지 않음");
 ok(/<SkinsSchematic /.test(dex) && ["SetHub", "PieceCell", "BoardCell", "SetCard", "PieceCard"].every((n) => new RegExp("<" + n + " ").test(read("src/app/dexSkins.jsx")) && read("src/app/skinbook.jsx").includes("export function " + n)), "스킨 도감 모식도에 세트·기물·보드 칸이나 카드가 없음");

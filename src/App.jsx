@@ -2,7 +2,7 @@ import { SITE_URL } from "./lib/siteConfig.js";
 import { plainPath } from "./lib/shareLang.js";
 import { decideSession, loadRefresh, loadSessUid, watchSession } from "./lib/sessionSync.js";
 import { onTabMessage, rememberSynced, shareIfChanged } from "./lib/tabSync.js";
-import { chatPath, parseWindowPath, popoutPath, WINDOW_PATH } from "./lib/windowPages.js";
+import { chatPath, forgetPopoutTab, isPopoutTab, nextWinDepth, notePopoutTab, parseWindowPath, popoutPath, windowReturnPlan, WINDOW_PATH } from "./lib/windowPages.js";
 import { setUgcSelf } from "./components/UgcText.jsx";
 import { PATH_KEY, PATH_EVENT, readPathAt } from "./lib/puzzlePathProgress.js";
 import { LEADERBOARD_EVENT } from "./lib/leaderboardNav.js";
@@ -19,6 +19,7 @@ import { SB_ON, sbRpc, sbSelect, sbTokenLeftMs } from "./lib/supabaseClient.js";
 import { engineNeedsDownload, initDownloadedEngines } from "./lib/engineDownload.js";
 import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink, takePkceVerifier } from "./lib/nativeApp.js";
 import { REMINDER_EVENT, listenReminderTap, syncReminders } from "./lib/dailyReminder.js";
+import { cachedSupporter, cacheSupporter, quickReviewAllowed, reviewAdsOn } from "./lib/supporter.js";
 import { loadBgmVolume, loadBgmPref, saveBgmPref, saveBgmVolume, loadSfxPref, loadSfxVolume, saveSfxPref, saveSfxVolume, playSfx, loadReviewSpeedPref, saveReviewSpeedPref, loadReviewVolatilityPref, saveReviewVolatilityPref, loadQuickReviewPref, saveQuickReviewPref, QUICK_REVIEW_ENGINE } from "./lib/prefs.js";
 import { PUSH_PREF_EVENT, askPushOnce, clearDeliveredPush, listenPushTap, syncPush } from "./lib/pushNotify.js";
 import { parseFenFull, sansToFen, stripSuffix } from "./lib/chessRules.js";
@@ -48,7 +49,7 @@ import { addPost, removePost, toggleSaved, normalizeSaved, parseLegacyPath, lega
 import { applyPlayEvent, normalizePlayQuest, normalizeServerPlayQuest, unclaimedKeys, onPlayEvent } from "./lib/playQuest.js";
 import { AnalysisTab } from "./app/analysis.jsx";
 // (v0.7.9 성능) 분석 탭(기본 첫 화면) 밖의 탭·창은 처음 열 때 받는다 — src/app/lazyScreens.jsx
-import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, WindowPage, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
+import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, SuspendedNotice, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, WindowPage, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
 import { ATTEND_EMPTY, ATTEND_CELEBRATE_KEY, attendShown, attendTick, normalizeAttend } from "./lib/attendance.js";
 import { DAILY_STREAK_EMPTY, normalizeDailyStreak, isDailyLine } from "./lib/dailyLine.js";
 import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos, consumeFreshVisit, posHasMoves, restoreOfferOf, saveRestoreOffer, loadRestoreOffer } from "./lib/analysisPos.js";
@@ -273,6 +274,7 @@ export default function App() {
   const tightHeader = smallPhone && !user;
   const [uid, setUid] = useState(null);    // auth uid (데이터 접근)
   const [deletionAt, setDeletionAt] = useState(null); // (v0.7.2) 탈퇴 유예 중이면 삭제 예정 시각(ISO)
+  const [suspension, setSuspension] = useState(null); // (v0.9.5) 이용 정지 중이면 { until }
   const [authOpen, setAuthOpen] = useState(false);
   const [recovery, setRecovery] = useState(null);
   const [consentNeeded, setConsentNeeded] = useState(false);
@@ -320,13 +322,13 @@ export default function App() {
     setViewedProfileAutoInvite(!!(opts && opts.invite));
     try {
       const path = "/user/" + upperMid;
-      if (window.location.pathname !== path) window.history.pushState({ userProfile: true }, "", path);
+      if (window.location.pathname !== path) window.history.pushState({ userProfile: true, winDepth: nextWinDepth(window.history.state, window.location.pathname) }, "", path);
     } catch { }
   }, [dockOn, dock.open]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const openUserProfileByUsername = useCallback(async (username) => {
+  const openUserProfileByUsername = useCallback(async (username, opts) => {
     if (!username) return;
     const r = await userProfile(username);
-    if (r && r.mid) openUserProfile(r.mid);
+    if (r && r.mid) openUserProfile(r.mid, opts);
   }, [openUserProfile]);
   // (v0.7.4, 사용자 요청) 프로필 카드를 띄우던 곳(헤더 메뉴·설정 탭)은 모두 내 계정의 /user 페이지로 이어진다(데스크톱에서도 도킹 창이 아니라 전체 페이지). 편집은 그 페이지의 설정(⋮) 버튼에서.
   // (v0.8.8) 내 MID — 전용 페이지 /user와, 내 프로필 작은 창을 /user로 여는 데 쓴다(필요할 때만 조회).
@@ -343,9 +345,19 @@ export default function App() {
   usePageTitle(viewedProfileMid ? t("프로필") : winPage ? { search: t("검색"), chat: t("채팅"), friend: t("친구"), user: t("프로필") }[winPage.kind] : (TABS.find((x) => x.key === tab) || {}).label);   // (v0.8.0) 탭 제목 "분석 · OpenChess"
   const openWinPage = useCallback((kind, peer) => {
     const path = kind === "chat" ? chatPath(peer) : WINDOW_PATH[kind];
-    try { if (plainPath() !== path) window.history.pushState({ winPage: true }, "", path); } catch { }
+    try { if (plainPath() !== path) window.history.pushState({ winPage: true, winDepth: nextWinDepth(window.history.state, window.location.pathname) }, "", path); } catch { }
     setViewedProfileMid(null); setViewedProfileAutoInvite(false);
     setWinPage({ kind, peer: peer || null });
+  }, []);
+  // (v0.9.5, 사용자 요청) 전용 페이지 상단 바의 돌아가기 — 열기 전에 있던 창으로(lib/windowPages.js windowReturnPlan).
+  useEffect(() => { notePopoutTab(); }, []);
+  useEffect(() => { if (!winPage && !viewedProfileMid) forgetPopoutTab(); }, [winPage, viewedProfileMid]);
+  const leaveWinPage = useCallback(() => {
+    const home = () => { setViewedProfileMid(null); setViewedProfileAutoInvite(false); setWinPage(null); try { window.history.replaceState(null, "", "/"); } catch { } };
+    const plan = windowReturnPlan(window.history.state, isPopoutTab());
+    if (plan === "home") { home(); return; }
+    if (plan === "close") { window.close(); setTimeout(home, 300); return; }   // 브라우저가 닫기를 막으면 이 탭에서 홈으로
+    window.history.go(-plan.back);
   }, []);
   const openMyProfilePage = useCallback(async () => {
     if (!user) return;
@@ -587,7 +599,10 @@ export default function App() {
   useEffect(() => { let off = false; initDownloadedEngines(ENGINE_PROFILES).then(() => { if (!off) setEnginePrefState(loadEnginePref()); }).catch(() => { }); return () => { off = true; }; }, []);
   // (v0.7.1, 사용자 요청) 빠른 리뷰 — 켜져 있는 동안은 엔진을 Stockfish 19 Lite(v0.7.5부터)로 고정한다(설정 탭 엔진 목록도 잠긴다). 사용자가 고른 엔진(enginePref)은
   // 그대로 저장돼 있어 끄면 원래 엔진으로 돌아간다. 리뷰 depth 15 고정·진입 연출 생략은 ReviewPage가 quick prop으로 처리한다.
-  const [quickReview, setQuickReviewState] = useState(loadQuickReviewPref);
+  // (v0.9.5) 서포터 구독 — 결제를 연 뒤에는 서포터만 빠른 리뷰를 쓴다. 켜 둔 설정은 지우지 않아 구독하면 바로 돌아온다(lib/supporter.js).
+  const [supporter, setSupporter] = useState(false);
+  const [quickReviewPref, setQuickReviewState] = useState(loadQuickReviewPref);
+  const quickReview = quickReviewPref && quickReviewAllowed(supporter);
   const setQuickReview = useCallback((v) => { setQuickReviewState(v); saveQuickReviewPref(v); }, []);
   const activeEnginePref = quickReview ? QUICK_REVIEW_ENGINE : enginePref;
   const engine = useEngine(activeEnginePref);
@@ -1107,12 +1122,15 @@ export default function App() {
   }, [profile, loaded, uid]);
   // (v0.7.2) 로그인하면 탈퇴 유예 중인 계정인지 서버에 묻고, 그렇다면 앱을 막고 탈퇴 취소·로그아웃만 고르게 한다.
   useEffect(() => {
+    setSuspension(null); setSupporter(cachedSupporter(uid));
     if (!uid) { setDeletionAt(null); setConsentNeeded(false); return; }
     let cancelled = false;
     needsConsent().then((need) => { if (!cancelled) setConsentNeeded(need); });   // (v0.9.2) 약관 동의 기록이 없거나 예전 것이면 동의 창
     (async () => {
       try { const at = await sbRpc("my_account_deletion", {}); if (!cancelled) setDeletionAt(typeof at === "string" && at ? at : null); } catch { /* 조회 실패 시 막지 않음 */ }
     })();
+    sbRpc("my_supporter", {}).then((until) => { if (cancelled) return; setSupporter(!!until); cacheSupporter(uid, until || null); }, () => { /* 저장해 둔 기한을 그대로 쓴다 */ });
+    sbRpc("my_suspension", {}).then((s) => { if (!cancelled) setSuspension(s || null); }, () => { /* 안내만 못 띄운다. 제한은 서버가 건다 */ });
     return () => { cancelled = true; };
   }, [uid]);
   deepLinkRef.current = async (url) => {
@@ -2291,7 +2309,7 @@ export default function App() {
         return <DockHost dock={dock} popoutOf={(w) => popoutPath(w, myMid)} renderBody={body} titleOf={(w) => (w.type === "search" ? t("검색") : w.type === "friends" ? t("친구") : w.type === "chats" ? t("채팅") : w.type === "profile" ? t("프로필") : w.type === "blocklist" ? t("차단 목록") : (w.username || t("채팅")))} />;
       })()}
       {/* (v0.8.8, 사용자 요청) 외부 창(새 탭) 전용 페이지 /search·/chat·/friend·/user — 데스크톱 비율로 새로 짠 레이아웃 */}
-      {winPage && !(winPage.kind === "user" && shownProfileMid) && <WindowPage page={winPage} ready={loaded} onNav={openWinPage} onLogin={() => openAuth("login")} me={user} myUid={uid} unread={unreadChatTotal} requests={pendingFriendCount} profile={profile}
+      {winPage && !(winPage.kind === "user" && shownProfileMid) && <WindowPage page={winPage} ready={loaded} onNav={openWinPage} onBack={leaveWinPage} onLogin={() => openAuth("login")} me={user} myUid={uid} unread={unreadChatTotal} requests={pendingFriendCount} profile={profile}
         onOpenBoardFen={onOpenAnalysisFen} onOpenBoardSans={onOpenBoardSans} onOpenSharedPuzzle={onOpenSharedPuzzle} onOpenSharedReview={onOpenSharedReview} onOpenSharedReviewOnBoard={onOpenSharedReviewOnBoard} onAcceptPvpInvite={enterPvpGame} onOpenUserProfile={openUserProfileByUsername} engine={engine}
         puzzles={puzzles} earnedTitles={earnedTitles} onOpenOpening={onOpenOpening} onOpenMaster={onOpenMasterNode} onOpenPuzzle={onOpenPuzzle} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze}
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
@@ -2302,7 +2320,7 @@ export default function App() {
         mySolved={solved} myLineSolves={lineSolves} solveCounts={solveCounts} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}</AnimatePresence>
       {shareSheetPuzzle && <PuzzleShareSheet puzzle={shareSheetPuzzle} myUid={uid} onClose={() => setShareSheetPuzzle(null)} onShared={() => bumpShareCount(shareSheetPuzzle.id)} />}
       {tierMapOpen && <TierJourneyMap totalXp={totalXp} onClose={() => { setTierMapOpen(false); popScreen("tiermap"); }} />}
-      {reviewGame && <ReviewPage game={reviewGame} onClose={closeReview} myUid={uid} engine={engine} reviewSpeed={reviewSpeed} quick={quickReview} sharpOn={reviewSharpOn} legacies={profile.legacies} legacyGM={tierFromXp(totalXp).tier.key === "grandmaster"} onSaveLegacy={saveLegacyFromReview} />}
+      {reviewGame && <ReviewPage game={reviewGame} onClose={closeReview} myUid={uid} engine={engine} reviewSpeed={reviewSpeed} quick={quickReview} ads={reviewAdsOn(supporter)} sharpOn={reviewSharpOn} legacies={profile.legacies} legacyGM={tierFromXp(totalXp).tier.key === "grandmaster"} onSaveLegacy={saveLegacyFromReview} />}
       {user && <GlobalPvpInviteBanner myUid={uid} onAccepted={enterPvpGame} />}
       {user && <GlobalMinigameRematchBanner myUid={uid} onAccepted={enterPvpGame} />}
       {/* (사용자 요청) /play에서 실시간 상대와 대국 중 나가려 하면(뒤로가기·닫기 버튼) 곧장 나가는
@@ -2325,12 +2343,13 @@ export default function App() {
       {masterSlug && <MasterPage key={masterSlug} slug={masterSlug} onClose={closeMasterPage}
         onOpenGame={(sans) => { dismissMasterPage(); onOpenGame(sans); }} onOpenGameAnalyze={(g) => { dismissMasterPage(); onOpenGameAnalyze(g); }} onOpenTour={(id) => { dismissMasterPage(); onOpenTournament({ tourId: id }); }} />}
       {legacyLink && <LegacyPostPage key={legacyLink.mid + legacyLink.id} mid={legacyLink.mid} id={legacyLink.id} viewerUid={uid} onClose={closeLegacyLink} onOpenProfile={(mid) => { closeLegacyLink(); openUserProfile(mid); }} />}
-      {shownProfileMid && <UserProfilePage onNav={openWinPage} unread={unreadChatTotal} requests={pendingFriendCount} myPhoto={profile.photo} onEditProfile={() => { setProfileWinOpen(true); pushScreen("profile"); }} mid={shownProfileMid} autoInvite={viewedProfileAutoInvite} onClose={closeUserProfile} me={user} myUid={uid} onOpenOpening={onOpenOpening} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} mySolved={solved} myLineSolves={lineSolves} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
+      {shownProfileMid && <UserProfilePage onNav={openWinPage} onBack={leaveWinPage} unread={unreadChatTotal} requests={pendingFriendCount} myPhoto={profile.photo} onEditProfile={() => { setProfileWinOpen(true); pushScreen("profile"); }} mid={shownProfileMid} autoInvite={viewedProfileAutoInvite} onClose={closeUserProfile} me={user} myUid={uid} onOpenOpening={onOpenOpening} onOpenTitle={onOpenTitle} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} onOpenPuzzle={onOpenPuzzle} mySolved={solved} myLineSolves={lineSolves} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} />}
       {profileWinOpen && user && (
         <ProfileEditSheet onClose={() => { setProfileWinOpen(false); popScreen("profile"); }} profile={profile} setProfile={setProfile} totalXp={totalXp} earnedTitles={earnedTitles} chesscom={chesscom} isDev={isDev} isCodev={isCodev} devOn={devOn} codevOn={codevOn} />
       )}
       {tierUpAnim && <TierUpOverlay fromTierKey={tierUpAnim.fromKey} fromDivision={tierUpAnim.fromDiv} toTierKey={tierUpAnim.toKey} toDivision={tierUpAnim.toDiv} reward={tierUpAnim.reward} onDone={() => setTierUpAnim(null)} />}
       {consentNeeded && uid && !deletionAt && <ConsentModal onAgreed={() => setConsentNeeded(false)} onLogout={logout} />}
+      {suspension && uid && !deletionAt && !consentNeeded && <SuspendedNotice until={suspension.until} onClose={() => setSuspension(null)} />}
       {deletionAt && uid && <DeletionPendingModal scheduledAt={deletionAt} onCancelled={() => setDeletionAt(null)} onLogout={logout} />}
       <AnimatePresence>
         {accountCenterOpen && user && (
@@ -2445,7 +2464,7 @@ export default function App() {
             채워 넣는 바람에 PlayPage의 봉 수 요청(engine.evaluateMulti)이 차례를 영영 못 받고 무한정
             "생각하는 중..."에 멈춰 있던 문제(사용자 제보)의 원인이었다. */}
         {/* (v0.7.6, 사용자 요청) 학습 탭의 성장 분석·최근 대국을 분석 탭으로 — 데스크톱은 아래쪽, 모바일은 옆으로 넘기는 2·3페이지(growthHome.jsx). 집중 분석 중에는 숨긴다. */}
-        {!winPage && tab === "analysis" && <AnalysisWithGrowth growthJump={growthJump} focusActive={focusActive} analysisNode={<AnalysisTab engine={engine} liveOn={liveOn && !reviewGame && !playVisible} onFocusActive={setFocusActive} unlockOpening={unlockOpening} chesscom={chesscom} contentVer={contentVer} canEdit={canEdit} canAdd={canAdd} bumpContent={bumpContent} sans={analysisSans} setSans={setAnalysisSans} fenRoot={analysisFenRoot} setFenRoot={setAnalysisFenRoot} future={analysisFuture} setFuture={setAnalysisFuture} extra={analysisExtra} setExtra={setAnalysisExtra} focus={analysisFocus} setFocus={setAnalysisFocus} puzzles={puzzles} onOpenPuzzle={onOpenPuzzle} onOpenPuzzleWizard={onOpenPuzzleWizard} onOpenFocusBranch={setTab} onOpenReview={openReview} onOpenPlay={goToPlayTab} onOpenTournament={onOpenTournament} dailyQuest={dailyQuest} uid={uid} user={user} noteCap={moveNoteCap} onQuestBadgeClick={onQuestBadgeClick} fenSeed={analysisFenSeed} onConsumeFenSeed={() => setAnalysisFenSeed(null)} restoreOffer={analysisOffer} onLoadRestoreOffer={loadAnalysisOffer} onDismissRestoreOffer={dismissAnalysisOffer} />}
+        {!winPage && tab === "analysis" && <AnalysisWithGrowth growthJump={growthJump} focusActive={focusActive} analysisNode={<AnalysisTab onOpenProfile={(name) => openUserProfileByUsername(name, { page: true }) /* 집중 분석 화면이 도킹 창을 덮으므로 PC에서도 전체 페이지로 */} engine={engine} liveOn={liveOn && !reviewGame && !playVisible} onFocusActive={setFocusActive} unlockOpening={unlockOpening} chesscom={chesscom} contentVer={contentVer} canEdit={canEdit} canAdd={canAdd} bumpContent={bumpContent} sans={analysisSans} setSans={setAnalysisSans} fenRoot={analysisFenRoot} setFenRoot={setAnalysisFenRoot} future={analysisFuture} setFuture={setAnalysisFuture} extra={analysisExtra} setExtra={setAnalysisExtra} focus={analysisFocus} setFocus={setAnalysisFocus} puzzles={puzzles} onOpenPuzzle={onOpenPuzzle} onOpenPuzzleWizard={onOpenPuzzleWizard} onOpenFocusBranch={setTab} onOpenReview={openReview} onOpenPlay={goToPlayTab} onOpenTournament={onOpenTournament} dailyQuest={dailyQuest} uid={uid} user={user} noteCap={moveNoteCap} onQuestBadgeClick={onQuestBadgeClick} fenSeed={analysisFenSeed} onConsumeFenSeed={() => setAnalysisFenSeed(null)} restoreOffer={analysisOffer} onLoadRestoreOffer={loadAnalysisOffer} onDismissRestoreOffer={dismissAnalysisOffer} />}
           user={user} uid={uid} openAuth={openAuth} chesscom={chesscom} ccName={profile.chesscom} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} growthUid={uid} growthGames={chesscom.games} me={user ? { username: user, nickname: profile.nickname, displayId: profile.displayId, bio: profile.bio, photo: profile.photo, xp: totalXp, puzzleRating, title: currentTitle, legacies: profile.legacies } : null} onOpenTitle={onOpenTitle} engine={engine} reviewSpeed={reviewSpeed} quickReview={quickReview} />}
         {/* (사용자 요청) 도감 탭에서 오프닝 이름을 눌러 집중 분석으로 이동한 경우(focusReturnTab === "dex"),
             집중 분석이 열려 있는 동안에도 이 탭을 언마운트하지 않고 화면에서만 숨긴다 — 그래야 집중
@@ -2473,7 +2492,7 @@ export default function App() {
             <PlayPage seed={playGame} playQuest={playQuestSrv || playQuest} loggedIn={!!uid} onClose={requestClosePlay} engine={engine} onOpenReview={openReview} profile={profile} username={user} myUid={uid} onOpenProfile={openUserProfileByUsername} onPvpActiveChange={onPvpActiveChange} specialResume={specialResume} onConsumeSpecialResume={() => setSpecialResume(null)} onResumeSpecial={(g) => setSpecialResume({ gameType: g.game_type, game: g })} myPuzzleRating={puzzleRating} canEditContent={isDev || isCodev} questActive={tab === "store"} dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={!!profile.chesscom} questHighlight={questHighlight} puzzles={puzzles} puzzleSolved={solved} onOpenPuzzle={onOpenPuzzle} puzzleCtx={{ engine, liveOn, coachBubbleOn, lineClearOn, deleted: deletedPuzzles, lineSolves, likedPuzzles, repostedPuzzles, creatorUsernames, popularityScores, puzzleMomentum, contentVer, myUsername: user, puzzleRating }} />
           </div></ActivityVisible.Provider>
         )}
-        {!winPage && tab === "set" && <SettingsTab onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
+        {!winPage && tab === "set" && <SettingsTab onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} quickLocked={!quickReviewAllowed(supporter)} supporter={supporter} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
       </main>
 
       {/* (버그 수정) 안드로이드 Chrome은 스크롤 중 주소창이 접히고 펼쳐지며 뷰포트 높이가 실시간으로

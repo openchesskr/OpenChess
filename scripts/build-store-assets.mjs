@@ -14,7 +14,7 @@ import { availableParallelism } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { C, KNIGHT, KNIGHT_BOX, KNIGHT_MONO, tiles } from "../src/lib/storeArt.js";
+import { C, KNIGHT, KNIGHT_BOX, KNIGHT_MONO, SPLASH_FRAC, tiles } from "../src/lib/storeArt.js";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -128,7 +128,9 @@ async function art() {
     await icon(`${RES}mipmap-${d}/ic_launcher_round.png`, 48 * k, 0.68, { radius: 50 });
     await icon(`${RES}mipmap-${d}/ic_launcher_foreground.png`, 108 * k, 0.49, { bg: null });   // 108dp 중 가운데 72dp만 보인다
     await icon(`${RES}mipmap-${d}/ic_launcher_monochrome.png`, 108 * k, 0.49, { bg: null, art: KNIGHT_MONO });
+    await icon(`${RES}mipmap-${d}/ic_splash.png`, 288 * k, SPLASH_FRAC, { bg: null });   // 시작 화면. 288dp 중 가운데 지름 192dp 원만 보인다
   }
+  for (const n of [1, 2, 3]) await icon(`ios/App/App/Assets.xcassets/Splash.imageset/splash@${n}x.png`, 200 * n, 288 * SPLASH_FRAC / 200, { bg: null });
   await render(`<body style="margin:0;position:relative;overflow:hidden"><svg width="1024" height="500" style="display:block">${tiles()}</svg>
     <div style="position:absolute;left:296px;top:199px;width:488px;height:112px;overflow:hidden;transform:scale(.89);transform-origin:0 0"><div style="position:absolute;left:-152px;top:-58px;width:640px;height:212.7px;background:${C.dk};-webkit-mask:url(${file("public/OpenChessLogo.webp")}) 0 0/100% 100%"></div></div></body>`, 1024, 500, path.join(ROOT, "store/feature-1024x500.png"));
   console.log("✔ 앱 아이콘(스토어, 안드로이드, iOS, 웹 설치용), 대표 이미지");

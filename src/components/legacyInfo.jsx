@@ -14,7 +14,7 @@ import { openingNameOf } from "../app/common.jsx";
 import { LEGACY_LINE, LEGACY_SOFT, legacyColor, LegacyCard, LegacyHeading } from "./legacyKit.jsx";
 import { InfoRow } from "./infoRow.jsx";
 
-const KIND_ORDER = ["brilliant", "only", "best", "excellent", "good", "book", "inaccuracy", "mistake", "blunder"];
+const KIND_ORDER = ["brilliant", "only", "best", "excellent", "good", "book", "tricky", "inaccuracy", "mistake", "blunder"];
 const count = (sans, turn, white, re) => sans.reduce((n, s, i) => n + (plyIsWhite(i, turn) === white && re.test(s) ? 1 : 0), 0);
 const SubTitle = ({ children }) => <div style={{ fontSize: 13, fontWeight: 900, margin: "18px 0 8px" }}>{children}</div>;
 const Side = ({ white, name }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><PieceGlyph type="K" color={white ? "w" : "b"} size={22} />{name || (white ? t("백") : t("흑"))}</span>;
@@ -70,7 +70,7 @@ export function LegacyInfo({ kind, entry, owner = "", onOwner, likes = null, rep
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 14px" }}>
             {kinds.map(([k, n]) => (
               <span key={k} title={QLABEL[k]} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13, fontWeight: 800 }}>
-                <span style={{ width: 20, height: 20, borderRadius: "50%", background: QCOLOR[k], color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{badgeIcon(k, 16)}</span>{n}
+                {badgeIcon(k, 20)}{n}
               </span>
             ))}
           </div>

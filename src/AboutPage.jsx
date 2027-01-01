@@ -1,13 +1,12 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Swords, Flame, TrendingUp, ScanLine, Wifi, WifiOff, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Swords, Flame, TrendingUp, ScanLine, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 
-import { t, tx, lang, LANGS, WORD_BREAK } from "./lib/i18n.js";
+import { t, tx, lang, WORD_BREAK } from "./lib/i18n.js";
 import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
-import { C as ART } from "./lib/storeArt.js";
 import { QCOLOR } from "./lib/moveKinds.js";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
 import { usePageTitle } from "./lib/pageTitle.js";
@@ -174,8 +173,8 @@ function PhoneFrame({ src, alt, tilt = 0, delay = 0 }) {
 const SQ_LIGHT_BG = "repeating-linear-gradient(100deg, rgba(255,255,255,.16) 0px, rgba(255,255,255,.16) 1px, transparent 1px, transparent 3px), linear-gradient(155deg,#F2E1BE,#E8D2A6 55%,#DDC38F)";
 const SQ_DARK_BG = "repeating-linear-gradient(100deg, rgba(0,0,0,.14) 0px, rgba(0,0,0,.14) 1px, transparent 1px, transparent 3px), linear-gradient(155deg,#8C5D38,#7C4F2E 55%,#68401F)";
 const DECO_PIECE_SRC = {
-  wP: "/White Pawn.png", wN: "/White Knight.png", wB: "/White Bishop.png", wR: "/White Rook.png", wQ: "/White Queen.png", wK: "/White King.png",
-  bP: "/Black Pawn.png", bN: "/Black Knight.png", bB: "/Black Bishop.png", bR: "/Black Rook.png", bQ: "/Black Queen.png", bK: "/Black King.png",
+  wP: "/pieces/classic/white-pawn.webp", wN: "/pieces/classic/white-knight.webp", wB: "/pieces/classic/white-bishop.webp", wR: "/pieces/classic/white-rook.webp", wQ: "/pieces/classic/white-queen.webp", wK: "/pieces/classic/white-king.webp",
+  bP: "/pieces/classic/black-pawn.webp", bN: "/pieces/classic/black-knight.webp", bB: "/pieces/classic/black-bishop.webp", bR: "/pieces/classic/black-rook.webp", bQ: "/pieces/classic/black-queen.webp", bK: "/pieces/classic/black-king.webp",
 };
 const dpct = (n) => (n / 8 * 100) + "%";
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
@@ -482,72 +481,55 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.9.4) 이번 버전(최신)의 핵심: 링크 미리보기 카드(public/og, 메신저에 실제로 뜨는 그림)와 끊긴 동안 지키는 기록.
-//  맨 위 넓은 칸: 대화방에 링크를 보내면 카드가 뜨고, 옆으로 마스터 카드가 흐른다. 아래: 언어마다 다른 카드 더미, 기기에 담겼다가 계정으로 가는 수와 기록.
-const OG_SET = lang === "ko" ? "ko" : "intl", ogMaster = (s) => "/og/master/" + OG_SET + "/" + s + ".png";
-const CHAT_CARDS = ["mikhail-tal", "judit-polgar", "magnus-carlsen", "jose-raul-capablanca"];
-const WALL_CARDS = [["garry-kasparov", "paul-morphy", "anatoly-karpov", "hikaru-nakamura", "viktor-korchnoi"], ["adolf-anderssen", "viswanathan-anand", "aaron-nimzowitsch", "fabiano-caruana", "artur-yusupov"]];
-const OG_CSS = "@keyframes oc-drift{to{transform:translateY(-50%)}}.oc-drift{animation:oc-drift 44s linear infinite}.oc-drift.up{animation-direction:reverse;animation-duration:52s}.oc-share.still .oc-drift{animation:none}@media (max-width:560px){.oc-share{grid-template-columns:minmax(0,1fr)!important}}";
-const OgImg = ({ src, style }) => <img src={src} alt="" loading="lazy" draggable={false} style={{ display: "block", width: "100%", aspectRatio: "1200 / 630", objectFit: "cover", background: ART.dk, ...style }} />;
-function ShareCardDemo() {
-  const [k, cycRef] = useAutoCycle(CHAT_CARDS.length, 2800), slug = CHAT_CARDS[k];
+// (v0.9.5) 이번 버전(최신)의 핵심: 프리무브. 큰 칸에서 실제 수순(1.e4 뒤 Nf3, Bc4, O-O를 쌓고 e5, Nc6, Nf6에 하나씩 나감)을 그대로 보여 준다.
+//  오른쪽 위: 까다로운 수 배지를 나머지 등급 10종이 둘러싼다. 오른쪽 아래: 새 기본 기물 6종이 흑과 백으로 뒤집힌다.
+const PRE_BACK = ["R", "N", "B", "Q", "K", "B", "N", "R"], PRE_SANS = ["Nf3", "Bc4", "O-O"];
+const PRE_PIECES = PRE_BACK.flatMap((t, c) => [["w" + t, c, 7], ["wP", c, 6], ["b" + t, c, 0], ["bP", c, 1]]);
+// [처음 칸, 옮긴 칸, 몇 번째 장면부터]
+const PRE_MOVES = { "4,6": [[4, 4], 0], "6,7": [[5, 5], 1], "5,7": [[2, 4], 2], "4,7": [[6, 7], 3], "7,7": [[5, 7], 3], "4,1": [[4, 3], 4], "1,0": [[2, 2], 5], "6,0": [[5, 2], 6] };
+const PRE_RED = [[[6, 7], [5, 5]], [[5, 7], [2, 4]], [[4, 7], [6, 7]]];
+function PremoveDemo() {
+  const [k, cycRef] = useAutoCycle(8, 1150), f = isLite() ? 3 : k, dur = isLite() ? 0 : 0.32;
+  const red = PRE_RED.filter((_, i) => f > i && f < i + 4).flat(), isRed = (c, r) => red.some((x) => x[0] === c && x[1] === r);
   return (
-    <div ref={cycRef} aria-hidden="true" className={"oc-share" + (isLite() ? " still" : "")} style={{ marginTop: 20, display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(0,1fr)", gap: 18, alignItems: "stretch" }}>
-      <style>{OG_CSS}</style>
-      <div style={{ padding: "22px 18px", background: "linear-gradient(160deg,#4A3120 50%,#3C2718 50%)", clipPath: octagon(12), display: "flex", flexDirection: "column", justifyContent: "center", gap: 10 }}>
-        <span style={{ width: "46%", height: 30, borderRadius: "4px 14px 14px 14px", background: "rgba(243,233,214,.14)" }} />
-        <span style={{ width: "30%", height: 30, borderRadius: "4px 14px 14px 14px", background: "rgba(243,233,214,.14)" }} />
-        <motion.div key={slug} initial={isLite() ? false : { opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} style={{ alignSelf: "flex-end", width: "88%", maxWidth: 400, borderRadius: "14px 4px 14px 14px", overflow: "hidden", background: ART.cr, boxShadow: "0 16px 30px -16px rgba(0,0,0,.8)" }}>
-          <OgImg src={ogMaster(slug)} />
-          <div style={{ padding: "10px 14px 12px", color: ART.dk2, fontSize: 12.5, fontWeight: 800, overflowWrap: "anywhere" }}>{"openchess.kr/master/" + slug}</div>
-        </motion.div>
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20 }}>
+      <div style={{ position: "relative", width: "calc(100% - 18px)", maxWidth: 590, margin: "9px auto 0", aspectRatio: "1 / 1", boxShadow: "0 0 0 8px #241509, 0 0 0 9px rgba(196,154,80,.5), 0 26px 40px -18px rgba(0,0,0,.8)" }}>
+        {Array.from({ length: 64 }, (_, i) => { const c = i % 8, r = i >> 3; return (
+          <span key={i} style={{ position: "absolute", left: c * 12.5 + "%", top: r * 12.5 + "%", width: "12.6%", height: "12.6%", background: (c + r) % 2 ? "#7B4D2E" : "#E9D3A6" }}>
+            <span style={{ position: "absolute", inset: 0, background: "rgba(235,64,52,.68)", opacity: isRed(c, r) ? 1 : 0, transition: "opacity .2s" }} />
+          </span>); })}
+        {PRE_PIECES.map(([p, c, r]) => { const m = PRE_MOVES[c + "," + r], [x, y] = m && f >= m[1] ? m[0] : [c, r]; return (
+          <motion.img key={c + "," + r} src={DECO_PIECE_SRC[p]} alt="" draggable={false} initial={false} animate={{ left: x * 12.5 + "%", top: y * 12.5 + "%" }} transition={{ duration: dur, ease: [0.22, 0.9, 0.32, 1] }}
+            style={{ position: "absolute", width: "12.5%", height: "12.5%", padding: "1%", boxSizing: "border-box", objectFit: "contain" }} />); })}
       </div>
-      <div className="oc-wall" style={{ position: "relative", minHeight: 210, overflow: "hidden", clipPath: octagon(12), background: "#20140B" }}><div style={{ position: "absolute", inset: "0 10px", display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
-        {WALL_CARDS.map((row, c) => (
-          <div key={c} className={"oc-drift" + (c ? " up" : "")} style={{ alignSelf: "start" }}>
-            {[...row, ...row].map((s, i) => <OgImg key={i} src={ogMaster(s)} style={{ marginBottom: 10 }} />)}
-          </div>
-        ))}
-      </div></div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8, maxWidth: 608, margin: "20px auto 0" }}>
+        {PRE_SANS.map((san, i) => { const queued = f > i && f < i + 4, done = f >= i + 4; return (
+          <span key={san} style={{ height: 42, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, clipPath: para(9), fontSize: 16, fontWeight: 900, transition: "background .25s, color .25s",
+            background: queued ? "linear-gradient(180deg,#E5604E 50%,#C9452F 50%)" : done ? "linear-gradient(180deg,#8FB55E 50%,#76994A 50%)" : "rgba(27,16,9,.5)", color: queued ? "#FFF3EA" : done ? "#1E2A10" : "rgba(184,167,140,.45)" }}>{done && <Check size={16} />}{san}</span>); })}
+      </div>
     </div>
   );
 }
-// 같은 페이지, 언어마다 다른 카드 — 맨 앞 카드가 넘어가면 다음 언어가 앞으로 온다
-function LangCardDemo() {
-  const [k, cycRef] = useAutoCycle(LANGS.length, 1900);
+const RING = ["Brilliant", "Only", "Best", "Excellent", "Good", "Book", "Inaccuracy", "Mistake", "Miss", "Blunder"];
+function TrickyDemo() {
+  const [k, cycRef] = useAutoCycle(RING.length, 700);
   return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, padding: "44px 16px 18px", background: "linear-gradient(160deg,#2F4A3A 50%,#263D30 50%)", clipPath: octagon(12) }}>
-      <div style={{ position: "relative", aspectRatio: "1200 / 630" }}>
-        {LANGS.map((l, i) => {
-          const d = (i - k + LANGS.length) % LANGS.length;   // 0 = 맨 앞
-          return <motion.div key={l.code} initial={false} animate={{ y: d < 3 ? d * -13 : -30, scale: 1 - Math.min(d, 3) * 0.07, opacity: d < 3 ? 1 : 0 }} transition={{ duration: isLite() ? 0 : 0.45, ease: [0.22, 0.9, 0.32, 1] }} style={{ position: "absolute", inset: 0, zIndex: LANGS.length - d, boxShadow: "0 12px 22px -14px rgba(0,0,0,.8)" }}><OgImg src={"/og/" + l.code + "/puzzle.png"} /></motion.div>;
-        })}
-      </div>
-      <div style={{ textAlign: "center", marginTop: 14, fontSize: 14, fontWeight: 900, color: ART.cr }}>{LANGS[k].name}</div>
+    <div ref={cycRef} aria-hidden="true" style={{ position: "relative", width: "100%", maxWidth: 250, margin: "18px auto 0", aspectRatio: "1 / 1" }}>
+      <span style={{ position: "absolute", inset: "24%", borderRadius: "50%", background: "radial-gradient(circle, rgba(121,102,244,.6), transparent 70%)" }} />
+      <motion.img src={MOVE_IMG("Tricky")} alt="" animate={isLite() ? undefined : { rotate: [-5, 5, -5], scale: [1, 1.05, 1] }} transition={{ duration: 3.2, repeat: LOOP(), ease: "easeInOut" }} style={{ position: "absolute", left: "28%", top: "28%", width: "44%", height: "44%" }} />
+      {RING.map((n, i) => { const a = (i / RING.length) * Math.PI * 2 - Math.PI / 2; return (
+        <img key={n} src={MOVE_IMG(n)} alt="" style={{ position: "absolute", width: "16%", left: 42 + Math.cos(a) * 41 + "%", top: 42 + Math.sin(a) * 41 + "%", transition: "transform .3s, opacity .3s", transform: k === i ? "scale(1.25)" : "none", opacity: k === i ? 1 : 0.6 }} />); })}
     </div>
   );
 }
-// 끊긴 동안 기기에 쌓이고(1~4), 다시 연결되면 한꺼번에 계정으로 간다(5~7)
-const KEPT = [[Swords, "Nf3"], [Puzzle, "+3"], [Trophy, "+1"]];
-function KeepDemo() {
-  const [k, cycRef] = useAutoCycle(8, 1100), off = k >= 1 && k <= 4, sent = k >= 5, n = k === 0 ? 0 : Math.min(3, Math.max(0, k - 1));
-  const Net = off ? WifiOff : Wifi, side = (label, here) => (
-    <div style={{ minWidth: 0, padding: "14px 12px", background: here ? "linear-gradient(160deg,#4A3120 50%,#3F2919 50%)" : "linear-gradient(160deg,#3A2516 50%,#301E11 50%)", clipPath: octagon(10) }}>
-      <div style={{ fontSize: 12.5, fontWeight: 900, color: here ? ART.go : T.inkSoft, marginBottom: 10, textAlign: "center" }}>{label}</div>
-      <div style={{ display: "grid", gap: 8 }}>
-        {KEPT.map(([Icon, v], i) => (
-          <div key={v + i} style={{ height: 38, clipPath: para(8), background: "rgba(27,16,9,.42)" }}>
-            {here && i < n && <motion.div initial={isLite() ? false : { opacity: 0, x: sent ? -26 : 0, y: sent ? 0 : -12 }} animate={{ opacity: 1, x: 0, y: 0 }} transition={{ duration: 0.4, delay: sent ? i * 0.12 : 0 }} style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "linear-gradient(180deg," + ART.go + " 50%," + ART.go2 + " 50%)", color: ART.dk2, fontSize: 14, fontWeight: 900 }}><Icon size={17} />{v}</motion.div>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+function NewPiecesDemo() {
+  const [k, cycRef] = useAutoCycle(12, 420);
   return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "minmax(0,1fr) 46px minmax(0,1fr)", gap: 12, alignItems: "center" }}>
-      {side(t("이 기기"), !sent)}
-      <span style={{ width: 46, height: 46, clipPath: octagon(12), display: "flex", alignItems: "center", justifyContent: "center", background: off ? "#5B2A2A" : "#33502F", color: off ? "#F0B7A4" : "#BFE08C", transition: "background .3s, color .3s" }}><Net size={24} /></span>
-      {side(t("계정"), sent)}
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 18, display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", clipPath: octagon(12) }}>
+      {["K", "Q", "R", "B", "N", "P"].map((t, i) => { const black = k > i && k <= i + 6, dark = ((i % 3) + (i > 2 ? 1 : 0)) % 2 === 1; return (
+        <span key={t} style={{ position: "relative", aspectRatio: "1 / 1", background: dark ? "#7B4D2E" : "#E9D3A6" }}>
+          {["w", "b"].map((c) => <img key={c} src={DECO_PIECE_SRC[c + t]} alt="" loading="lazy" draggable={false} style={{ position: "absolute", inset: "9%", width: "82%", height: "82%", objectFit: "contain", transition: "opacity .3s, transform .3s", opacity: (c === "b") === black ? 1 : 0, transform: (c === "b") === black ? "none" : "scale(.8)" }} />)}
+        </span>); })}
     </div>
   );
 }
@@ -572,11 +554,11 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
 function WhatsNew({ version }) {
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("링크에도 얼굴이 생겼습니다")} desc={t("주소와 언어마다 미리보기 카드를 따로 그렸고, 연결이 끊겨도 기록과 수를 잃지 않게 했습니다.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("상대가 생각할 때 먼저 둡니다")} desc={t("다음 수를 미리 쌓아 두는 프리무브와, 새로 그린 수 등급 배지와 기본 기물을 만나 보세요.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={3} color="#E07A6A" Icon={Share2} tag={t("링크 미리보기")} title={t("마스터 363명, 카드 363장")} desc={t("마스터 페이지의 링크를 보내면 그 선수가 둔 대국의 한 장면이 카드로 뜹니다.")}><ShareCardDemo /></NewPanel>
-        <NewPanel i={1} span={2} color="#E8C46A" Icon={Wifi} tag={t("연결 끊김")} title={t("끊긴 동안의 수와 기록을 지킵니다")} desc={t("연결이 끊기면 기기에 담아 두고, 다시 연결되면 계정으로 보냅니다.")}><KeepDemo /></NewPanel>
-        <NewPanel i={2} color="#7FC29A" Icon={MessageCircle} tag={t("일곱 언어")} title={t("보낸 사람의 언어로 소개합니다")} desc={t("같은 페이지라도 링크를 보낸 사람이 쓰는 언어의 카드가 뜹니다.")}><LangCardDemo /></NewPanel>
+        <NewPanel i={0} span={2} rows={2} color="#E5604E" Icon={Swords} tag={t("프리무브")} title={t("세 수를 쌓고, 차례마다 하나씩")} desc={t("빨간 칸이 미리 둔 수입니다. 상대가 두면 바로 나가고, 둘 수 없게 되면 모두 취소됩니다.")}><PremoveDemo /></NewPanel>
+        <NewPanel i={1} color="#A395FF" Icon={Sparkles} tag={t("수 등급")} title={t("새 등급, 까다로운 수")} desc={t("최선은 아니어도 상대를 시험하는 수에 보라색 배지가 붙습니다.")}><TrickyDemo /></NewPanel>
+        <NewPanel i={2} color="#E8C46A" Icon={Palette} tag={t("기본 기물")} title={t("면으로 나눈 새 기물")} desc={t("누구나 처음부터 쓰는 기본 기물이 앱 아이콘과 같은 모양새가 됐습니다.")}><NewPiecesDemo /></NewPanel>
       </div>
     </section>
   );
@@ -644,7 +626,7 @@ function FloatChip({ children, x, y, delay = 0, rot = 0, z = 3 }) {
     </motion.div>
   );
 }
-const MOVE_IMG = (k) => encodeURI("/Move Classifications_" + k + ".png");
+const MOVE_IMG = (k) => "/move-badges/" + k.toLowerCase() + ".svg";
 const HERO_SHOTS = [
   { n: "study-board", label: t("분석") }, { n: "dex-tree", label: t("도감") }, { n: "dex-skin", label: t("스킨 뽑기") }, { n: "play", label: t("플레이") }, { n: "learn", label: t("학습") },
 ];
@@ -825,11 +807,11 @@ function KitCell({ children, delay = 0 }) {
 
 function MoveGrid() {
   const [hot, hotRef] = useAutoCycle(11, 1100); // 수 등급 아이콘을 하나씩 돌아가며 강조(자동 반복)
-  const MOVES = [["Brilliant", t("탁월한 수")], ["Great", t("유일한 수")], ["Best", t("최선의 수")], ["Excellent", t("우수한 수")], ["Good", t("좋은 수")], ["Book", t("이론")], ["Inaccuarcy", t("부정확")], ["Mistake", t("실수")], ["Miss", t("놓친 수")], ["Blunder", t("블런더")]];
+  const MOVES = [["Brilliant", t("탁월한 수")], ["Only", t("유일한 수")], ["Tricky", t("까다로운 수")], ["Best", t("최선의 수")], ["Excellent", t("우수한 수")], ["Good", t("좋은 수")], ["Book", t("이론")], ["Inaccuracy", t("부정확")], ["Mistake", t("실수")], ["Miss", t("놓친 수")], ["Blunder", t("블런더")]];
   return (
     <div style={{ ...GLASS, borderRadius: 2, padding: 16, flex: 1 }}>
       <div style={{ fontSize: 13, fontWeight: 900, color: T.ivoryHi, marginBottom: 12 }}>{t("수 등급")}</div>
-      <div ref={hotRef} style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 8 }}>
+      <div ref={hotRef} style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0,1fr))", gap: 8 }}>
         {MOVES.map(([k, l], i) => (
           <motion.div key={k} whileHover={{ y: -4, scale: 1.08 }} initial={{ opacity: 0, scale: 0.6 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: false, amount: 0.5 }} transition={{ delay: i * 0.04, type: "spring", stiffness: 300, damping: 18 }} style={{ textAlign: "center" }}>
             <img src={MOVE_IMG(k)} alt="" style={{ width: "62%", maxWidth: 38, aspectRatio: "1/1", transition: "transform .3s, filter .3s", transform: hot % MOVES.length === i ? "scale(1.28)" : "none", filter: hot % MOVES.length === i ? "drop-shadow(0 0 9px rgba(236,203,134,.9))" : "none" }} />
@@ -1029,6 +1011,7 @@ function IntroPage({ version, onOpenHistory, scrollRef }) {
           shots={[{ n: "play", cap: t("움직이는 보드 버튼에서 모드를 고릅니다") }, { n: "play-game", cap: t("일반 대국은 시간 제한부터 정합니다") }]}
           blocks={[
             [t("일반 대국"), t("시간 제한을 불릿, 블리츠, 래피드, 스탠더드 중에서 고릅니다. 로그인하면 레이팅이 쌓이고, 봇이나 친구와도 둘 수 있습니다.")],
+            [t("프리무브"), t("프리무브를 켜 두면 상대 차례에 다음 수를 미리 입력할 수 있습니다. 여러 수를 쌓을 수 있고, 내 차례가 되면 하나씩 둡니다.")],
             [t("좌표 인지 게임"), t("칸 이름을 보고 그 칸을 빨리 누르는 게임입니다. 좌표가 눈에 익어야 기보를 읽는 속도가 오릅니다.")],
             [t("나이트 레이스"), t("나이트를 최소한의 이동으로 목표 칸까지 보냅니다. 나이트 움직임에 감을 잡으려고 넣었습니다.")],
             [t("무한 체크메이트 게임"), t("체크메이트 문제가 끝없이 이어집니다. 한 수 앞을 보는 습관을 들이는 용도입니다.")],
@@ -1149,6 +1132,40 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.9.5", date: "2027.01.02",
+    summary: t("프리무브로 대국이 빨라지고, 수 등급과 기본 기물이 새 모습이 됐습니다. 무승부 판정도 체스 규칙과 똑같이 맞췄습니다."),
+    highlight: { kind: "icon", Icon: Swords, color: T.brassHi, label: t("상대 차례에 미리 쌓아 두는 프리무브.") },
+    sections: [
+      { cat: "feature", items: [
+        t("대국 중 상대 차례에 다음 수를 미리 둘 수 있습니다(프리무브). 여러 수를 쌓아 두면 내 차례마다 하나씩 둡니다."),
+        t("까다로운 수(!?) 등급이 생겼습니다. 최선은 아니어도 전술이나 함정으로 상대를 시험하는 수에 붙습니다."),
+        t("수 설명과 소셜 게시물을 신고하거나 글쓴이를 차단할 수 있습니다. 차단한 사람의 글은 보이지 않고 랜덤 매칭에서도 만나지 않습니다."),
+      ] },
+      { cat: "ui", items: [
+        t("수 등급 배지 11종을 면으로 나눈 십각형으로 새로 그렸습니다."),
+        t("기본 기물을 새로 디자인했습니다. 예전 기본 기물은 OpenChess 기념 스킨이 되어 정식 출시 전에 가입한 분께 드립니다."),
+        t("앱을 켤 때 나오는 화면의 바탕색과 그림을 앱 아이콘과 같게 맞췄습니다."),
+      ] },
+      { cat: "ux", items: [
+        t("검색, 채팅, 친구, 프로필 페이지의 오른쪽 위에 돌아가기 버튼을 넣었습니다. 여러 페이지를 옮겨 다녀도 처음 있던 화면으로 한 번에 돌아갑니다."),
+        t("게임 리뷰의 최선의 수 보기가 지금 보드에 있는 포지션에서 둘 수를 보여 줍니다. 다음 버튼도 길게 만들었습니다."),
+        t("보드 편집에서 킹이 없거나 체크가 잘못된 포지션은 저장되지 않고, 이유를 알려 줍니다."),
+      ] },
+      { cat: "perf", items: [
+        t("빠른 리뷰가 빨라졌습니다. 답이 굳은 포지션은 끝까지 기다리지 않고 넘어갑니다."),
+      ] },
+      { cat: "fix", items: [
+        t("기물이 부족해 아무도 이길 수 없는 대국이 무승부로 끝나지 않던 문제를 고쳤습니다. 50수 규칙과 같은 포지션 반복도 정확히 셉니다."),
+        t("상대에게 킹만 남았는데 시간 초과로 지던 문제를 고쳤습니다. 이제 무승부가 됩니다."),
+        t("실시간 미니게임에서 2분 넘게 자리를 비우면 자동으로 패배합니다. 레이팅 대국을 일부러 중단시켜 점수를 지키던 길도 막았습니다."),
+        t("승격할 기물을 고르지 않고 다른 수를 두면, 상대 차례에 내 수가 한 번 더 두어지던 문제를 고쳤습니다."),
+      ] },
+      { cat: "security", items: [
+        t("다른 사람의 아이디로 보이게 꾸밀 수 있던 문제를 막았습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.9.4", date: "2026.12.31",
     summary: t("링크마다 다른 미리보기 카드를 만들고, 연결이 끊긴 동안의 기록과 대국 수를 지킵니다."),

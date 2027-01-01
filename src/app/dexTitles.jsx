@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { T } from "../lib/theme.js";
 import { t, WORD_BREAK } from "../lib/i18n.js";
-import { Check, Trophy } from "../components/ocIcons.jsx";
+import { Check } from "../components/ocIcons.jsx";
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { SCHEMATIC_SELECT_GOLD, SCHEMATIC_SELECT_GLOW } from "../lib/schematicGeometry.js";
 import { peekTitleNav, takeTitleNav } from "../lib/titleNav.js";
@@ -57,13 +57,6 @@ export function AchievementsSchematic({ vertical, earned, seenTitles, onSeeTitle
     }), 350)];
     return () => ts.forEach(clearTimeout);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  // (v0.8.5, 사용자 요청) 달성한 업적이 있는 갈래로 바로 이동 — 확인하지 않은 새 업적이 있는 갈래가 먼저, 없으면 지금 갈래 다음의 달성 갈래로 차례로 돈다.
-  const earnedSeries = TITLE_SERIES.filter((s) => earnedOf(s) > 0), hasFresh = earnedSeries.some(freshOf);
-  const jumpToEarned = () => {
-    if (!earnedSeries.length) return;
-    const target = earnedSeries.find((s) => freshOf(s) && s.key !== sel) || earnedSeries[(earnedSeries.findIndex((s) => s.key === sel) + 1) % earnedSeries.length];
-    setSel(null); api.current.flyTo(target.key, () => setSel(target.key));
-  };
   const plaqueText = { N: titleCategoryText("opening"), E: titleCategoryText("activity"), W: titleCategoryText("game"), S: titleCategoryText("rare") };
   const find = (q) => layout.nodes.map((n) => BY_KEY.get(n.id)).filter((s) => seriesDisplayLabel(s, earnedOf(s)).toLowerCase().includes(q) || (!(s.cat === "rare" && !earnedOf(s)) && s.label.toLowerCase().includes(q)))
     .map((s) => ({ id: s.key, title: seriesDisplayLabel(s, earnedOf(s)), sub: earnedOf(s) + "/" + s.mins.length, tag: "ach", tagLabel: titleCategoryText(s.cat) }));
@@ -87,14 +80,9 @@ export function AchievementsSchematic({ vertical, earned, seenTitles, onSeeTitle
       empty={onlyEarned && !layout.nodes.length ? t("아직 달성한 업적이 없습니다.") : null}
       search={{ placeholder: t("업적 검색"), empty: t("일치하는 업적 없음"), find }}
       renderNode={(nd, picked) => { const s = BY_KEY.get(nd.id); return <SeriesNode s={s} n={earnedOf(s)} fresh={freshOf(s)} picked={picked} onPick={() => setSel(picked ? null : s.key)} />; }}
-      tools={<>
-        <button type="button" role="checkbox" aria-checked={!!onlyEarned} onClick={() => setOnlyEarned(!onlyEarned)} className="press" style={{ ...toolBtn, borderColor: onlyEarned ? T.brass : "#DCCBA8", color: onlyEarned ? "#6B4A12" : T.inkSoft }}>
-          <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: 5, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid " + (onlyEarned ? "#7A5A20" : "#C9B58C"), background: onlyEarned ? "linear-gradient(180deg," + T.brassHi + "," + T.brass + ")" : "#fff", color: "#241509" }}>{onlyEarned && <Check size={11} />}</span>
-          {t("달성한 업적만 보기")}
-        </button>
-        <button type="button" onClick={jumpToEarned} disabled={!earnedSeries.length} className="press" style={{ ...toolBtn, opacity: earnedSeries.length ? 1 : 0.55, cursor: earnedSeries.length ? "pointer" : "default" }}>
-          <Trophy size={13} style={{ color: T.brass }} />{t("달성한 업적으로 이동")}{hasFresh && <FreshDot style={{ width: 7, height: 7, boxShadow: "none" }} />}
-        </button>
-      </>} />
+      tools={<button type="button" role="checkbox" aria-checked={!!onlyEarned} onClick={() => setOnlyEarned(!onlyEarned)} className="press" style={{ ...toolBtn, ...(vertical ? { padding: "0 7px", gap: 5, fontSize: 11 } : null), minWidth: 0, maxWidth: "100%", borderColor: onlyEarned ? T.brass : "#DCCBA8", color: onlyEarned ? "#6B4A12" : T.inkSoft }}>
+          <span aria-hidden="true" style={{ flexShrink: 0, width: 16, height: 16, borderRadius: 5, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid " + (onlyEarned ? "#7A5A20" : "#C9B58C"), background: onlyEarned ? "linear-gradient(180deg," + T.brassHi + "," + T.brass + ")" : "#fff", color: "#241509" }}>{onlyEarned && <Check size={11} />}</span>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{t("달성한 업적만 보기")}</span>
+        </button>} />
   );
 }

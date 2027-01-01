@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "kr.openchess.app",
-      "sha256_cert_fingerprints": ["E3:B6:34:F4:B8:38:CA:B2:EA:FB:93:65:62:6A:91:4C:83:D4:A2:63:55:F6:3E:94:EB:FB:1B:98:99:B1:97:79"]
+      "sha256_cert_fingerprints": ["E3:B6:34:F4:B8:38:CA:B2:EA:FB:93:65:62:6A:91:4C:83:D4:A2:63:55:F6:3E:94:EB:FB:1B:98:99:B1:97:79", "8E:AD:0F:03:E8:E4:FC:70:86:66:3E:8A:D9:EB:52:EF:6A:AC:08:54:BE:EA:FC:2D:56:63:56:58:C0:C8:E6:60"]
     }
   }
 ]

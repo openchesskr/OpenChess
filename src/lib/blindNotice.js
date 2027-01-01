@@ -9,6 +9,8 @@ const VIEW = {
   checkmate: (a) => t("체크메이트. {0}님 승리", a),
   stalemate: () => t("스테일메이트로 무승부"),
   threefold: () => t("3회 동형 반복으로 무승부"),
+  material: () => t("기물 부족으로 무승부"),
+  fifty: () => t("50수 규칙으로 무승부"),
   thinking: () => t("분석 중…"),
 };
 /* 저장하는 문장. 이미 보낸 메시지를 알아보는 기준이라 바꾸지 않는다. */
@@ -21,6 +23,8 @@ const STORED = {
   checkmate: "체크메이트. {0}님 승리",
   stalemate: "스테일메이트로 무승부",
   threefold: "3회 동형 반복으로 무승부",
+  material: "기물 부족으로 무승부",
+  fifty: "50수 규칙으로 무승부",
   thinking: "분석 중…",
 };
 const RE = Object.entries(STORED).map(([k, s]) => [k, new RegExp("^" + s.replace(/[.*+?^$()|[\]\\/]/g, "\\$&").replace(/\{\d\}/g, "(.{1,60})") + "$")]);

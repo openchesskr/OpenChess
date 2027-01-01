@@ -6,7 +6,7 @@ import { Chess } from "chess.js";
 import { dmBotTurn, DM_BOT_LEVELS, dmIsSpecial } from "../../../src/lib/deckmate.js";
 
 const mkRes = () => { const r = { code: 200, body: null, status(c) { r.code = c; return r; }, setHeader() { }, json(b) { r.body = b; return r; } }; return r; };
-const lit = (v) => (v === null || v === undefined ? "null" : typeof v === "number" ? String(v) : typeof v === "string" ? "$q$" + v + "$q$" : "$q$" + JSON.stringify(v) + "$q$::jsonb");
+const lit = (v) => (v === null || v === undefined ? "null" : typeof v === "number" || typeof v === "boolean" ? String(v) : typeof v === "string" ? "$q$" + v + "$q$" : "$q$" + JSON.stringify(v) + "$q$::jsonb");
 
 function fakeFetch(sb) {
   return async (url, opt = {}) => {
@@ -29,7 +29,7 @@ function fakeFetch(sb) {
     return reply(404, {});
   };
 }
-async function withApi(sb, fn) {
+export async function withApi(sb, fn) {
   Object.assign(process.env, { VITE_SUPABASE_URL: "https://sb.test", VITE_SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "svc" });
   const { default: handler } = await import(pathToFileURL(resolve("api", "pvp-finish.js")).href + "?t=" + Math.random());
   const real = globalThis.fetch; globalThis.fetch = fakeFetch(sb);

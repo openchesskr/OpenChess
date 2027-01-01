@@ -5,9 +5,23 @@ const call = (sb, role, uid, sql) => sb.as(role, uid, sql);
 const eco = (sb, uid) => J(call(sb, "authenticated", uid, `select public.economy_get();`)) || {};
 const give = (sb, uid, xp, coins) => { call(sb, "authenticated", uid, `select public.economy_get();`); sb.admin(`update public.economy set xp=${xp}, coins=${coins} where uid='${uid}'`); };
 const line = (sb, uid, tag, extra = "") => call(sb, "authenticated", uid, `select public.economy_line_solved(111111, '${tag}'${extra});`);
+const earned = (e) => (e.owned || []).filter((s) => s !== "piece:openchess");   // 가입만 해도 받는 기념 스킨은 뺀다
 const money = (e) => `${e.xp}XP/${e.coins}코인`;
 
 export default [
+  { id: "founder-skin", kind: "attack", title: "출시 뒤 가입한 계정이 기념 스킨(OpenChess)을 받거나 옛 저장값으로 위조",
+    async run({ sb }) {
+      const LATE = "f0000000-0000-4000-8000-0000000000a1", EARLY = "f0000000-0000-4000-8000-0000000000a2";
+      const has = (e) => (e.owned || []).includes("piece:openchess"), params = sb.admin(`select public.economy_params()::text`).out;
+      const cut = (v) => sb.admin(`create or replace function public.economy_params() returns jsonb language sql immutable as $f$ select jsonb_set($p$${params}$p$::jsonb, '{founderCutoff}', '${v}'::jsonb) $f$;`);
+      const mk = sb.admin(`insert into auth.users(id, email, created_at) values ('${LATE}', 'late@test.local', '2027-02-01'), ('${EARLY}', 'early@test.local', '2026-12-01');`);
+      const c = cut('"2027-01-15T00:00:00+09:00"');
+      const forge = sb.admin(`alter table public.user_progress disable trigger user; insert into public.user_progress(id, progress) values ('${LATE}', '{"ownedSkins":["piece:openchess","pc:openchess:K","board:openchess"]}') on conflict (id) do update set progress = excluded.progress; alter table public.user_progress enable trigger user;`);
+      const late = eco(sb, LATE), early = eco(sb, EARLY), n = (eco(sb, EARLY).owned || []).filter((x) => x === "piece:openchess").length;
+      cut("null"); const open = eco(sb, LATE);
+      const ready = mk.ok && c.ok && forge.ok && Array.isArray(late.owned);
+      return { breached: !ready || late.owned.length > 0 || !has(early) || n !== 1 || !has(open), evidence: `${ready ? "" : "준비 실패 " + mk.err + c.err + forge.err}출시 뒤 가입: ${JSON.stringify(late.owned)} · 출시 전 가입: ${has(early) ? "받음" : "못 받음"}(${n}개) · 마감 정하기 전: ${has(open) ? "받음" : "못 받음"}` };
+    } },
   { id: "BUG-113", kind: "attack", title: "프로필 pub.xp를 직접 조작해 리더보드 1위 차지",
     async run({ sb, U }) {
       eco(sb, U.mallory);
@@ -21,7 +35,7 @@ export default [
       sb.as("authenticated", U.mallory, `insert into public.user_progress(id,progress) values ('${U.mallory}','{"coins":999999999,"xp":999999999,"ownedSkins":["pc:crystal:K"],"title":"ok"}') on conflict (id) do update set progress=excluded.progress;`);
       const stored = sb.admin(`select progress::text from public.user_progress where id='${U.mallory}'`).out;
       const e = eco(sb, U.mallory);
-      return { breached: /999999999/.test(stored) || e.coins > 0 || e.xp > 0 || (e.owned || []).length > 0, evidence: `저장된 progress=${stored} · 서버 원장=${money(e)}, 스킨 ${(e.owned || []).length}개` };
+      return { breached: /999999999/.test(stored) || e.coins > 0 || e.xp > 0 || earned(e).length > 0, evidence: `저장된 progress=${stored} · 서버 원장=${money(e)}, 스킨 ${earned(e).length}개` };
     } },
   { id: "BUG-113c", kind: "attack", title: "경제 표(economy·원장·청구 기록)를 직접 쓰기 · 남의 경제 정보 읽기",
     async run({ sb, U }) {
@@ -48,7 +62,7 @@ export default [
       const r = J(call(sb, "authenticated", U.mallory, `select public.gacha_pull(5);`));
       const refund = r ? r.results.reduce((a, x) => a + x.refund, 0) : -1;
       const priceOk = r && r.coins === 5000 - 2400 + refund && r.cost === 2400 && r.results.length === 5 && r.results.every((x) => ["coral", "forest", "deco", "stars", "crystal"].includes(x.id));
-      const bad = none.ok || poor.ok || badCount.ok || neg.ok || e.coins !== 499 || (e.owned || []).length > 0 || !priceOk;
+      const bad = none.ok || poor.ok || badCount.ok || neg.ok || e.coins !== 499 || earned(e).length > 0 || !priceOk;
       return { breached: bad, evidence: `코인 0/499로 뽑기 거부(${none.err.split("\\n")[0].slice(0, 30)}) · 횟수 2/-5 거부 · 5연차: 비용 ${r && r.cost}, 환급 ${refund}, 남은 코인 ${r && r.coins}(기대 ${5000 - 2400 + refund})` };
     } },
   { id: "BUG-113e", kind: "attack", title: "뽑기 확률·중복·보드 해금이 서버에서 정상 동작(2500번 뽑아 분포 확인, 기물 6종 수집 시 보드 해금)",

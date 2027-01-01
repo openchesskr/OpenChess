@@ -10,7 +10,7 @@ import { T } from "../lib/theme.js";
 import { CHAT_CARD, ChatCardHead, ChatGoldMat, ChatGoldPanel } from "./chatShareCard.jsx";   // (v0.8.6) 채팅 공유 카드 통일 디자인
 import { parseFenFull, replayFromFen, replaySans, boardFromSans, epTarget, fenLegalDests, buildSan, colorOfRoot, fenOfRoot } from "../lib/chessRules.js";
 import { parsePgnSans, sanSequenceValid } from "../lib/pgn.js";
-import { CHAT_REACTIONS, REPORT_REASONS, FEN_IN_TEXT, MOVETEXT_IN_TEXT, reportsForDev, reportSetStatus } from "../lib/chatApi.js";
+import { CHAT_REACTIONS, REPORT_REASONS, FEN_IN_TEXT, MOVETEXT_IN_TEXT, reportsForDev, reportSetStatus, moderate, userReport, chatBlockSet } from "../lib/chatApi.js";
 
 import { fmtDate, fmtDateOnly, t, tx } from "../lib/i18n.js";
 const menuBtn = { display: "flex", alignItems: "center", gap: 7, width: "100%", padding: "7px 9px", borderRadius: 7, background: "transparent", border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, color: T.ivory, textAlign: "left", whiteSpace: "nowrap" };
@@ -161,13 +161,43 @@ export function ReportSheet({ targetName, snippet, onSubmit, onClose, alreadyBlo
         style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 9, border: "1px solid #C9B58C", background: "#fff", fontSize: 12, color: T.ink, resize: "vertical", fontFamily: "inherit", marginBottom: 8 }} />
       {!alreadyBlocked && (
         <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontWeight: 700, color: T.ink, marginBottom: 12, cursor: "pointer" }}>
-          <input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} />{t("이 사용자 차단 (서로 메시지 전송 불가)")}</label>
+          <input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} />{t("이 사용자 차단 (게시물 숨김, 서로 연락 불가)")}</label>
       )}
       {msg && <p style={{ fontSize: 11.5, color: T.blunder, fontWeight: 700, margin: "0 0 8px" }}>{msg}</p>}
       <button onClick={submit} disabled={!reasons.length || busy} className="press" style={primaryBtn(!!reasons.length && !busy)}>{busy ? t("보내는 중…") : t("신고하기")}</button>
       <p style={{ fontSize: 10.5, color: T.inkSoft, margin: "8px 0 0", lineHeight: 1.5 }}>{note || t("신고한 메시지와 최근 대화는 검토를 위해 운영진에게 전달. 상대에게는 알리지 않음")}</p>
     </Sheet>
   );
+}
+
+// ---- (v0.9.5 BUG-368) 게시물에서 바로 차단 — 확인을 한 번 받는다(되돌리는 곳도 알려 준다) ----
+export function BlockSheet({ myUid, targetUid, targetName, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const run = async () => {
+    setBusy(true); setFailed(false);
+    const uid = typeof targetUid === "function" ? await targetUid() : targetUid;
+    if (await chatBlockSet(myUid, uid, true)) { onClose(); return; }
+    setBusy(false); setFailed(true);
+  };
+  return (
+    <Sheet title={t("{0}님 차단", targetName)} onClose={onClose}>
+      <p style={{ fontSize: 12.5, color: T.ink, margin: "0 0 12px", lineHeight: 1.6 }}>{t("이 사용자의 게시물과 댓글 숨김. 서로 메시지, 친구 요청, 도전장 전송과 랜덤 매칭 불가. 상대에게는 알리지 않으며 설정의 차단 목록에서 해제 가능")}</p>
+      {failed && <p style={{ fontSize: 11.5, color: T.blunder, fontWeight: 700, margin: "0 0 8px" }}>{t("차단 실패")}</p>}
+      <button onClick={run} disabled={busy} className="press" style={primaryBtn(!busy)}>{t("차단")}</button>
+    </Sheet>
+  );
+}
+// 분석 탭 수 설명의 신고와 차단 — 분석 탭(첫 화면 파일)에 채팅 코드를 넣지 않으려고 따로 받는다(lazyScreens의 safety)
+export function NoteSafetySheet({ mode, note, myUid, onClose }) {
+  const name = note.author_username || t("익명");
+  if (mode === "block") return <BlockSheet myUid={myUid} targetUid={note.uid} targetName={name} onClose={onClose} />;
+  return <ReportSheet targetName={name} snippet={String(note.body || "").slice(0, 150)} onClose={onClose} note={t("신고한 댓글은 검토를 위해 운영진에게 전달. 상대에게는 알리지 않음")}
+    onSubmit={async (reason, detail, alsoBlock) => {
+      const r = await userReport(note.uid, null, reason, detail, { kind: "note", ref: note.id, label: t("댓글") + " " + note.id });
+      if (r.ok && alsoBlock) await chatBlockSet(myUid, note.uid, true);
+      return r;
+    }} />;
 }
 
 // ---- 대화 검색 줄 + 결과 ----
@@ -536,6 +566,40 @@ export function UserSafetyMenu({ blocked, onReport, onToggleBlock, flat }) {
 }
 
 // ---- (v0.6.1, 사용자 요청) 개발자 모드 신고 열람 — 신고한 사람·신고당한 사람 아이디, 사유, 신고된 메시지, 신고 순간의 최근 대화 ----
+// (v0.9.5 BUG-370) 신고 하나에 할 수 있는 조치 — 되돌릴 수 없는 것이 있어 두 번 눌러야 실행된다
+const contentLabel = (kind) => ({ note: t("댓글"), legacy: t("소셜 게시물"), puzzle: t("퍼즐") })[kind];
+function ReportActions({ r, onDone }) {
+  const [armed, setArmed] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const snap = r.message_snapshot || {}, done = r.actions || [];
+  const acts = [];
+  if (contentLabel(snap.kind)) acts.push({ key: "remove_" + snap.kind, label: t("게시물 삭제"), opt: { ref: snap.ref } });
+  if (snap.kind === "profile") acts.push({ key: "clear_nickname", label: t("닉네임 비우기") }, { key: "clear_bio", label: t("소개글 비우기") }, { key: "clear_photo", label: t("사진 비우기") });
+  if (r.suspended) acts.push({ key: "unsuspend", label: t("정지 해제") });
+  else acts.push({ key: "suspend", id: "s7", label: t("{0}일 정지", 7), opt: { days: 7 } }, { key: "suspend", id: "s30", label: t("{0}일 정지", 30), opt: { days: 30 } }, { key: "suspend", id: "s0", label: t("무기한 정지") });
+  const run = async (a) => {
+    const id = a.id || a.key;
+    if (armed !== id) { setArmed(id); setMsg(""); return; }
+    setBusy(true); setArmed(null);
+    const res = await moderate(a.key, r.target_uid, { ...a.opt, reportId: r.id });
+    setBusy(false);
+    setMsg(!res.ok ? t("조치 실패. 잠시 후 다시 시도") : res.changed ? t("조치 완료") : t("이미 삭제되었거나 비어 있음"));
+    if (res.ok) onDone();
+  };
+  return (
+    <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #EFE3C8" }}>
+      {r.suspended && <div style={{ fontSize: 11, fontWeight: 800, color: T.blunder, marginBottom: 6 }}>{r.suspended_until ? t("정지 중, {0}까지", fmtDate(r.suspended_until, { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })) : t("무기한 정지 중")}</div>}
+      <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+        {acts.map((a) => {
+          const id = a.id || a.key, on = armed === id, was = a.key !== "suspend" && a.key !== "unsuspend" && done.includes(a.key);
+          return <button key={id} disabled={busy || was} onClick={() => run(a)} className="press" style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid " + (on ? T.blunder : "#C9B58C"), background: on ? "rgba(217,115,106,.16)" : "#fff", color: on ? T.blunder : T.ink, fontWeight: 800, fontSize: 11, cursor: busy || was ? "default" : "pointer", opacity: busy || was ? 0.5 : 1 }}>{on ? t("한 번 더 누르면 실행") : a.label}</button>;
+        })}
+      </div>
+      {msg && <p role="status" style={{ fontSize: 11, fontWeight: 700, color: T.inkSoft, margin: "6px 0 0" }}>{msg}</p>}
+    </div>
+  );
+}
 export function ReportsDevPanel() {
   const [state, setState] = useState({ loading: true, ok: true, rows: [], error: null });
   const [filter, setFilter] = useState("open");
@@ -580,6 +644,10 @@ export function ReportsDevPanel() {
                 <div style={{ marginTop: 6, fontSize: 11, color: T.inkSoft, padding: "6px 8px", borderRadius: 8, background: "#FBF5E8" }}>
                   <b style={{ color: T.ink }}>{t("프로필 신고")}</b>, @{snap.username}{snap.nickname ? ", " + snap.nickname : ""}{snap.bio ? ", " + snap.bio : ""}
                 </div>
+              ) : contentLabel(snap.kind) ? (
+                <div style={{ marginTop: 6, fontSize: 11, color: T.ink, padding: "6px 8px", borderRadius: 8, background: "#FFF1EE", border: "1px solid rgba(217,115,106,.4)", wordBreak: "break-word", whiteSpace: "pre-wrap" }}>
+                  <b>{contentLabel(snap.kind)} #{snap.ref}</b>{"\n"}{snap.body || snap.name || (snap.entry && Array.isArray(snap.entry.sans) ? snap.entry.sans.join(" ").slice(0, 300) : "")}
+                </div>
               ) : (
                 <div style={{ marginTop: 6, fontSize: 11, color: T.inkSoft }}>
                   <div style={{ fontWeight: 800, marginBottom: 3 }}>{t("신고된 메시지")}</div>
@@ -598,6 +666,7 @@ export function ReportsDevPanel() {
                   )}
                 </div>
               )}
+              {r.target_uid && <ReportActions r={r} onDone={load} />}
               <div style={{ marginTop: 8, display: "flex", justifyContent: "flex-end" }}>
                 <button onClick={() => setStatus(r, (r.status || "open") === "done" ? "open" : "done")} className="press" style={{ padding: "5px 11px", borderRadius: 8, border: "1px solid #C9B58C", background: (r.status || "open") === "done" ? "#fff" : "linear-gradient(180deg," + T.brass + ",#A8842F)", color: (r.status || "open") === "done" ? T.ink : "#241509", fontWeight: 800, fontSize: 11.5, cursor: "pointer" }}>{(r.status || "open") === "done" ? t("처리 대기") : t("처리 완료")}</button>
               </div>
@@ -626,7 +695,7 @@ export function BlockListSheet({ items, loading, onUnblock, onClose }) {
               ))}
             </div>
           )}
-      <p style={{ fontSize: 10.5, color: T.inkSoft, margin: "10px 0 0", lineHeight: 1.5 }}>{t("차단하면 서로 메시지, 친구 요청, 도전장 전송 불가. 상대에게는 알리지 않음")}</p>
+      <p style={{ fontSize: 10.5, color: T.inkSoft, margin: "10px 0 0", lineHeight: 1.5 }}>{t("이 사용자의 게시물과 댓글 숨김. 서로 메시지, 친구 요청, 도전장 전송과 랜덤 매칭 불가. 상대에게는 알리지 않음")}</p>
     </Sheet>
   );
 }

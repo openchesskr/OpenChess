@@ -85,7 +85,7 @@ export function tierScore(sideMoves, cap = PERF.TIER_CAP) {
     if (!m) continue;
     const kind = Array.isArray(m) ? m[0] : m.kind, loss = Array.isArray(m) ? m[2] : m.lossWinPct;
     if (kind === "book" || loss == null) continue;
-    sum += Math.min(cap, TIER_LOSS[kind] ?? 50); n++;
+    sum += Math.min(cap, TIER_LOSS[kind === "tricky" ? "good" : kind] ?? 50   /* 까다로운 수(!?)는 좋은 수와 같은 가중치 — 표를 바꾸면 보정 곡선이 낡는다 */); n++;
   }
   if (!n) return null;
   return Math.round(clamp(100 - (sum / n) * (100 / cap), 0, 100) * 10) / 10;

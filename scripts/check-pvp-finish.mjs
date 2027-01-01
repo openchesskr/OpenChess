@@ -66,5 +66,11 @@ calls.length = 0; script = ["net", "net", "net", "net"]; eq(await sc.pvpFinishVe
   else if (!/game_type <> 'chess' then raise exception/.test(mv)) fails.push("pvp_move가 체스 대국인지 확인하지 않음 — BUG-262");
   for (const m of src.matchAll(/sbRpc\("pvp_finish",\s*\{[^}]*p_status:\s*"(draw|aborted)"/g)) fails.push("브라우저가 pvp_finish를 " + m[1] + "로 부름(서버가 거부함) — 객관적 무승부는 pvpFinishVerified, 합의 무승부는 pvp_draw_accept");
 }
+// ⑥ (v0.9.5, BUG-380) 미니게임 실시간 대전 화면이 접속 신호를 보낸다. 끊기면 멀쩡히 두던 사람이 2분 뒤 자동으로 패배한다.
+{
+  const hub = /function MinigameHub\([\s\S]*?\n\}\n/.exec(src), beat = hub && /sbRpc\("pvp_heartbeat"[\s\S]*?setInterval\(beat, (\d+)\)/.exec(hub[0]);
+  if (!beat) fails.push("MinigameHub가 pvp_heartbeat를 주기적으로 보내지 않음 — BUG-380");
+  else if (+beat[1] > 40000) fails.push("접속 신호 간격이 너무 김(" + beat[1] + "ms): 2분 안에 여러 번 보내야 함");
+}
 if (fails.length) { console.error("✖ check-pvp-finish 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-pvp-finish: 끝난 위치 판정 변환, 새 매칭 전 서버 검증 확정, 실패 재시도가 유지된다");

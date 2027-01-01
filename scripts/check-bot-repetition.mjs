@@ -42,7 +42,7 @@ ok(repetitionAwareScores([{ uci: "e7e5", cp: 10 }], null, fen)[0].cp === 10, "�
 
 // ④ 연결
 const common = rd("src/app/common.jsx"), play = rd("src/app/play.jsx"), an = rd("src/app/analysis.jsx");
-ok(/repDraw: repAfter\[i\]/.test(common) && /repAfter\[i\] = pc >= 3;/.test(common), "리뷰(analyzeGame)가 3회 동형 반복을 등급에 넘기지 않음");
+ok(/repDraw: repAfter\[i\]/.test(common) && /repAfter\[i\] = track\.count\(\) >= 3;/.test(common), "리뷰(analyzeGame)가 3회 동형 반복을 등급에 넘기지 않음");
 ok(/winAfter = winPctFromCp\(repDrawn \? 0 : playedCp\)/.test(common), "리뷰 정확도가 반복 무승부를 0.00으로 계산하지 않음");
 ok(/if \(args\.repDraw === undefined\) args = \{ \.\.\.args, repDraw: isRepetitionDraw\(/.test(common), "실시간 채점(gradeMoveKindConfirmed)이 반복 무승부를 판정하지 않음");
 ok(/repDraw: !!sans && isRepetitionDraw\(sans, m\.san, null\)/.test(common) && (an.match(/repDraw: isRepetitionDraw\(/g) || []).length >= 2, "분석 탭 후보 블록·직접 둔 수가 반복 무승부를 판정하지 않음");

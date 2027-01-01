@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 import { appCsp } from "./lib/appCsp.mjs";
 import { SERVER_URL } from "../src/lib/siteConfig.js";
+import { appBoot } from "../src/lib/storeArt.js";
 import { iosVersion } from "./lib/appVersion.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -39,7 +40,9 @@ const htmlPath = root + "dist/index.html", html = readFileSync(htmlPath, "utf8")
 const vercel = JSON.parse(readFileSync(root + "vercel.json", "utf8"));
 const out = html.replace('<meta charset="utf-8" />', '<meta charset="utf-8" /><meta http-equiv="Content-Security-Policy" content="' + appCsp(vercel, env.VITE_API_BASE) + '" />');
 if (out === html) { console.error("✖ build-app: index.html에 CSP를 넣을 자리를 찾지 못함"); process.exit(1); }
-writeFileSync(htmlPath, out);
+const boot = appBoot(out);
+if (!boot.includes("#boot{background:#F3E9D6") || !boot.includes('aria-label="OpenChess"')) { console.error("✖ build-app: index.html의 로딩 화면을 앱 아이콘과 같게 바꾸지 못함"); process.exit(1); }
+writeFileSync(htmlPath, boot);
 
 if (!has("--web-only")) {
   const pbx = root + "ios/App/App.xcodeproj/project.pbxproj", v = iosVersion(JSON.parse(readFileSync(root + "package.json", "utf8")).version);

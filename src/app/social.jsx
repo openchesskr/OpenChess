@@ -1,9 +1,9 @@
 // (v0.6.0, App.jsx 분할) 'social' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
 import { normalizeLegacyEntry } from "../lib/legacyEntry.js";
-import { SB_ON, sbInsert, sbRpc, sbSelect, SB_URL, sbHeaders, sbUpsert, sbClient } from "../lib/supabaseClient.js";
+import { SB_ON, sbInsert, confirmFlag, sbRpc, sbSelect, SB_URL, sbHeaders, sbUpsert, sbClient } from "../lib/supabaseClient.js";
 import React, { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
-import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_DEPTH, fenOfRoot, pvUciToSans, parseFenFull, gameEndState, drawKindLabel, applySan, moveNumber, plyIsWhite } from "../lib/chessRules.js";
+import { sanSrc, stripSuffix, startBoard, boardFromSans, sansToFen, MAX_SEARCH_DEPTH, fenOfRoot, pvUciToSans, parseFenFull, gameEndState, isDrawEnd, drawKindLabel, applySan, moveNumber, plyIsWhite } from "../lib/chessRules.js";
 import { T, MOTION_EASE } from "../lib/theme.js";
 import { gmPhotoRingStyle, tierFromXp } from "../lib/tierSystem.js";
 import { SITE_FONT } from "../components/engineLines.jsx";
@@ -331,7 +331,7 @@ function ProfileMoreMenu({ items, label }) {
     </div>
   );
 }
-export function UserProfilePage({ onNav, unread, requests, myPhoto, onEditProfile, docked, embedded, compact, hideRecentGames, onViewChange, mid, autoInvite, onClose, me, myUid, onOpenOpening, onOpenTitle, onOpenGame, onOpenGameAnalyze, onOpenPuzzle, mySolved, myLineSolves, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare }) {
+export function UserProfilePage({ onNav, onBack, unread, requests, myPhoto, onEditProfile, docked, embedded, compact, hideRecentGames, onViewChange, mid, autoInvite, onClose, me, myUid, onOpenOpening, onOpenTitle, onOpenGame, onOpenGameAnalyze, onOpenPuzzle, mySolved, myLineSolves, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare }) {
   const [pub, setPub] = useState(null);
   const [pubUid, setPubUid] = useState(null);
   const [pubUsername, setPubUsername] = useState(null);
@@ -531,7 +531,7 @@ export function UserProfilePage({ onNav, unread, requests, myPhoto, onEditProfil
   );
   return (
     <div style={embedded ? { borderRadius: 16, overflow: "hidden", border: "1px solid #C9B58C", background: T.paper } : docked ? { minHeight: "100%", background: T.paper } : { position: "fixed", inset: 0, zIndex: 300, background: desk ? "linear-gradient(180deg,#E9DCC2,#DDCCAA)" : T.paper, overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
-      {desk && onNav && <DeskHeader current={isSelf ? "user" : null} me={me} photo={myPhoto} unread={unread} requests={requests} onNav={onNav} />}
+      {desk && onNav && <DeskHeader current={isSelf ? "user" : null} me={me} photo={myPhoto} unread={unread} requests={requests} onNav={onNav} onBack={onBack} />}
       {safetyMsg && <div role="status" style={{ position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", zIndex: 410, padding: "10px 16px", borderRadius: 12, background: "linear-gradient(180deg,#3A2516,#241509)", color: T.ivoryHi, border: "1px solid " + T.brass, fontSize: 12.5, fontWeight: 700 }}>{safetyMsg}</div>}
       <AnimatePresence>
         {reportOpen && <ReportSheet key="profile-report" targetName={(pub && pub.nickname) || pubUsername || t("사용자")} snippet={null} alreadyBlocked={blockedByMe} onSubmit={submitProfileReport} onClose={() => setReportOpen(false)} />}
@@ -1308,8 +1308,7 @@ function ChatPanel({ hideBack, myUid, myUsername, otherUid, otherUsername, other
             const end = gameEndState([...blindGame.sans, mvTok]).end;
             finish(true);
             if (end === "checkmate") await chatSend(myUid, otherUid, blindNotice("checkmate", nameFor(myUid)), null);
-            else if (end === "stalemate") await chatSend(myUid, otherUid, blindNotice("stalemate"), null);
-            else if (end === "threefold") await chatSend(myUid, otherUid, blindNotice("threefold"), null);
+            else if (isDrawEnd(end)) await chatSend(myUid, otherUid, blindNotice(end), null);
           } else setCmdError(failMsg);
           setSending(false); return;
         }
@@ -2694,7 +2693,7 @@ function PvpSpectateModal({ gameId, onClose }) {
     if (!displayClock || !game || game.status !== "active" || flagCheckedRef.current) return;
     if (displayClock.w <= 0 || displayClock.b <= 0) {
       flagCheckedRef.current = true;
-      sbRpc("pvp_check_flag", { p_game_id: game.id }).catch(() => {});
+      confirmFlag(game.id);
     }
   }, [displayClock, game && game.id, game && game.status]);
 

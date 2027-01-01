@@ -128,5 +128,30 @@ ok(/kwAutoAll = autoMoveKeywords\(/.test(rd("src/app/common.jsx")), "assignTiers
   const anP = rd("src/app/analysis.jsx");
   ok(/allAdopt: normal \? \(normalAdoptBy\[k\] \?\? null\)/.test(anP) && /assignTiers\(uniq, ply, board, key, sans, \[\.\.\.kwPoolRef\.current\.by\.values\(\)\], \{ liveOnly: liveKw \}\)/.test(anP), "BUG-180 — 분석 탭이 키워드에 전체 채택률(allAdopt)·평가 합집합(kwPool)을 넘기지 않음");
 }
+{ // (v0.9.5, 사용자 요청) TRICKY — 손실 1.0 이하이면서 희생·전술·함정(lib/trickyMove.js). 실제 대국 포지션 위주
+  const { trickyReason } = await import("../src/lib/trickyMove.js"), { fenToBoard } = await import("../src/lib/chessRules.js");
+  const why = (fen, san, want) => { const got = trickyReason(fenToBoard(fen), san, fen.split(" ")[1]); ok(got === want, "TRICKY 이유 — " + san + ": 기대 " + want + ", 실제 " + got); };
+  why("rnbqkb1r/pp3ppp/2p1pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 2 5", "Bg5", "pinRel");
+  why("5rk1/pp3rbp/n2q2p1/3Pp3/2R2p2/1Q4P1/PP1B1PBP/5RK1 w - - 2 22", "Qa3", "skewer");
+  why("r1bqk2r/pp1n1ppp/4pb2/2p5/3P4/2PB1N2/PP3PPP/R1BQK2R w KQkq - 0 9", "Qa4", "pinAbs");
+  why("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "Nc7+", "fork");
+  why("4k3/8/8/3r4/8/8/3N4/3RK3 w - - 0 1", "Nf3", "discoveredAttack");
+  why("6k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1", "h3", null);   // 이미 있던 메이트 위협은 이 수의 공이 아님
+  why("6k1/5ppp/8/8/8/8/5PPP/2R2NK1 w - - 0 1", "Rd1", null);
+  why("6k1/5ppp/8/8/8/8/4KPPP/2R5 b - - 0 1", "h6", null);
+  why("6k1/5pp1/7p/8/8/8/R4PPP/6K1 w - - 0 1", "Ra7", null);
+  why("6k1/5ppp/8/8/8/8/5PPP/3b1RK1 w - - 0 1", "Rxd1", "mateThreat");
+  why("6k1/5ppp/8/8/8/2n5/5PPP/2R3K1 w - - 0 1", "Rd1", "sacrifice");
+  why("2r1b1k1/pp1qbp1p/4pnp1/3P2B1/8/3BN3/PP2QPPP/3R2K1 w - - 0 22", "d6", "trap");
+  why("6k1/5ppp/1n6/8/8/8/5PPP/3QR1K1 w - - 0 1", "h3", null);
+  why("7k/8/8/b7/8/8/1PP5/K7 w - - 0 1", "b4", null);
+  why("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e4", null);
+  why("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1", "O-O", null);
+  const qgd = ["d4", "d5", "c4", "c6", "Nf3", "Nf6", "Nc3", "e6"], list = (lossCp) => autoMoveKeywords({ san: "Bg5", color: "w", board: boardFromSans(qgd), lossCp });
+  ok(list(37).includes("TRICKY") && list(100).includes("TRICKY"), "핀을 거는 수(손실 1.0 이하)에 TRICKY가 안 붙음");
+  const { withTricky } = await import("../src/lib/moveKeywords.js");
+  ok(withTricky(["INTUITIVE"], "tricky").join() === "TRICKY,INTUITIVE" && withTricky(["NORMAL"], "tricky").join() === "TRICKY" && withTricky(["NORMAL"], "good").join() === "NORMAL", "까다로운 수 등급인데 TRICKY 키워드가 빠짐");
+  ok(/const curKws = withTricky\(/.test(fs.readFileSync(new URL("../src/app/analysis.jsx", import.meta.url), "utf8")), "현재 수 블록이 등급과 키워드를 맞추지 않음(withTricky)");
+  ok(!list(101).includes("TRICKY") && !list(null).includes("TRICKY"), "손실 1.0 초과이거나 평가를 모르면 TRICKY가 붙지 않아야 함"); }
 if (fails.length) { console.error("✗ check-move-keywords 실패:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✓ check-move-keywords: 수 블록 자동 키워드 규칙 " + AUTO_KEYWORDS.length + "종(맞는 것 전부 표시), 개발자 수동 지정 코드 없음");

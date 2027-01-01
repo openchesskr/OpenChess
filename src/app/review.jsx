@@ -1,7 +1,7 @@
 // (v0.6.0, App.jsx 분할) 'review' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
 import { reviewCoachCopy } from "./reviewCoachCopy.js";   // (v0.8.9) 유산 해설 말풍선과 함께 쓴다
-import { sansToFen, uciToSan, boardFromSans, sanSrc, canMove, applySan, kingPos, isAttacked, hasAnyLegalMove, isInCheck, gameEndState, boardOfRoot, stripSuffix, displaySans, colorOfRoot, sqName, startBoard, decorateLine, moveNumber, parseFenFull, replayFromFen, plyIsWhite, epTarget, boardToFen, castleRightsStr, fenLegalDests, liveLegalDests, buildSan, pvUciToSans, MAX_SEARCH_DEPTH, fenOfRoot } from "../lib/chessRules.js";
+import { sansToFen, uciToSan, boardFromSans, sanSrc, canMove, applySan, kingPos, isAttacked, hasAnyLegalMove, isInCheck, gameEndState, isBoardDrawn, boardOfRoot, stripSuffix, displaySans, colorOfRoot, sqName, startBoard, decorateLine, moveNumber, parseFenFull, replayFromFen, plyIsWhite, epTarget, boardToFen, castleRightsStr, fenLegalDests, liveLegalDests, buildSan, pvUciToSans, MAX_SEARCH_DEPTH, fenOfRoot } from "../lib/chessRules.js";
 import { seeSquare, canCaptureSquareLegally, VAL, hangingLossSq, lva, newCumulativeAccuracy, matePliesOf, ownPriorMoveWasSacrifice } from "../lib/moveQuality.js";
 import React, { useRef, useState, useEffect, useLayoutEffect, useMemo, useContext, useCallback } from "react";
 import { T, BOARD_SKINS, boardSquareBg } from "../lib/theme.js";
@@ -137,7 +137,7 @@ async function brilliantDrawSeekLine(engine, sansAfterMove, slot) {
   for (let i = 0; i < line.length; i++) {
     cur = [...cur, line[i]];
     const end = gameEndState(cur).end;
-    if (end === "stalemate" || end === "threefold") return { end, line: line.slice(0, i + 1) };
+    if (isBoardDrawn(end)) return { end, line: line.slice(0, i + 1) };
   }
   return null;
 }
@@ -174,7 +174,7 @@ async function brilliantExplain(engine, sansBeforeMove, san, color, alreadyLosin
     try {
       const drawSeek = await brilliantDrawSeekLine(engine, sansAfterMove, slot);
       if (drawSeek) {
-        const endKor = lcLatin(drawSeek.end === "stalemate" ? t("스테일메이트") : t("3회 동형 반복"));
+        const endKor = lcLatin(drawSeek.end === "stalemate" ? t("스테일메이트") : drawSeek.end === "material" ? t("기물 부족") : t("3회 동형 반복"));
         reasonSentence = t("이미 불리하던 상황에서 그대로 두면 계속 밀릴 뿐이라, {0} 수순으로 {1:을/를} 만들어 무승부를 강제해야 했던 수입니다.", drawSeek.line.join(" "), endKor);
       }
     } catch { }
@@ -217,7 +217,7 @@ async function onlyMoveRefutation(engine, sansBeforeMove, plies = 2, fenRoot) {
 // (v0.2.1 기능) 표시할 원을 고르는 규칙 — 탁월/유일/실수/블런더는 항상, 이론은 마지막 이론 수만,
 // 최선/부정확은 같은 등급끼리 최소 3수 간격을 두고(너무 자주 나와 그래프가 원으로 뒤덮이는 것을 방지).
 const EVAL_GRAPH_ALWAYS_KINDS = new Set(["brilliant", "only", "mistake", "blunder"]);
-const EVAL_GRAPH_SPACED_KINDS = new Set(["best", "inaccuracy"]);
+const EVAL_GRAPH_SPACED_KINDS = new Set(["best", "tricky", "inaccuracy"]);
 const EVAL_GRAPH_MIN_GAP = 3;
 function pickEvalGraphDots(moves) {
   let lastBookPly = -1;
@@ -350,7 +350,7 @@ function reviewGamePhases(moves) {
 }
 // 한 단계(구간) 안에서 한쪽 진영이 보여준 가장 인상적인 수 등급 — "이 구간의 하이라이트"를 고른다.
 // (v0.2.1) 이론 수(book)는 하이라이트 후보에서 제외 — 단계 아이콘에 이론 수를 표시하지 않기 위함.
-const REVIEW_PHASE_PRIORITY = ["brilliant", "only", "best", "excellent", "good", "miss", "inaccuracy", "mistake", "blunder"];
+const REVIEW_PHASE_PRIORITY = ["brilliant", "only", "best", "excellent", "tricky", "good", "miss", "inaccuracy", "mistake", "blunder"];
 function reviewPhaseHighlight(moves, fromPly, toPly, white) {
   let bestIdx = 999, bestKind = null;
   for (let i = fromPly; i <= toPly && i < moves.length; i++) {
@@ -641,8 +641,8 @@ function ReviewMoveTable({ sans, moves, curPly, onJump, drawn }) {
 // (v0.7.5) 오프닝 이름은 코치 말풍선 안 맨 아래에 표시한다(예전 별도 배너 ReviewOpeningBanner는 나타났다 사라지며 보드를 밀어 삭제).
 // (기능) 코치 카드 — 등급 아이콘·헤드라인·평가치 배지·설명, Show(최선수 화살표 토글)·Next(다음 수로) 컨트롤.
 // (v0.2.1) 예전엔 Show(화살표)·Best(텍스트로 "최선의 수는 X였어요") 두 버튼이 같은 정보를 서로
-// 다른 형태로 중복 노출했다 — chess.com처럼 최선의 수는 보드 위 화살표 하나로만 보여주고, 더 나은
-// 수가 없을 때(이미 최선을 뒀을 때)는 Show 자체를 비활성화한다. Retry는 실질적으로 쓰이지 않아 제거했다.
+// 다른 형태로 중복 노출했다. 최선의 수는 보드 위 화살표 하나로만 보여준다. (v0.9.5, 사용자 요청) 화살표는
+// 방금 둔 수의 대안이 아니라 지금 보드에 보이는 포지션에서 다음에 둘 최선의 수다. 대국이 끝난 포지션이면 비활성화한다. Retry는 실질적으로 쓰이지 않아 제거했다.
 // (기능) 애니메이션이 있는 MEC 문장에서 문장 전체가 아니라 실제 용어(keyword, 예: "위협"·"과보호")
 // 하나만 밑줄+클릭 가능하게 렌더링한다. text 안에서 keyword를 찾아 그 부분만 별도 span으로 감싸고
 // 클릭 핸들러를 그 span에만 건다 — keyword가 없거나 onClick이 없으면(=애니메이션 없는 일반 사실)
@@ -662,11 +662,10 @@ function MecKeywordLine({ text, keyword, onClick, style }) {
 }
 // 코치 말풍선 본문의 고정 높이(px) — scripts/check-review-ui.mjs가 고정 여부를 검사한다.
 const REVIEW_COACH_BODY_H = { narrow: 128, wide: 148 };
-function ReviewCoachCard({ openingText, legacyAction, move, evalDisp, brilliantNote, punishLine, mecNotes, onlyRefutation, threatDetail, onThreatClick, preventDetail, onPreventClick, connectDetail, onConnectClick, removeDefenderDetail, onRemoveDefenderClick, tacticDetail, onTacticClick, mecKeyword, onShowLine, showingLine, onNext, isLast, narrow }) {
+function ReviewCoachCard({ openingText, legacyAction, move, evalDisp, brilliantNote, punishLine, mecNotes, onlyRefutation, threatDetail, onThreatClick, preventDetail, onPreventClick, connectDetail, onConnectClick, removeDefenderDetail, onRemoveDefenderClick, tacticDetail, onTacticClick, mecKeyword, onShowLine, canShowLine, showingLine, onNext, isLast, narrow }) {
   if (!move) return null;
   const copy = reviewCoachCopy(move, brilliantNote, punishLine, mecNotes, onlyRefutation);
   const [mascotName, mascotEmo] = copy.mascot;
-  const hasBetter = !!move.best;
   // (UI) 사용자 요청 — 모바일 리뷰 페이지에서 코치 블록 크기를 조금 줄여, 그 여백으로 평가치
   // 그래프를 리뷰 기보와 엔진 라인 사이에 끼워 넣을 자리를 만든다.
   return (
@@ -709,21 +708,21 @@ function ReviewCoachCard({ openingText, legacyAction, move, evalDisp, brilliantN
         </div>
       </div>
       <div className="flex items-center" style={{ borderTop: "1px solid " + RV.border, padding: narrow ? "5px 8px" : "8px 10px", gap: 6 }}>
-        <button onClick={onShowLine} disabled={!hasBetter} className="press" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: narrow ? "4px 8px" : "6px 10px", borderRadius: 8, border: "none", background: showingLine ? "rgba(255,255,255,.16)" : "transparent", color: hasBetter ? RV.text : RV.dim, cursor: hasBetter ? "pointer" : "default", fontSize: 10 }}><Star size={narrow ? 13 : 16} /> {t("보기")}</button>
-        {/* (v0.7.4, 사용자 요청) 유산으로 남기기 — 내 대국에서 등급이 최선·유일·탁월인 내 수에서만. 다음 버튼 길이를 줄인 자리(같은 줄)에 둔다. */}
+        <button onClick={onShowLine} disabled={!canShowLine} className="press" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: narrow ? "4px 8px" : "6px 10px", borderRadius: 8, border: "none", background: showingLine ? "rgba(255,255,255,.16)" : "transparent", color: canShowLine ? RV.text : RV.dim, cursor: canShowLine ? "pointer" : "default", fontSize: 10, flexShrink: 0 }}><Star size={narrow ? 13 : 16} /> {t("보기")}</button>
+        {/* (v0.7.4, 사용자 요청) 유산으로 남기기 — 내 대국에서 등급이 최선·유일·탁월인 내 수에서만. (v0.9.5, 사용자 요청) 자주 누르는 다음 버튼이 길고, 이 버튼은 글자만큼만 차지한다. */}
         {legacyAction && (() => {
           const st = legacyAction.state, done = st === "saved", full = st === "full", disabled = done || full;
           return (
             <button type="button" onClick={legacyAction.onClick} disabled={disabled} className={disabled ? "" : "press"} title={full ? t("유산이 가득 참 (최대 {0}개)", LEGACY_MAX_POSTS) : undefined}
-              style={{ flex: 1, minWidth: 0, marginLeft: 4, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, padding: narrow ? "7px 8px" : "10px 10px", borderRadius: 9, cursor: disabled ? "default" : "pointer", whiteSpace: "nowrap",
+              style={{ flex: "0 1 auto", minWidth: 0, marginLeft: 4, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, padding: narrow ? "7px 8px" : "9px 10px", borderRadius: 9, cursor: disabled ? "default" : "pointer", whiteSpace: "nowrap",
                 border: "1px solid " + (done ? "rgba(125,182,138,.6)" : full ? RV.border : QCOLOR[legacyAction.kind]), background: done ? "rgba(125,182,138,.12)" : "rgba(255,255,255,.06)",
-                color: done ? "#9ED3A8" : full ? RV.dim : RV.text, fontSize: narrow ? 11.5 : 12.5, fontWeight: 800 }}>
+                color: done ? "#9ED3A8" : full ? RV.dim : RV.text, fontSize: narrow ? 11 : 12, fontWeight: 800 }}>
               {done ? <Check size={13} strokeWidth={3} /> : badgeIcon(legacyAction.kind, 15)}
               <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{done ? t("유산으로 저장됨") : full ? t("유산이 가득 참 (최대 {0}개)", LEGACY_MAX_POSTS) : t("유산으로 남기기")}</span>
             </button>
           );
         })()}
-        <button onClick={onNext} className="press" style={{ flex: legacyAction ? "0 0 auto" : 1, minWidth: legacyAction ? (narrow ? 64 : 76) : undefined, marginLeft: 4, padding: narrow ? "7px 12px" : "10px 14px", borderRadius: 9, border: "none", background: "linear-gradient(180deg,#8FB55E,#5C8A52)", color: "#fff", fontWeight: 800, fontSize: narrow ? 12.5 : 13.5, cursor: "pointer" }}>{isLast ? t("완료") : t("다음")}</button>
+        <button onClick={onNext} className="press" style={{ flex: "1 0 " + (narrow ? 110 : 150) + "px", marginLeft: 4, padding: narrow ? "7px 12px" : "10px 14px", borderRadius: 9, border: "none", background: "linear-gradient(180deg,#8FB55E,#5C8A52)", color: "#fff", fontWeight: 800, fontSize: narrow ? 12.5 : 13.5, cursor: "pointer" }}>{isLast ? t("완료") : t("다음")}</button>
       </div>
     </div>
   );
@@ -771,6 +770,18 @@ function ReviewIntroCarousel({ narrow = true, width, height }) {
           transition={{ duration: 0.75, ease: [0.22, 0.9, 0.32, 1] }}
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", background: "transparent" }} />
       </AnimatePresence>
+    </div>
+  );
+}
+// (v0.9.5, 사용자 결정) 결제를 연 뒤 서포터가 아니면 삽화 자리에 나오는 광고 — 지금은 서포터 안내를 싣는다. 크기는 삽화와 같다(작은 폰 174×98 ~ PC 530×298).
+function ReviewIntroAd({ width, height }) {
+  const k = Math.max(0.62, Math.min(1.35, height / 200));
+  return (
+    <div style={{ position: "relative", width, maxWidth: "100%", height, margin: "0 auto", borderRadius: 12, overflow: "hidden", background: RV.panel, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7 * k, padding: 8 * k, boxSizing: "border-box" }}>
+      <span style={{ position: "absolute", top: 6, left: 8, fontSize: 9.5, fontWeight: 700, color: RV.soft }}>{t("광고")}</span>
+      <Star size={Math.round(38 * k)} style={{ color: T.brassHi }} />
+      <div style={{ fontSize: 17 * k, fontWeight: 800, color: RV.text, lineHeight: 1.2 }}>{t("OpenChess 서포터")}</div>
+      <div style={{ fontSize: Math.max(10, 12 * k), color: RV.soft, lineHeight: 1.35 }}>{t("빠른 리뷰, 광고 없는 분석 화면")}</div>
     </div>
   );
 }
@@ -1082,7 +1093,6 @@ const MiniAccCurve = React.memo(function MiniAccCurve({ curve, shownCount, moves
   // 알아볼 수 없었다 — 이 앱 다른 곳에서 이미 등급 아이콘을 쓰는 최소 크기(11~15px, badgeIcon 호출부
   // 참고)에 맞춰 원 자체를 그만큼 키운다.
   const dotBox = big ? 24 : 14;
-  const dotIconSize = dotBox - (big ? 4 : 3);
   return (
     <div>
       <div style={{ fontSize: pxMode ? 13.5 : (big ? 15 : 10.5), lineHeight: pxMode ? "17px" : undefined, fontWeight: 700, color: RV.soft, marginBottom: 3, fontFamily: SITE_FONT }}>{label}</div>
@@ -1122,12 +1132,11 @@ const MiniAccCurve = React.memo(function MiniAccCurve({ curve, shownCount, moves
           return (
             <div key={i} style={{
               position: "absolute", left: ((xx(i) - offset) / W2 * 100) + "%", top: (yy(v) / H2 * 100) + "%",
-              width: dotBox, height: dotBox, borderRadius: "50%", background: c,
-              border: "1.5px solid #241509", boxShadow: "0 1px 3px rgba(0,0,0,.4)",
+              width: dotBox, height: dotBox, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))",
               display: "flex", alignItems: "center", justifyContent: "center",
               transform: "translate(-50%,-50%) scale(0)", opacity: 0,
               animation: "miniAccDotPop .35s cubic-bezier(.34,1.56,.64,1) forwards",
-            }}>{badgeIcon(mv.kind, dotIconSize)}</div>
+            }}>{badgeIcon(mv.kind, dotBox)}</div>
           );
         })}
         {/* (사용자 요청) 정확도 숫자를 그래프 아래 별도 줄이 아니라 그래프 안쪽 우하단으로 옮긴다 —
@@ -1215,7 +1224,7 @@ function useElementBox() {
   useEffect(() => () => { if (roRef.current) roRef.current.disconnect(); }, []);
   return [box, ref];
 }
-function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onDone, narrow, sharpOn, sans, startWhite = true, visible = true, progressPct = 0, cached = false }) {
+function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onDone, narrow, sharpOn, sans, startWhite = true, visible = true, progressPct = 0, cached = false, ads = false }) {
   const [box, boxRef] = useElementBox();
   const data = useMemo(() => buildRevealData(result, sharpOn), [result, sharpOn]);
   const { moves, evalWin, wCurve, bCurve, wMoves, bMoves, moveMeta } = data;
@@ -1409,7 +1418,7 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
     accValue={wVal} layoutId="review-acc-w" calculatingSan={wCalcSan} toast={wToast} />;
   const accB = <MiniAccCurve curve={bCurve} shownCount={bShown} moves={bMoves} color="#B8A78C" label={t("⬛ 흑 정확도")} big pxW={graphW} pxH={L.accH}
     accValue={bVal} layoutId="review-acc-b" calculatingSan={bCalcSan} toast={bToast} />;
-  const car = L.carH ? <ReviewIntroCarousel width={L.carW} height={L.carH} /> : null;
+  const car = !L.carH ? null : ads ? <ReviewIntroAd width={L.carW} height={L.carH} /> : <ReviewIntroCarousel width={L.carW} height={L.carH} />;
   if (L.mode === "row") {
     return (
       <div ref={boxRef} style={measureStyle}>
@@ -1434,7 +1443,7 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
 }
 // (v0.3.5 기능) 사용자 요청 — 게임 리뷰도 이제 설정 탭에서 고른 분석 엔진(engine, App 루트의
 // useEngine(enginePref))을 그대로 prop으로 받아 쓴다(예전엔 항상 Stockfish 16으로 고정).
-export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, sharpOn, legacies, legacyGM, onSaveLegacy }) {
+export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, ads = false, sharpOn, legacies, legacyGM, onSaveLegacy }) {
   useActivity("review");
   // (v0.3.9 기능) 사용자 요청 — "더 정확하게"를 고르면 depth 상한을 20→25로 올린다(movetime은
   // 그대로 — 상한이 높아진 만큼 예전엔 depth 20에서 일찍 멈추던 쉬운 포지션들도 남은 시간을 더 써서
@@ -1598,7 +1607,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
   // 없음 — reviewPhaseAccuracy가 ReviewSummary 내부 계산과 완전히 같은 경로를 탄다).
   const liveWhiteAcc = useMemo(() => result ? reviewPhaseAccuracy(result.moves, 0, result.moves.length - 1, true, sharpOn) : null, [result, sharpOn]);
   const liveBlackAcc = useMemo(() => result ? reviewPhaseAccuracy(result.moves, 0, result.moves.length - 1, false, sharpOn) : null, [result, sharpOn]);
-  useEffect(() => { setShowingLine(false); }, [curPly]);
+  useEffect(() => { setShowingLine(false); }, [curPly, exploreSans.length]);
   // (v0.3.8 기능) phase·curPly·introRevealDone이 바뀔 때마다(리뷰 시작, 수 이동, 정확도 공개
   // 애니메이션 완료 등) 같은 대국 키로 sessionStorage에 계속 갱신 저장 — 다음 새로고침이 이 값을
   // 읽어 복원한다(introSeen이 저장돼 있으면 새로고침 때 공개 애니메이션을 다시 재생하지 않는다).
@@ -1640,7 +1649,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
   // fenRoot를 받도록 고쳐져 FEN 리뷰에서도 정확히 판정한다(effSans는 fenRoot가 있을 때 "그 FEN부터
   // 둔 수순"을 의미하므로 그대로 넘기면 된다).
   const drawState = useMemo(() => gameEndState(effSans, fenRoot), [effSans, fenRoot]);
-  const gameDrawn = drawState.end === "stalemate" || drawState.end === "threefold";
+  const gameDrawn = isBoardDrawn(drawState.end);
   const curMove = curPly > 0 && result ? result.moves[curPly - 1] : null;
   // (v0.2.1) 지금 화면에 반영할 수/평가 — 자유 탐색 중이면 그 라이브 분석(exploreMove·엔진 라인 1순위
   // 채점 결과), 아니면 실제 게임 수순의 채점 결과(curMove)를 쓴다. (v0.2.5) playFree보다 먼저
@@ -1689,6 +1698,15 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
   // 평가 시점에 "Cannot access 'engineLines' before initialization" TDZ 에러가 나 리뷰 페이지
   // 렌더링이 매번 실패했다.
   const [engineLines, setEngineLines] = useState([]);
+  // (v0.9.5, 사용자 요청) 지금 보드에 보이는 포지션의 최선의 수("보기" 화살표). 화면의 엔진 라인 1순위와 늘 같은 수이고, 라인이 아직 없는 짧은 동안만
+  // 다음 수를 채점하며 찾아 둔 최선의 수를 쓴다(이론 수는 엔진 최선을 따로 남기지 않아 제외).
+  const nextBest = useMemo(() => {
+    if (drawState.end === "checkmate" || gameDrawn) return null;
+    const line = engineLines[0] && engineLines[0].sans && engineLines[0].sans[0];
+    if (line) return line;
+    const next = !exploring && result && result.moves ? result.moves[curPly] : null;
+    return next ? next.best || (next.kind === "best" || next.kind === "only" ? next.san : null) : null;
+  }, [drawState.end, gameDrawn, exploring, result, curPly, engineLines]);
   const playFree = useCallback((san) => {
     if (gameDrawn) return;   // (v0.2.3 버그 수정) 스테일메이트·3회 동형 반복으로 이미 끝난 국면에서는 더 이상 수를 둘 수 없다
     // (기능) 자유 탐색이 아직 실제 기보 위치(exploreSans 없음)에서 시작됐고, 방금 둔 수가 그 지점의
@@ -1706,11 +1724,11 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
     // 돌리는데, movetime 상한 안에서는 같은 포지션·같은 설정이어도 타이밍에 따라 살짝 다른 1순위가
     // 나올 수 있어(엔진 판정 특성), 방금 사용자가 실제로 따라간 추천과 다른 수로 오판정되곤 했다.
     // 이미 화면에 보여준 추천을 그대로 따라간 경우엔 재검색 결과와 무관하게 "최선의 수"로 확정한다.
-    const shownBest = (activeMove && activeMove.best) || (engineLines[0] && engineLines[0].sans && engineLines[0].sans[0]);
+    const shownBest = (showingLine && nextBest) || (engineLines[0] && engineLines[0].sans && engineLines[0].sans[0]);
     if (shownBest && stripSuffix(shownBest) === stripSuffix(san)) forcedBestRef.current = effSans.join(" ") + "|" + san;
     setExploreSans((s) => [...s, san]); setExploreFuture([]);
     setSel(null); setDrag(null);
-  }, [gameDrawn, activeMove, engineLines, effSans, exploreSans, curPly, sans]);
+  }, [gameDrawn, showingLine, nextBest, engineLines, effSans, exploreSans, curPly, sans]);
   const tryMove = useCallback((from, to) => {
     if (from[0] === to[0] && from[1] === to[1]) return false;
     const dests = fenRoot ? fenLegalDests(from[0], from[1], explColor, board, fenReplay.rights, ep) : liveLegalDests(effSans, from[0], from[1], explColor, board, ep);
@@ -2148,11 +2166,10 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
   // 이번 범위에 포함하지 않았지만, 이 칸 계산은 MEC와 무관한 순수 위치 재생이라 안전하게 고칠 수 있다).
   const arrows = useMemo(() => {
     const out = [];
-    if (activeMove && showingLine) {
-      const target = activeMove.best || activeMove.san;
-      const prevBoard = boardOfRoot(fenRoot, effSans.slice(0, -1));
-      const info = sanSrc(prevBoard, target, activeMove.white ? "w" : "b");
-      if (info && !info.castle) out.push({ from: info.from, to: info.to, adopt: 80 });
+    if (nextBest && showingLine) {
+      const color = colorOfRoot(fenRoot, effSans.length), info = sanSrc(boardOfRoot(fenRoot, effSans), nextBest, color), rank = color === "w" ? 7 : 0;
+      if (info && info.castle) out.push({ from: [rank, 4], to: [rank, info.castle === "k" ? 6 : 2], adopt: 80 });
+      else if (info) out.push({ from: info.from, to: info.to, adopt: 80 });
     }
     // (기능) 탁월한 수(언더프로모션 제외)가 두어진 위치에서는 "Show" 여부와 무관하게, 지금 상대에게
     // 안전하게 잡힐 수 있는 내 기물 전부를 항상 붉은색 경고 화살표로 보여준다(방금 옮긴 기물 하나만이
@@ -2163,7 +2180,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
     }
     out.push(...threatArrows);
     return out;
-  }, [activeMove, showingLine, effSans, sacrificedPiece, threatArrows, fenRoot]);
+  }, [activeMove, nextBest, showingLine, effSans, sacrificedPiece, threatArrows, fenRoot]);
   const lastQ = activeMove ? { to: (() => { const info = sanSrc(boardOfRoot(fenRoot, effSans.slice(0, -1)), activeMove.san, activeMove.white ? "w" : "b"); return info ? info.to : null; })(), kind: activeMove.kind } : null;
   // (v0.2.1 기능) chess.com에서 동기화된 실제 대국만 white/black(양쪽 정보) 또는 color(내 진영)를
   // 갖고 있다 — 분석 탭 "분석" 버튼으로 진입한 임의 수순 리뷰는 game이 {sans}뿐이라 아무 표시도 하지 않는다.
@@ -2254,7 +2271,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
       {/* (v0.5.7, 사용자 요청) 삽화·상태 문구·그래프·진행 막대를 모두 ReviewAccuracyRevealAnim이 헤더 아래 남은 영역에 맞춰 한 번에 배치한다
           (reviewIntroLayout). 진행 막대는 예전처럼 채점된 수(gradedCount — 순서대로 채점, 애니메이션과 같은 속도) 기준. */}
       <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", padding: narrow ? "10px 14px 14px" : "16px 24px 20px", textAlign: "center" }}>
-        <ReviewAccuracyRevealAnim result={result} resultDone={resultDone} totalPlies={sans.length} instant={introRevealSeededRef.current} onDone={() => { setIntroRevealDone(true); setBoardIntroDone(true); setCachedIntroDone(true); }} cached={cachedEntry} narrow={narrow} sharpOn={sharpOn} sans={sans} startWhite={fenRoot ? fenRoot.turn === "w" : true} visible={boardIntroDone || cachedEntry}
+        <ReviewAccuracyRevealAnim result={result} resultDone={resultDone} totalPlies={sans.length} instant={introRevealSeededRef.current} onDone={() => { setIntroRevealDone(true); setBoardIntroDone(true); setCachedIntroDone(true); }} cached={cachedEntry} ads={ads} narrow={narrow} sharpOn={sharpOn} sans={sans} startWhite={fenRoot ? fenRoot.turn === "w" : true} visible={boardIntroDone || cachedEntry}
           progressPct={sans.length ? gradedCount / sans.length : 0} />
       </div>
     </div>
@@ -2267,12 +2284,12 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
           ? <ReviewSummary game={game} result={result} onStart={() => { setPhase("review"); setCurPly(1); }} onPickMove={(p) => { setPhase("review"); jump(p); }} narrow sharpOn={sharpOn} />
           : (
             <div style={{ padding: "0 12px 24px" }}>
-              <ReviewCoachCard openingText={openingText} move={activeMove} evalDisp={activeEvalDisp} brilliantNote={brilliantNote} punishLine={punishLine} mecNotes={mecNotes} onlyRefutation={onlyRefutation} threatDetail={threatDetail} onThreatClick={playThreatAnimation} preventDetail={preventDetail} onPreventClick={playPreventAnimation} connectDetail={connectDetail} onConnectClick={playConnectAnimation} removeDefenderDetail={removeDefenderDetail} onRemoveDefenderClick={playRemoveDefenderAnimation} tacticDetail={tacticDetail} onTacticClick={playTacticAnimation} mecKeyword={mecKeyword} onShowLine={() => setShowingLine((v) => !v)} showingLine={showingLine} onNext={goNext} isLast={curPly >= sans.length} legacyAction={legacyAction} narrow />
+              <ReviewCoachCard openingText={openingText} move={activeMove} evalDisp={activeEvalDisp} brilliantNote={brilliantNote} punishLine={punishLine} mecNotes={mecNotes} onlyRefutation={onlyRefutation} threatDetail={threatDetail} onThreatClick={playThreatAnimation} preventDetail={preventDetail} onPreventClick={playPreventAnimation} connectDetail={connectDetail} onConnectClick={playConnectAnimation} removeDefenderDetail={removeDefenderDetail} onRemoveDefenderClick={playRemoveDefenderAnimation} tacticDetail={tacticDetail} onTacticClick={playTacticAnimation} mecKeyword={mecKeyword} onShowLine={() => setShowingLine((v) => !v)} canShowLine={!!nextBest} showingLine={showingLine && !!nextBest} onNext={goNext} isLast={curPly >= sans.length} legacyAction={legacyAction} narrow />
               {/* (v0.2.1 기능) 세로 평가치 막대(백 아래) — leftOfBoard로 Board 바로 옆(잡힌 기물 줄 제외)에
                   놓고, boardRef(mobileBoardSizeRef)를 그 보드 칸에 붙여 useBoardSize가 막대·기물 줄을 뺀
                   보드 몫의 폭만 재도록 한다(0.0이 정확히 4·5행 사이에 오도록 막대가 보드 높이에만 맞춰짐). */}
               <div style={{ marginTop: 12, position: "relative" }}>
-                <BoardWithMaterial slideMove={slideMove} board={rdBoardOverride || board} endFx={!rdBoardOverride && drawState.end ? { kind: drawState.end, loser: drawState.color } : null} flip={boardFlip} textColor={RV.soft} size={boardSize} arrows={arrows} haloSquares={haloSquares} legalTargets={legalTargets} selected={sel} onSquareClick={onSquareClick} onPieceDrag={onPieceDrag} onDrop={onDrop} lastQ={lastQ} showEval={false} topInfo={boardFlip ? whitePInfo : blackPInfo} bottomInfo={boardFlip ? blackPInfo : whitePInfo}
+                <BoardWithMaterial slideMove={slideMove} board={rdBoardOverride || board} endFx={!rdBoardOverride && drawState.end && drawState.end !== "fifty" ? { kind: drawState.end, loser: drawState.color } : null} flip={boardFlip} textColor={RV.soft} size={boardSize} arrows={arrows} haloSquares={haloSquares} legalTargets={legalTargets} selected={sel} onSquareClick={onSquareClick} onPieceDrag={onPieceDrag} onDrop={onDrop} lastQ={lastQ} showEval={false} topInfo={boardFlip ? whitePInfo : blackPInfo} bottomInfo={boardFlip ? blackPInfo : whitePInfo}
                   boardRef={mobileBoardSizeRef} gridRef={setPromoGridEl} leftOfBoard={<EvalBar vertical flip={boardFlip} cp={activeEvalDisp} font={SITE_FONT} />} />
                 {promoPrompt && <ReviewPromoPrompt onPick={completePromo} onCancel={() => { setPromoPrompt(null); setSel(null); setDrag(null); }} color={promoPrompt.to[0] === 0 ? "w" : "b"} portalTo={promoGridEl} />}
               </div>
@@ -2308,7 +2325,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
               동일하게 그 보드 칸(막대 제외)에 붙어 실제 렌더된 폭을 재고, useBoardSize가 8px 격자에
               맞춰 떨어지는 크기로 환산해 돌려준다. */}
           <div style={{ position: "relative" }}>
-            <BoardWithMaterial slideMove={slideMove} board={rdBoardOverride || board} endFx={!rdBoardOverride && drawState.end ? { kind: drawState.end, loser: drawState.color } : null} flip={boardFlip} textColor={RV.soft} size={boardSize} arrows={arrows} haloSquares={haloSquares} legalTargets={legalTargets} selected={sel} onSquareClick={onSquareClick} onPieceDrag={onPieceDrag} onDrop={onDrop} lastQ={lastQ} showEval={false} topInfo={boardFlip ? whitePInfo : blackPInfo} bottomInfo={boardFlip ? blackPInfo : whitePInfo}
+            <BoardWithMaterial slideMove={slideMove} board={rdBoardOverride || board} endFx={!rdBoardOverride && drawState.end && drawState.end !== "fifty" ? { kind: drawState.end, loser: drawState.color } : null} flip={boardFlip} textColor={RV.soft} size={boardSize} arrows={arrows} haloSquares={haloSquares} legalTargets={legalTargets} selected={sel} onSquareClick={onSquareClick} onPieceDrag={onPieceDrag} onDrop={onDrop} lastQ={lastQ} showEval={false} topInfo={boardFlip ? whitePInfo : blackPInfo} bottomInfo={boardFlip ? blackPInfo : whitePInfo}
               boardRef={desktopBoardSizeRef} gridRef={setPromoGridEl} leftOfBoard={<EvalBar vertical flip={boardFlip} cp={activeEvalDisp} font={SITE_FONT} />} />
             {promoPrompt && <ReviewPromoPrompt onPick={completePromo} onCancel={() => { setPromoPrompt(null); setSel(null); setDrag(null); }} color={promoPrompt.to[0] === 0 ? "w" : "b"} portalTo={promoGridEl} />}
           </div>
@@ -2329,7 +2346,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, s
               820)을 그대로 활용하는 편이 한 줄에 더 많은 글자가 들어가 덜 답답해 보인다. 탭
               전환과 무관하게(예전 왼쪽 열에 있을 때와 마찬가지로) 항상 보이도록 탭 스위처보다도 위에 둔다. */}
           <div style={{ marginBottom: 12 }}>
-            <ReviewCoachCard openingText={openingText} move={activeMove} evalDisp={activeEvalDisp} brilliantNote={brilliantNote} punishLine={punishLine} mecNotes={mecNotes} onlyRefutation={onlyRefutation} threatDetail={threatDetail} onThreatClick={playThreatAnimation} preventDetail={preventDetail} onPreventClick={playPreventAnimation} connectDetail={connectDetail} onConnectClick={playConnectAnimation} removeDefenderDetail={removeDefenderDetail} onRemoveDefenderClick={playRemoveDefenderAnimation} tacticDetail={tacticDetail} onTacticClick={playTacticAnimation} mecKeyword={mecKeyword} onShowLine={() => setShowingLine((v) => !v)} showingLine={showingLine} onNext={goNext} isLast={curPly >= sans.length} legacyAction={legacyAction} />
+            <ReviewCoachCard openingText={openingText} move={activeMove} evalDisp={activeEvalDisp} brilliantNote={brilliantNote} punishLine={punishLine} mecNotes={mecNotes} onlyRefutation={onlyRefutation} threatDetail={threatDetail} onThreatClick={playThreatAnimation} preventDetail={preventDetail} onPreventClick={playPreventAnimation} connectDetail={connectDetail} onConnectClick={playConnectAnimation} removeDefenderDetail={removeDefenderDetail} onRemoveDefenderClick={playRemoveDefenderAnimation} tacticDetail={tacticDetail} onTacticClick={playTacticAnimation} mecKeyword={mecKeyword} onShowLine={() => setShowingLine((v) => !v)} canShowLine={!!nextBest} showingLine={showingLine && !!nextBest} onNext={goNext} isLast={curPly >= sans.length} legacyAction={legacyAction} />
           </div>
           <div className="flex items-center" style={{ gap: 4, marginBottom: 12, borderBottom: "1px solid " + RV.border }}>
             {[["review", "Review"], ["analysis", "Analysis"]].map(([k, label]) => (

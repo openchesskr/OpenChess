@@ -11,7 +11,7 @@ on:
       ios: { description: "iOS 시뮬레이터 화면도 만들기", type: boolean, default: false }
   push:
     branches: ["claude/**"]
-    paths: ["android/**", "ios/**", "capacitor.config.json", "scripts/build-app.mjs", "scripts/prune-app-engines.mjs", "scripts/lib/app*.mjs", "scripts/check-app-package.mjs", "scripts/app-device-test.mjs", "scripts/check-app-server.mjs", "src/lib/siteConfig.js", "src/lib/nativeApp.js", "src/lib/haptics.js", "src/lib/dailyReminder.js", "src/lib/engineDownload.js", "src/lib/pushNotify.js", ".github/workflows/app-build.yml"]
+    paths: ["android/**", "ios/**", "capacitor.config.json", "scripts/build-app.mjs", "scripts/prune-app-engines.mjs", "scripts/lib/app*.mjs", "scripts/check-app-package.mjs", "scripts/app-device-test.mjs", "scripts/check-app-server.mjs", "src/lib/siteConfig.js", "src/lib/storeArt.js", "src/lib/nativeApp.js", "src/lib/haptics.js", "src/lib/dailyReminder.js", "src/lib/engineDownload.js", "src/lib/pushNotify.js", ".github/workflows/app-build.yml"]
 permissions:
   contents: read
 concurrency:

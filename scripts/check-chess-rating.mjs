@@ -24,7 +24,7 @@ if (!/new\.game_type in \([^)]*'chess'/.test(trig)) fails.push("minigame_game_en
 const fnStart = sql.indexOf("create or replace function public._minigame_on_game_end()");
 const fn = sql.slice(fnStart, sql.indexOf("end; $$;", fnStart));
 if (!/exception when others then/.test(fn)) fails.push("_minigame_on_game_end가 집계 실패를 삼키지 않음(대국 결과 확정을 막을 수 있음)");
-if (!/now\(\), true\)\s*\n\s*returning \* into v_game;\s*\n\s*return v_game;/.test(sql.slice(sql.indexOf("create or replace function public.pvp_queue_join(p_time_control text default '600-0', p_game_type text default 'chess')")))) fails.push("pvp_queue_join이 모든 game_type을 rated로 만들지 않음");
+if (!/now\(\), true\)\s*\n\s*returning \* into v_game;\s*\n(?:\s*--[^\n]*\n|\s*if v_game\.game_type <> 'chess' then insert into public\.pvp_presence[^\n]*\n)*\s*return v_game;/.test(sql.slice(sql.indexOf("create or replace function public.pvp_queue_join(p_time_control text default '600-0', p_game_type text default 'chess')")))) fails.push("pvp_queue_join이 모든 game_type을 rated로 만들지 않음");
 const app = readAppSource();
 if (!/<MinigameStatsBar[^>]*game=\{chessGame\}/.test(app)) fails.push("일반 대국 화면에 MinigameStatsBar(game={chessGame})가 없음 — 고른 타임 컨트롤 분류의 레이팅을 보여야 함");
 if (!/onOpenRanking=\{\(\) => openLeaderboardFromPlay\(chessGame\)\}/.test(app)) fails.push("일반 대국 랭킹이 고른 타임 컨트롤 분류의 소셜 탭 리더보드로 가지 않음(v0.8.1 — openLeaderboardFromPlay(chessGame))");

@@ -66,7 +66,7 @@ function useWidth() {
 
 // 아직 분석할 대국이 없을 때 보드가 반복 재생하는 데모 수순(1858 파리 오페라 대국 — 짧고 전술이 풍부하다)
 const DEMO = "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#".split(" ");
-const KIND_TINT = { brilliant: T.brilliant, only: T.only, best: T.best, excellent: T.excellent, good: T.good, book: T.book, inaccuracy: T.inaccuracy, miss: T.mistake, mistake: T.mistake, blunder: T.blunder };
+const KIND_TINT = { brilliant: T.brilliant, only: T.only, best: T.best, excellent: T.excellent, good: T.good, book: T.book, tricky: T.tricky, inaccuracy: T.inaccuracy, miss: T.mistake, mistake: T.mistake, blunder: T.blunder };
 const oppOf = (g) => { const w = g.white && g.white.username, b = g.black && g.black.username; return (g.color === "w" ? b : w) || "?"; };
 
 /* 상태 노드 — 완료(최선 수 초록)·분석 중(금빛 맥동)·대기(어두운 면) 나이트 (v0.8.4 마름모 → 기물) */

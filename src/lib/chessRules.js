@@ -393,68 +393,79 @@ export function legalDests(board, fr, fc, color, ep) {
   }
   return out;
 }
-// (v0.2.3 기능) 스테일메이트·3회 동형 반복 판정을 위한 헬퍼들. positionKey는 국면 반복 비교에 쓰는
-// 단순화된 키로, 기물 배치+다음 차례만 비교한다(캐슬링 권리·앙파상까지 엄밀히 구분하는 FIDE 규정과
-// 완전히 같지는 않지만, 이 앱의 대국 길이·용도에서 그 둘이 달라 반복이 아닌데 반복으로 오판되는
-// 경우는 실질적으로 없다). 합법수 존재 여부는 아래(체크메이트 기호 판정용) hasAnyLegalMove를 그대로
-// 재사용한다 — 그 함수도 앙파상은 반영하지 않는 동일한 단순화라 두 판정 기준이 일관된다.
 export function isInCheck(board, color) {
   const kp = kingPos(board, color); if (!kp) return false;
   return isAttacked(board, kp[0], kp[1], color === "w" ? "b" : "w");
 }
-export function positionKey(board, color) {
-  let s = color;
-  for (const row of board) for (const p of row) s += p ? p.c + p.t : ".";
-  return s;
+// (v0.9.5, BUG-376) 대국 종료 판정. 서버(api/pvp-finish.js, api/bot-game.js의 chess.js)와 반드시 같은 규칙이어야 한다. scripts/check-game-end.mjs가 무작위 대국으로 한 수씩 비교한다.
+//  예전에는 기물 부족과 50수 규칙이 없었고, 캐슬링 권리와 앙파상을 무시해 아직 두 번 나온 포지션을 세 번으로 세거나 앙파상으로 피할 수 있는 체크를 메이트로 봤다.
+/** 어느 쪽도 체크메이트를 만들 수 없는 배치인가: 킹만 남음, 한쪽에 비숍이나 나이트 하나, 또는 남은 기물이 모두 같은 색 칸의 비숍. */
+export function isInsufficientMaterial(board) {
+  let minors = 0, knights = 0, light = 0, dark = 0;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = board[r][c]; if (!p || p.t === "K") continue;
+    if (p.t === "N") knights++; else if (p.t === "B") { if ((r + c) % 2) dark++; else light++; } else return false;
+    minors++;
+  }
+  return minors <= 1 || (knights === 0 && (light === 0 || dark === 0));
 }
-// sans가 나타내는 수순이 "지금" 스테일메이트·체크메이트·3회 동형 반복 중 하나로 이미 끝나 있는
-// 국면인지 판정한다(진행 중이면 end: null). 분석 탭 메인 보드·리뷰 페이지 자유 탐색 양쪽에서 더
-// 이상 수를 둘 수 없어야 하는 국면인지 확인하는 데 쓴다.
-// (v0.3.5 버그 수정) fenRoot를 선택적으로 받는다 — 예전엔 항상 표준 시작 위치를 전제해, FEN 리뷰의
-// 자유 탐색·분석 탭 FEN 모드에서는 이 판정 자체를 아예 꺼 둘 수밖에 없었다("범위 밖"으로 미룬
-// 항목). fenRoot가 있으면 그 위치·그 차례부터 재생해 판정한다(생략 시 기존 표준 시작 위치 동작과
-// 완전히 동일).
+/** 시간이 다 된 쪽(loser)의 결과. 상대에게 킹만 남았으면 이길 방법이 없으므로 무승부다(서버 _pvp_resolve_timeout과 같은 규칙). */
+export function flagEndState(board, loser) {
+  const alone = !board.some((row) => row.some((p) => p && p.c !== loser && p.t !== "K"));
+  return alone ? { end: "material" } : { end: "flag", color: loser };
+}
+/** 무승부로 끝난 종류인가 */
+export const isDrawEnd = (end) => end === "stalemate" || end === "threefold" || end === "material" || end === "fifty";
+/** 분석, 리뷰의 자유 탐색에서 더 둘 수 없게 막는 무승부. 50수는 실제 대국 기보가 그 뒤로 이어지기도 해 막지 않는다. */
+export const isBoardDrawn = (end) => end !== "fifty" && isDrawEnd(end);
+// 앙파상으로 실제로 잡을 수 있을 때만 그 칸(잡을 수 없는 앙파상 칸은 같은 포지션으로 본다)
+function liveEp(board, ep, color) {
+  if (!ep) return null;
+  const r = ep[0] + (color === "w" ? 1 : -1);
+  for (const c of [ep[1] - 1, ep[1] + 1]) { const p = board[r] && board[r][c]; if (p && p.t === "P" && p.c === color && !exposesKing(board, r, c, ep[0], ep[1], color, ep)) return ep; }
+  return null;
+}
+/** 수순을 따라가며 종료를 판정한다. push(san)으로 한 수씩 두고, end()로 지금 포지션의 상태를, count()로 지금 포지션이 나온 횟수를 묻는다. */
+export function trackGame(fenRoot) {
+  let board = fenRoot ? fenRoot.board : startBoard(), color = fenRoot ? fenRoot.turn : "w";
+  let rights = fenRoot && fenRoot.rights ? fenRoot.rights : { K: !fenRoot, Q: !fenRoot, k: !fenRoot, q: !fenRoot }, ep = liveEp(board, fenRoot && fenRoot.ep, color);
+  let quiet = fenRoot && fenRoot.raw ? parseInt(fenRoot.raw.split(/\s+/)[4], 10) || 0 : 0;   // 폰이 움직이거나 기물이 잡힌 뒤 지난 수(백과 흑을 따로 셈)
+  const seen = new Map();
+  const key = (b, side, rt, e) => { let k = side + castleRightsStr(rt) + (e ? sqName(e[0], e[1]) : ""); for (const row of b) for (const p of row) k += p ? p.c + p.t : "."; return k; };
+  const step = (san) => { const info = sanSrc(board, san, color), next = applySan(board, san, color), opp = color === "w" ? "b" : "w"; return { info, next, opp, rt: updateCastleRights(rights, info, color), e: liveEp(next, epTargetFromMoveInfo(info), opp) }; };
+  const note = () => { const k = key(board, color, rights, ep); seen.set(k, (seen.get(k) || 0) + 1); };
+  note();
+  return {
+    push(san) { const s = step(san); quiet = s.info && !s.info.castle && (s.info.piece === "P" || s.info.isCap) ? 0 : quiet + 1; board = s.next; rights = s.rt; ep = s.e; color = s.opp; note(); },
+    /** 지금 포지션이 나온 횟수 */
+    count() { return seen.get(key(board, color, rights, ep)) || 0; },
+    /** san을 두면 그 포지션이 몇 번째로 나오는지(두지는 않는다) */
+    countAfter(san) { const s = step(san); return (seen.get(key(s.next, s.opp, s.rt, s.e)) || 0) + 1; },
+    end() {
+      if (!hasAnyLegalMove(board, color, ep)) return isInCheck(board, color) ? { end: "checkmate", color } : { end: "stalemate", color };
+      if (isInsufficientMaterial(board)) return { end: "material" };
+      if (this.count() >= 3) return { end: "threefold" };
+      if (quiet >= 100) return { end: "fifty" };
+      return { end: null };
+    },
+  };
+}
+// sans가 나타내는 수순이 지금 체크메이트, 스테일메이트, 기물 부족, 3회 동형 반복, 50수로 끝나 있는지 판정한다(진행 중이면 end: null).
+// fenRoot가 있으면 그 위치와 차례부터 재생한다(없으면 표준 시작 위치).
 export function gameEndState(sans, fenRoot) {
-  const startColor = fenRoot ? fenRoot.turn : "w";
-  let board = fenRoot ? fenRoot.board : startBoard();
-  const seen = new Map([[positionKey(board, startColor), 1]]);
-  const n = sans ? sans.length : 0;
-  for (let i = 0; i < n; i++) {
-    const color = plyIsWhite(i, startColor) ? "w" : "b";
-    board = applySan(board, sans[i], color);
-    const nextColor = color === "w" ? "b" : "w";
-    const key = positionKey(board, nextColor);
-    seen.set(key, (seen.get(key) || 0) + 1);
-  }
-  const toMove = n === 0 ? startColor : (plyIsWhite(n - 1, startColor) ? "b" : "w");
-  if (!hasAnyLegalMove(board, toMove)) return isInCheck(board, toMove) ? { end: "checkmate", color: toMove } : { end: "stalemate", color: toMove };
-  if (n === 0) return { end: null };
-  if (seen.get(positionKey(board, toMove)) >= 3) return { end: "threefold" };
-  return { end: null };
+  const g = trackGame(fenRoot);
+  for (const san of sans || []) g.push(san);
+  return g.end();
 }
-// (v0.8.1, 사용자 요청) 3회 동형 반복 판정 공용 함수 — 엔진은 FEN 하나만 보고 평가해 지나온 수순(반복 횟수)을 모른다. 그래서 이기던 쪽이 같은 포지션을
+// (v0.8.1, 사용자 요청) 3회 동형 반복 판정 공용 함수. 엔진은 FEN 하나만 보고 평가해 지나온 수순(반복 횟수)을 모른다. 그래서 이기던 쪽이 같은 포지션을
 //  되풀이해 무승부가 되는 수도 "여전히 이기는 수"로 평가됐다(수 등급: 우수한 수, 봇: 계속 반복). 수 등급(lib/moveQuality.js gradeMoveKind repDraw)과
-//  봇 수 선택(app/play.jsx pickBotMove)이 이 함수로 지나온 수순을 함께 본다. 열쇠는 gameEndState와 같은 positionKey(같은 규칙).
-/** 지금까지 나온 포지션(둘 차례 포함)별 횟수 Map — 시작 포지션 포함. */
-export function positionCounts(sans, fenRoot) {
-  const startColor = fenRoot ? fenRoot.turn : "w";
-  let board = fenRoot ? fenRoot.board : startBoard();
-  const seen = new Map([[positionKey(board, startColor), 1]]);
-  const n = sans ? sans.length : 0;
-  for (let i = 0; i < n; i++) {
-    const color = plyIsWhite(i, startColor) ? "w" : "b";
-    board = applySan(board, sans[i], color);
-    const key = positionKey(board, color === "w" ? "b" : "w");
-    seen.set(key, (seen.get(key) || 0) + 1);
-  }
-  return { seen, board, toMove: n === 0 ? startColor : (plyIsWhite(n - 1, startColor) ? "b" : "w") };
-}
+//  봇 수 선택(app/play.jsx pickBotMove)이 이 함수로 지나온 수순을 함께 본다.
 /** prevSans 다음에 san을 두면 그 포지션이 몇 번째로 나오는지(1 = 처음). 계산 못 하면 0. */
 export function repetitionCountAfter(prevSans, san, fenRoot) {
   try {
-    const { seen, board, toMove } = positionCounts(prevSans, fenRoot);
-    const after = applySan(board, san, toMove);
-    return (seen.get(positionKey(after, toMove === "w" ? "b" : "w")) || 0) + 1;
+    const g = trackGame(fenRoot);
+    for (const x of prevSans || []) g.push(x);
+    return g.countAfter(san);
   } catch { return 0; }
 }
 const _repDrawCache = new Map();
@@ -479,10 +490,10 @@ export function pvpStatusFromEnd(es) {
 export function safeGameEndState(sans) { try { return gameEndState(sans || [], null); } catch { return { end: null }; } }
 // (v0.2.3 기능) 무승부로 기록된 대국(chess.com 동기화·마스터 대국 등)의 기보를 그대로 재생해 실제로
 // 스테일메이트·3회 동형 반복으로 끝났는지 확인하고, 그 이름을 돌려준다. 둘 다 아니면(기권 없이 서로
-// 합의했거나, 불충분한 기물·50수 규칙 등 이 앱이 별도로 판정하지 않는 경우) "합의 무승부"로 간주한다.
+// 합의한 경우) "합의 무승부"로 간주한다.
 export function drawKindLabel(moves) {
   const end = moves && moves.length ? gameEndState(moves).end : null;
-  return end === "stalemate" ? t("스테일메이트") : end === "threefold" ? t("3회 동형 반복") : t("합의 무승부");
+  return end === "stalemate" ? t("스테일메이트") : end === "threefold" ? t("3회 동형 반복") : end === "material" ? t("기물 부족") : end === "fifty" ? t("50수 규칙") : t("합의 무승부");
 }
 export function buildSanBare(board, fr, fc, tr, tc, color, ep, promo) {
   const p = board[fr][fc]; if (!p) return null;
@@ -518,10 +529,10 @@ export function buildSanBare(board, fr, fc, tr, tc, color, ep, promo) {
   return p.t + disamb + (isCap ? "x" : "") + dest;
 }
 /* 상대에게 어떤 합법수라도 남아있는가 (체크메이트 판정용) */
-export function hasAnyLegalMove(board, color) {
+export function hasAnyLegalMove(board, color, ep = null) {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const p = board[r][c]; if (!p || p.c !== color) continue;
-    if (legalDests(board, r, c, color, null).length) return true;
+    if (legalDests(board, r, c, color, ep).length) return true;
   }
   return false;
 }
