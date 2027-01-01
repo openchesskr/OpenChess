@@ -1,5 +1,5 @@
 import React from "react";
-import { BADGE_ICON_SRC } from "../lib/moveKinds.js";
+import { BADGE_ICON_SRC, PENDING_BADGE_SRC } from "../lib/moveKinds.js";
 import { Swords } from "./ocIcons.jsx";
 
 import { t } from "../lib/i18n.js";
@@ -13,12 +13,18 @@ export function postBadge(kind, size = 14) {
   return badgeIcon(kind, size);
 }
 export function badgeIcon(kind, size = 14) {
-  // (디자인) 수 체계 아이콘이 정해지기 전(엔진 계산 중)에는 정적인 "…" 대신, 평가 막대의 탐색
-  // 인디케이터와 같은 3-dot bounce 애니메이션으로 "계산 중"임을 더 또렷하게 보여준다.
-  if (kind === "pending") return <PendingDots size={size} />;
+  if (kind === "pending") return <PendingBadge size={size} />;
   const src = BADGE_ICON_SRC[kind];
   if (!src) return null;
   return <img src={src} alt={QLABEL[kind] || kind} width={size} height={size} style={{ display: "inline-block", objectFit: "contain", flexShrink: 0 }} />;
+}
+// (v0.9.6, 사용자 요청) 등급이 정해지기 전(엔진 계산 중): 다른 배지와 같은 크기의 회색 십각형 안에서 흰 점 셋이 튄다.
+function PendingBadge({ size }) {   // 점은 SVG 원: 작은 크기에서 HTML 점은 픽셀에 맞춰지며 찌그러진다
+  return (
+    <svg role="img" aria-label={QLABEL.pending} width={size} height={size} viewBox="0 0 100 100" style={{ display: "inline-block", flexShrink: 0, background: "url(" + PENDING_BADGE_SRC + ") center / contain no-repeat" }}>
+      {[0, 1, 2].map((i) => <circle key={i} cx={29 + i * 21} cy="50" r="7" fill="#FFFFFF" style={{ transformBox: "fill-box", animation: "dotbounceBadge 1.1s ease-in-out " + (i * 0.18) + "s infinite" }} />)}
+    </svg>
+  );
 }
 export function PendingDots({ size = 14 }) {
   const d = Math.max(2, size * 0.17);

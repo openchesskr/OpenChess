@@ -7,6 +7,8 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 const ROOT = new URL("../", import.meta.url).pathname;
 export const BADGE_HEX = { brilliant: "#26C2A3", only: "#749BBF", best: "#81B64C", excellent: "#81B64C", good: "#77915F", book: "#D5A47D", tricky: "#7966F4", inaccuracy: "#F7C631", mistake: "#FFA459", miss: "#FF7769", blunder: "#FA412D" };
+// (v0.9.6, 사용자 요청) 등급이 아직 정해지지 않은 수(엔진 계산 중)의 바탕. 기호 대신 화면에서 흰 점 셋이 튄다(components/badges.jsx)
+export const PENDING_HEX = "#9C9C9C";
 const XMLNS = 'xmlns="http://www.w3.org/2000/svg"';
 const n2 = (v) => String(+v.toFixed(2));
 const mix = (a, b, k) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -56,10 +58,10 @@ function glyphSvg(kind, c) {
 }
 const deca = (rx, ry) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5; return [50 + rx * Math.cos(a), 50 + ry * Math.sin(a)]; });
 export function badgeSvg(kind) {
-  const c = BADGE_HEX[kind], O = deca(47.5, 49.5), I = deca(41.5, 43.5), path = round(I, 6);
+  const c = BADGE_HEX[kind] || PENDING_HEX, O = deca(47.5, 49.5), I = deca(41.5, 43.5), path = round(I, 6);
   const faces = [[[2, 3, 4, 5, 6, 7], mix(c, "#000000", 0.09)], [[4, 5, 6], mix(c, "#000000", 0.2)], [[8, 9, 0], mix(c, "#FFFFFF", 0.24)]];
   return `<svg ${XMLNS} width="256" height="256" viewBox="0 0 100 100"><path d="${round(O, 7)}" fill="#D9C79F"/><path d="${round(O.map(([x, y]) => [50 + (x - 50) * 0.985 - 0.5, 50 + (y - 50) * 0.985 - 0.5]), 7)}" fill="#FFFDF6"/>`
-    + `<clipPath id="b"><path d="${path}"/></clipPath><path d="${path}" fill="${c}"/><g clip-path="url(#b)">${faces.map(([ix, f]) => poly(ix.map((i) => I[i]), f)).join("")}</g><g transform="translate(50 50) scale(.98)">${glyphSvg(kind, c)}</g></svg>\n`;
+    + `<clipPath id="b"><path d="${path}"/></clipPath><path d="${path}" fill="${c}"/><g clip-path="url(#b)">${faces.map(([ix, f]) => poly(ix.map((i) => I[i]), f)).join("")}</g>${GLYPH[kind] ? `<g transform="translate(50 50) scale(.98)">${glyphSvg(kind, c)}</g>` : ""}</svg>\n`;
 }
 // 기호만 — 기호에 딱 맞는 정사각형. ratio는 아이콘 속 비율 × 0.95(common.jsx MOVE_FX의 glyph)
 export function fxBox(kind) {
@@ -71,7 +73,7 @@ export function fxSvg(kind) {
   const { x, y, s } = fxBox(kind);
   return `<svg ${XMLNS} width="384" height="384" viewBox="${[x, y, s, s].map(n2).join(" ")}">${glyphSvg(kind, BADGE_HEX[kind])}</svg>\n`;
 }
-export function moveBadgeFiles() { return Object.keys(BADGE_HEX).flatMap((k) => [["public/move-badges/" + k + ".svg", badgeSvg(k)], ["public/move-fx/" + k + ".svg", fxSvg(k)]]); }
+export function moveBadgeFiles() { return [["public/move-badges/pending.svg", badgeSvg("pending")], ...Object.keys(BADGE_HEX).flatMap((k) => [["public/move-badges/" + k + ".svg", badgeSvg(k)], ["public/move-fx/" + k + ".svg", fxSvg(k)]])]; }
 if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
   mkdirSync(ROOT + "public/move-badges", { recursive: true });
   const check = process.argv.includes("--check"); let stale = 0;

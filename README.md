@@ -65,7 +65,7 @@
 
 ### 마스터 자료 합치기
 
-같은 선수가 다른 로마자 표기로 갈라지면 `src/lib/masterAlias.js`에 표기를 넣고 차례로 실행한다: `node scripts/merge-master-profiles.mjs`, `node scripts/build-db-masters.mjs`, `node scripts/build-master-styles.mjs`(수 분), `node scripts/build-share-masters.mjs`, `npm run share:cards -- masters-each <주소>`, `node scripts/check-share-cards.mjs --write`. 옛 주소는 `masterSlugs.json`의 `moved`에 남아 합쳐진 페이지로 열린다.
+같은 선수가 다른 로마자 표기로 갈라지면 `src/lib/masterAlias.js`에 표기를 넣고 차례로 실행한다: `node scripts/merge-master-profiles.mjs`, `node scripts/build-db-masters.mjs`, `node scripts/build-master-profiles-db.mjs --rebuild`(수 분), `node scripts/build-master-slugs.mjs`, `node scripts/build-master-styles.mjs`(수 분), `node scripts/build-share-masters.mjs`, `npm run share:cards -- masters-each <주소>`, `node scripts/check-share-cards.mjs --write`. 옛 주소는 `masterSlugs.json`의 `moved`에 남아 합쳐진 페이지로 열린다. 같은 사람인지 가리는 규칙은 `src/lib/masterGiven.js`에 있고, 자료에 줄인 이름만 있으면 `scripts/lib/masterNames.mjs`의 `FULL`에 온전한 이름을 적는다. `check-master-people`이 다른 사람이 섞이지 않았는지 검사한다.
 
 ## 새 기능 아이디어(백로그)
 

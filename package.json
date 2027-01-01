@@ -18,6 +18,7 @@
     "check:notation-strip": "node scripts/check-notation-strip.mjs",
     "check:play-hub": "node scripts/check-play-hub.mjs",
     "check:billing": "node scripts/check-billing.mjs",
+    "check:master-people": "node scripts/check-master-people.mjs",
     "build": "vite build",
     "postbuild": "node scripts/check-bundle-size.mjs",
     "build:app": "node scripts/build-app.mjs",

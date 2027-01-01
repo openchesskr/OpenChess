@@ -7,7 +7,9 @@ export const MASTER_ALIAS = {
   "bruzonbatista|l": "Bruzon",
 };
 const low = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+// 애칭이나 성과 이름의 순서 때문에 첫 글자가 다른 마스터
+const KEY_ALIAS = { "fischer|b": "fischer|r", "gujrathi|v": "vidit|s", "vidit|g": "vidit|s", "salem|s": "salem|a", "saleh|s": "salem|a", "tabatabaei|a": "tabatabaei|m", "lagno|k": "lahno|k" };
 /** "성|이름 첫 글자" 키 → 대표 키 */
-export const aliasKey = (key) => { const a = MASTER_ALIAS[key]; return a ? low(a) + "|" + key.split("|")[1] : key; };
+export const aliasKey = (key) => { if (KEY_ALIAS[key]) return KEY_ALIAS[key]; const a = MASTER_ALIAS[key]; return a ? low(a) + "|" + key.split("|")[1] : key; };
 /** 성, 이름 → 대표 성 */
 export const aliasSurname = (sur, given) => MASTER_ALIAS[low(sur) + "|" + low(given).slice(0, 1)] || sur;
