@@ -16,5 +16,6 @@ ok(/dismissedAnnounceVersion == null\) \{ setDailyPuzzleLastShownAt\(\(v\) => v 
 ok(/const announceWillShow = dismissedAnnounceVersion !== APP_VERSION;/.test(app), "App.jsx: 첫 방문 처리가 끝나기 전에 일일 퍼즐 창이 뜰 수 있음");
 ok(/addEventListener\(LOGIN_EVENT/.test(app), "App.jsx: 로그인 부탁(lib/loginPrompt.js)을 듣지 않음");
 ok(!/disabled=\{!myUid/.test(play) && (play.match(/askLogin/g) || []).length >= 5, "play.jsx: 로그인이 필요한 버튼이 꺼진 채 있거나 로그인 창을 열지 않음");
+ok(/dismissedAnnounceVersion == null && landedHomeRef\.current && !uid && !needUser && !isCrawler\(\)\) setStartOpen\(true\)/.test(app), "App.jsx: 시작 화면이 처음 온 사람의 첫 화면 주소가 아닌 곳에서도 뜨거나, 검색 로봇에게 보임");
 if (fails.length) { console.error("✖ check-first-visit 실패:\n - " + fails.join("\n - ")); process.exit(1); }
 console.log("✔ check-first-visit: 첫 방문 창 겹침, 로그인 버튼 통과");

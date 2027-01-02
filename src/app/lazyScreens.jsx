@@ -21,6 +21,7 @@ const LOADERS = {
   legacy: afterFullCatalog(() => import("./legacyFeed.jsx")),
   safety: afterFullCatalog(() => import("../components/chatPlus.jsx")),   // (v0.9.5) 수 설명 신고와 차단
   feedback: afterFullCatalog(() => import("../components/feedbackSheet.jsx")),   // (v0.9.7) 의견 보내기
+  start: afterFullCatalog(() => import("./startScreen.jsx")),   // (v0.9.8) 처음 온 사람의 시작 화면
   attend: afterFullCatalog(() => import("../components/attendCelebration.jsx")),   // (v0.8.4) 하루 첫 접속 출석 애니메이션
 };
 
@@ -62,6 +63,7 @@ export const WindowPage = lazyScreen("windowPage", "WindowPage");
 export const ProfileEditSheet = lazyScreen("profileEdit", "ProfileEditSheet");
 export const FeedbackSheet = lazyScreen("feedback", "FeedbackSheet");
 export const FeedbackDevPanel = lazyScreen("feedback", "FeedbackDevPanel");
+export const StartScreen = lazyScreen("start", "StartScreen", <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "#1B1009" }} />);   // 받는 동안 뒤의 분석 탭이 번쩍이지 않게 바탕만 먼저
 export const AttendCelebration = lazyScreen("attend", "AttendCelebration");
 
 /** 첫 화면이 그려진 뒤 쉬는 시간에 나머지 화면 파일을 하나씩 미리 받는다. first: 지금 탭에 해당하는 key를 먼저. */

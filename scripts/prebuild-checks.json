@@ -4,6 +4,7 @@
   ],
   "checks": [
     "check-first-visit",
+    "check-guest-carry",
     "check-mec-facts",
     "check-mec-tactics",
     "check-deckmate",

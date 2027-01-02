@@ -50,14 +50,17 @@ import { addPost, removePost, toggleSaved, normalizeSaved, parseLegacyPath, lega
 import { applyPlayEvent, normalizePlayQuest, normalizeServerPlayQuest, unclaimedKeys, onPlayEvent } from "./lib/playQuest.js";
 import { AnalysisTab } from "./app/analysis.jsx";
 // (v0.7.9 성능) 분석 탭(기본 첫 화면) 밖의 탭·창은 처음 열 때 받는다 — src/app/lazyScreens.jsx
-import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, SuspendedNotice, FeedbackSheet, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, WindowPage, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
+import { StartScreen, PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, SuspendedNotice, FeedbackSheet, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, WindowPage, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
 import { LOGIN_EVENT } from "./lib/loginPrompt.js";
 import { ATTEND_EMPTY, ATTEND_CELEBRATE_KEY, attendFirstEver, attendShown, attendTick, normalizeAttend } from "./lib/attendance.js";
 import { DAILY_STREAK_EMPTY, normalizeDailyStreak, isDailyLine } from "./lib/dailyLine.js";
 import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos, consumeFreshVisit, posHasMoves, restoreOfferOf, saveRestoreOffer, loadRestoreOffer } from "./lib/analysisPos.js";
 
-import { t, tx } from "./lib/i18n.js";
+import { t, tx, WORD_BREAK } from "./lib/i18n.js";
 import { dexEntryPath } from "./lib/dexRoutes.js";
+import { carryGuest } from "./lib/guestCarry.js";
+import { isCrawler } from "./lib/crawler.js";
+import { askPlayScreen } from "./lib/firstStep.js";
 import { normalizeLessonState, markLessonDone, lessonSummary } from "./lib/lessons/state.js";   // (v0.7.9) 레슨 본문 없이 진도만
 import { usePageTitle } from "./lib/pageTitle.js";
 // (v0.8.1) 코치 봇 승리 수 { kokoa, milku } — 저장된 값은 음이 아닌 정수만, 기기·서버 기록을 합칠 때는 큰 쪽.
@@ -196,6 +199,7 @@ export default function App() {
   }), []);
   const [savedLegacies, setSavedLegacies] = useState([]);   // (v0.7.4) 남의 유산 게시물 저장함 — 비공개, 진행 정보(progress)에 저장
   const [loaded, setLoaded] = useState(false);
+  const [startOpen, setStartOpen] = useState(false), landedHomeRef = useRef(typeof window !== "undefined" && window.location.pathname === "/" && !window.location.hash);
   const [liveOn, setLiveOn] = useState(true);
   const [focusActive, setFocusActive] = useState(false);
   const [toast, setToast] = useState(null);
@@ -830,6 +834,7 @@ export default function App() {
   //  다음 버전부터 공지한다. 일일 퍼즐 창도 첫 화면을 가리지 않게 이때 한 번 미룬다(3시간 뒤나 다음 날부터 평소대로).
   useEffect(() => {
     if (!loaded) return;
+    if (dismissedAnnounceVersion == null && landedHomeRef.current && !uid && !needUser && !isCrawler()) setStartOpen(true);
     if (dismissedAnnounceVersion == null) { setDailyPuzzleLastShownAt((v) => v || Date.now()); setDismissedAnnounceVersion(APP_VERSION); setAnnounceOpen(false); return; }
     setAnnounceOpen(dismissedAnnounceVersion !== APP_VERSION);
   }, [loaded, dismissedAnnounceVersion]);
@@ -1079,7 +1084,14 @@ export default function App() {
     setSavedLegacies(normalizeSaved(pr.savedLegacies)); setPlayQuest(normalizePlayQuest(pr.playQuest));
     setLineClearOn(pr.lineClearOn !== false); setPuzzleClearOn(pr.puzzleClearOn !== false); setCoachBubbleOn(pr.coachBubbleOn === true); setMgDangerOn(pr.mgDangerOn === true); setMoveFxMode(moveFxModeFromSaved(pr) || DEFAULT_MOVE_FX_MODE);
   }, []);
-  const onAuth = useCallback((acc) => { if (!acc) return; markOffline(false); setUser(acc.username); setUid(acc.uid); const pr = acc.progress || {};
+  // (v0.9.8, 사용자 요청) 처음 온 사람이 첫 화면 주소(/)로 들어왔을 때만 한 번 보이는 시작 화면. 공유 링크나 탭 주소로 온 사람은 보려던 화면을 그대로 본다.
+  const guestRef = useRef(null); guestRef.current = uid ? null : { solved, lineSolves, lessons: lessonState };   // 가입 전 기록(로그인하면 비운다)
+  const [carryNotice, setCarryNotice] = useState(null);
+  useEffect(() => { if (!carryNotice) return undefined; const id = setTimeout(() => setCarryNotice(null), 6000); return () => clearTimeout(id); }, [carryNotice]);
+  const onAuth = useCallback((acc) => { if (!acc) return; markOffline(false); setUser(acc.username); setUid(acc.uid);
+    // (v0.9.8, 사용자 결정) 막 가입한 계정이면 가입 전에 이 기기에서 푼 퍼즐과 끝낸 레슨을 옮긴다. 쓰던 계정에는 섞지 않고, 경험치와 코인은 옮기지 않는다(lib/guestCarry.js)
+    const carried = carryGuest(guestRef.current, acc.progress), pr = carried ? carried.progress : acc.progress || {};
+    if (carried && (carried.puzzles || carried.lessons)) setCarryNotice({ puzzles: carried.puzzles, lessons: carried.lessons });
     economyGet().then((e) => e && applyEconomyRef.current(e)).catch(() => { });   // (v0.7.0 BUG-113) 서버 원장 값으로 시작(로그인 전 게스트가 쌓은 값은 이어받지 않는다)
     prevTierIndexRef.current = null; applyAccountProgress(pr);
     // (버그 수정) 이전엔 각 필드를 "없으면 직전 상태(p) 값 유지"로 병합했다 — 새 계정에 닉네임/사진이
@@ -2344,6 +2356,12 @@ export default function App() {
           같은 팝업이 그대로 다시 뜬다. */}
       {puzzleNoticeOpen && !winPage && !joining && todayPuzzle && <DailyPuzzleNoticeModal puzzle={todayPuzzle} solveCount={Math.max((solveCounts && solveCounts[puzzleNo(todayPuzzle.id)]) || 0, solved.has(todayPuzzle.id) ? 1 : 0)} onOpen={() => { openDailyPuzzle(); closePuzzleNotice(false); }} onClose={(hideToday) => closePuzzleNotice(hideToday)} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "dailypuzzle")} />}
       <AnimatePresence>{questClearOpen && <DailyQuestClearedModal key="questClearModal" dailyQuest={dailyQuest} chesscom={chesscom} onOpenGameAnalyze={onOpenGameAnalyze} onClose={() => setQuestClearOpen(false)} />}</AnimatePresence>
+      {startOpen && !uid && !needUser && !winPage && <StartScreen onLogin={() => openAuth("login")} onPick={(k) => {
+        setStartOpen(false);
+        if (k === "learn") switchTab("learn");
+        else if (k === "bot" || k === "puzzle") { askPlayScreen(k); switchTab("store", k === "bot" ? "/play/standard" : "/play"); }
+      }} />}
+      {carryNotice && <div role="status" onClick={() => setCarryNotice(null)} style={{ position: "fixed", left: "50%", bottom: 90, transform: "translateX(-50%)", zIndex: 95, maxWidth: 340, width: "calc(100% - 32px)", background: "#241509", color: "#F2E8D5", border: "1px solid #C49A50", borderRadius: 12, padding: "12px 14px", fontSize: 13, lineHeight: 1.5, cursor: "pointer", wordBreak: WORD_BREAK }}>{t("가입 전 기록을 계정에 저장함. 퍼즐 {0}개, 레슨 {1}개", carryNotice.puzzles, carryNotice.lessons)}</div>}
       {authNotice && <div onClick={() => setAuthNotice("")} style={{ position: "fixed", left: "50%", bottom: 90, transform: "translateX(-50%)", zIndex: 95, maxWidth: 340, width: "calc(100% - 32px)", background: "#241509", color: "#F2E8D5", border: "1px solid #C49A50", borderRadius: 12, padding: "12px 14px", fontSize: 13, lineHeight: 1.5, boxShadow: "0 12px 30px -8px rgba(0,0,0,.6)", cursor: "pointer" }}>{authNotice} <span style={{ opacity: .7, fontSize: 11 }}>{t("(탭하여 닫기)")}</span></div>}
       {needUser && <UsernameSetupModal account={needUser} onDone={(acc) => { setNeedUser(null); if (acc) onAuth(acc); }} onCancel={async () => { try { await authLogout(); } catch { } setNeedUser(null); setUser(null); setUid(null); }} />}
       {/* (v0.6.5) 데스크톱 도킹 창 — 채팅은 대화마다 창이 따로 열리고, 검색·친구·채팅 목록은 하나씩. 배경 화면은 그대로 쓸 수 있다. */}

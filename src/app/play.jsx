@@ -44,6 +44,7 @@ import { t, tx, lang, WORD_BREAK } from "../lib/i18n.js";
 import { useActivity } from "../lib/myActivity.js";
 import { PLAY_SPECIAL_GAMES, PLAY_PVP_GAMES } from "./playSpecialGames.jsx";
 import { STAGE_COLS, STAGE_ROWS, stageBlocked } from "../lib/hubStage.js";   // (v0.8.8) 미니게임 버튼에서 기물이 설 수 있는 칸
+import { wantsPlayScreen, clearPlayScreen } from "../lib/firstStep.js";
 import { ModeHero, ModeIcon, MODE_TAGS, modeHeading } from "../components/modeHero.jsx";   // (v0.8.0) 모드 소개 박스
 import { BotTierButton, SideSwatch } from "../components/botTierButton.jsx";
 import { openLeaderboard, leaderboardTarget } from "../lib/leaderboardNav.js";   // (v0.8.1) 랭킹 → 소셜 탭 리더보드   // (v0.8.0) 봇 수준 버튼
@@ -5300,7 +5301,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   // (v0.4.3 UI 개편) 사용자 요청 — 설정 화면을 "타임 컨트롤 고르기 → 대국 상대 찾기/봇과 플레이하기/
   // 친구와 플레이하기 3택" 한 화면으로 합쳤다. "봇과 플레이하기"만 진영·봇 등급을 더 골라야 해서
   // "choose"(3택 화면) → "bot"(진영·등급 선택 화면)으로 넘어가는 하위 단계를 따로 둔다.
-  const [setupPhase, setSetupPhase] = useState("choose"); // "choose" | "bot"
+  const [setupPhase, setSetupPhase] = useState(() => (wantsPlayScreen("bot") ? "bot" : "choose")); // "choose" | "bot"
   const [pvpWaiting, setPvpWaiting] = useState(false);
   const [pvpGame, setPvpGame] = useState(null); // pvp_games 행(id, white_uid, black_uid, sans, status)
   const [pvpErr, setPvpErr] = useState("");
@@ -6036,7 +6037,8 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   const stackRef = useRef(null), specialWrapRef = useRef(null), dqWrapRef = useRef(null);
   // (v0.8.4) 데스크톱 격자: 세 블록 칸의 높이를 재 왼쪽 그림 칸 폭(--oc-play-panel)을 블록 높이와 같게(정사각형) 맞춘다. 재기는 ResizeObserver 알림 안에서만.
   const [stackBlockH, setStackBlockH] = useState(0);
-  const [puzzleOpen, setPuzzleOpen] = useState(false);
+  const [puzzleOpen, setPuzzleOpen] = useState(() => wantsPlayScreen("puzzle"));   // (v0.9.8) 시작 화면에서 "퍼즐 풀기"로 왔으면 바로 연다
+  useEffect(clearPlayScreen, []);
   useEffect(() => {
     if (!pagedPlay || typeof ResizeObserver === "undefined") return undefined;
     // 일일 퀘스트 카드의 제 높이 — fill로 늘어나 있어도 줄(자식) 높이를 더해 계산한다(늘어난 칸 = flex-grow인 목록은 안쪽 줄의 합)
