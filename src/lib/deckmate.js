@@ -7,7 +7,8 @@
 //    x·+는 넣지 않아도 수가 된다(넣으면 그 자리에 새 카드가 온다). (v0.9.1 BUG-340) 폰이 잡는 수는 기보대로 출발 열 카드가 꼭 필요하다(exd5 = e d 5, d 5만으로는 안 됨).
 //  · 특수 카드(화면 우하단 세 자리 고정): 오프닝(@, 한 장이 수 하나, 오프닝에 늘 1장), 캐슬링(O-O·O-O-O)·프로모션(=f8 …, Q·R·B·N 카드와 함께)은 다음 수에 가능하면 새 카드가 올 때 자동으로 들어오고, 못 쓰게 되면 사라진다.
 //  · 공격 카드 3장: 금지(!, 뒤에 일반·결합 카드 한 장 → 상대가 그 글자 카드를 두 턴 동안 못 씀), 잠금(&, 상대가 다음 한 턴이 끝날 때까지 교체 불가), 시간 역행(<, 상대가 방금 둔 수를 되돌림).
-//    한 차례에 공격 카드는 한 장. 금지·잠금은 낸 뒤에 수를 둘 턴을 하나 더 얻는다(시계도 새로). 역행은 되돌린 뒤 상대가 다시 둔다 — 내가 수를 한 번 둘 때까지 다시 쓸 수 없다(끝없는 되돌리기 방지).
+//    (v0.9.6, 사용자 요청) 공격 카드는 종류와 상관없이 내 차례로 3턴에 한 번(DM_ATTACK_EVERY). 1턴에 쓰면 내가 수를 세 번 둔 뒤인 4턴에 다시 쓴다(끝없는 되돌리기도 막힌다).
+//    금지·잠금은 낸 뒤에 수를 둘 턴을 하나 더 얻는다(시계도 새로). 역행은 되돌린 뒤 상대가 다시 둔다.
 //    역행: 포지션·기보·상대에게 걸린 금지와 잠금의 남은 턴이 그 수를 두기 전으로 돌아가고, 상대가 냈던 카드는 이전과 다른 카드로 바뀐다.
 //  · 등장 확률: 그 포지션의 상위 수(Stockfish가 화면에서 계산해 top으로 넘긴다, lib/deckmateEngine.js. 없으면 얕은 평가)를 글자로 쪼개 많이 나오는 글자일수록 잘 나온다(dmWeights). 상위 수에 식별자가 필요한 수가 있으면 구분 카드 확률이 크게 오른다.
 //  · 교체: (v0.9.1, 사용자 요청) 한 턴에 기회 DM_SWAP_ROUNDS번, 기회마다 DM_SWAP_CARDS장까지. 다 채우면 저절로, 덜 채워도 완료(swap_done)하면 그 기회가 끝난다. 상대 턴에도 된다. 바꾼 카드로 좋은 수를 완성할 수 있으면 그 글자가 잘 나온다.
@@ -28,6 +29,8 @@ export const dmQuota = (phase) => ({ ...DM_QUOTA, comb: phase === "opening" ? 2 
 /** 특수 카드 자리 수(오프닝 + 캐슬링 + 프로모션) */
 export const DM_SPECIAL_SLOTS = 3;
 export const DM_BAN_TURNS = 2;
+/** 공격 카드를 다시 쓸 때까지 내가 둬야 하는 수(쓴 차례의 수 포함) */
+export const DM_ATTACK_EVERY = 3;
 export const DM_TURN_MS = 30000, DM_STUCK_MS = 15000;
 /** 교체 기회(내 수와 내 수 사이에 쓰는 횟수), 기회마다 바꿀 수 있는 장수, 둘을 곱한 한 턴의 최대 장수 */
 export const DM_SWAP_ROUNDS = 3, DM_SWAP_CARDS = 5, DM_SWAPS = DM_SWAP_ROUNDS * DM_SWAP_CARDS;
@@ -407,11 +410,11 @@ function expandWild(chars, banned) {
   if (i < 0) return [chars];
   return [...PIECES, ...FILES, ...RANKS].filter((c) => !banned || !banned.includes(c)).flatMap((c) => expandWild([...chars.slice(0, i), c, ...chars.slice(i + 1)], banned));   // 조커도 금지 글자가 될 수 없다
 }
-/** 공격 카드 읽기 — 반환 { ok: true, attack: "ban"|"lock"|"rewind", banned? } | { ok: false, reason: "ban_count"|"ban_kind"|"attack_alone"|"attack_used"|"rewind_none"|"rewind_twice"|"banned" }
- *  ctx { attacked(이번 차례에 이미 공격 카드를 냄), canRewind(되돌릴 상대 수가 있음), rewound(내가 되돌린 뒤 아직 수를 두지 않음), banned } */
+/** 공격 카드 읽기 — 반환 { ok: true, attack: "ban"|"lock"|"rewind", banned? } | { ok: false, reason: "ban_count"|"ban_kind"|"attack_alone"|"attack_wait"(wait: 남은 턴)|"rewind_none"|"banned" }
+ *  ctx { wait(공격 카드를 다시 쓸 때까지 남은 턴), canRewind(되돌릴 상대 수가 있음), banned } */
 export function dmReadAttack(chars, ctx = {}) {
   const at = chars.filter((c) => dmClass(c) === "attack"), rest = chars.filter((c) => dmClass(c) !== "attack");
-  if (ctx.attacked) return { ok: false, reason: "attack_used" };
+  if (ctx.wait > 0) return { ok: false, reason: "attack_wait", wait: ctx.wait };
   if (at.length !== 1) return { ok: false, reason: "attack_alone" };
   const kind = dmCardKind(at[0]);
   if (kind === "ban") {
@@ -421,7 +424,7 @@ export function dmReadAttack(chars, ctx = {}) {
     return { ok: true, attack: "ban", banned: rest[0] };
   }
   if (rest.length) return { ok: false, reason: "attack_alone" };
-  if (kind === "rewind") { if (ctx.rewound) return { ok: false, reason: "rewind_twice" }; if (!ctx.canRewind) return { ok: false, reason: "rewind_none" }; }
+  if (kind === "rewind" && !ctx.canRewind) return { ok: false, reason: "rewind_none" };
   return { ok: true, attack: kind };
 }
 
@@ -464,11 +467,13 @@ export function dmOutcome(chess, plies, hist = null) {
 
 // ── 한 동작 진행(봇 대전·실시간 대전 서버가 함께 쓴다) ──
 //  state: { fen, piles } — piles: { v, w: side, b: side, bans: { w: [{ ch, n }], b }, lock: { w, b }, hist: [포지션 키], undo, ev, clock? }
-//   side: { hand, swaps(이번 턴에 쓴 교체 장수, dmSwapInfo), attacked, rewound }
+//   side: { hand, swaps(이번 턴에 쓴 교체 장수, dmSwapInfo), attacked(추가 턴 중), rewound(되돌린 뒤 아직 수를 두지 않음), wait(공격 카드를 다시 쓸 때까지 둬야 하는 수) }
 //   bans[c]: c가 쓸 수 없는 글자와 남은 턴(c가 수를 둘 때마다 1씩 준다), lock[c]: c가 다음 수를 둘 때까지 교체 불가
 //   undo: 마지막 수를 되돌릴 재료(브라우저에는 보내지 않는다), ev: 마지막 공격 카드 { n, by, k, ch? }(상대 화면 연출용)
 const histKey = (fen) => ecoHash(bookPositionKey(fen));
-const newSide = (hand) => ({ hand, swaps: 0, attacked: false, rewound: false });
+const newSide = (hand) => ({ hand, swaps: 0, attacked: false, rewound: false, wait: 0 });
+/** 공격 카드를 다시 쓸 때까지 남은 턴(0이면 쓸 수 있음). wait가 없는 저장 상태(규칙이 바뀌기 전에 시작한 대국)는 이번 차례에 쓴 것만 센다 */
+export const dmAttackWait = (side) => (side.wait != null ? side.wait : side.attacked || side.rewound ? DM_ATTACK_EVERY : 0);
 /** 처음 포지션의 엔진 상위 수(Stockfish 18 Lite로 미리 계산) — 첫 손패는 엔진이 켜지기 전에 나눠 준다 */
 export const DM_START_TOP = { w: ["d2d4", "e2e4", "g1f3", "g2g3", "c2c4", "c2c3", "e2e3", "b1c3"], b: ["e7e5", "d7d5", "g8f6", "c7c5", "e7e6", "g7g6", "c7c6", "b8c6"] };
 export function dmInitState(rng = Math.random) {
@@ -542,11 +547,11 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random, op
     return finish({ ...state, piles: { ...piles, [color]: { ...P, hand: s.hand, swaps: (P.swaps || 0) + cards.length } } }, { drawn: [...r.drawn, ...s.drawn] });
   }
   if (kind === "attack") {
-    const u = piles.undo, a = dmReadAttack(chars, { attacked: P.attacked, rewound: P.rewound, canRewind: !!u && u.by === opp, banned });
+    const u = piles.undo, a = dmReadAttack(chars, { wait: dmAttackWait(P), canRewind: !!u && u.by === opp, banned });
     if (!a.ok) return { ok: false, error: a.reason };
     const ev = { n: ((piles.ev && piles.ev.n) || 0) + 1, by: color, k: a.attack, ...(a.banned ? { ch: a.banned } : {}) };
     if (a.attack !== "rewind") {
-      const r = replaceCards(P.hand, cardIds, { fen: state.fen, color, plies, rng, banned, top: top.now }), next = { ...piles, ev, [color]: { ...P, hand: r.hand, attacked: true } };
+      const r = replaceCards(P.hand, cardIds, { fen: state.fen, color, plies, rng, banned, top: top.now }), next = { ...piles, ev, [color]: { ...P, hand: r.hand, attacked: true, wait: DM_ATTACK_EVERY } };
       if (a.attack === "ban") next.bans = { ...piles.bans, [opp]: [...piles.bans[opp].filter((x) => x.ch !== a.banned), { ch: a.banned, n: DM_BAN_TURNS }] };
       else next.lock = { ...piles.lock, [opp]: true };
       return finish({ ...state, piles: next }, { drawn: r.drawn, attack: a.attack, banned: a.banned || null, fresh: true });
@@ -556,8 +561,8 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random, op
     const oh = replaceCards(O.hand, live.map((s) => s.id), { fen: u.fen, color: opp, plies: nPlies, rng, not: u.cards, top: u.top });
     const mine = replaceCards(P.hand, cardIds, { fen: u.fen, color, plies: nPlies, rng, top: top.next });
     const next = { ...piles, ev, undo: null, hist: piles.hist.slice(0, -1), bans: { ...piles.bans, [opp]: u.bans }, lock: { ...piles.lock, [opp]: u.lock },
-      [opp]: { hand: dmSyncHand(oh.hand, u.fen, opp, nPlies, rng, null, u.top).hand, swaps: u.swaps, attacked: u.attacked, rewound: u.rewound },
-      [color]: { ...P, hand: dmSyncHand(mine.hand, u.fen, color, nPlies, rng, null, top.next).hand, rewound: true } };
+      [opp]: { hand: dmSyncHand(oh.hand, u.fen, opp, nPlies, rng, null, u.top).hand, swaps: u.swaps, attacked: u.attacked, rewound: u.rewound, wait: dmAttackWait(u) },
+      [color]: { ...P, hand: dmSyncHand(mine.hand, u.fen, color, nPlies, rng, null, top.next).hand, rewound: true, wait: DM_ATTACK_EVERY } };
     const r = rescue({ ...state, fen: u.fen, piles: next }, opp, rng, false, u.top);
     return { ok: true, state: r.state, turn: { k: "undo" }, outcome: null, drawn: mine.drawn, move: null, attack: "rewind", banned: null, fresh: true };
   }
@@ -568,9 +573,9 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random, op
   const fen = chess.fen(), nPlies = plies + 1, m = r.move, hist = [...piles.hist, histKey(fen)];
   const turn = { c: color, k: "play", san: m.san, cards: chars, from: m.from, to: m.to, flags: m.flags, captured: m.captured || null, promotion: m.promotion || null };
   const w = dmWeights(fen, color, nPlies, top.next), rep = replaceCards(P.hand, cardIds, { fen, color, plies: nPlies, rng, w }), s = dmSyncHand(rep.hand, fen, color, nPlies, rng, w);
-  const undo = { by: color, fen: state.fen, top: (engineMoves(state.fen, color, top.now) || []).map((m) => m.from + m.to + (m.promotion || "")), cards: chars, slots: Object.values(rep.map).map((id) => ({ id })), bans: piles.bans[color], lock: piles.lock[color], swaps: P.swaps, attacked: P.attacked, rewound: P.rewound };
+  const undo = { by: color, fen: state.fen, top: (engineMoves(state.fen, color, top.now) || []).map((m) => m.from + m.to + (m.promotion || "")), cards: chars, slots: Object.values(rep.map).map((id) => ({ id })), bans: piles.bans[color], lock: piles.lock[color], swaps: P.swaps, attacked: P.attacked, rewound: P.rewound, wait: dmAttackWait(P) };
   const next = { ...piles, hist, undo, bans: { ...piles.bans, [color]: piles.bans[color].map((b) => ({ ch: b.ch, n: b.n - 1 })).filter((b) => b.n > 0) }, lock: { ...piles.lock, [color]: false },
-    [color]: { hand: s.hand, swaps: 0, attacked: false, rewound: false } };
+    [color]: { hand: s.hand, swaps: 0, attacked: false, rewound: false, wait: Math.max(0, dmAttackWait(P) - 1) } };
   const outcome = dmOutcome(chess, nPlies, hist);
   let st = { ...state, fen, piles: next };
   if (!outcome) { next[opp] = { ...piles[opp], hand: dmSyncHand(piles[opp].hand, fen, opp, nPlies, rng).hand }; st = rescue(st, opp, rng).state; }   // 상대 차례가 됐다: 단계·특수 카드·오프닝 카드의 수를 맞추고, 잠겼는데 둘 수가 없으면 풀어 준다
@@ -579,7 +584,7 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random, op
 /** color에게 보여 줄 수 있는 것만 — 상대 손패·되돌리기 재료는 넣지 않는다. 서버는 같은 모양을 SQL deckmate_view로 돌려준다. */
 export function dmView(state, color) {
   const p = state.piles, me = p[color], opp = color === "w" ? "b" : "w";
-  return { fen: state.fen, color, hand: me.hand, swaps: me.swaps || 0, attacked: !!me.attacked, rewound: !!me.rewound, can_rewind: !!p.undo && p.undo.by === opp, opp_hand: p[opp].hand.length, bans: p.bans, lock: p.lock, ev: p.ev };
+  return { fen: state.fen, color, hand: me.hand, swaps: me.swaps || 0, attacked: !!me.attacked, rewound: !!me.rewound, attack_wait: dmAttackWait(me), can_rewind: !!p.undo && p.undo.by === opp, opp_hand: p[opp].hand.length, bans: p.bans, lock: p.lock, ev: p.ev };
 }
 
 // ── 제한 시간(v0.8.9, 사용자 요청) ──
@@ -654,7 +659,7 @@ export const DM_BOT_LEVELS = [
 /** 봇의 한 동작(top: 엔진 상위 수 { now: 봇, opp: 상대 }, 금지·교체할 카드를 고를 때) — { kind: "play", cards, pick, move } | { kind: "attack", cards, attack, banned? } | { kind: "swap", cards } */
 export function dmBotTurn(state, plies, level = DM_BOT_LEVELS[1], rng = Math.random, top = {}) {
   const chess = new Chess(state.fen), me = chess.turn(), opp = me === "w" ? "b" : "w", P = state.piles[me], banned = dmBanFor(state, me);
-  const playable = dmPlayable(chess, P.hand, banned), find = (ch) => !P.attacked && P.hand.find((c) => c.ch === ch);
+  const playable = dmPlayable(chess, P.hand, banned), find = (ch) => !dmAttackWait(P) && P.hand.find((c) => c.ch === ch);
   let best = null, bestV = -Infinity;
   for (const p of playable) {
     chess.move(p.move);
@@ -666,7 +671,7 @@ export function dmBotTurn(state, plies, level = DM_BOT_LEVELS[1], rng = Math.ran
   if (bestV < 1900) {
     // 시간 역행: 상대의 마지막 수로 2점 넘게 잃었거나 곧 메이트당할 때
     const rw = find(DM_REWIND), u = state.piles.undo;
-    if (rw && u && u.by === opp && !P.rewound) {
+    if (rw && u && u.by === opp) {
       const lost = evalFor(new Chess(u.fen), me) - evalFor(chess, me);
       if ((lost >= 2 || bestV <= -900) && rng() < (level.depth === 0 ? 0.35 : 0.85)) return { kind: "attack", attack: "rewind", cards: [rw] };
     }

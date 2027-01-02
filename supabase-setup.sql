@@ -6190,6 +6190,8 @@ begin
     'hand', v_st.piles #> array[v_my, 'hand'],
     'swaps', coalesce(v_st.piles #> array[v_my, 'swaps'], '0'::jsonb),
     'attacked', coalesce(v_st.piles #> array[v_my, 'attacked'], 'false'::jsonb), 'rewound', coalesce(v_st.piles #> array[v_my, 'rewound'], 'false'::jsonb),
+    -- (v0.9.6) 공격 카드를 다시 쓸 때까지 남은 턴. 규칙이 바뀌기 전에 시작한 대국은 wait가 없다(dmAttackWait와 같은 계산)
+    'attack_wait', coalesce(v_st.piles #> array[v_my, 'wait'], case when 'true' in (v_st.piles #>> array[v_my, 'attacked'], v_st.piles #>> array[v_my, 'rewound']) then '3'::jsonb else '0'::jsonb end),
     'can_rewind', coalesce(v_st.piles #>> '{undo,by}' = v_op, false),
     'opp_hand', jsonb_array_length(v_st.piles #> array[v_op, 'hand']),
     -- 양쪽에 걸린 금지 글자와 남은 턴·교체 잠금·마지막 공격 카드·이모티콘 — 공개 정보

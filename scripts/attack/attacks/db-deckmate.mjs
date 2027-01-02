@@ -100,7 +100,7 @@ export default [
             continue;
           }
           const u = st.piles.undo, rw = st.piles[turn].hand.find((c) => c.ch === "<");
-          const bt = u && rw && undo < 3 && !st.piles[turn].rewound && !st.piles[turn].attacked && u.by !== turn ? { kind: "attack", cards: [rw], attack: "rewind" } : dmBotTurn(st, plies, DM_BOT_LEVELS[1]);
+          const bt = u && rw && undo < 3 && !st.piles[turn].wait && u.by !== turn ? { kind: "attack", cards: [rw], attack: "rewind" } : dmBotTurn(st, plies, DM_BOT_LEVELS[1]);
           const r = await call(uid, { action: "dm_" + bt.kind, game_id: id, cards: bt.cards.map((c) => c.id), pick: bt.pick });
           if (r.code !== 200) { errs.push(r.code + " " + JSON.stringify(r.body)); break; }
           const v = view(sb, uid, id), { now: _a, ...a } = v, { now: _b, ...b } = r.body.view, norm = (x) => JSON.stringify(Object.keys(x).sort().map((k) => [k, x[k] && typeof x[k] === "object" ? JSON.stringify(x[k]).split("").sort().join("") : x[k]]));
