@@ -18,7 +18,7 @@ const ZONES = [
   ["src/components/modeHero.jsx", null, null],
   ["src/components/modeIcons.jsx", null, null],   // (v0.8.1) 플레이 모드 아이콘(미니게임 4종 다시 디자인)
   ["src/components/botTierButton.jsx", null, null],
-  ["src/app/startScreen.jsx", null, null],   // (v0.9.8) 처음 온 사람의 시작 화면
+  ["src/lib/posterArt.js", null, null],   // (v0.9.8) 시작 화면과 링크 카드의 포스터 그림
   ["src/components/attendCelebration.jsx", null, null],   // (v0.8.4) 하루 첫 접속 출석 애니메이션: 큰 파셋 불꽃·불티·요일 칸
   ["src/components/dexCardKit.jsx", "export function CardEmblem(", "\n}\n"],   // (v0.7.9) 마스터 상세 카드 엠블럼
   ["src/app/lessons.jsx", "function GlyphChip(", "\n}\n"],
@@ -57,7 +57,7 @@ for (const [file, from, to] of ZONES) {
   // 이음매 메움(맞닿은 면 사이 실틈을 바탕색으로 덮는 것)은 윤곽선이 아니므로 뺀다: stroke={base} strokeWidth={SEAM}
   const code = body.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "").replace(/stroke=\{base\} strokeWidth=\{SEAM\}/g, "").replace(/fill="\$\{f\}" stroke="\$\{f\}" stroke-width="\.8"/g, "");
   if (/\bstroke(Width)?=|\bstroke:/.test(code)) fails.push(file + " (" + (from || "전체") + "): 윤곽선(stroke)으로 그린 부분이 있음 — 채운 면(fill)으로 바꿀 것");
-  const usesKit = /Facet[A-Z]\w*|facetRamp|leafHalves|taperedStem|FACET_GOLD|GOLD(_FACET)?\.\w+|\bgem\(|\bplate\(/.test(code);
+  const usesKit = /Facet[A-Z]\w*|facetRamp|leafHalves|taperedStem|FACET_GOLD|GOLD(_FACET)?\.\w+|\bgem\(|\bplate\(/.test(code) || /import \{[^}]*\bpiece\b[^}]*\} from "\.\/storeArt\.js"/.test(code);   // storeArt의 piece: 왼쪽 밝은 면, 오른쪽 어두운 면으로 나눈 포스터 기물
   const tones = new Set((code.match(/fill=\{?"(#[0-9A-Fa-f]{6})"|'(#[0-9A-Fa-f]{6})'/g) || []).map((x) => x.slice(-8, -1)));
   if (!usesKit && tones.size < 3 && file !== "src/components/facetIcons.jsx") fails.push(file + " (" + from + "): 면 분할 부품도, 3톤 이상의 면도 없음");
 }

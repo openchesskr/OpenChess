@@ -1,29 +1,14 @@
 // (v0.9.4) 링크 미리보기 카드의 그림. 스토어 대표 이미지(storeArt.js)와 같은 2D 기물, 같은 크림·갈색·금색만 쓴다. 카드마다 630×630 그림 하나와 바탕색이 있다.
 import { C, KNIGHT, piece, tiles } from "../../src/lib/storeArt.js";
-const { cr, cr2, tan, br, dk, dk2, go, go2, rd } = C, S = 105;
-const R = (x, y, w, h, f, rx = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"${rx ? ` rx="${rx}"` : ""}/>`;
-const O = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
-const D = (d, f) => `<path d="${d}" fill="${f}"/>`;
-const T = (x, y, s, f, t, a = "middle") => `<text x="${x}" y="${y}" font-size="${s}" font-weight="800" font-family="Outfit" text-anchor="${a}" fill="${f}">${t}</text>`;
-const seq = (n) => Array.from({ length: n }, (_, i) => i);
-const board = (x, y, n, s, a, b, m = n) => R(x, y, n * s, m * s, a) + seq(m).flatMap((r) => seq(n).filter((c) => (r + c) % 2).map((c) => R(x + c * s, y + r * s, s, s, b))).join("");
-// 두 면으로 나눈 원, 방패, 별(왼쪽이 밝다)
-const half = (x, y, r, a, b) => O(x, y, r, a) + D(`M${x} ${y - r}A${r} ${r} 0 0 1 ${x} ${y + r}z`, b);
-const star = (x, y, r, a, b) => { const p = seq(10).map((i) => { const q = i % 2 ? r * .42 : r, t = -Math.PI / 2 + i * Math.PI / 5; return [x + q * Math.cos(t), y + q * Math.sin(t)]; }); return D("M" + p.map((v) => v.map((n) => n.toFixed(1)).join(" ")).join("L") + "z", a) + seq(5).map((i) => { const u = p[i * 2], v = p[(i * 2 + 1) % 10]; return D(`M${x} ${y}L${u[0].toFixed(1)} ${u[1].toFixed(1)}L${v[0].toFixed(1)} ${v[1].toFixed(1)}z`, b); }).join(""); };
-const arrow = (x1, y1, x2, y2, w, a, b) => { const l = Math.hypot(x2 - x1, y2 - y1), g = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI, h = w * 2.1; return `<g transform="translate(${x1} ${y1}) rotate(${g})">${D(`M0 ${-w / 2.6}L${l - h} ${-w / 2}V${-w * 1.35}L${l} 0H0z`, a)}${D(`M0 ${w / 2.6}L${l - h} ${w / 2}V${w * 1.35}L${l} 0H0z`, b)}</g>`; };
-// 기물을 칸(x, y, 크기 s) 가운데에 놓는다
-const P = (t, x, y, s, a, b) => piece(t, x, y + s * .02, s / 100, a, b);
-const quarter = (x, y, s, k, f) => { const p = [[x, y, x + s, y, x, y + s], [x + s, y, x + s, y + s, x, y], [x + s, y + s, x, y + s, x + s, y], [x, y + s, x, y, x + s, y + s]][k]; return D(`M${p[0]} ${p[1]}L${p[2]} ${p[3]}A${s} ${s} 0 0 1 ${p[4]} ${p[5]}z`, f); };
-const tilt = (g, x, y, body) => `<g transform="rotate(${g} ${x} ${y})">${body}</g>`;
+import { POSTER, S, R, O, D, T, seq, board, half, star, arrow, P, quarter, tilt } from "../../src/lib/posterArt.js";
+const { cr, cr2, tan, br, dk, dk2, go, go2, rd } = C;
 
 /** 카드 → { bg: 왼쪽 바탕, ink: 문구, tag: 이름표 바탕, tagInk, art: 630×630 그림 } */
 const light = { bg: cr, ink: dk, tag: dk, tagInk: cr }, dark = { bg: dk, ink: cr, tag: go, tagInk: dk }, gold = { bg: go, ink: dk, tag: dk, tagInk: cr }, brown = { bg: br, ink: cr, tag: cr, tagInk: dk }, sand = { bg: cr2, ink: dk, tag: br, tagInk: cr };
 export const ART = {
   home: { ...light, full: () => `<svg viewBox="0 -6 1024 512" preserveAspectRatio="none" width="1200" height="630">${tiles()}</svg>` },
   // 평가 막대와 최선의 수 화살표
-  analysis: { ...dark, art: () => board(0, 0, 6, S, cr2, br) + R(0, 0, 42, 630, dk2) + R(0, 236, 42, 394, cr) + R(0, 228, 42, 8, go)
-    + R(S * 4, S, S, S, go) + P("pawn", S * 4, S, S, dk, dk2) + P("rook", S * 3, 0, S, dk, dk2) + P("pawn", S * 5, S, S, dk, dk2) + P("king", S * 5, 0, S, dk, dk2)
-    + arrow(S * 1.5, S * 4.5, S * 4.28, S * 1.72, 32, go, go2) + P("bishop", S, S * 4, S, cr, tan) + P("king", S * 4, S * 5, S, cr, tan) + P("pawn", S * 3, S * 4, S, cr, tan) + P("pawn", S * 5, S * 4, S, cr, tan) },
+  analysis: { ...dark, art: POSTER.analysis },
   // 첫 수에서 갈라지는 가지
   openings: { ...light, art: () => { const lv = [[[60, 315]], [[230, 135], [230, 315], [230, 495]], [[415, 60], [415, 180], [415, 315], [415, 450], [415, 570]]], link = [[0, 0, 0], [0, 0, 1], [0, 0, 2], [1, 0, 0], [1, 0, 1], [1, 1, 2], [1, 2, 3], [1, 2, 4]];
     const box = (x, y, s, f, t, a, b) => R(x, y - s / 2, s, s, f) + P(t, x, y - s / 2, s, a, b);
@@ -42,15 +27,14 @@ export const ART = {
   // 같은 나이트, 아홉 가지 옷
   skins: { ...sand, art: () => [[dk, cr, tan], [go, dk, dk2], [cr, br, dk], [br, go, go2], [cr2, rd, "#7E3320"], [dk, go, go2], [tan, cr, cr2], [dk2, tan, br], [go, cr, cr2]].map(([f, a, b], i) => { const x = (i % 3) * 210, y = ((i / 3) | 0) * 210; return R(x, y, 210.5, 210.5, f) + piece("knight", x + 11, y + 6, 1.88, a, b); }).join("") },
   // 체스판에서 빠져나온 퍼즐 조각
-  puzzle: { ...gold, art: () => { const jig = (x, y, s, f) => { const u = s / 2, k = s * .15; return D(`M${x} ${y}H${x + u - k * .7}A${k} ${k} 0 1 1 ${x + u + k * .7} ${y}H${x + s}V${y + u - k * .7}A${k} ${k} 0 1 1 ${x + s} ${y + u + k * .7}V${y + s}H${x}z`, f); };
-    return board(0, 0, 3, 210, tan, br) + jig(210, 210, 210, dk2) + tilt(-12, 360, 250, jig(252, 152, 210, go2) + D("M252 152H357V362H252z", go) + D("M357 90V152H335A31.5 31.5 0 0 1 357 90z", go) + piece("queen", 260, 158, 1.94, cr, cr2)) + piece("king", 440, 20, 1.7, dk, dk2) + piece("rook", 20, 430, 1.7, cr, cr2) + piece("pawn", 440, 430, 1.7, dk, dk2); } },
+  puzzle: { ...gold, art: POSTER.puzzle },
   // 마주 앉은 두 폰의 말풍선
   social: { ...light, art: () => R(0, 0, 315, 630, br) + R(315, 0, 315, 630, go) + piece("pawn", -28, 210, 3.7, cr, cr2, 24) + piece("pawn", 288, 210, 3.7, dk, dk2, 24)
     + D("M52 62H282V206H150L104 252V206H52z", cr) + D("M167 62H282V206H167z", cr2) + star(167, 134, 48, go, go2) + `<g transform="translate(0 -54)">${D("M352 128H582V272H530V318L484 272H352z", dk)}${D("M467 128H582V272H530V318L484 272H467z", dk2)}${D("M467 246L415 194A30 30 0 0 1 467 170z", rd)}${D("M467 246L519 194A30 30 0 0 0 467 170z", "#7E3320")}</g>` },
   // 계단을 오르는 폰, 끝에는 퀸
-  learn: { ...light, art: () => R(0, 0, 630, 630, go) + O(480, 168, 138, cr) + seq(4).map((i) => { const w = 157.5, h = 110 * (i + 1); return R(i * w, 630 - h, w + .5, h, [cr2, tan, br, dk][i]) + R(i * w, 630 - h, w + .5, 14, [cr, cr2, tan, br][i]); }).join("") + piece("pawn", 14, 392, 1.44, br, dk) + piece("knight", 168, 278, 1.5, cr, cr2) + piece("rook", 326, 172, 1.42, dk, dk2) + piece("queen", 474, 56, 1.5, br, dk) },
+  learn: { ...light, art: POSTER.learn },
   // 맞서는 두 왕
-  play: { ...dark, art: () => R(0, 0, 630, 630, go) + D("M630 0V630H0z", br) + `<g>${quarter(0, 0, 210, 0, go2)}${quarter(420, 420, 210, 2, "#5A3A24")}</g>` + piece("king", 20, 20, 3.5, dk, dk2) + piece("king", 262, 252, 3.7, cr, cr2) },
+  play: { ...dark, art: POSTER.play },
   // 대국 시계
   standard: { ...sand, art: () => { const dial = (x, a, h, m) => O(x, 356, 112, dk2) + half(x, 356, 98, cr, cr2) + seq(12).map((i) => tilt(i * 30, x, 356, R(x - 4, 268, 8, i % 3 ? 12 : 24, br))).join("") + tilt(h, x, 356, D(`M${x - 9} 362L${x} 296L${x + 9} 362z`, dk)) + tilt(m, x, 356, D(`M${x - 7} 364L${x} 274L${x + 7} 364z`, a)) + O(x, 356, 11, dk);
     return R(0, 0, 630, 630, br) + R(0, 520, 630, 110, dk) + R(36, 210, 558, 318, go, 26) + D("M315 210H568A26 26 0 0 1 594 236V502A26 26 0 0 1 568 528H315z", go2) + R(110, 128, 120, 60, cr, 12) + R(150, 186, 40, 26, cr2) + R(400, 164, 120, 46, dk, 12) + dial(172, rd, 60, 0) + dial(458, rd, -40, 100) + R(66, 528, 90, 24, dk2) + R(474, 528, 90, 24, dk2); } },
