@@ -566,6 +566,10 @@ export function gradeMoveKind({ loss, matched, bestCp, playedCp, secondCp, isSac
   if (isTricky && TRICKY_FROM.has(kind) && loss <= TRICKY_MAX_LOSS_CP) { try { kind = trickyKind(kind, trickyFits(isTricky(), Math.max(0, loss))); } catch { /* 판정 실패는 까다로운 수 아님 */ } }
   return repDraw ? repDrawKind(kind, bestCp, secondCp) : kind;
 }
+/* (v0.9.6 BUG-389, 사용자 결정) 2점 넘게 이기던 쪽이 둔 뒤 승률이 60%(약 +1.1) 밑으로 떨어졌는가. 예전 완화 규칙은 두기 전 평가만 봐서, 승률 93%에서 33%로 뒤집는 수도
+   실수에 그쳤고 블런더가 아예 나올 수 없었다. 지고 있던 쪽은 예전처럼 완화한다. */
+export const LEAD_KEPT_WIN_PCT = 60;
+export const leadLost = (bestCp, playedCp) => bestCp > 200 && winPctFromCp(playedCp) < LEAD_KEPT_WIN_PCT;
 function gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, priorSac = false, singleRecapture, oppJustErred = false, san = "" }) {
   let kind = tierOf(Math.max(0, loss));
   if (kind === "best" && !matched) kind = "excellent";
@@ -584,8 +588,8 @@ function gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, p
   const stillWon = playedCp >= DECIDED_CP, alreadyLost = bestCp <= -DECIDED_CP;
   const decided = stillWon || alreadyLost;
   if (decided && ["inaccuracy", "mistake", "blunder"].includes(kind)) kind = "good";
-  // 그 아래 구간(|bestCp| 2~4점)은 예전처럼 한 단계씩만 완화
-  else if (Math.abs(bestCp) > 200) { if (kind === "blunder") kind = "mistake"; else if (kind === "mistake") kind = "inaccuracy"; else if (kind === "inaccuracy") kind = "good"; }
+  // 이미 기운 포지션(2점 넘게)의 나쁜 수는 한 단계 완화. 단 이기던 쪽이 우세를 잃었으면 완화하지 않는다(BUG-389, leadLost)
+  else if (Math.abs(bestCp) > 200 && !leadLost(bestCp, playedCp)) { if (kind === "blunder") kind = "mistake"; else if (kind === "mistake") kind = "inaccuracy"; else if (kind === "inaccuracy") kind = "good"; }
   // 유일한 수 — 1순위를 뒀고 2순위가 1.2점 이상 나쁘다(단순 되잡기·승부가 난 위치·2순위도 크게 이기는 위치 제외)
   // (v0.7.5, 사용자 요청) 강제 수(둘 수 있는 합법 수가 하나뿐 — 2순위 수가 없음, secondCp === null)는 유일한 수가 아니다. 고를 것이 없었으니 "찾아낸 수"가 아니다.
   //   예전엔 2순위가 없으면 차이를 무한대로 보아 강제 수가 오히려 항상 유일한 수가 됐다. 강제 수는 1순위 그대로 "최선의 수"로 남는다.
@@ -598,7 +602,8 @@ function gradeMoveKindBase({ loss, matched, bestCp, playedCp, secondCp, isSac, p
     }
   }
   // 놓친 수 — 상대 실수·블런더의 이점을 응징하지 못해 1점 이상 잃었지만 뒤집히진 않음(승부가 난 포지션에서는 매기지 않는다)
-  if (oppJustErred && !decided && ["inaccuracy", "mistake", "good"].includes(kind) && bestCp >= 120 && loss >= 100 && playedCp >= -30) kind = "miss";
+  //  크게 이기던 쪽의 블런더도 포함한다. 뒤집히지 않고 우세만 놓쳤으면 예전처럼 놓친 수다(BUG-389).
+  if (oppJustErred && !decided && (["inaccuracy", "mistake", "good"].includes(kind) || (kind === "blunder" && bestCp > 200)) && bestCp >= 120 && loss >= 100 && playedCp >= -30) kind = "miss";
   // 언더프로모션은 탁월
   if (/=/.test(san) && !/=Q/.test(san) && !["inaccuracy", "mistake", "blunder"].includes(kind)) kind = "brilliant";
   return kind;
@@ -645,12 +650,26 @@ export function fixForcedOnlyMoves(result) {
   } catch { /* 재생 실패 — 그대로 둔다 */ }
   return result;
 }
+/* (v0.9.6 BUG-389) 옛 기준으로 저장된 등급 바로잡기: 완화되면 안 됐던 수(leadLost)를 저장된 두기 전후 평가로 한 단계 되돌린다. 다시 분석하지 않으며, 여러 번 거쳐도 결과가 같다. */
+export function fixSoftenedMoves(result) {
+  if (!result || !Array.isArray(result.moves) || !Array.isArray(result.evalCp)) return result;
+  result.moves.forEach((m, i) => {
+    const after = result.evalCp[i + 1];
+    if (!m || m.lossWinPct == null || !Number.isFinite(m.beforeCp) || !Number.isFinite(after) || typeof m.white !== "boolean") return;
+    const played = m.white ? after : -after, loss = m.beforeCp - played;
+    if (!leadLost(m.beforeCp, played)) return;
+    if (m.kind === "mistake" && loss > 200) m.kind = "blunder";
+    else if (m.kind === "inaccuracy" && loss > 100 && loss <= 200) m.kind = "mistake";
+    else if (m.kind === "good" && loss > 70 && loss <= 100) m.kind = "inaccuracy";
+  });
+  return result;
+}
 // (v0.8.9 BUG-303) 저장된 리뷰 결과를 쓰기 전에 거치는 관문. 핀 때문에 표기만으로는 기물이 둘 이상인 수가 있는 대국은 예전 분석이 틀린 보드로 계산됐으므로 버린다(null → 다시 분석).
 //  sr(기보 해석 버전)이 붙은 결과는 고친 뒤에 분석한 것이라 그대로 쓴다. 나머지 대국의 저장된 결과는 영향이 없다.
 export function usableReviewResult(result) {
   if (!result || !Array.isArray(result.moves)) return null;
   if (!result.sr) { try { if (pinResolvedPly(result.moves.map((m) => m.san)) >= 0) return null; } catch { /* 해석할 수 없는 기보는 예전처럼 둔다 */ } }
-  return fixForcedOnlyMoves(result);
+  return fixSoftenedMoves(fixForcedOnlyMoves(result));
 }
 
 /* ============================================================ 품질·키워드 ============================================================ */
