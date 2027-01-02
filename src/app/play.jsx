@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할) 'play' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { askLogin } from "../lib/loginPrompt.js";
 import { sendMoveReliably } from "../lib/pvpSend.js";
 import { FacetCrosshair, FacetCrown, FacetDiamond, facetRamp, GOLD } from "../components/facetIcons.jsx";
 import { MASTER_SIDE_COLOR } from "../components/sideSquare.jsx";
@@ -615,7 +616,7 @@ function PlayResultModal({ copy: copyIn, note, ratingNode, rematchText, result, 
           <motion.div {...rise(0)} className="flex items-start justify-center" style={{ gap: 10, marginBottom: 14 }}>
             {player(pvp && opponentPub && opponentPub.photo ? opponentPub.photo : null, (oppName || "?")[0].toUpperCase(), !pvp, loss, pvp ? (oppName || t("상대")) : botTier.label, oppColor)}
             <span style={{ alignSelf: "center", flexShrink: 0, fontSize: 11.5, fontWeight: 900, color: T.inkSoft, opacity: 0.8, letterSpacing: ".06em" }}>VS</span>
-            {player(myPhoto || null, (myName || "U")[0].toUpperCase(), false, win, myName || "Unnamed", activeColor)}
+            {player(myPhoto || null, (myName || t("게스트"))[0].toUpperCase(), false, win, myName || t("게스트"), activeColor)}
           </motion.div>
           {(timeControl || moveCount > 0) && (
             <motion.div {...rise(1)} className="flex items-center justify-center" style={{ gap: 6, flexWrap: "wrap", marginBottom: 16 }}>
@@ -721,7 +722,7 @@ function FriendPvpRoster({ myUid, friendList, myInvite, onInvite, onOpenProfile,
         </div>
       )}
       {!myUid ? (
-        <div style={{ padding: "16px 10px", borderRadius: boxRadius, border: "1px dashed " + (lobby ? "rgba(150,112,58,.35)" : "#C9B58C"), fontSize: 12, color: T.inkSoft, textAlign: "center" }}>{t("로그인 후 이용 가능")}</div>
+        <button type="button" onClick={askLogin} className="press" style={{ padding: "16px 10px", borderRadius: boxRadius, border: "1px dashed " + (lobby ? "rgba(150,112,58,.35)" : "#C9B58C"), fontSize: 12, width: "100%", background: "transparent", color: T.ink, fontWeight: 800, textAlign: "center", cursor: "pointer" }}>{t("로그인하고 친구와 플레이")}</button>
       ) : (
         <div style={{ border: "1px solid " + (lobby ? MG_LOBBY_LINE : "#DCCBA8"), borderRadius: boxRadius, maxHeight: 280, overflowY: "auto", background: lobby ? MG_LOBBY_CARD : "rgba(255,255,255,.4)" }}>
           {friendList.length === 0 ? (
@@ -2653,6 +2654,8 @@ function MgLobbyLabel({ children }) {
 // (v0.8.0, 사용자 요청) 로비 맨 위 소개 박스는 components/modeHero.jsx ModeHero — 설명 문구 없이 모드 이름과 모드마다 고유한 장면·아이콘.
 //  설명은 화면 오른쪽 위 ? 버튼(합니다체)으로만 본다.
 const MODE_OF_GAMETYPE = { coord: "coord", knight: "knight", attack: "attack", rush: "rush", deckmate: "deckmate" };
+const SETUP_MAIN_BTN = { border: "1px solid rgba(236,203,134,.5)", background: "linear-gradient(180deg," + T.ebony3 + "," + T.ebony2 + ")", color: T.brassHi, boxShadow: "0 10px 22px -14px rgba(36,21,9,.85)" };
+const SETUP_SUB_BTN = { border: "1px solid rgba(150,112,58,.28)", background: "rgba(255,255,255,.72)", color: T.ink, boxShadow: "0 1px 2px rgba(90,58,34,.06), 0 6px 16px -12px rgba(90,58,34,.4)" };
 function MinigameModeRow({ Icon, label, sub, onClick, disabled, primary, open, expandable, accent }) {
   return (
     <button onClick={onClick} disabled={disabled} className={"press mg-row" + (primary ? " primary" : "")} aria-expanded={expandable ? !!open : undefined}
@@ -2710,7 +2713,7 @@ function MinigameLobby({ myUid, soloLabel, SoloIcon = User, soloSub, botSub, bot
               )}
             </AnimatePresence>
           </div>
-          <MinigameModeRow Icon={Shuffle} label={t("랜덤 매칭")} sub={pvpSoon ? t("실시간 대전 준비 중") : myUid ? t("실시간 대전 상대 찾기") : t("로그인 후 이용 가능")} onClick={onRandom} disabled={!myUid || !!pvpSoon} primary />
+          <MinigameModeRow Icon={Shuffle} label={t("랜덤 매칭")} sub={pvpSoon ? t("실시간 대전 준비 중") : myUid ? t("실시간 대전 상대 찾기") : t("로그인하고 상대 찾기")} onClick={myUid ? onRandom : askLogin} disabled={!!pvpSoon} primary />
         </div>
       </motion.div>
       {roster}
@@ -5972,7 +5975,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
   const stepForward = () => setViewPly((p) => { if (p == null) return null; const n = p + 1; return n >= sans.length ? null : n; });
   const isLive = viewPly == null;
   // (사용자 요청) 체스보드 아래 내 정보 줄에는 오픈체스 프로필 사진·아이디를 표시한다 — 로그인하지
-  // 않은 상태면 기본 프로필(아이콘)과 "Unnamed"로 대신한다.
+  // 않은 상태면 기본 프로필(아이콘)과 "게스트"로 대신한다.
   const myPhoto = profile && profile.photo;
   const myName = (profile && (profile.nickname || profile.displayId)) || username || null;
   // (신규 기능) pvp 모드에서 위쪽(상대) 줄에는 봇 대신 실제로 매칭된 상대의 OpenChess 프로필을 보여준다.
@@ -5993,7 +5996,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
             {myName ? myName[0].toUpperCase() : <User size={14} />}
           </span>
         )}
-        <span style={{ fontSize: 12.5, fontWeight: 800, color: T.ivoryHi }}>{isTop ? (mode === "pvp" ? (oppName || t("상대")) : t("{0} 봇", (botTier.label))) : (myName || "Unnamed")}</span>
+        <span style={{ fontSize: 12.5, fontWeight: 800, color: T.ivoryHi }}>{isTop ? (mode === "pvp" ? (oppName || t("상대")) : t("{0} 봇", (botTier.label))) : (myName || t("게스트"))}</span>
       </div>
       <div className="flex items-center gap-8">
         {isTop && mode === "bot" && <span style={{ fontSize: 11, fontWeight: 700, color: botThinking && !result ? T.brassHi : "rgba(244,238,226,.6)", fontFamily: SITE_FONT }}>{botThinking && !result ? t("생각하는 중...") : t("레이팅 {0}", botTier.elo)}</span>}
@@ -6171,11 +6174,12 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                 {pvpErr && <div style={{ fontSize: 11.5, color: T.blunder, marginBottom: 10 }}>{pvpErr}</div>}
                 <div className="flex gap-2" style={{ marginBottom: 10 }}>
                   <div style={{ padding: "11px 14px", borderRadius: 10, border: "1px solid rgba(150,112,58,.22)", background: "rgba(255,255,255,.6)", color: T.ink, fontWeight: 800, fontSize: 13, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 6 }}><Clock size={14} color={T.brass} />{timeControl.label}</div>
-                  <button onClick={() => { setMode("pvp"); setPvpSubMode("queue"); setPvpErr(""); joinPvpQueue(); }} disabled={!myUid} className="press" style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 0", borderRadius: 10, border: "1px solid " + (!myUid ? "rgba(150,112,58,.18)" : "rgba(236,203,134,.5)"), background: !myUid ? "rgba(90,58,34,.08)" : "linear-gradient(180deg," + T.ebony3 + "," + T.ebony2 + ")", color: !myUid ? "rgba(90,58,34,.5)" : T.brassHi, boxShadow: !myUid ? "none" : "0 10px 22px -14px rgba(36,21,9,.85)", fontWeight: 800, fontSize: 13.5, cursor: !myUid ? "default" : "pointer" }}>
-                    <Play size={14} fill={!myUid ? "rgba(90,58,34,.5)" : T.brassHi} />{!myUid ? t("로그인 후 이용 가능") : t("대국 상대 찾기")}
+                  <button onClick={() => { if (!myUid) { askLogin(); return; } setMode("pvp"); setPvpSubMode("queue"); setPvpErr(""); joinPvpQueue(); }} className="press" style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 0", borderRadius: 10, fontWeight: 800, fontSize: 13.5, cursor: "pointer", ...(myUid ? SETUP_MAIN_BTN : SETUP_SUB_BTN) }}>
+                    <Play size={14} fill={myUid ? T.brassHi : T.ink} />{myUid ? t("대국 상대 찾기") : t("로그인하고 상대 찾기")}
                   </button>
                 </div>
-                <button onClick={() => { setMode("bot"); setSetupPhase("bot"); }} className="press" style={{ width: "100%", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "12px 0", borderRadius: 10, border: "1px solid rgba(150,112,58,.28)", background: "rgba(255,255,255,.72)", color: T.ink, fontWeight: 800, fontSize: 13.5, cursor: "pointer", marginBottom: 16, boxShadow: "0 1px 2px rgba(90,58,34,.06), 0 6px 16px -12px rgba(90,58,34,.4)" }}>
+                {/* (v0.9.8, BUG-393) 로그인하지 않았으면 바로 둘 수 있는 봇 대국이 주 버튼이다 */}
+                <button onClick={() => { setMode("bot"); setSetupPhase("bot"); }} className="press" style={{ width: "100%", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "12px 0", borderRadius: 10, fontWeight: 800, fontSize: 13.5, cursor: "pointer", marginBottom: 16, ...(myUid ? SETUP_SUB_BTN : SETUP_MAIN_BTN) }}>
                   {tx("{0} 봇과 플레이하기", <Cpu size={16} />)}</button>
                 {/* (v0.4.4 리디자인, 사용자 요청) 친구 목록을 눌러야 펼쳐지는 드롭다운이 아니라, 로그인만
                     돼 있으면 항상 고정으로 보이는 로스터로 바꿨다 — 처음 한 번만 살짝 스태거되며
@@ -6189,7 +6193,7 @@ export function PlayPage({ seed, playQuest, loggedIn, onClose, engine, onOpenRev
                   <span style={{ fontSize: 12.5, fontWeight: 800, color: T.ink }}>{t("친구와 플레이하기")}</span>
                 </div>
                 {!myUid ? (
-                  <div style={{ padding: "16px 10px", borderRadius: 10, border: "1px dashed #C9B58C", fontSize: 12, color: T.inkSoft, textAlign: "center" }}>{t("로그인 후 이용 가능")}</div>
+                  <button type="button" onClick={askLogin} className="press" style={{ padding: "16px 10px", borderRadius: 10, border: "1px dashed #C9B58C", fontSize: 12, width: "100%", background: "transparent", color: T.ink, fontWeight: 800, textAlign: "center", cursor: "pointer" }}>{t("로그인하고 친구와 플레이")}</button>
                 ) : (
                   <div style={{ border: "1px solid #DCCBA8", borderRadius: 10, maxHeight: 280, overflowY: "auto", background: "rgba(255,255,255,.4)" }}>
                     {sortedFriendList.length === 0 ? (

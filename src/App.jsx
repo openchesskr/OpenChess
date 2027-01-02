@@ -51,7 +51,8 @@ import { applyPlayEvent, normalizePlayQuest, normalizeServerPlayQuest, unclaimed
 import { AnalysisTab } from "./app/analysis.jsx";
 // (v0.7.9 성능) 분석 탭(기본 첫 화면) 밖의 탭·창은 처음 열 때 받는다 — src/app/lazyScreens.jsx
 import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, SuspendedNotice, FeedbackSheet, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, WindowPage, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
-import { ATTEND_EMPTY, ATTEND_CELEBRATE_KEY, attendShown, attendTick, normalizeAttend } from "./lib/attendance.js";
+import { LOGIN_EVENT } from "./lib/loginPrompt.js";
+import { ATTEND_EMPTY, ATTEND_CELEBRATE_KEY, attendFirstEver, attendShown, attendTick, normalizeAttend } from "./lib/attendance.js";
 import { DAILY_STREAK_EMPTY, normalizeDailyStreak, isDailyLine } from "./lib/dailyLine.js";
 import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos, consumeFreshVisit, posHasMoves, restoreOfferOf, saveRestoreOffer, loadRestoreOffer } from "./lib/analysisPos.js";
 
@@ -728,6 +729,7 @@ export default function App() {
   const canManageCodev = isDev && devOn;
   const devUnlockAll = (isDev && devOn) || (isCodev && codevOn);                       // 공동 개발자 지정/해제는 개발자만
   const openAuth = (mode) => { setAuthMode(mode); setAuthOpen(true); };
+  useEffect(() => { const on = () => openAuth("login"); window.addEventListener(LOGIN_EVENT, on); return () => window.removeEventListener(LOGIN_EVENT, on); }, []);   // (v0.9.8, BUG-393) lib/loginPrompt.js
   const loadPuzzleCounts = async () => {
     try { const counts = await puzzleSolveCounts(); if (counts && Object.keys(counts).length) setSolveCounts(counts); } catch { }
     try { const lcounts = await puzzleLikeCounts(); if (lcounts && Object.keys(lcounts).length) setLikeCounts(lcounts); } catch { }
@@ -824,7 +826,13 @@ export default function App() {
   // dismissedAnnounceVersion도 의존성에 넣어 로그인·로그아웃으로 그 값이 바뀔 때마다 다시
   // 판단하고, 열기뿐 아니라 닫기도 이 판단에 맡긴다(사용자가 X로 그냥 닫은 경우는 이 값이 안
   // 바뀌므로 이 effect가 다시 안 돌아 그 닫힘을 덮어쓰지 않는다).
-  useEffect(() => { if (loaded) setAnnounceOpen(dismissedAnnounceVersion !== APP_VERSION); }, [loaded, dismissedAnnounceVersion]);
+  // (v0.9.8, BUG-392) 본 공지가 하나도 없으면(null) 처음 온 사람이거나 막 가입한 계정이다. 써 본 적 없는 버전의 변경 내역 대신 바로 화면을 보여 주고,
+  //  다음 버전부터 공지한다. 일일 퍼즐 창도 첫 화면을 가리지 않게 이때 한 번 미룬다(3시간 뒤나 다음 날부터 평소대로).
+  useEffect(() => {
+    if (!loaded) return;
+    if (dismissedAnnounceVersion == null) { setDailyPuzzleLastShownAt((v) => v || Date.now()); setDismissedAnnounceVersion(APP_VERSION); setAnnounceOpen(false); return; }
+    setAnnounceOpen(dismissedAnnounceVersion !== APP_VERSION);
+  }, [loaded, dismissedAnnounceVersion]);
   // (v0.2.0 기능2) 오늘의 퍼즐 알림 표시 여부 판단 — "오늘 하루 다시 보지 않기"를 누르지 않았고,
   // (a) 오늘 아직 한 번도 안 떴거나 (b) 오늘 일일 퀘스트를 다 클리어하지 않은 채로 마지막으로 뜬
   // 지 3시간이 지났으면 다시 띄운다. setInterval로 주기적으로 재검사해야 앱을 계속 켜 둔 채로도
@@ -2093,7 +2101,7 @@ export default function App() {
     const local = () => {
       const r = attendTick(attendStreak, attendDay, dailyPuzzleStreak);
       setAttendStreak(r.next);
-      if (r.ticked) celebrateOnce(attendDay, { from: r.from, to: r.next.count, gainCoins: 0 });
+      if (r.ticked && !attendFirstEver(attendStreak, r.next)) celebrateOnce(attendDay, { from: r.from, to: r.next.count, gainCoins: 0 });
     };
     if (offlineAcct) return;   // 연결 없이 켠 계정: 이 기기에서 먼저 세면 서버의 출석과 보상이 빠진다. 연결된 뒤 서버가 센다
     if (!netUid) { local(); return; }
@@ -2104,8 +2112,9 @@ export default function App() {
       if (!e || typeof e.streak !== "number" || !e.day) { local(); return; }
       applyEconomyRef.current(e);
       const to = Math.max(1, e.streak | 0);
-      setAttendStreak(normalizeAttend({ count: to, best: Math.max(e.best | 0, to), lastDate: e.day }));
-      if (e.first) celebrateOnce(e.day, { from: to - 1, to, gainCoins: Number(e.gainCoins) || 0 });
+      const next = normalizeAttend({ count: to, best: Math.max(e.best | 0, to), lastDate: e.day });
+      setAttendStreak(next);
+      if (e.first && !attendFirstEver(attendStreak, next)) celebrateOnce(e.day, { from: to - 1, to, gainCoins: Number(e.gainCoins) || 0 });
     }).catch(() => local());
   }, [loaded, attendDay, attendStreak, dailyPuzzleStreak, netUid]);   // eslint-disable-line react-hooks/exhaustive-deps
   // (v0.8.5, 사용자 요청) 헤더 연속 출석을 누르면 퍼즐 탭 대신 연속 출석 애니메이션을 다시 띄운다(어제 값 → 오늘 값 연출 그대로, 보상 표시 없음).

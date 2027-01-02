@@ -1874,6 +1874,8 @@ async function claimUsername(uid, username) {
     return { ok: false, error: "failed" };
   } catch { return { ok: false, error: "failed" }; }
 }
+// (v0.9.8, BUG-393) 로그인, 아이디 설정, 새 비밀번호 창의 층. 대국 준비 화면(play.jsx, 150)과 프로필 페이지(social.jsx, 300) 위에 떠야 그 화면의 로그인 버튼이 먹통으로 보이지 않는다.
+export const AUTH_Z = 380;
 export function UsernameSetupModal({ account, onDone, onCancel }) {
   const [id, setId] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState({});
@@ -1900,7 +1902,7 @@ export function UsernameSetupModal({ account, onDone, onCancel }) {
   // 모달 바깥으로 삐져나오던 버그 — border-box로 명시.
   const inputStyle = { width: "100%", padding: "10px 12px", borderRadius: 9, border: "1px solid #C9B58C", marginBottom: 8, background: "#fff", color: T.ink, boxSizing: "border-box" };
   return (
-    <div className="oc-modal-bg" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 90, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+    <div className="oc-modal-bg" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: AUTH_Z, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div style={{ width: "100%", maxWidth: 340, maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
           <div style={{ fontSize: 17, fontWeight: 800, color: T.ink }}>{t("아이디 설정")}</div>
@@ -2002,7 +2004,7 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
     <motion.div
       onClick={onClose}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 95, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: AUTH_Z, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
     >
       <motion.div
         onClick={(e) => e.stopPropagation()}
@@ -2011,7 +2013,7 @@ export function AuthModal({ onClose, onAuth, initialMode }) {
         style={{ position: "relative", width: "100%", maxWidth: 340, maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}
       >
         {/* (UI6) 창 닫기 버튼은 항상 블록 우상단 고정 */}
-        <button onClick={onClose} className="press" style={{ position: "absolute", top: 12, right: 12, zIndex: 10, width: 28, height: 28, borderRadius: 8, border: "1px solid #000", background: T.ebony2, color: T.ivory, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={15} /></button>
+        <button onClick={onClose} aria-label={t("닫기")} className="press" style={{ position: "absolute", top: 12, right: 12, zIndex: 10, width: 28, height: 28, borderRadius: 8, border: "1px solid #000", background: T.ebony2, color: T.ivory, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={15} /></button>
         {/* (디자인) 로그인/회원가입 창의 마스코트 캐릭터 대신 OpenChess 로고를 표시 — 학습·퍼즐 탭
             바깥에서는 마스코트를 쓰지 않는다는 원칙에 맞춘다. */}
         <div style={{ display: "flex", justifyContent: "flex-start", marginBottom: 14, marginTop: 4 }}>
@@ -2089,7 +2091,7 @@ export function NewPasswordModal({ recovery, onDone, onClose }) {
   // 모달 바깥으로 삐져나오던 버그 — border-box로 명시.
   const inputStyle = { width: "100%", padding: "10px 12px", borderRadius: 9, border: "1px solid #C9B58C", marginBottom: 8, background: "#fff", color: T.ink, boxSizing: "border-box" };
   return (
-    <div className="oc-modal-bg" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 90, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+    <div className="oc-modal-bg" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: AUTH_Z, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div style={{ width: "100%", maxWidth: 340, background: "linear-gradient(180deg,#F2E8D5,#E2D2B2)", borderRadius: 16, padding: 20, border: "1px solid #CDB98E", boxShadow: "0 20px 50px -10px rgba(0,0,0,.7)" }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <div style={{ fontSize: 17, fontWeight: 800, color: T.ink }}>{t("새 비밀번호 설정")}</div>

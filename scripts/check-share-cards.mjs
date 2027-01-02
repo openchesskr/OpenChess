@@ -5,12 +5,13 @@
  *  ② vercel.json의 rewrites가 share/cards.mjs의 ROUTES에서 만든 것과 같고, 앱의 모든 화면 주소가 알맞은 카드로 간다
  *  ③ index.html의 미리보기 자리에 카드 정보가 들어간다
  *  ④ 링크에 언어를 붙이는 함수가 다른 쿼리를 지키고, 공유 주소는 모두 그 함수를 거친다
+ *  ⑤ (v0.9.8, BUG-394) 검색: robots.txt, sitemap.xml, 대표 주소(canonical)와 언어 짝(hreflang), 개인 화면은 noindex
  *  --write: vercel.json의 rewrites를 ROUTES에 맞춰 다시 쓴다. */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { CARDS, ROUTES, SHARE_LANGS } from "../share/cards.mjs";
+import { CARDS, ROUTES, SEARCH_HIDDEN, SEARCH_PATHS, SHARE_LANGS } from "../share/cards.mjs";
 import { ART } from "./lib/shareArt.mjs";
 import { MASTERS, MASTER_SETS, masterHash, masterSet, masterText } from "./lib/shareMasters.mjs";
-import { cardHash, masterPage, sharePage, shareRewrites } from "./lib/sharePages.mjs";
+import { cardHash, masterPage, sharePage, shareRewrites, sitemap } from "./lib/sharePages.mjs";
 const url = (p) => new URL("../" + p, import.meta.url), rd = (p) => readFileSync(url(p), "utf8"), fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const langs = Object.keys(SHARE_LANGS), keys = Object.keys(CARDS), html = rd("index.html"), lock = JSON.parse(rd("share/cards.lock.json"));
 ok(JSON.stringify(keys) === JSON.stringify(Object.keys(ART)) || keys.every((k) => ART[k]) && Object.keys(ART).every((k) => CARDS[k]), "카드의 글과 그림 목록이 다름");
@@ -60,5 +61,20 @@ for (const [u, l, w] of [["/a", "en", "/a?lang=en"], ["/a?invite=friend", "ja", 
   ok(JSON.stringify(log) === JSON.stringify([[{ a: 1 }, "", "/play?lang=en"], [{ b: 1 }, "", "/learn?lang=en"], [null, ""]]), "주소창의 언어: " + JSON.stringify(log)); }
 for (const f of ["src/app/common.jsx", "src/app/review.jsx", "src/app/legacyFeed.jsx", "src/app/masterPage.jsx"]) ok(!/writeText\(siteUrl\(/.test(rd(f)) && !/SITE_URL \+ (?!.*shareLink)/.test(rd(f).split("\n").filter((x) => /SITE_URL \+/.test(x) && !/shareLink\(/.test(x)).join("\n")), f + ": 언어를 담지 않은 공유 주소(shareLink를 거칠 것)");
 { const { aboutOgFiles, aboutUsesOg } = await import("./lib/aboutOg.mjs"), fs = aboutOgFiles(); ok(aboutUsesOg() ? fs.length > 0 : fs.length === 0, "소개 페이지의 카드 목록을 읽지 못함(scripts/lib/aboutOg.mjs)"); for (const f of fs) ok(existsSync(url("public/" + f)), "소개 페이지가 쓰는 그림 없음: " + f); }
+// ⑤ 검색
+{ const robots = rd("public/robots.txt"), map = sitemap(), urls = [...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), site = "https://www.openchess.kr";
+  ok(/^User-agent: \*$/m.test(robots) && !/^Disallow: *\//m.test(robots) && robots.includes("Sitemap: " + site + "/sitemap.xml"), "robots.txt가 검색을 막거나 sitemap 주소가 없음");
+  ok(new Set(urls).size === urls.length && urls.length < 50000 && urls.every((u) => u.startsWith(site + "/") && !/&(?!amp;)/.test(u)), "sitemap.xml의 주소가 겹치거나 잘못됨");
+  const qOf = (u) => Object.fromEntries(new URL(u).searchParams), links = (h) => ({ canon: (h.match(/rel="canonical" href="([^"]+)"/g) || []).map((x) => x.match(/href="([^"]+)"/)[1]), alt: [...h.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)] });
+  const page = (h, file, at) => { const { canon, alt } = links(h); ok(canon.length === 1 && urls.includes(canon[0]), at + ": 대표 주소가 없거나 sitemap에 없음"); ok(alt.length === langs.length + 1 && alt.every((a) => urls.includes(a[2])), at + ": hreflang이 빠짐");
+    if (canon[0]) ok(cardOf(new URL(canon[0]).pathname, qOf(canon[0])) === file, at + ": 대표 주소를 열면 다른 카드가 나옴"); };
+  for (const k of keys) for (const l of langs) { const h = sharePage(html, k, l), at = l + "/" + k, hidden = SEARCH_HIDDEN.includes(k);
+    ok(hidden === /name="robots" content="noindex"/.test(h) && !(hidden && SEARCH_PATHS[k]), at + ": noindex가 맞지 않음");
+    if (SEARCH_PATHS[k]) page(h, `/share/${l}/${k}.html`, at); else ok(!links(h).canon.length, at + ": 주소가 여럿인 화면에 대표 주소가 있음"); }
+  for (const s of Object.keys(MASTERS).slice(0, 20)) page(masterPage(html, s, "ja"), `/share/ja/master/${s}.html`, "ja/master/" + s);
+  ok(/sitemap\.xml/.test(rd("scripts/build-share-pages.mjs")), "배포 때 sitemap.xml을 만들지 않음");
+  const { isCrawler } = await import("../src/lib/crawler.js");
+  ok(["Mozilla/5.0 (Linux; Android 6.0.1) AppleWebKit/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)", "Mozilla/5.0 (compatible; bingbot/2.0)"].every(isCrawler)
+    && !["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1", "Mozilla/5.0 (Linux; Android 15) Chrome/130.0 Mobile Safari/537.36 DaumApps/1.0 KAKAOTALK"].some(isCrawler), "검색 로봇 판별이 틀림"); }
 if (fails.length) { console.error("✖ check-share-cards 실패:\n - " + fails.slice(0, 20).join("\n - ")); process.exit(1); }
 console.log("✔ check-share-cards: 카드 " + keys.length + "종 × " + langs.length + "개 언어, 마스터 " + Object.keys(MASTERS).length + "명의 글, 그림, 주소 연결이 맞는다");

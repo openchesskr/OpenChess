@@ -245,3 +245,10 @@ export const ROUTES = [
   ["/faq", "faq"],
   ["/(privacy|terms|licenses|account-deletion)", "legal"],
 ];
+// (v0.9.8, BUG-394) 검색에 올릴 화면의 대표 주소. 주소가 하나인 화면만 적는다(여러 문서가 한 카드를 쓰는 legal, 번호마다 다른 puzzle은 뺀다).
+export const SEARCH_PATHS = {
+  home: "/", about: "/about", analysis: "/analysis", learn: "/learn", play: "/play", standard: "/play/standard", deckmate: "/play/deckmate", coord: "/play/coordinatesgame", knight: "/play/knightrace",
+  endless: "/play/endlesscheckmate", rush: "/play/backrankrushhour", openings: "/opening", masters: "/master", achievements: "/achievement", skins: "/skin", social: "/social", faq: "/faq",
+};
+// 검색에 올리지 않는 화면: 이용자 개인의 프로필, 대국, 게시물과 설정.
+export const SEARCH_HIDDEN = ["user", "invite", "review", "legacy", "setting"];

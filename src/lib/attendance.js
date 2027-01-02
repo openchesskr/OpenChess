@@ -34,6 +34,9 @@ export function attendTick(attend, today, legacy = null) {
   return { next: { count, best: Math.max(base.best, count), lastDate: today }, ticked: true, from: cont ? base.count : 0, broken: !cont && base.count > 0 };
 }
 
+/** (v0.9.8, BUG-392) 태어나서 첫 출석인지. 처음 온 사람이 사이트보다 "연속 출석 1"을 먼저 보지 않게, 이날은 헤더 숫자만 켜고 전체 화면 연출은 다음 날부터 띄운다. */
+export const attendFirstEver = (prev, next) => !normalizeAttend(prev).lastDate && normalizeAttend(next).best <= 1;
+
 /** 지금 보여 줄 연속 일수: 마지막 출석이 오늘·어제면 그대로, 그 전이면 끊긴 것(0). */
 export function attendShown(attend, today) {
   const s = normalizeAttend(attend);

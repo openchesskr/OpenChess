@@ -3,6 +3,7 @@
     "build-master-shards"
   ],
   "checks": [
+    "check-first-visit",
     "check-mec-facts",
     "check-mec-tactics",
     "check-deckmate",

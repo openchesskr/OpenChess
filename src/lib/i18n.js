@@ -7,6 +7,7 @@
 //  · 체스 용어는 src/lib/i18n/glossary.js의 표준 번역을 따라야 한다(scripts/check-i18n.mjs가 검사).
 import { createElement, Fragment } from "react";
 
+import { isCrawler, pageLang } from "./crawler.js";
 export const LANGS = [
   { code: "ko", name: "한국어", locale: "ko-KR" },
   { code: "en", name: "English", locale: "en-US" },
@@ -41,6 +42,7 @@ function detectFromBrowser() {
 const AUTO_KEY = "occ_lang_auto";
 function resolveLang() {
   if (typeof window === "undefined") return DEFAULT_LANG;
+  if (isCrawler()) { const p = pageLang(); return CODES.includes(p) ? p : DEFAULT_LANG; }   // (v0.9.8, BUG-394)
   let l = readStored();
   let auto = false; try { auto = window.localStorage.getItem(AUTO_KEY) === "1"; } catch { }
   if (l && !auto) return l;
