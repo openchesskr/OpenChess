@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할) 'settings' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { openStartScreen } from "../lib/firstStep.js";
 import { parseFenFull, startBoard, plyIsWhite, sanSrc, applySan } from "../lib/chessRules.js";
 import { useOAuthProviders } from "../lib/authProviders.js";
 import { SB_ON, sbSelect, sbRpc, sbInsert, sbUpsert, SB_TOKEN, SB_URL, sbHeaders } from "../lib/supabaseClient.js";
@@ -1175,6 +1176,7 @@ export function SettingsTab({ onOpenFeedback, onOpenMyProfile, onOpenBlockWindow
             { k: "terms", label: t("이용약관"), href: "/terms" },
             { k: "privacy", label: t("개인정보처리방침"), href: "/privacy" },
             { k: "licenses", label: t("오픈소스 라이선스"), href: "/licenses" },
+            { k: "tour", label: t("튜토리얼"), onClick: openStartScreen },   // (v0.9.8) 처음 왔을 때의 시작 화면을 다시 연다
             { k: "inquiry", label: t("문의하기"), onClick: onOpenFeedback },
           ].map((l) => (
             <React.Fragment key={l.k}>

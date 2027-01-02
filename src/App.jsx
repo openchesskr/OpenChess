@@ -60,7 +60,7 @@ import { t, tx, WORD_BREAK } from "./lib/i18n.js";
 import { dexEntryPath } from "./lib/dexRoutes.js";
 import { carryGuest } from "./lib/guestCarry.js";
 import { isCrawler } from "./lib/crawler.js";
-import { askPlayScreen } from "./lib/firstStep.js";
+import { askPlayScreen, START_EVENT } from "./lib/firstStep.js";
 import { normalizeLessonState, markLessonDone, lessonSummary } from "./lib/lessons/state.js";   // (v0.7.9) 레슨 본문 없이 진도만
 import { usePageTitle } from "./lib/pageTitle.js";
 // (v0.8.1) 코치 봇 승리 수 { kokoa, milku } — 저장된 값은 음이 아닌 정수만, 기기·서버 기록을 합칠 때는 큰 쪽.
@@ -1085,6 +1085,7 @@ export default function App() {
     setLineClearOn(pr.lineClearOn !== false); setPuzzleClearOn(pr.puzzleClearOn !== false); setCoachBubbleOn(pr.coachBubbleOn === true); setMgDangerOn(pr.mgDangerOn === true); setMoveFxMode(moveFxModeFromSaved(pr) || DEFAULT_MOVE_FX_MODE);
   }, []);
   // (v0.9.8, 사용자 요청) 처음 온 사람이 첫 화면 주소(/)로 들어왔을 때만 한 번 보이는 시작 화면. 공유 링크나 탭 주소로 온 사람은 보려던 화면을 그대로 본다.
+  useEffect(() => { const on = () => setStartOpen("again"); window.addEventListener(START_EVENT, on); return () => window.removeEventListener(START_EVENT, on); }, []);
   const guestRef = useRef(null); guestRef.current = uid ? null : { solved, lineSolves, lessons: lessonState };   // 가입 전 기록(로그인하면 비운다)
   const [carryNotice, setCarryNotice] = useState(null);
   useEffect(() => { if (!carryNotice) return undefined; const id = setTimeout(() => setCarryNotice(null), 6000); return () => clearTimeout(id); }, [carryNotice]);
@@ -2356,7 +2357,7 @@ export default function App() {
           같은 팝업이 그대로 다시 뜬다. */}
       {puzzleNoticeOpen && !winPage && !joining && todayPuzzle && <DailyPuzzleNoticeModal puzzle={todayPuzzle} solveCount={Math.max((solveCounts && solveCounts[puzzleNo(todayPuzzle.id)]) || 0, solved.has(todayPuzzle.id) ? 1 : 0)} onOpen={() => { openDailyPuzzle(); closePuzzleNotice(false); }} onClose={(hideToday) => closePuzzleNotice(hideToday)} onOpenAnalysis={(sans) => onOpenAnalysisFocus(sans, "dailypuzzle")} />}
       <AnimatePresence>{questClearOpen && <DailyQuestClearedModal key="questClearModal" dailyQuest={dailyQuest} chesscom={chesscom} onOpenGameAnalyze={onOpenGameAnalyze} onClose={() => setQuestClearOpen(false)} />}</AnimatePresence>
-      {startOpen && !uid && !needUser && !winPage && <StartScreen onLogin={() => openAuth("login")} onPick={(k) => {
+      {startOpen && (!uid || startOpen === "again") && !needUser && !winPage && <StartScreen onLogin={uid ? null : () => openAuth("login")} onPick={(k) => {
         setStartOpen(false);
         if (k === "learn") switchTab("learn");
         else if (k === "bot" || k === "puzzle") { askPlayScreen(k); switchTab("store", k === "bot" ? "/play/standard" : "/play"); }

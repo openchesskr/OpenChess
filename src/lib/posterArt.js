@@ -17,15 +17,22 @@ export const P = (t, x, y, s, a, b) => piece(t, x, y + s * .02, s / 100, a, b);
 export const quarter = (x, y, s, k, f) => { const p = [[x, y, x + s, y, x, y + s], [x + s, y, x + s, y + s, x, y], [x + s, y + s, x, y + s, x + s, y], [x, y + s, x, y, x + s, y + s]][k]; return D(`M${p[0]} ${p[1]}L${p[2]} ${p[3]}A${s} ${s} 0 0 1 ${p[4]} ${p[5]}z`, f); };
 export const tilt = (g, x, y, body) => `<g transform="rotate(${g} ${x} ${y})">${body}</g>`;
 
-/** 630×630 그림. 링크 카드와 시작 화면이 같은 것을 쓴다 */
+/** 630×630 그림. 링크 카드와 시작 화면이 같은 것을 쓴다. m을 참으로 부르면 움직일 부분마다 class를 붙인다(움직임은 app/startScreen.jsx의 CSS). 그냥 부르면 예전과 똑같은 문자열이라 링크 카드의 지문이 바뀌지 않는다. */
+const mv = (m, c, s) => (m ? `<g class="${c}">${s}</g>` : s);
 export const POSTER = {
-  learn: () => R(0, 0, 630, 630, go) + O(480, 168, 138, cr) + seq(4).map((i) => { const w = 157.5, h = 110 * (i + 1); return R(i * w, 630 - h, w + .5, h, [cr2, tan, br, dk][i]) + R(i * w, 630 - h, w + .5, 14, [cr, cr2, tan, br][i]); }).join("") + piece("pawn", 14, 392, 1.44, br, dk) + piece("knight", 168, 278, 1.5, cr, cr2) + piece("rook", 326, 172, 1.42, dk, dk2) + piece("queen", 474, 56, 1.5, br, dk),
-  play: () => R(0, 0, 630, 630, go) + D("M630 0V630H0z", br) + `<g>${quarter(0, 0, 210, 0, go2)}${quarter(420, 420, 210, 2, "#5A3A24")}</g>` + piece("king", 20, 20, 3.5, dk, dk2) + piece("king", 262, 252, 3.7, cr, cr2),
-  puzzle: () => { const jig = (x, y, s, f) => { const u = s / 2, k = s * .15; return D(`M${x} ${y}H${x + u - k * .7}A${k} ${k} 0 1 1 ${x + u + k * .7} ${y}H${x + s}V${y + u - k * .7}A${k} ${k} 0 1 1 ${x + s} ${y + u + k * .7}V${y + s}H${x}z`, f); };
-    return board(0, 0, 3, 210, tan, br) + jig(210, 210, 210, dk2) + tilt(-12, 360, 250, jig(252, 152, 210, go2) + D("M252 152H357V362H252z", go) + D("M357 90V152H335A31.5 31.5 0 0 1 357 90z", go) + piece("queen", 260, 158, 1.94, cr, cr2)) + piece("king", 440, 20, 1.7, dk, dk2) + piece("rook", 20, 430, 1.7, cr, cr2) + piece("pawn", 440, 430, 1.7, dk, dk2); },
-  analysis: () => board(0, 0, 6, S, cr2, br) + R(0, 0, 42, 630, dk2) + R(0, 236, 42, 394, cr) + R(0, 228, 42, 8, go)
-    + R(S * 4, S, S, S, go) + P("pawn", S * 4, S, S, dk, dk2) + P("rook", S * 3, 0, S, dk, dk2) + P("pawn", S * 5, S, S, dk, dk2) + P("king", S * 5, 0, S, dk, dk2)
-    + arrow(S * 1.5, S * 4.5, S * 4.28, S * 1.72, 32, go, go2) + P("bishop", S, S * 4, S, cr, tan) + P("king", S * 4, S * 5, S, cr, tan) + P("pawn", S * 3, S * 4, S, cr, tan) + P("pawn", S * 5, S * 4, S, cr, tan),
+  // 계단이 차례로 솟고, 폰부터 퀸까지 한 계단씩 뛰어오른다
+  learn: (m) => R(0, 0, 630, 630, go) + mv(m, "pa-sun", O(480, 168, 138, cr)) + seq(4).map((i) => { const w = 157.5, h = 110 * (i + 1); return mv(m, "pa-stair pa-i" + i, R(i * w, 630 - h, w + .5, h, [cr2, tan, br, dk][i]) + R(i * w, 630 - h, w + .5, 14, [cr, cr2, tan, br][i])); }).join("")
+    + [["pawn", 14, 392, 1.44, br, dk], ["knight", 168, 278, 1.5, cr, cr2], ["rook", 326, 172, 1.42, dk, dk2], ["queen", 474, 56, 1.5, br, dk]].map((a, i) => mv(m, "pa-land pa-i" + i, mv(m, "pa-hop pa-i" + i, piece(...a)))).join(""),
+  // 두 킹이 대각선을 사이에 두고 다가섰다 물러난다
+  play: (m) => R(0, 0, 630, 630, go) + D("M630 0V630H0z", br) + `<g>${mv(m, "pa-q0", quarter(0, 0, 210, 0, go2))}${mv(m, "pa-q1", quarter(420, 420, 210, 2, "#5A3A24"))}</g>` + mv(m, "pa-kb", piece("king", 20, 20, 3.5, dk, dk2)) + mv(m, "pa-kw", piece("king", 262, 252, 3.7, cr, cr2)),
+  // 조각이 빈칸에 맞아 들어갔다가 다시 나온다
+  puzzle: (m) => { const jig = (x, y, s, f) => { const u = s / 2, k = s * .15; return D(`M${x} ${y}H${x + u - k * .7}A${k} ${k} 0 1 1 ${x + u + k * .7} ${y}H${x + s}V${y + u - k * .7}A${k} ${k} 0 1 1 ${x + s} ${y + u + k * .7}V${y + s}H${x}z`, f); };
+    const face = jig(252, 152, 210, go2) + D("M252 152H357V362H252z", go) + D("M357 90V152H335A31.5 31.5 0 0 1 357 90z", go) + piece("queen", 260, 158, 1.94, cr, cr2);
+    return board(0, 0, 3, 210, tan, br) + jig(210, 210, 210, dk2) + (m ? mv(m, "pa-jig", face) : tilt(-12, 360, 250, face)) + mv(m, "pa-pk", piece("king", 440, 20, 1.7, dk, dk2)) + piece("rook", 20, 430, 1.7, cr, cr2) + piece("pawn", 440, 430, 1.7, dk, dk2); },
+  // 화살표가 그어지고 비숍이 따라가 폰을 잡으면 평가 막대가 오른다
+  analysis: (m) => board(0, 0, 6, S, cr2, br) + R(0, 0, 42, 630, dk2) + mv(m, "pa-bar", R(0, 236, 42, 394, cr)) + mv(m, "pa-line", R(0, 228, 42, 8, go))
+    + R(S * 4, S, S, S, go) + mv(m, "pa-prey", P("pawn", S * 4, S, S, dk, dk2)) + P("rook", S * 3, 0, S, dk, dk2) + P("pawn", S * 5, S, S, dk, dk2) + P("king", S * 5, 0, S, dk, dk2)
+    + mv(m, "pa-arrow", arrow(S * 1.5, S * 4.5, S * 4.28, S * 1.72, 32, go, go2)) + mv(m, "pa-bishop", P("bishop", S, S * 4, S, cr, tan)) + P("king", S * 4, S * 5, S, cr, tan) + P("pawn", S * 3, S * 4, S, cr, tan) + P("pawn", S * 5, S * 4, S, cr, tan),
 };
 
 /** 홈 카드와 같은 타일 모자이크(한 칸 100). 이름판이 크림색이라 바탕이 크림인 칸은 두지 않는다. 가운데 이름판이 덮을 자리도 그려 둔다. 칸마다 --i(놓이는 순서)가 있다. */
@@ -33,10 +40,11 @@ const MOSAIC = [
   ["bishop", dk, cr, tan], [0, cr2, br], ["rook", go, dk, dk2], [2, cr, tan], ["pawn", br, cr, cr2], [1, dk, go], ["queen", cr2, br, dk], ["#", dk, go], ["king", go, dk, dk2], [3, cr2, br], ["knight", dk, go, go2],
   [1, br, cr2], ["pawn", cr2, br, dk], [0, go, dk], ["#", cr, dk], ["bishop", br, go, go2], [2, cr2, dk], ["queen", go, dk, dk2], [3, dk, cr2], ["rook", br, cr, cr2],
 ];
+// 모자이크의 사분원 칸은 제자리에서 90도씩 돈다(oc-qt)
 export function mosaic(cols, rows, from = 0) {
-  return seq(rows).flatMap((r) => seq(cols).map((c) => {
+  return `<clipPath id="oc-tile-${from}"><rect width="100.5" height="100.5"/></clipPath>` + seq(rows).flatMap((r) => seq(cols).map((c) => {
     const [k, bg, a, b] = MOSAIC[(from + c + r * 7) % MOSAIC.length], x = c * 100, y = r * 100;
-    const body = k === "#" ? seq(4).flatMap((i) => seq(4).filter((j) => (i + j) % 2).map((j) => R(x + i * 25, y + j * 25, 25, 25, a))).join("") : typeof k === "number" ? quarter(x, y, 100, k, a) : piece(k, x + 4, y + 3, .92, a, b);
+    const body = k === "#" ? seq(4).flatMap((i) => seq(4).filter((j) => (i + j) % 2).map((j) => R(x + i * 25, y + j * 25, 25, 25, a))).join("") : typeof k === "number" ? `<g transform="translate(${x} ${y})" clip-path="url(#oc-tile-${from})"><g class="oc-qt">${R(0, 0, 100, 100, bg)}${quarter(0, 0, 100, k, a)}</g></g>` : piece(k, x + 4, y + 3, .92, a, b);
     return `<g class="oc-tl" style="--i:${Math.abs(c - (cols - 1) / 2) + r}">${R(x, y, 100.5, 100.5, bg)}${body}</g>`;
   })).join("");
 }

@@ -5,6 +5,7 @@
   "checks": [
     "check-first-visit",
     "check-guest-carry",
+    "check-start-tour",
     "check-mec-facts",
     "check-mec-tactics",
     "check-deckmate",

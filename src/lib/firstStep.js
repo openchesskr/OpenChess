@@ -4,3 +4,6 @@ let want = null;
 export const askPlayScreen = (k) => { want = k; };
 export const wantsPlayScreen = (k) => want === k;
 export const clearPlayScreen = () => { want = null; };
+/** 설정의 "튜토리얼": 시작 화면을 다시 연다(로그인한 사람도) */
+export const START_EVENT = "oc:start-screen";
+export const openStartScreen = () => window.dispatchEvent(new Event(START_EVENT));
