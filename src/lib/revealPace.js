@@ -1,23 +1,25 @@
-/* (v0.9.6, BUG-388) 일반 리뷰 대기 화면의 그래프 펜 속도. 순수 함수라 scripts/check-review-reveal.mjs가 여러 채점 도착 모양으로 검사한다.
-   · pos: 펜의 위치(수 단위 실수), target: 채점이 끝난 수, total: 전체 수.
-   · 밀린 수가 많으면 빠르게(한 수 REVEAL_MIN_STEP_MS), 적으면 느긋하게(REVEAL_BASE_STEP_MS) 간다. 밀린 수가 바닥나기 전에 미리 느려져 급정거하지 않는다.
-   · 채점된 수를 다 그리면 계산 중인 다음 칸 안으로 천천히 들어간다(REVEAL_LEAD까지). 그 칸은 화면에서 흐리게 그리고, 높이는 엔진이 지금 내놓는 평가를 따라간다. */
-export const REVEAL_BASE_STEP_MS = 275, REVEAL_MIN_STEP_MS = 112, REVEAL_BACKLOG_FULL_SPEED = 9, REVEAL_LEAD = 0.88;
-const SLOW_WITHIN = 2, SLOW_MIN = 0.35, CREEP_MS = 1500;
-export function revealAdvance(pos, target, total, dt) {
-  const end = target >= total, cap = end ? total : target + REVEAL_LEAD, left = cap - pos;
-  if (left <= 0 || dt <= 0) return pos;
-  const behind = Math.max(0, target - pos);
-  let v = 1 / (REVEAL_BASE_STEP_MS - (REVEAL_BASE_STEP_MS - REVEAL_MIN_STEP_MS) * Math.min(1, behind / REVEAL_BACKLOG_FULL_SPEED));
-  if (!end) {
-    v *= Math.max(SLOW_MIN, Math.min(1, behind / SLOW_WITHIN));
-    if (!behind) v = Math.min(v, left / CREEP_MS);
-  }
-  return Math.min(cap, pos + v * dt);
+/* (v0.9.6, BUG-388) 일반 리뷰 대기 화면의 그래프 펜. 순수 함수라 scripts/check-review-reveal.mjs가 여러 채점 도착 모양으로 검사한다.
+   펜이 멈추지 않는 원리: 속도를 "남은 여유분 ÷ REVEAL_SPAN_MS"로 정한다. 채점이 고르게 오면 펜도 같은 속도로 그 뒤를 따르고, 여유분이 절반으로 줄면
+   (revealHungry) 분석 쪽에 앞이 막힌 포지션을 먼저 내 달라고 한다(common.jsx control.hurry). 그래서 여유분이 바닥나기 전에 다음 수가 온다.
+   · pos: 펜 위치(수 단위 실수), v: 속도(수/ms), target: 채점이 끝난 수, total: 전체 수, rate: 지금까지의 평균 채점 속도(수/ms)
+   · 백과 흑의 정확도 선은 두 수에 한 칸씩 자라므로, 두 선도 이어서 그리려면 채점이 늘 REVEAL_AHEAD수 앞서야 한다. */
+export const REVEAL_AHEAD = 2, REVEAL_SPAN_MS = 3000, REVEAL_MIN_STEP_MS = 112, REVEAL_BASE_STEP_MS = 275;
+const MIN_V = 0.0005, EASE_MS = 400;
+const room = (pos, target, total) => (target >= total ? total : target - REVEAL_AHEAD) - pos;
+export function revealAdvance({ pos, v, on }, target, total, rate, dt) {
+  const end = target >= total, left = room(pos, target, total);
+  if (!on) on = end || left >= Math.max(1, Math.min(4, rate * REVEAL_SPAN_MS));   // 처음 한 번만: 3초 치가 쌓이면 출발한다
+  if (!on || left <= 0) return { pos, v: on ? v : 0, on };
+  const want = end ? Math.max(1 / REVEAL_BASE_STEP_MS, Math.min(1 / REVEAL_MIN_STEP_MS, left / 1500))
+    : Math.max(Math.min(MIN_V, rate / 2), Math.min(1 / REVEAL_MIN_STEP_MS, left / REVEAL_SPAN_MS));
+  v += (want - v) * (1 - Math.exp(-dt / EASE_MS));
+  return { pos: Math.min(pos + left, pos + v * dt), v, on };
 }
-/* 펜 끝의 높이(백 승률). 다음 칸이 채점됐으면 그 값으로, 계산 중이면 엔진의 지금 평가로 잇는다. 둘 다 없으면 마지막 값 그대로. */
-export function revealTipWin(pos, target, evalWin, live) {
-  const at = (i) => (evalWin[i] != null ? evalWin[i] : 50), f = Math.floor(pos), v0 = at(f);
-  const v1 = f + 1 <= target ? at(f + 1) : (live && live[f + 1] != null ? live[f + 1] : v0);
-  return v0 + (v1 - v0) * (pos - f);
+export const revealHungry = ({ pos, v, on }, target, total) => on && target < total && room(pos, target, total) < Math.max(0.75, v * REVEAL_SPAN_MS / 2);
+/* 한 진영의 정확도 선: 다 그린 수의 개수와, 다음 수로 가는 선이 자란 정도(0~1). plies는 그 진영의 채점된 수 번호(0부터). */
+export function curveAt(pos, plies) {
+  let k = 0;
+  while (k < plies.length && plies[k] + 1 <= pos) k++;
+  const from = k ? plies[k - 1] + 1 : 0;
+  return { shown: k, grow: k < plies.length ? Math.max(0, Math.min(1, (pos - from) / (plies[k] + 1 - from))) : 0 };
 }

@@ -229,7 +229,7 @@ ok(/pickRecentGames\(/.test(ghome) && /recent=\{src\.recent\}/.test(ghome), "분
   ok(/const card = \{ padding: "14px 16px", borderTop/.test(growth) && !/borderRadius: 16, padding: 16/.test(growth.slice(growth.indexOf("const card ="), growth.indexOf("const card =") + 200)), "성장 분석 구획은 프로필 크림 블록 안의 얇은 선 구획이어야 함(구획마다 카드를 두지 않음)"); }
 ok(!/GROWTH_MIN_REVIEWS|collectMyReviews|countMyReviewedGames|touchReviewMeta/.test(growth + review + rd("src/app/common.jsx")), "내가 직접 리뷰한 판 수로 여는 옛 방식(수집·메타)이 되살아남");
 { const common = rd("src/app/common.jsx"), api = rd("api/review-put.js");
-  ok(/alts\b/.test(common) && /REVIEW_ALTS_KINDS\.includes\(kind\)/.test(common) && /cands: \[p0, p1, p2\]/.test(common), "리뷰 분석이 나쁜 등급의 수에 대안 수(alts)를 저장하지 않음");
+  ok(/alts\b/.test(common) && /REVIEW_ALTS_KINDS\.includes\(kind\)/.test(common) && /cands: ls\.slice\(0, 3\)/.test(common), "리뷰 분석이 나쁜 등급의 수에 대안 수(alts)를 저장하지 않음");
   ok(/validAlts\(m\.alts\)/.test(api), "서버가 공유 분석의 alts를 검증하지 않음(남의 분석이 내 화면에 그려짐)");
   const log = (growth.match(/export function MistakeHead[\s\S]*?\nconst PAGE/) || [""])[0];   // (v0.8.8) 머리(MistakeHead)·이유 상자(MistakeWhy)는 학습 탭 실수 복습과 함께 쓰는 부품
   ok(/<MistakeReplayBoard /.test(log) && /<WinDrop /.test(log) && /phaseLabel\(m\.phase\)/.test(log) && /g\.opening/.test(log) && /betterMoves\(m\)/.test(log) && /useWhy\(m\)/.test(log), "실수 블록: 체스보드·구간·오프닝·승률 변동·승률이 떨어진 이유·대안 수가 모두 있어야 함");
