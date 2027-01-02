@@ -240,7 +240,7 @@ export const ROUTES = [
   ["/legacy/:rest*", "legacy"],
   ["/analysis", "analysis"],
   ["/learn", "learn"],
-  ["/setting", "setting"],
+  ["/(setting|supporter)", "setting"],
   ["/(about|developer-log)", "about"],
   ["/faq", "faq"],
   ["/(privacy|terms|licenses|account-deletion)", "legal"],

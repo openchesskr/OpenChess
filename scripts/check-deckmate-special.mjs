@@ -1,7 +1,7 @@
 // 데크메이트 공격 카드(금지·잠금·시간 역행)와 제한 시간 검사 — src/lib/deckmate.js, 화면 연결은 src/app/deckmate.jsx, 서버는 api/_lib/deckmate.js. (v0.9.0에 새로 씀)
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
-import { DM_BAN, DM_LOCK, DM_REWIND, DM_WILD, DM_SWAPS, DM_TURN_MS, DM_STUCK_MS, dmRng, dmInitState, dmStep, dmBanFor, dmCanMove, dmSwapsLeft, dmNextClock, dmTimeout, dmPlayable, dmView, dmSlotKind } from "../src/lib/deckmate.js";
+import { DM_BAN, DM_LOCK, DM_REWIND, DM_WILD, DM_SWAPS, DM_TURN_MS, DM_STUCK_MS, dmRng, dmInitState, dmStep, dmBanFor, dmCanMove, dmSwapsLeft, dmNextClock, dmTimeout, dmPlayable, dmView, dmSlotKind, dmBotTurn } from "../src/lib/deckmate.js";
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 let uid = 0;
@@ -20,7 +20,7 @@ const START = new Chess().fen();
   const r = act(s0, 0, "w", "attack", [DM_BAN, "e"]);
   ok(r.ok && r.fresh && !r.turn && r.state.fen === s0.fen && r.banned === "e" && r.state.piles.ev.k === "ban", "금지 카드를 낸 뒤 차례가 유지되지 않음");
   ok(r.state.piles.w.hand.length === s0.piles.w.hand.length && !r.state.piles.w.hand.some((c) => ids(s0, "w", [DM_BAN, "e"]).includes(c.id)), "금지에 쓴 두 장이 새 카드로 채워지지 않음");
-  ok(act(give(r.state, "w", [DM_LOCK]), 0, "w", "attack", [DM_LOCK]).error === "attack_used", "한 차례에 공격 카드를 두 장 씀");
+  ok(act(give(r.state, "w", [DM_LOCK]), 0, "w", "attack", [DM_LOCK]).error === "attack_wait", "한 차례에 공격 카드를 두 장 씀");
   let st = act(give(r.state, "w", ["d", "4"]), 0, "w", "play", ["d", "4"]).state;
   ok(dmBanFor(st, "b").join() === "e" && dmView(st, "b").bans.b[0].n === 2, "상대에게 금지가 걸리지 않음");
   st = give(st, "b", ["e", "5", "d", DM_WILD]);
@@ -55,12 +55,31 @@ const START = new Chess().fen();
     if (i) continue;
     // 상대가 다시 두면, 나는 수를 두기 전까지 다시 되돌릴 수 없다
     const s3 = act(give(back.state, "b", ["e", "5"]), 1, "b", "play", ["e", "5"]).state;
-    ok(act(give(s3, "w", [DM_REWIND]), 2, "w", "attack", [DM_REWIND]).error === "rewind_twice", "수를 두지 않고 거듭 되돌릴 수 있음(끝없는 역행)");
+    ok(act(give(s3, "w", [DM_REWIND]), 2, "w", "attack", [DM_REWIND]).error === "attack_wait", "수를 두지 않고 거듭 되돌릴 수 있음(끝없는 역행)");
     const s4 = act(give(s3, "w", ["d", "4"]), 2, "w", "play", ["d", "4"]).state;
-    const s5 = act(give(s4, "b", ["d", "6"]), 3, "b", "play", ["d", "6"]).state; ok(act(give(s5, "w", [DM_REWIND]), 4, "w", "attack", [DM_REWIND]).ok, "수를 둔 뒤에도 역행을 다시 쓸 수 없음");
+    const s5 = act(give(s4, "b", ["d", "6"]), 3, "b", "play", ["d", "6"]).state; ok(act(give(s5, "w", [DM_REWIND]), 4, "w", "attack", [DM_REWIND]).error === "attack_wait" && dmView(s5, "w").attack_wait === 2, "시간 역행을 쓴 다음 턴에 공격 카드를 또 씀");
   }
   const v = JSON.stringify(dmView(act(s0, 0, "w", "play", ["e", "4"]).state, "b"));
   ok(!/"undo"|"hist"/.test(v) && !act(s0, 0, "w", "play", ["e", "4"]).state.piles.w.hand.some((c) => v.includes(c.id)), "상대 손패나 되돌리기 재료가 화면으로 나감");
+}
+// (v0.9.6, 사용자 요청) 공격 카드는 내 차례로 3턴에 한 번 — 1턴에 쓰면 2·3턴에는 세 종류 모두 못 쓰고 4턴에 다시. 상대의 횟수와는 따로 센다
+{
+  const W = [["e", "4"], ["d", "3"], ["c", "3"]], B = [["e", "5"], ["d", "6"], ["c", "6"]];
+  let st = act(give(dmInitState(dmRng(21)), "w", [DM_LOCK]), 0, "w", "attack", [DM_LOCK]).state; const left = [];
+  for (let i = 0; i < 4; i++) {
+    const a = give(st, "w", [DM_BAN, DM_LOCK, DM_REWIND, "h"]); left.push(dmView(st, "w").attack_wait);
+    const tries = [act(a, i * 2, "w", "attack", [DM_BAN, "h"]), act(a, i * 2, "w", "attack", [DM_LOCK]), ...(i ? [act(a, i * 2, "w", "attack", [DM_REWIND])] : [])];
+    ok(i < 3 ? tries.every((r) => r.error === "attack_wait") : tries.every((r) => r.ok), `공격 카드를 쓴 뒤 ${i + 1}턴째의 사용 가능 여부 오류`);
+    if (i === 3) break;
+    for (let k = 0; k < 30; k++) { const b = dmBotTurn(a, i * 2, undefined, dmRng(k)); ok(b.kind !== "attack", "봇이 3턴 안에 공격 카드를 또 냄"); }
+    st = act(give(st, "w", W[i]), i * 2, "w", "play", W[i]).state;
+    ok(act(give(st, "b", [DM_LOCK]), i * 2 + 1, "b", "attack", [DM_LOCK]).ok, "내가 쓴 공격 카드 때문에 상대가 못 씀");
+    if (i === 1) { const rw = act(give(st, "b", [DM_REWIND]), 3, "b", "attack", [DM_REWIND]).state; ok(rw.piles.w.wait === 2 && rw.piles.b.wait === 3, "되돌려진 수만큼 남은 턴이 돌아가지 않음"); }
+    st = act(give(st, "b", B[i]), i * 2 + 1, "b", "play", B[i]).state;
+  }
+  ok(left.join() === "3,2,1,0", "남은 턴 표시 오류: " + left);
+  const old = dmInitState(dmRng(2)); for (const c of ["w", "b"]) delete old.piles[c].wait;
+  ok(act(give(old, "w", [DM_LOCK]), 0, "w", "attack", [DM_LOCK]).ok && dmView(old, "w").attack_wait === 0, "규칙이 바뀌기 전에 시작한 대국에서 공격 카드를 못 씀");
 }
 // 제한 시간
 {

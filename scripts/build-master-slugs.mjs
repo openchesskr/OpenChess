@@ -7,6 +7,7 @@
  *  실행: node scripts/build-master-slugs.mjs (데이터를 바꾼 뒤 수동 실행) · 검사: scripts/check-master-pages.mjs */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { CHAMPIONS } from "../src/data/worldChampions.js";
+import { samePerson } from "../src/lib/masterGiven.js";
 const rd = (f) => JSON.parse(readFileSync(new URL("../" + f, import.meta.url), "utf8"));
 const OUT = new URL("../src/data/masterSlugs.json", import.meta.url);
 const profiles = rd("src/data/masterProfiles.json").p, fide = rd("src/data/fideRankings.json"), ko = rd("src/data/masterKo.json");
@@ -33,16 +34,26 @@ const display = (raw) => { const [sur, giv] = split(raw); if (!giv) return sur; 
 const slugOf = (name) => strip(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {}, moved = old.moved || {};   // moved: 합쳐진 선수의 옛 주소 → 지금 주소(scripts/merge-master-profiles.mjs가 넣는다)
 const prev = old.bySlug || {};
-const bySlug = { ...prev }, used = new Set([...Object.keys(prev), ...Object.keys(moved)]), have = new Set(Object.values(prev).map((v) => v.key));
+const bySlug = { ...prev };
+// (BUG-385) 주소나 이름이 다른 사람의 것이면(igor-saric인데 Ivan Saric의 프로필) 바르게 새로 만들고, 옛 주소는 moved로 남긴다.
+const wrong = new Map();
+for (const [slug, v] of Object.entries(prev)) {
+  const p = profiles[v.key]; if (!p) continue;
+  const nameOk = samePerson(v.name, p.name, v.key), parts = slug.replace(/-\d+$/, "").split("-").join(" ");
+  if (nameOk && samePerson(parts, v.name, v.key)) continue;
+  wrong.set(v.key, [slug, nameOk ? v.name : null]); delete bySlug[slug];
+}
+const used = new Set([...Object.keys(prev), ...Object.keys(moved)]), have = new Set(Object.values(bySlug).map((v) => v.key));
 let added = 0;
 for (const key of Object.keys(profiles).sort()) {
   if (have.has(key)) continue;
-  const raw = profiles[key].name, best = fullName(raw);
-  const name = display(best);
+  const raw = profiles[key].name, keep = wrong.get(key);
+  const name = (keep && keep[1]) || display(fullName(raw));
   let slug = slugOf(name) || slugOf(key), n = 1;
   while (used.has(n === 1 ? slug : slug + "-" + n)) n++;
   if (n > 1) slug += "-" + n;
   used.add(slug); bySlug[slug] = { key, name }; added++;
+  if (keep) { for (const o in moved) if (moved[o] === keep[0]) moved[o] = slug; moved[keep[0]] = slug; console.log("주소 바로잡음:", keep[0], "→", slug, "(" + name + ")"); }
 }
 writeFileSync(OUT, JSON.stringify({ note: "마스터 페이지 고유 주소(/master/<slug>) — scripts/build-master-slugs.mjs가 만든다. 한 번 정한 값은 바꾸지 않는다.", bySlug, moved }, null, 0) + "\n");
 console.log("✓ master slugs: " + Object.keys(bySlug).length + "명 (새로 " + added + "명)");

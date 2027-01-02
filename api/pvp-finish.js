@@ -22,6 +22,7 @@
 import { Chess } from "chess.js";
 import { handleDeckmate } from "./_lib/deckmate.js";   // (v0.8.7) 데크메이트 실시간 대전 — body.action "dm_*"
 import { handlePushFlush } from "./_lib/push.js";   // (v0.9.0) 앱 푸시 보내기 — body.action "push_flush"
+import { handleBilling, handleBillingCron } from "./_lib/billing.js";   // (v0.9.6) 서포터 정기결제 — body.action "billing_*", GET ?billing=renew
 import { supabaseEnv } from "./_lib/server.js";
 import { withCors } from "./_lib/cors.js";
 
@@ -55,6 +56,12 @@ export function opponentIsBare(sans) {
 const VERIFIERS = { chess: verifyChessResult };
 
 async function handler(req, res) {
+  if ((req.method === "GET" && req.query && req.query.billing === "renew") || (req.method === "POST" && req.body && typeof req.body.action === "string" && req.body.action.startsWith("billing_"))) {
+    const env = supabaseEnv();
+    if (!env) { res.status(500).json({ error: "서버에 아직 설정되지 않았어요." }); return; }
+    try { await (req.method === "GET" ? handleBillingCron : handleBilling)(req, res, env); } catch (e) { console.warn("billing failed:", String(e), (e && e.db) || ""); res.status(502).json({ error: "unavailable" }); }
+    return;
+  }
   if (req.method !== "POST") { res.status(405).json({ error: "POST 요청만 지원합니다." }); return; }
   // (v0.8.7) 데크메이트 실시간 대전의 카드 내기·교체(서버가 덱·손패를 들고 검증) — 함수 개수 한도 때문에 이 함수 안의 경로로 둔다.
   if (req.body && typeof req.body.action === "string" && req.body.action.startsWith("dm_")) {

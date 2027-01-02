@@ -7,6 +7,7 @@ import { perFide } from "./fideNow.js";
 import { CHAMPIONS, TRANSFERS, SPLIT_ROWS } from "../data/worldChampions.js";
 import { layoutMasters } from "./masterTreeLayout.js";
 import { candidateKeys } from "./masterProfile.js";
+import { samePerson } from "./masterGiven.js";
 import { ordinalParam } from "./ordinal.js";
 import { t, lang } from "./i18n.js";
 
@@ -21,7 +22,7 @@ const RANK_TEXT = {
 };
 const table = perFide((FIDE) => {
   const TABLE = new Map();
-  const at = (name) => { const k = candidateKeys(name)[0]; if (!k) return null; let e = TABLE.get(k); if (!e) { e = { champs: [], challenger: false, ranks: {} }; TABLE.set(k, e); } return e; };
+  const at = (name) => { const k = candidateKeys(name)[0]; if (!k) return null; if (!TABLE.has(k)) TABLE.set(k, []); const l = TABLE.get(k); let e = l.find((x) => samePerson(x.name, name, k)); if (!e) { e = { name, champs: [], challenger: false, ranks: {} }; l.push(e); } return e; };
   for (const c of CHAMPIONS) { const e = at(c.name); if (e) e.champs.push(c); }
   for (const n of layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null).nodes) if (n.kind === "sat") { const e = at(n.sat.opp); if (e) e.challenger = true; }
   for (const l of LISTS) for (const r of FIDE.lists[l] || []) { const e = at(r[2]); if (e && (e.ranks[l] == null || r[0] < e.ranks[l])) e.ranks[l] = r[0]; }
@@ -29,7 +30,7 @@ const table = perFide((FIDE) => {
 });
 /** 이름 → 정보 조각 목록(챔피언 대수 → 챔피언 도전자 → FIDE 부문 순위). */
 export function masterInfoParts(name) {
-  const k = candidateKeys(name)[0], e = k && table().get(k), out = [];
+  const k = candidateKeys(name)[0], e = k && (table().get(k) || []).find((x) => samePerson(x.name, name, k)), out = [];
   if (!e) return out;
   const nums = [...new Set(e.champs.map(champInfoText).filter(Boolean))];
   if (nums.length) out.push(...nums); else if (e.challenger && !e.champs.length) out.push(t("챔피언 도전자"));

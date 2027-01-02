@@ -4,6 +4,7 @@
 //  · 화면 어디서든 openMasterPage(slug)를 부르면 App이 등록한 처리기가 페이지를 연다(마스터 통계·대국·스타일·도감 카드가 서로 import하지 않게).
 import SLUGS from "../data/masterSlugs.json";
 import { candidateKeys } from "./masterProfile.js";
+import { samePerson } from "./masterGiven.js";
 
 export const MASTER_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BY_KEY = new Map(Object.entries(SLUGS.bySlug).map(([slug, v]) => [v.key, slug]));
@@ -21,13 +22,10 @@ export function parseMasterPath(pathname) {
   const m = /^\/master\/([a-z0-9-]+)\/?$/i.exec(pathname || "");
   const v = m && masterBySlug(m[1]); return v ? v.slug : null;
 }
-// 이름 → 프로필 키: masterProfile.js findProfile과 같은 규칙(후보 키 → 성이 유일하면 성만으로)을 주소표의 키만으로 돌린다 — 1MB 프로필 파일을 받지 않고도 링크 여부를 정한다.
+// 이름 → 프로필 키: masterProfile.js findProfile과 같은 규칙(후보 키가 있고 이름이 어긋나지 않을 때)을 주소표의 키만으로 돌린다 — 1MB 프로필 파일을 받지 않고도 링크 여부를 정한다.
 const STRIPPED = new Map([...BY_KEY.keys()].map((k) => [k.replace(/ /g, ""), k]));
-const BY_SUR = (() => { const m = new Map(); for (const k of STRIPPED.keys()) { const s = k.split("|")[0]; if (!m.has(s)) m.set(s, []); m.get(s).push(k); } return m; })();
 export function profileKeyForName(name) {
-  const cands = candidateKeys(name);
-  for (const k of cands) if (STRIPPED.has(k)) return STRIPPED.get(k);
-  for (const k of cands) { const list = BY_SUR.get(k.split("|")[0]); if (list && list.length === 1) return STRIPPED.get(list[0]); }
+  for (const c of candidateKeys(name)) { const k = STRIPPED.get(c); if (k && samePerson(SLUGS.bySlug[BY_KEY.get(k)].name, name, c)) return k; }
   return null;
 }
 /** 이름(어떤 표기든) → slug | null */

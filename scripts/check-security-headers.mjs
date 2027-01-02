@@ -5,7 +5,9 @@
  *  ③ script-src의 외부 출처는 경로까지 좁힌 것만(CDN 전체 허용 금지) ④ object-src 'none'·frame-ancestors 'none'·base-uri 'self'·form-action 'self' ⑤ 필수 보안 헤더(nosniff·X-Frame-Options·HSTS·COOP)가 있다. */
 import { readFileSync } from "node:fs";
 const vj = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
-const all = vj.headers.find((h) => h.source === "/(.*)");
+const all = vj.headers.find((h) => h.source === "/((?!supporter$).*)");
+// (v0.9.6) 결제 화면(/supporter)만 따로 둔다: 토스 스크립트를 허용하고, 엔진용 COEP를 뺀다. 그 밖의 값은 사이트와 같아야 하고, 토스 주소는 다른 화면에 열리지 않아야 한다.
+const pay = vj.headers.find((h) => h.source === "/supporter"), pv = (k) => ((pay && pay.headers.find((h) => h.key === k)) || {}).value || "";
 const hv = (k) => (all && all.headers.find((h) => h.key.toLowerCase() === k.toLowerCase()) || {}).value;
 const problems = [];
 const csp = hv("Content-Security-Policy");
@@ -36,6 +38,12 @@ if (hv("Cross-Origin-Opener-Policy") !== "same-origin") problems.push("Cross-Ori
   if (!cc || !/max-age=31536000/.test(cc) || !/immutable/.test(cc)) problems.push("/assets/(.*)에 Cache-Control: public, max-age=31536000, immutable 필요(해시 붙은 빌드 파일)");
   const { existsSync } = await import("node:fs");
   if (existsSync(new URL("../public/assets", import.meta.url))) problems.push("public/assets 폴더 금지 — 해시 없는 파일이 1년 캐시에 묶인다(다른 폴더 이름을 쓸 것)");
+}
+if (!pay) problems.push("/supporter 헤더가 없다 — 결제 화면에 보안 헤더가 하나도 붙지 않는다");
+else {
+  if (pv("Content-Security-Policy").replace(/ https:\/\/(js|\*)\.tosspayments\.com/g, "").replace("frame-src; ", "") !== csp) problems.push("/supporter의 CSP가 사이트 CSP와 토스 주소 말고도 다르다");
+  for (const h of all.headers) if (!["Content-Security-Policy", "Permissions-Policy", "Cross-Origin-Opener-Policy", "Cross-Origin-Embedder-Policy"].includes(h.key) && pv(h.key) !== h.value) problems.push("/supporter에 " + h.key + "가 없거나 다르다");
+  if (csp.includes("tosspayments")) problems.push("토스 스크립트가 결제 화면 말고 다른 화면에도 허용됨");
 }
 if (problems.length) { console.error("✗ check-security-headers 실패:\n - " + problems.join("\n - ")); process.exit(1); }
 console.log("✓ check-security-headers: CSP 강제 적용(script-src 엄격·WASM 허용·CDN은 경로 제한), 프레임·객체·base·form 제한, HSTS·nosniff·COOP 유지, /assets 1년 캐시");

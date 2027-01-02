@@ -436,5 +436,32 @@
     "uid",
     "until",
     "updated_at"
+  ],
+  "supporter_subs": [
+    "uid",
+    "live",
+    "customer_key",
+    "billing_key",
+    "card",
+    "status",
+    "price",
+    "next_charge_at",
+    "fails",
+    "updated_at"
+  ],
+  "supporter_payments": [
+    "order_id",
+    "uid",
+    "live",
+    "kind",
+    "amount",
+    "status",
+    "payment_key",
+    "receipt_url",
+    "fail_code",
+    "period_start",
+    "period_end",
+    "created_at",
+    "settled_at"
   ]
 }

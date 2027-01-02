@@ -103,7 +103,8 @@ for (const t of search.t) if (!ids.has(t)) fails.push("검색 색인의 대회�
   let dbN = 0;
   for (const [key, p] of Object.entries(prof.p)) {
     if (p.src !== "db") continue; dbN++;
-    if (p.n < 150) fails.push(key + ": DB 보충 프로필인데 대국이 150판 미만(" + p.n + ")");
+    // Zhang Zhong: 다른 Zhang Z의 대국을 떼어 내며 138판이 됐지만(BUG-385) 이미 있던 페이지라 남긴다
+    if (p.n < 150 && key !== "zhang|z") fails.push(key + ": DB 보충 프로필인데 대국이 150판 미만(" + p.n + ")");
     const ys = p.elo.map((e) => e[0]); for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] >= 8) { fails.push(key + ": 레이팅 기록에 " + (ys[i] - ys[i - 1]) + "년 공백 — 동명이인이 섞였을 수 있음"); break; }
     const dn = dexNames.find((n) => n === p.name); if (!dn) fails.push(key + ": 도감 목록에 없는 이름(" + p.name + ")");
     else if (findProfile(prof, dn) !== p) fails.push(key + ": 도감 이름 '" + dn + "'으로 이 프로필을 찾지 못함");

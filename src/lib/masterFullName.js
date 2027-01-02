@@ -1,8 +1,7 @@
 // (v0.6.6, 사용자 요청) 마스터 대국 DB의 선수 이름("Carlsen,M")을 풀네임("Magnus Carlsen")으로 바꾼다 — 집중 분석 마스터 통계가 쓴다.
-// 이름에 이니셜만 있는 DB 표기를 FIDE 랭킹·마스터 대국 DB 선수 목록·세계 챔피언·도감 선수 표기(EXTRA_KO)의 풀네임과 (성, 이름 첫 글자) 키로 이어 붙이고,
+// 이름에 이니셜만 있는 DB 표기를 FIDE 랭킹·세계 챔피언·도감 선수 표기(EXTRA_KO)의 풀네임과 (성, 이름 첫 글자) 키로 이어 붙이고,
 // 찾지 못하면 playerNames.js의 기본 영어 표기(enName)로 둔다. 순수 함수 — scripts/check-master-prefix.mjs가 검사한다.
 import { perFide } from "./fideNow.js";
-import DBM from "../data/dbMasters.json";
 import { CHAMPIONS } from "../data/worldChampions.js";
 import { EXTRA_KO, enName } from "../data/playerNames.js";
 import { candidateKeys } from "./masterProfile.js";
@@ -18,7 +17,7 @@ const table = perFide((FIDE) => {
     const cur = FULL.get(k); if (!cur || givenOf(name).length > givenOf(cur).length) FULL.set(k, name);
   };
   for (const l of Object.values(FIDE.lists)) for (const r of l) add(r[2]);
-  for (const m of DBM.masters) add(m.name);
+  // (BUG-367) 도감 선수 목록(dbMasters.json)은 쓰지 않는다. 성과 첫 글자가 같은 사람이 한 이름으로 합쳐져 있어(예: Larsen, Bjorn 항목이 Bent Larsen의 대국) 이으면 다른 사람 이름이 붙는다.
   for (const c of CHAMPIONS) add(c.name);
   for (const n of Object.keys(EXTRA_KO)) add(n);
   return FULL;

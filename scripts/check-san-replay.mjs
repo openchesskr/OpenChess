@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
-import { sansToFen, sanSrc, startBoard, applySan, pinResolvedPly } from "../src/lib/chessRules.js";
+import { sansToFen, sanSrc, startBoard, applySan, pinResolvedPly, buildSan, parseFenFull } from "../src/lib/chessRules.js";
 import { usableReviewResult } from "../src/lib/moveQuality.js";
 const fails = [];
 const games = JSON.parse(readFileSync(new URL("../src/data/masterShowcase.json", import.meta.url), "utf8")).map((g) => [g.w + " - " + g.b, g.m.split(" ")]);
@@ -27,6 +27,19 @@ if (pinResolvedPly("e4 e5 Nf3 Nc6 Bb5 a6".split(" ")) !== -1) fails.push("pinRes
 // 앱이 적는 표기(구분 표시 포함)도 그대로 읽힌다
 let b = startBoard(); PIN.slice(0, -1).forEach((s, i) => { b = applySan(b, s, i % 2 ? "b" : "w"); });
 if (JSON.stringify(sanSrc(b, "Nge2", "w").from) !== "[7,6]") fails.push("구분 표시가 있는 표기(Nge2)를 잘못 읽음");
+// (v0.9.6, BUG-383) 앱이 적는 표기가 chess.js와 글자까지 같은가 — 마스터 대국의 모든 포지션에서 둘 수 있는 기물 수를 전부 적어 비교한다
+let written = 0;
+const same = (fen) => {
+  const c = new Chess(fen), root = parseFenFull(fen), [, side] = fen.split(" ");
+  for (const m of c.moves({ verbose: true })) {
+    if (!"nbrq".includes(m.piece)) continue;
+    const at = (q) => [8 - Number(q[1]), "abcdefgh".indexOf(q[0])], got = buildSan(root.board, ...at(m.from), ...at(m.to), side, null);
+    written++;
+    if (got !== m.san) { fails.push("표기가 chess.js와 다름: " + fen + " " + got + " / " + m.san); return; }
+  }
+};
+for (const [, sans] of games.slice(0, 40).concat(games.slice(-1))) { const c = new Chess(); for (const s of sans) { try { c.move(s); } catch { break; } same(c.fen()); } }
+same("4k3/8/8/1b6/8/3N4/8/1N2QK2 w - - 0 1"); same("4r1k1/8/8/4p3/8/3N1N2/8/4K3 w - - 0 1"); same("4r1k1/8/8/8/2p5/8/2N1N3/4K3 w - - 0 1");   // 핀에 걸린 기물이 있는 포지션
 // 고치기 전에 저장된 틀린 리뷰는 버리고, 새 결과(sr)와 상관없는 대국은 그대로 쓴다
 const mk = (sans, sr) => ({ ...(sr ? { sr } : null), moves: sans.map((san) => ({ san, kind: "good" })) });
 if (usableReviewResult(mk(PIN)) !== null) fails.push("usableReviewResult: 틀린 보드로 분석된 예전 결과를 버리지 않음");

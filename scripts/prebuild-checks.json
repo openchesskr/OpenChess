@@ -79,6 +79,7 @@
     "check-pvp-entry",
     "check-sql-order",
     "check-review-intro-layout",
+    "check-review-reveal",
     "check-coord-finish",
     "check-sql-table-columns",
     "check-move-grading",
@@ -136,7 +137,9 @@
     "check-store-listing",
     "check-puzzle-path",
     "check-notation-strip",
-    "check-play-hub"
+    "check-play-hub",
+    "check-billing",
+    "check-master-people"
   ],
   "manual": {
     "check-bundle-size": "빌드 뒤 postbuild에서 실행",

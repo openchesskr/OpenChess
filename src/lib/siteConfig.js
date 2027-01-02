@@ -8,6 +8,8 @@ export const SITE_URL = "https://www.openchess.kr";
 //  · SERVER_URL: 앱이 직접 요청을 보내는 서버 주소(API, 엔진 내려받기). 지금은 대표 주소와 같다.
 export const SERVER_URL = SITE_URL;
 export const CONTACT_EMAIL = "openchesskr@gmail.com";
+// (v0.9.6) 구독 화면에 표시할 사업자 정보(전자상거래법). 결제를 열기 전에 채운다: [["상호", "…"], ["대표자", "…"], ["사업자등록번호", "…"], ["통신판매업 신고번호", "…"], ["주소", "…"], ["전화번호", "…"]]
+export const BUSINESS_INFO = [];
 const RAW_API_BASE = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_API_BASE) || "";
 export const API_BASE = RAW_API_BASE.replace(/\/+$/, "");
 export function apiUrl(path) { return API_BASE + path; }

@@ -65,7 +65,7 @@
 
 ### 마스터 자료 합치기
 
-같은 선수가 다른 로마자 표기로 갈라지면 `src/lib/masterAlias.js`에 표기를 넣고 차례로 실행한다: `node scripts/merge-master-profiles.mjs`, `node scripts/build-db-masters.mjs`, `node scripts/build-master-styles.mjs`(수 분), `node scripts/build-share-masters.mjs`, `npm run share:cards -- masters-each <주소>`, `node scripts/check-share-cards.mjs --write`. 옛 주소는 `masterSlugs.json`의 `moved`에 남아 합쳐진 페이지로 열린다.
+같은 선수가 다른 로마자 표기로 갈라지면 `src/lib/masterAlias.js`에 표기를 넣고 차례로 실행한다: `node scripts/merge-master-profiles.mjs`, `node scripts/build-db-masters.mjs`, `node scripts/build-master-profiles-db.mjs --rebuild`(수 분), `node scripts/build-master-slugs.mjs`, `node scripts/build-master-styles.mjs`(수 분), `node scripts/build-share-masters.mjs`, `npm run share:cards -- masters-each <주소>`, `node scripts/check-share-cards.mjs --write`. 옛 주소는 `masterSlugs.json`의 `moved`에 남아 합쳐진 페이지로 열린다. 같은 사람인지 가리는 규칙은 `src/lib/masterGiven.js`에 있고, 자료에 줄인 이름만 있으면 `scripts/lib/masterNames.mjs`의 `FULL`에 온전한 이름을 적는다. `check-master-people`이 다른 사람이 섞이지 않았는지 검사한다.
 
 ## 새 기능 아이디어(백로그)
 
@@ -124,7 +124,7 @@
 
 ## v1.0.0까지의 계획 (2026/12/26 작성, 사용자 결정)
 
-목표: **2027/1/1에 v1.0.0 정식 출시.** 새 버전을 시작할 때 이 표에서 할 일을 확인하고, 끝난 항목과 바뀐 날짜는 버전 종료 때 갱신한다.
+목표: **v0.9.6~v0.9.9를 순서대로 마친 뒤 v1.0.0 정식 출시.** 처음 목표일은 2027/1/1이었고, 2027/1/1에 며칠 미루기로 했다(사용자 결정). 새 목표일은 v0.9.6이 끝날 때 정한다. 아래 표에서 v0.9.6 뒤의 날짜는 처음 계획이다. 새 버전을 시작할 때 이 표에서 할 일을 확인하고, 끝난 항목과 바뀐 날짜는 버전 종료 때 갱신한다.
 
 **1월 1일에 되는 것과 안 되는 것**: 웹(openchess.kr)은 1월 1일에 정식 출시한다. Google Play 공개 출시는 1월 1일에 불가능하다. 새 개인 개발자 계정은 테스터 12명 이상이 14일 연속 참여한 뒤에야 공개를 신청할 수 있기 때문이다. 앱은 1월 1일에 비공개 테스트 중인 상태를 목표로 하고, 공개는 테스트와 심사가 끝난 뒤(빨라야 1월 중순 이후)에 한다. iOS는 Apple 개발자 계정이 생긴 뒤에 따로 잡는다.
 
@@ -136,7 +136,7 @@
 | v0.9.3 | 12/27 | 스토어 자료 | 완료. 남은 일: Play 개발자 계정 확인, 심사용 계정 두 개 만들기(`store/README.md`), **계정 확인이 끝나는 대로 비공개 테스트 시작** |
 | v0.9.4 | 12/28 | 앱 사용감 | 실제 폰에서 찾은 문제, 키보드와 화면 여백, 연결이 끊겼을 때, 속도, 앱 링크에 Play 앱 서명 키 지문 추가(`assetlinks.json`) |
 | v0.9.5 | 12/28 | 수익 모델 의논 | 아래 "수익 모델"의 질문을 사용자와 정하고, 정한 모델의 바탕(DB, 권한 확인, 화면 틀) 작업 |
-| v0.9.6 | 12/29 | 수익 모델 작업 | 정한 모델의 화면과 결제 연결을 시험 모드로 완성. 실제 과금은 조건이 갖춰질 때까지 끔 |
+| v0.9.6 | 2027/1/2 | 수익 모델 작업 | 완료. 남은 일: 운영 DB에 `supabase-setup.sql` 실행, 토스 시험 키와 환경변수 등록 뒤 토스 서버와 실제 통신 시험, v1.0.0의 새 목표일 정하기. 정한 모델의 화면과 결제 연결을 시험 모드로 완성. 실제 과금은 조건이 갖춰질 때까지 끔 |
 | v0.9.7 | 12/29 | 테스터 의견 | 비공개 테스트와 지인 의견 반영, 의견을 보내는 창구 |
 | v0.9.8 | 12/30 | 첫인상 | 처음 온 사람의 가입, 첫 대국, 첫 퍼즐 흐름 점검, 소개 페이지와 검색, 공유 화면 |
 | v0.9.9 | 12/31 | 최종 점검 | 새 기능 없음. 핵심 기능 전체 시험, 보안 검토, 남은 P1과 P2 정리, `check:release`를 안드로이드와 iOS로 분리 |
@@ -160,12 +160,52 @@
   - 일반 리뷰의 분석 대기 화면 삽화(`ReviewIntroCarousel`, MILKU와 KOKOA) 자리에 광고 표시. 서포터 구독 중에는 기존 삽화 표시
   - 잠금과 광고는 결제를 여는 날 함께 시작
 - 만든 것(v0.9.5): 구독 기한 표 `supporters`와 `my_supporter()`, 빠른 리뷰 잠금과 광고 자리(`src/lib/supporter.js`의 `PAYWALL_OPEN`, 지금은 꺼짐), 빠른 리뷰 일찍 멈추기(`src/lib/reviewEarlyStop.js`, 6판 측정 6.2초 → 3.9초, 다시 재기 `scripts/bench-quick-review.mjs`)
-- 결제를 열 때: `PAYWALL_OPEN`을 켜고, 약관과 방침, `STORE_POLICY.md`의 광고와 디지털 상품 답을 고친다. 광고 칸에 구독 화면으로 가는 버튼을 단다
-- 남은 것: 결제 수단과 구독 화면, 광고 종류(대기 화면에 Google 광고를 넣을 수 있는지 확인 필요)
+- 만든 것(v0.9.6): 웹 구독(토스페이먼츠 자동결제, 2027/1/1 사용자 결정). 구독 화면 `/supporter`(`src/SupporterPage.jsx`), 서버 `api/_lib/billing.js`(`api/pvp-finish.js`가 부름), DB 표 `supporter_subs`와 `supporter_payments`, 매일 오전 10시 20분쯤(한국 시각) 도는 정기결제(`vercel.json` crons)
+  - 시험 키(`test_`)를 넣으면 개발자와 공동 개발자만 쓸 수 있다. 실제 키(`live_`)는 `PAYWALL_OPEN`을 켜기 전에는 거부한다
+  - 결과를 모르는 결제는 `pending`으로 두고 주문번호로 조회한다. 그동안 새 결제는 DB가 막는다
+  - 정기결제가 거절되면 하루 간격으로 모두 세 번 시도하고 해지한다. 해지하면 이미 낸 기간까지 혜택이 남는다
+  - 첫 결제 뒤 7일 안의 환불은 이용자가 직접(계정당 한 번). 그 밖의 환불은 토스 상점관리자에서 취소한 뒤 SQL `select public.billing_refunded('주문번호');`
+  - 앱에서는 구독 버튼을 숨긴다(앱 안 디지털 상품은 스토어 결제 규정 대상)
+  - 시험: `npm run check:billing`(빌드마다), `npm run test:billing-db`(실제 DB와 가짜 토스로 전체 흐름). **토스 서버와의 실제 통신은 아직 시험하지 않았다**
+
+**시험 모드 켜기(사용자)**
+1. 토스페이먼츠 개발자센터에 가입하고 API 개별 연동 시험 키(클라이언트 키, 시크릿 키)를 확인
+2. 운영 DB에 `supabase-setup.sql` 실행
+3. Vercel 환경변수 `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`, `CRON_SECRET`(길고 무작위인 문자열) 추가 후 다시 배포
+4. 개발자 계정으로 `/supporter`에서 구독, 카드 변경, 해지, 환불. 자동결제 계약 전에는 시험 키에서도 빌링 오류가 날 수 있으니, 나오면 토스페이먼츠에 문의
+
+**결제를 여는 날(모두 갖춘 뒤)**
+1. 사업자등록, 통신판매업 신고 필요 여부 확인, 토스페이먼츠 전자결제와 자동결제 계약. 대표자가 미성년자면 법정대리인 동의 서류도 확인
+2. Vercel Pro로 전환(Hobby는 비상업 용도만 허용). 광고를 붙일 때도 필요
+3. `siteConfig.js` `BUSINESS_INFO` 입력, `TERMS_VERSION`과 시행일 갱신, `STORE_POLICY.md`의 광고와 디지털 상품 답 수정(빠지면 `check-legal`이 빌드를 막음)
+4. `/supporter` 링크 미리보기 카드 만들기(지금은 설정 카드 사용)
+5. Vercel의 키를 실제 키로 바꾸고 `PAYWALL_OPEN`을 켠다. 빠른 리뷰 잠금과 광고도 이때 함께 시작
+- 남은 것: 광고 종류(대기 화면에 Google 광고를 넣을 수 있는지 확인 필요)
 
 ## 버전 기록
 
 참여 개발자(모든 버전): openchesskr, G13sus4
+
+### OpenChess v0.9.6 - 2027/1/2
+
+테마: 수익 모델(시험 모드)과 게임 리뷰. 서포터 구독 결제, 멈추지 않는 리뷰 그래프, 블런더 판정, 데크메이트 공격 카드 제한, 도감 동명이인. 버그 수정 8건(P1 2건: BUG-386, 388). **DB 변경 있음**: `supabase-setup.sql` 실행 필요.
+
+**기능**
+- 서포터 구독 결제(토스페이먼츠, 시험 모드): 구독 화면 `/supporter`, 서버 `api/_lib/billing.js`, 매일 도는 정기결제. 실제 과금은 꺼 둠(`PAYWALL_OPEN`). 자세한 내용과 켜는 순서는 "수익 모델".
+- 수 등급: 2점 넘게 이기다 둔 뒤 승률이 60% 밑으로 떨어지면 등급을 완화하지 않음(`leadLost`, BUG-389). 저장된 리뷰도 불러올 때 바로잡음(`fixSoftenedMoves`).
+- 데크메이트: 공격 카드는 내 차례로 3턴에 한 번(`DM_ATTACK_EVERY`). 봇과 실시간 대전 서버 공통, 시간 역행으로 되돌아가면 남은 턴도 되돌림. `deckmate_view`에 `attack_wait` 추가.
+
+**UI**
+- 계산 중 배지를 회색 십각형과 하얀 점 세 개로(BUG-387). 쉬는 공격 카드에 남은 턴 표시.
+- 소개 페이지 CH.NEW를 이어서 그려지는 그래프, 블런더, 공격 카드, 동명이인으로 새로 디자인, 스크린샷 7개 언어 갱신.
+
+**버그 수정**
+- 일반 리뷰 대기 화면의 그래프가 멈추던 문제(BUG-388, P1): 펜이 채점된 여유분에 맞춰 뒤따르고(`src/lib/revealPace.js`), 여유분이 줄면 막힌 포지션을 먼저 채점한 뒤 마지막에 완전한 값으로 다시 채점.
+- 첫 결제 확인 중의 해지와 탈퇴 요청이 무시되던 문제(BUG-386, P1, 배포 전 발견).
+- 도감과 마스터 페이지의 동명이인 합침(BUG-385, `src/lib/masterGiven.js`), 기보의 필요 없는 출발 칸(BUG-383), 공개된 메모 파일(BUG-372), 풀네임 표(BUG-367).
+
+**시스템**
+- 검사 추가: `check-review-reveal`, `check-master-people`, `check-billing`, `npm run test:billing-db`.
 
 ### OpenChess v0.9.5 - 2027/1/2
 

@@ -40,6 +40,7 @@ if (!/moveFxModeFromSaved\(d\)/.test(app) || !/moveFxModeFromSaved\(pr\)/.test(a
 if (!/mgDangerOn, moveFxMode \}/.test(app)) fails.push("App이 moveFxMode를 저장하지 않음");
 // ④ (v0.9.5 BUG-369) 아이콘은 직접 그린 십각형 배지: 생성 코드와 파일이 같고, 예전 PNG로 돌아가지 않으며, 색 원으로 다시 감싸지 않는다
 { const { spawnSync } = await import("node:child_process"), { T } = await import("../src/lib/theme.js"), { BADGE_HEX } = await import("./build-move-badges.mjs");
+  { const B = readFileSync(new URL("../src/components/badges.jsx", import.meta.url), "utf8"); if (!/kind === "pending"\) return <PendingBadge/.test(B) || !/url\(" \+ PENDING_BADGE_SRC/.test(B)) fails.push("계산 중 배지가 회색 십각형(PENDING_BADGE_SRC)이 아님"); }
   const r = spawnSync(process.execPath, ["scripts/build-move-badges.mjs", "--check"], { encoding: "utf8" }); if (r.status) fails.push(r.stderr.trim());
   eq(BADGE_HEX.tricky, T.tricky, "까다로운 수 아이콘 색이 T.tricky와 다름");
   if (!/"TRICKY": \{ bg: T\.tricky,/.test(readFileSync("src/components/keywordScroll.jsx", "utf8"))) fails.push("TRICKY 키워드 칩이 T.tricky 색을 쓰지 않음");

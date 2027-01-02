@@ -1,7 +1,7 @@
 {
   "name": "opening-lab",
   "private": true,
-  "version": "0.9.5",
+  "version": "0.9.6",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/copy-engine.mjs",
@@ -11,11 +11,14 @@
     "prebuild": "node scripts/run-checks.mjs",
     "attack": "node scripts/attack/run.mjs",
     "test:moderation-db": "node scripts/attack/moderation.mjs",
+    "test:billing-db": "node scripts/attack/billing.mjs",
     "check:app-feel": "node scripts/check-app-feel.mjs",
     "check:account-sync": "node scripts/check-account-sync.mjs",
     "check:session-sync": "node scripts/check-session-sync.mjs",
     "check:notation-strip": "node scripts/check-notation-strip.mjs",
     "check:play-hub": "node scripts/check-play-hub.mjs",
+    "check:billing": "node scripts/check-billing.mjs",
+    "check:master-people": "node scripts/check-master-people.mjs",
     "build": "vite build",
     "postbuild": "node scripts/check-bundle-size.mjs",
     "build:app": "node scripts/build-app.mjs",

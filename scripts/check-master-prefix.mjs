@@ -48,7 +48,7 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) fails.pus
   const dir = mkdtempSync(join(ROOT, "node_modules/.fullname-check-")), out = join(dir, "fn.mjs");
   await build({ entryPoints: [join(ROOT, "src/lib/masterFullName.js")], bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
   const { fullPlayerName } = await import(out); rmSync(dir, { recursive: true, force: true });
-  eq(["Carlsen,M", "Nakamura,Hi", "Caruana,F", "Kasparov, Garry", "Smith,J"].map(fullPlayerName), ["Magnus Carlsen", "Hikaru Nakamura", "Fabiano Caruana", "Garry Kasparov", "J. Smith"], "선수 풀네임 표기");
+  eq(["Carlsen,M", "Nakamura,Hi", "Caruana,F", "Kasparov, Garry", "Smith,J", "Larsen,Be", "Donchenko,A", "Nielsen,Pa"].map(fullPlayerName), ["Magnus Carlsen", "Hikaru Nakamura", "Fabiano Caruana", "Garry Kasparov", "J. Smith", "B. Larsen", "A. Donchenko", "P. Nielsen"], "선수 풀네임 표기");
 }
 if (fails.length) { console.error("✖ check-master-prefix 실패 (" + fails.length + "건):\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("✔ check-master-prefix: 접두사 색인이 토큰 경계·체크 기호를 지키며 실제 DB 전수 비교와 일치하고, 1.e4도 상한 없이 찾는다");

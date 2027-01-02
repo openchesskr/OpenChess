@@ -21,6 +21,7 @@ import { COUNTRY_KO, WINNERS, WINNER_KIND } from "../data/chessTournamentWinners
 import { enName, playerName } from "../data/playerNames.js";
 import { masterName, masterFlag } from "../data/masterNames.js";
 import { candidateKeys } from "../lib/masterProfile.js";
+import { samePerson } from "../lib/masterGiven.js";
 import { masterInfoLine, champNumText } from "../lib/masterSearchInfo.js";
 import { SearchResultRow, searchDropStyle } from "../components/searchResultRow.jsx";
 import { flagEmoji } from "../lib/flags.js";
@@ -413,18 +414,20 @@ const elbowV = (x1, y1, x2, y2) => { const my = (y1 + y2) / 2; return "M" + x1 +
 
 // (v0.7.5, 사용자 요청) 도감 첫 화면 마스터 카드의 "수록 선수 수" — 마스터 모식도에 실제로 그려지는 선수 노드(세계 챔피언·도전자·대국 DB 선수·FIDE 순위)를
 // 같은 사람은 한 번만(프로필 키 규칙 candidateKeys의 첫 키) 센다. 모식도와 같은 layoutMasters를 쓰므로 노드 구성이 바뀌어도 숫자가 따라간다. 한 번만 계산해 둔다.
+// 이름 → 사람마다 하나인 키. 성과 첫 글자가 같아도 이름이 어긋나면(Petrosian, TL과 Petrosian, Tigran V) 다른 키를 준다(BUG-385).
+const personKeys = () => { const m = new Map(); return (name) => { const k = candidateKeys(name)[0] || name; if (!m.has(k)) m.set(k, []); const l = m.get(k); let i = l.findIndex((n) => samePerson(n, name, k)); if (i < 0) i = l.push(name) - 1; return i ? k + "~" + i : k; }; };
 let _playerCount = null;
 export function masterPlayerCount() {
   if (_playerCount != null) return _playerCount;
   const L = layoutMasters(CHAMPIONS, TRANSFERS, SPLIT_ROWS, null, tours(), {}, null, fideNow(), DBM.masters);
-  const keys = new Set();
-  for (const n of L.nodes) { const x = n.champ || n.sat || n.dbm || n.fide; if (x && x.name && ["champ", "sat", "dbm", "fide"].includes(n.kind)) keys.add(candidateKeys(x.name)[0] || x.name); }
+  const keys = new Set(), keyOf = personKeys();
+  for (const n of L.nodes) { const x = n.champ || n.sat || n.dbm || n.fide; if (x && x.name && ["champ", "sat", "dbm", "fide"].includes(n.kind)) keys.add(keyOf(x.name)); }
   _playerCount = keys.size;
   return _playerCount;
 }
 // (v0.7.5) 마스터 트리 검색 — 화면(MastersSchematic)과 통합 검색(app/social.jsx SearchModal)이 같은 규칙을 쓴다.
 function buildMasterKeys(LAYOUT) {
-  const seen = new Map(), PRI = { champ: 0, sat: 1, fide: 2, dbm: 3 };
+  const seen = new Map(), keyOf = personKeys(), PRI = { champ: 0, sat: 1, fide: 2, dbm: 3 };
   for (const n of LAYOUT.nodes) {
     let names = null, title = "", flag = "", nm = "";
     if (n.kind === "champ") { names = [n.champ.name, n.champ.ko]; nm = n.champ.name; title = personName(n.champ); flag = flagEmoji(n.champ.cc); }
@@ -432,7 +435,7 @@ function buildMasterKeys(LAYOUT) {
     else if (n.kind === "fide") { names = [n.fide.name, masterName(n.fide.name, "ko"), masterName(n.fide.name, "en")]; nm = n.fide.name; title = masterName(n.fide.name, "en"); flag = masterFlag(n.fide.name) || ""; }
     else if (n.kind === "dbm") { names = [n.dbm.name, masterName(n.dbm.name, "ko"), masterName(n.dbm.name, "en")]; nm = n.dbm.name; title = masterName(n.dbm.name, "en"); flag = masterFlag(n.dbm.name) || ""; }
     if (!names) continue;
-    const pk = candidateKeys(nm)[0] || norm(nm), cur = seen.get(pk), pri = PRI[n.kind];
+    const pk = keyOf(nm), cur = seen.get(pk), pri = PRI[n.kind];
     const hay = names.filter(Boolean).map((x) => String(x).toLowerCase()), keys = names.filter(Boolean).map(norm);
     if (!cur) seen.set(pk, { id: n.id, pri, title, flag, nm, hay, keys });
     else { cur.hay.push(...hay); cur.keys.push(...keys); if (pri < cur.pri) Object.assign(cur, { id: n.id, pri, title, flag, nm }); }

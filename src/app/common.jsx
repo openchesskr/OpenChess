@@ -1719,6 +1719,7 @@ export async function analyzeGame(fullSans, engine, depth, onProgress, movetime 
 }
 async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onMove, fenRoot, opts) {
   const quick = !!(opts && opts.quick);
+  const cancelled = () => !!(opts && opts.cancelled && opts.cancelled());   // (v0.9.6, BUG-388) 닫은 리뷰가 워커를 계속 차지해 다음 리뷰와 서로 탐색을 끊지 않게
   // (20차) 분석 결과의 수 표기가 항상 체크(+)/체크메이트(#) 기호를 갖도록 수순을 보정해 둔다.
   fullSans = decorateLine(fullSans);
   const N = fullSans.length;
@@ -1742,6 +1743,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   // 안에 정상적으로 끝난다(탐색 깊이·movetime 자체는 전혀 건드리지 않으므로 정확도에 영향 없음).
   const legalCounts = new Array(N + 1);
   // (v0.8.1, 사용자 요청) repAfter[i] — i번째 수로 3회 동형 반복 무승부가 됐는가(엔진은 FEN만 봐서 모른다). gradeMoveKind repDraw로 넘긴다.
+  const boards = new Array(N + 1);   // 각 포지션의 보드(희생 확인을 미리 시작할 때 쓴다)
   const repAfter = new Array(N).fill(false);
   {
     // (20차 기능5) 매 반복마다 sansToFen(fullSans.slice(0,i))로 처음부터 다시 재생하면 O(n²)가 되어
@@ -1754,7 +1756,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
     for (let i = 0; i <= N; i++) {
       fens[i] = boardToFen(board, i, castleRightsStr(rights), ep ? sqName(ep[0], ep[1]) : "-", startColor);
       const color = plyIsWhite(i, startColor) ? "w" : "b";
-      legalCounts[i] = countLegalMoves(board, color, ep);
+      boards[i] = board; legalCounts[i] = countLegalMoves(board, color, ep);
       if (i < N) {
         const info = sanSrc(board, fullSans[i], color);
         rights = updateCastleRights(rights, info, color);
@@ -1796,13 +1798,17 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   const sacTimeoutMs = engine && Number.isFinite(engine.sacTimeoutMs) ? engine.sacTimeoutMs : null;
   // (v0.8.9) 메인 엔진까지 포지션 평가에 쓰는 동안(useMain)에는 확인할 포지션을 urgent에 넣어, 가장 먼저 손이 비는 워커가 다음 포지션보다 먼저 본다(줄 서서 기다리지 않아 시간 초과가 없다).
   const urgent = [], idle = [];
-  const runUrgent = async (w, u) => { let r = null; try { r = await w.evaluateMulti(u.fen, depth, 1, movetime * 4, undefined, REVIEW_SLOT); } catch { } u.done(r); };
+  const runUrgent = async (w, u) => { let r = null; if (!w.dead) try { r = await (u.short ? w.evaluateMulti(u.fen, 12, u.short, 250, undefined, REVIEW_SLOT) : w.evaluateMulti(u.fen, depth, 1, movetime * 4, undefined, REVIEW_SLOT)); } catch { } u.done(r); };
   const urgentEval = (fen) => new Promise((done) => {
-    const u = { fen, done }, w = idle.pop();
-    if (w) runUrgent(w, u).then(() => idle.push(w)); else urgent.push(u);
+    const w = idle.pop();
+    urgent.push({ fen, done }); if (w) release(w);
   });
+  // 할 일을 마친 워커: 밀린 급한 평가가 있으면 이어서 보고, 없으면 쉰다
+  const release = (w) => { if (w.dead) return; const u = urgent.shift(); if (u) runUrgent(w, u).then(() => release(w)); else idle.push(w); };
+  // (v0.9.6, BUG-388) 화면에서 기다리는 리뷰는 희생 확인도 리뷰 워커가 먼저 본다. 메인 엔진에 맡기면 분석 탭의 긴 탐색 뒤에 줄을 서서 그동안 그래프가 멈췄다.
+  const urgentOn = useMain || !!(dedicated.length && opts && opts.foreground);
   const sacEval = async (fen) => {
-    const run = useMain ? urgentEval(fen) : (dedicated.length ? engine : workers[0]).evaluateMulti(fen, depth, 1, movetime * 4);
+    const run = urgentOn ? urgentEval(fen) : (dedicated.length ? engine : workers[0]).evaluateMulti(fen, depth, 1, movetime * 4);
     const lines = sacTimeoutMs ? await Promise.race([run, new Promise((r) => setTimeout(() => r(null), sacTimeoutMs))]) : await run;
     return lines && lines[0] ? lines[0] : null;
   };
@@ -1815,8 +1821,8 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   // posEval[i+1]이 둘 다 준비돼야 하므로(최선수 일치 시 다음 포지션 평가치를 이어받는 보정 때문),
   // 그 둘이 갖춰지는 순서대로 진행된다(대개 앞에서부터 순서대로 끝나지만, 몇 수 앞서 끝나도
   // gradeIdx가 따라잡을 때까지 큐잉되므로 안전하다).
-  const moves = [], wLoss = [], bLoss = [], wSharp = [], bSharp = [], wKind = [], bKind = [];
-  const graphCp = new Array(N + 1), evalDisp = new Array(N + 1);
+  let moves = [], wLoss = [], bLoss = [], wSharp = [], bSharp = [], wKind = [], bKind = [];
+  let graphCp = new Array(N + 1), evalDisp = new Array(N + 1);
   let gradeBoard = fenRoot ? fenRoot.board : startBoard(), gradeIdx = 0;
   // (v0.3.4 기능) posEvalToWhite(전역, sansAfter.length%2로 백 차례를 판정)는 표준 시작 위치를
   // 전제하고 앱 전체에서 널리 쓰이므로 그대로 두고, fenRoot가 있을 때만 이 함수 안에서 같은 계산을
@@ -1951,15 +1957,28 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
     for (let k = 0; k <= N; k++) out[k] = k <= fillIdx ? arr[k] : last;
     return out;
   }
+  // 채점 차례가 오기 전에 희생 확인을 미리 시작한다(결과는 confirmSacrifice가 기억). 차례가 와서야 시작하면 그래프가 그 수에서 기다린다.
+  const sacAhead = new Set();
+  function prefetchSac(i) {
+    if (!urgentOn || i < 0 || i >= N || i < gradeIdx || sacAhead.has(i) || !posEval[i] || !posEval[i + 1] || !posEval[i].ok) return;
+    sacAhead.add(i);
+    const color = plyIsWhite(i, startColor) ? "w" : "b", san = fullSans[i], prev = fullSans.slice(0, i), a = posEval[i], b = posEval[i + 1];
+    const best = a.best ? uciToSan(boards[i], a.best, color) : null, matched = !!(best && stripSuffix(best) === stripSuffix(san));
+    if ((!matched && !b.ok) || /#/.test(san) || (!fenRoot && isBookMoveAt(prev.join(" "), san)) || sacVerdict(fenRoot, prev, san) !== undefined) return;
+    const playedCp = matched ? a.cp : -b.cp; let hit = false;
+    const isSac = () => { hit = isSacrifice(boards[i], san, color); return hit; };
+    const kind = gradeMoveKind({ loss: Math.max(0, a.cp - playedCp), matched, bestCp: a.cp, playedCp, secondCp: a.second == null ? null : a.second, isSac, san });
+    if (hit && kind === "brilliant") confirmSacrifice({ fenRoot, prevSans: prev, san, color, evaluate: sacEval }).catch(() => { });
+  }
   function tryFlush() {
     if (!posEval[0] || flushWait) return;
     if (graphCp[0] === undefined) computeDisplay(0);
     while (gradeIdx < N && posEval[gradeIdx] && posEval[gradeIdx + 1]) {
       const wait = gradeOne(gradeIdx);
-      if (wait) { flushWait = wait.then(() => { flushWait = null; tryFlush(); }); return; }   // 희생 엔진 확인 대기(v0.5.9 BUG-038)
+      if (wait) { const mine = flushWait = wait.then(() => { if (flushWait === mine) { flushWait = null; tryFlush(); } }); return; }   // 희생 엔진 확인 대기(v0.5.9 BUG-038)
       computeDisplay(gradeIdx + 1);
       gradeIdx++;
-      if (onMove) {
+      if (onMove && !finalizing) {
         const filledCp = paddedTo(graphCp, gradeIdx);
         onMove({ moves, evalWin: filledCp.map(winPctFromCp), evalCp: filledCp, evalDisp: paddedTo(evalDisp, gradeIdx) }, gradeIdx, N);
       }
@@ -1995,6 +2014,38 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   // 하드 실패 케이스(엔진 완전 멈춤)와 달리, 이건 그냥 "느린 포지션이 movetime 상한(4배)까지 정상적으로
   // 다 쓰는" 흔한 경우라 재시도로도 못 잡는다. 이 상한 자체를 낮추면 그런 느린 포지션 하나가 막을 수
   // 있는 최대 시간이 그만큼 줄어(가장 직접적인 완화책), depth 정확도와 다시 한번 타협해 2.5배로 낮춘다.
+  // (v0.9.6, BUG-388) 화면의 그래프가 그릴 수가 떨어지기 전에 부른다(opts.control.hurry). 채점을 막고 있는 포지션을 엔진이 지금까지 본 평가로 먼저 채점해 길을 연다.
+  //  탐색은 줄이지 않는다: 그 포지션은 정해진 깊이까지 계속 보고, 다 끝나면 아래 finalize가 전부 완전한 값으로 다시 채점한다.
+  const fullEval = new Array(N + 1), latest = new Array(N + 1), asked = new Set();   // 완전한 평가, 탐색 중인 포지션의 지금 평가, 짧은 평가를 부탁한 포지션
+  let earlyUsed = 0, finalizing = false;
+  const evalOf = (ls) => ({ cp: cpOfLine(ls[0]), mate: ls[0] && ls[0].mate != null ? ls[0].mate : null, best: ls[0] && ls[0].uci, second: ls[1] ? cpOfLine(ls[1]) : null, third: ls[2] ? cpOfLine(ls[2]) : null, ok: !!ls[0],
+    // (v0.7.4) 상위 후보 수(UCI)와 평가 — 나쁜 등급의 수에서 "대신 둘 수 있는 수"를 보여 주려고 이 수 채점 때 SAN·승률로 바꿔 함께 저장한다(moves[].alts).
+    cands: ls.slice(0, 3).filter((l) => l && l.uci).map((l) => ({ uci: l.uci, cp: cpOfLine(l) })) });
+  const setEarly = (k, ls) => { if (finalizing || posEval[k] || !ls || !ls[0]) return; posEval[k] = evalOf(ls); earlyUsed++; tryFlush(); };
+  function hurry() {
+    if (finalizing || gradeIdx >= N || cancelled()) return;
+    if (flushWait) { flushWait = null; earlyUsed++; tryFlush(); return; }   // 희생 확인을 기다리던 수: 우선 정적 판정으로 지나간다
+    for (const k of [gradeIdx, gradeIdx + 1]) {
+      if (posEval[k]) continue;
+      const ls = latest[k];
+      if (ls && ls[0].depth >= 8) { setEarly(k, ls); continue; }
+      if (asked.has(k)) continue;
+      asked.add(k);   // 아직 아무 평가도 없음(멈춘 워커 등): 가장 먼저 답하는 엔진에게 짧게 묻는다
+      if (dedicated.length) Promise.resolve(engine.evaluateMulti(fens[k], 12, multipvOf(k), 250)).then((x) => setEarly(k, x)).catch(() => { });
+      const w = idle.pop();
+      urgent.unshift({ fen: fens[k], short: multipvOf(k), done: (x) => setEarly(k, x) }); if (w) release(w);
+    }
+  }
+  if (opts && opts.control) opts.control.hurry = hurry;
+  async function finalize() {
+    if (!earlyUsed) return;
+    finalizing = true; flushWait = null; sacTried.clear();
+    for (let i = 0; i <= N; i++) posEval[i] = { ...fullEval[i] };
+    moves = []; wLoss = []; bLoss = []; wSharp = []; bSharp = []; wKind = []; bKind = []; graphCp = new Array(N + 1); evalDisp = new Array(N + 1);
+    gradeBoard = fenRoot ? fenRoot.board : startBoard(); gradeIdx = 0;
+    tryFlush();
+    while (flushWait) await flushWait;
+  }
   const REVIEW_BUDGET_FACTOR = 1.15, REVIEW_PER_POS_CAP_MULT = 2.5, REVIEW_PER_POS_FLOOR_MULT = 0.4;
   const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   const workersLen = Math.max(1, workers.length);
@@ -2002,7 +2053,7 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   const multipvOf = (i) => Math.max(1, Math.min(quick ? QUICK_MULTIPV : 3, legalCounts[i]));
   const cacheKeyOf = (i) => reviewEvalKey(engine.profile || "main", depth, multipvOf(i), fens[i]);
   let known = 0;   // 이미 계산해 둔 포지션 — 할 일에서 빼고, 아낀 시간을 다른 포지션에 몰아주지 않도록 예산에서도 뺀다
-  for (let i = 0; i <= N; i++) { const hit = reviewEvalCache.get(cacheKeyOf(i)); if (hit) { posEval[i] = { ...hit }; if (!lightPos[i]) known++; } }
+  for (let i = 0; i <= N; i++) { const hit = reviewEvalCache.get(cacheKeyOf(i)); if (hit) posEval[i] = { ...hit }; else if (!legalCounts[i]) posEval[i] = evalOf([]);   /* 대국이 끝난 포지션: 볼 수가 없다 */ if (posEval[i]) { fullEval[i] = { ...posEval[i] }; if (!lightPos[i]) known++; } }
   const fullCount = (N + 1) - lightCount - known;
   const wallBudgetMs = ((fullCount + lightCount * QUICK_BOOK_MT_MULT) / workersLen) * movetime * REVIEW_BUDGET_FACTOR;
   const startTs = now();
@@ -2021,17 +2072,20 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   const background = !!(opts && opts.background);
   const early = quick ? (opts.early !== undefined ? opts.early : EARLY_STOP) : null;   // (v0.9.5) 답이 굳은 포지션은 일찍 넘어간다(lib/reviewEarlyStop.js)
   async function runWorker(w) {
-    let mine = [];
+    let mine = [], strikes = 0;
     for (;;) {
       if (background) await foregroundIdle();
+      if (cancelled()) return;
+      // (BUG-388) 죽은 워커는 손에 든 포지션을 내려놓고 빠진다. 예전엔 답이 없는 워커에 포지션마다 세 번씩 다시 물어 그래프가 수십 초 멈췄다.
+      if (w.dead) { if (mine.length) chunks.unshift(mine.splice(0)); return; }
       if (urgent.length) { await runUrgent(w, urgent.shift()); continue; }
       // 남은 묶음이 없으면 가장 많이 남은 다른 워커의 묶음에서 나눠 받는다(마지막에 워커 하나만 남아 기다리지 않게)
       if (!mine.length) { if (chunks.length) { mine = chunks.shift(); held.add(mine); } else { let big = null; for (const h of held) if (h.length && (!big || h.length > big.length)) big = h; if (big) { mine = big.splice(big.length >> 1); held.add(mine); } } }
-      if (!mine.length) { idle.push(w); return; }
+      if (!mine.length) { release(w); return; }
       const i = mine.shift();
       const light = lightPos[i];
       const hit = background ? reviewEvalCache.get(cacheKeyOf(i)) : null;   // 자리를 비켜 준 사이 화면 리뷰가 같은 포지션을 끝냈으면 그대로 쓴다
-      if (hit) { posEval[i] = { ...hit }; doneCount++; if (!light) doneFull++; tryFlush(); continue; }
+      if (hit) { posEval[i] = { ...hit }; fullEval[i] = { ...hit }; doneCount++; if (!light) doneFull++; tryFlush(); continue; }
       const mt = light ? Math.max(60, Math.round(movetime * QUICK_BOOK_MT_MULT)) : nextMovetime(doneFull);
       // (v0.3.8 기능) 독립 정확도 체계의 "날카로움 보정"이 후보 1·2·3위 평가를 다 필요로 해 MultiPV를
       // 2→3으로 늘렸다 — 그만큼 포지션마다 엔진 호출이 조금 더 걸린다(리뷰 정확도가 최우선이므로
@@ -2049,7 +2103,8 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       // 나머지 포지션들(soft-stop이 movetime 근처에서 정상적으로 멈추는 대다수)에는 전혀 영향이
       // 없다 — 이 호출부(리뷰 전용)만 hardBuffer로 더 짧은 여유(1500ms)를 요청한다.
       const REVIEW_HARD_BUFFER_MS = 1500;
-      let lines = await withTimeout(w.evaluateMulti(fens[i], depth, multipvTarget, mt, undefined, REVIEW_SLOT, REVIEW_HARD_BUFFER_MS, early), mt + REVIEW_HARD_BUFFER_MS + 100);
+      const onLines = opts && opts.control ? (ls) => { if (ls && ls.length >= multipvTarget) latest[i] = ls.slice(); } : undefined, t0 = now();
+      let lines = await withTimeout(w.evaluateMulti(fens[i], depth, multipvTarget, mt, onLines, REVIEW_SLOT, REVIEW_HARD_BUFFER_MS, early), mt + REVIEW_HARD_BUFFER_MS + 100);
       // (v0.3.4 버그 수정 → v0.3.9 강화) 몇몇 포지션이 타임아웃(워커가 그 순간 다른 요청으로 바빴거나
       // 일시적으로 응답이 늦었을 뿐인 경우가 대부분)으로 실패하면, 예전엔 그 자리에서 그대로
       // "pending"으로 영영 남아 그 수의 등급·평가치가 다시는 채워지지 않고 정확도 집계에서도
@@ -2058,7 +2113,12 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       // 불가능한 포지션은 거의 없고 대부분 일시적 부하 때문이라, 재시도 한 번 더로 회복되는
       // 경우가 늘어난다(그래도 실패하면 여전히 pending — 존재하지 않는 값을 지어내진 않는다).
       if (background && foregroundReviews && (!lines || !lines[0])) { mine.unshift(i); continue; }   // 화면을 기다리는 리뷰에 자리를 내줬다 — 이 포지션은 나중에 처음부터 다시 본다
-      for (let retry = 0; retry < 2 && (!lines || !lines[0]); retry++) {
+      if (cancelled()) return;
+      const failed = !lines || !lines[0];
+      if (failed && now() - t0 > mt + 1000) strikes++; else if (!failed) strikes = 0;
+      if (failed && w.terminate && strikes >= 2) w.terminate();   // 잇달아 답이 없는 워커는 멈춘 것으로 보고 뺀다(getAnalysisPool이 다음에 새로 띄운다)
+      if (failed && w.terminate && (w.dead || workers.length > 1) && (tries[i] = (tries[i] || 0) + 1) <= 2) { mine.unshift(i); if (!w.dead) chunks.unshift(mine.splice(0, 1)); continue; }   // 다른 워커가 이어받게 내려놓는다
+      for (let retry = 0; retry < 2 && !w.dead && (!lines || !lines[0]); retry++) {
         lines = await withTimeout(w.evaluateMulti(fens[i], depth, multipvTarget, mt, undefined, REVIEW_SLOT, REVIEW_HARD_BUFFER_MS), mt + REVIEW_HARD_BUFFER_MS + 100);
       }
       const p0 = lines && lines[0], p1 = lines && lines[1], p2 = lines && lines[2];
@@ -2067,19 +2127,17 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
       // "M5"/"#" 대신 "+1000.00"을 표시했다 — mate 여부를 따로 보존해 표시용 변환(posEvalToWhite)이
       // 다시 M수로 되돌릴 수 있게 한다. 그래프용 graphCp는 여전히 cpOfLine의 큰 수를 그대로 쓴다(그래프는
       // 승률로만 변환되므로 문제없다).
-      posEval[i] = { cp: cpOfLine(p0), mate: p0 && p0.mate != null ? p0.mate : null, best: p0 && p0.uci, second: p1 ? cpOfLine(p1) : null, third: p2 ? cpOfLine(p2) : null, ok: !!p0,
-        // (v0.7.4) 상위 후보 수(UCI)와 평가 — 나쁜 등급의 수에서 "대신 둘 수 있는 수"를 보여 주려고 이 수 채점 때 SAN·승률로 바꿔 함께 저장한다(moves[].alts).
-        cands: [p0, p1, p2].filter((l) => l && l.uci).map((l) => ({ uci: l.uci, cp: cpOfLine(l) })) };
+      fullEval[i] = evalOf([p0, p1, p2]); posEval[i] = { ...fullEval[i] };
       if (p0 && (p0.depth >= depth || p0.settled)) {   // 정해진 깊이까지 다 봤거나 답이 굳어 일찍 끝낸 결과만 남긴다(시간에 잘린 결과는 다음에 다시 본다)
-        const ck = cacheKeyOf(i); reviewEvalCache.delete(ck); reviewEvalCache.set(ck, { ...posEval[i] });
+        const ck = cacheKeyOf(i); reviewEvalCache.delete(ck); reviewEvalCache.set(ck, { ...fullEval[i] });
         if (reviewEvalCache.size > REVIEW_EVAL_CACHE_MAX) reviewEvalCache.delete(reviewEvalCache.keys().next().value);
       }
       doneCount++; if (!light) doneFull++;
       onProgress && onProgress(doneCount / (N + 1));
-      tryFlush();
+      tryFlush(); prefetchSac(i - 1); prefetchSac(i);
     }
   }
-  const held = new Set();
+  const tries = [], held = new Set();
   tryFlush();   // 이미 계산해 둔 앞쪽 포지션부터 바로 채점
   // 메인 엔진은 하던 탐색을 마치고 응답한 뒤에만 끼운다 — 다른 일로 바쁘면 기다리지 않고 풀만으로 끝낸다.
   let mainJoined = null, poolDone = false;
@@ -2087,8 +2145,14 @@ async function analyzeGameRun(fullSans, engine, depth, onProgress, movetime, onM
   await Promise.all(workers.map(runWorker));
   poolDone = true;
   if (mainJoined) await mainJoined;
+  if (cancelled()) { urgent.splice(0).forEach((u) => u.done(null)); return null; }
+  // 리뷰 워커가 모두 죽었으면 메인 엔진이 남은 포지션과 희생 확인을 맡는다
+  for (const h of held) if (h.length) chunks.push(h.splice(0));
+  if (!idle.some((w) => !w.dead)) { idle.length = 0; if (chunks.length) await runWorker(mainWorker); else release(mainWorker); }
+  else while (chunks.length && !cancelled()) await runWorker(idle.pop() || mainWorker);
   tryFlush(); // 안전망 — 위에서 이미 다 흘려보냈어야 하지만, 마지막 자리가 비는 경우를 대비해 한 번 더.
   while (flushWait) await flushWait;   // 남은 희생 엔진 확인이 끝나 채점이 모두 흘러갈 때까지(v0.5.9 BUG-038)
+  await finalize();
   // (성능) 여기서 워커를 끄지 않는다 — getAnalysisPool이 세션 내내 재사용하도록 관리한다(프로필을
   // 바꾸면 그때 이전 풀이 정리된다).
   // (v0.2.1) 마지막 수가 체크메이트(#)면 종료 포지션은 엔진이 평가를 못 준다(둘 수가 없음) — cp 0으로 남아

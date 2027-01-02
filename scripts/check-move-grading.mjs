@@ -146,8 +146,14 @@ const G = [
   ["이기고 있다가 +9 → +6이 돼도 블런더·실수 아님(좋은 수)", { loss: 300, matched: false, bestCp: 900, playedCp: 600, isSac: no }, "good"],
   ["메이트 → +7(여전히 크게 이김)도 실수 아님", { loss: 99300, matched: false, bestCp: 100000, playedCp: 700, isSac: no }, "good"],
   ["이미 -6점으로 진 위치에서 -9점이 돼도 블런더 아님", { loss: 300, matched: false, bestCp: -600, playedCp: -900, isSac: no }, "good"],
-  ["이긴 위치(+5)를 +0.5로 날리면(둔 뒤 4점 미만) 여전히 문제 수", { loss: 450, matched: false, bestCp: 500, playedCp: 50, isSac: no }, "mistake"],
-  ["+3.5 → +1.0(손실 2.5)은 예전처럼 한 단계 완화된 실수", { loss: 250, matched: false, bestCp: 350, playedCp: 100, isSac: no }, "mistake"],
+  ["이긴 위치(+5)를 +0.5로 날리면 블런더(BUG-389)", { loss: 450, matched: false, bestCp: 500, playedCp: 50, isSac: no }, "blunder"],
+  ["승률 93% → 33%는 블런더(BUG-389)", { loss: 894, matched: false, bestCp: 702, playedCp: -192, isSac: no }, "blunder"],
+  ["승률 75% → 25%는 블런더(BUG-389)", { loss: 600, matched: false, bestCp: 300, playedCp: -300, isSac: no }, "blunder"],
+  ["메이트를 놓치고 지게 되면 블런더(BUG-389)", { loss: 100300, matched: false, bestCp: 1e5, playedCp: -300, isSac: no }, "blunder"],
+  ["우세가 남으면(+3.9 → +1.5, 승률 63%) 완화된 실수", { loss: 240, matched: false, bestCp: 390, playedCp: 150, isSac: no }, "mistake"],
+  ["지고 있던 쪽(-2.5 → -7)은 예전처럼 완화된 실수", { loss: 450, matched: false, bestCp: -250, playedCp: -700, isSac: no }, "mistake"],
+  ["상대 실수 직후 +7 → 0은 예전처럼 놓친 수", { loss: 700, matched: false, bestCp: 700, playedCp: 0, isSac: no, oppJustErred: true }, "miss"],
+  ["+3.5 → +1.2(손실 2.3, 승률 61%)는 한 단계 완화된 실수", { loss: 230, matched: false, bestCp: 350, playedCp: 120, isSac: no }, "mistake"],
   ["승부가 난 위치(+4.5)에선 놓친 수도 매기지 않음", { loss: 150, matched: false, bestCp: 600, playedCp: 450, isSac: no, oppJustErred: true }, "good"],
   ["승부가 기운 위치의 부정확은 좋은 수로 완화", { loss: 90, matched: false, bestCp: 400, playedCp: 310, isSac: no }, "good"],
   ["상대 실수를 응징 못 하면 놓친 수", { loss: 150, matched: false, bestCp: 180, playedCp: 30, isSac: no, oppJustErred: true }, "miss"],
@@ -188,6 +194,17 @@ app.forEach((l, i) => {
 const rawSac = app.filter((l) => { const c = l.replace(/\/\/.*$/, ""); return /isSac:\s*\(\)\s*=>\s*isSacrifice\(/.test(c) && !/sacVerdict\(/.test(c); }).length;
 if (rawSac !== 1) fails.push("src/App.jsx — 엔진 확인 없이 isSacrifice로 탁월을 매기는 곳이 " + rawSac + "곳(허용 1곳: gradeMoveKindConfirmed). gradeMoveKindConfirmed·sacCheckSync를 쓸 것");
 
+// (v0.9.6 BUG-389) 옛 기준으로 저장된 리뷰도 읽을 때 같은 등급이 된다(백과 흑, 두 번 거쳐도 그대로)
+{
+  const { usableReviewResult, gradeMoveKind } = await import("../src/lib/moveQuality.js");
+  const cases = [[702, -192, "mistake"], [300, 120, "inaccuracy"], [250, 100, "inaccuracy"], [205, 109, "good"], [-250, -700, "mistake"], [190, -192, "blunder"], [700, 0, "miss"], [390, 150, "mistake"]];
+  for (const white of [true, false]) for (const [b, a, old] of cases) {
+    const sg = white ? 1 : -1, r = { sr: 1, moves: [{ san: "e4", white: !white, kind: "book", lossWinPct: 0, beforeCp: 0 }, { san: "e5", white, kind: old, lossWinPct: 5, beforeCp: b }], evalCp: [0, b * sg, a * sg] };
+    usableReviewResult(r); usableReviewResult(r);
+    const want = gradeMoveKind({ loss: b - a, matched: false, bestCp: b, playedCp: a, isSac: () => false, oppJustErred: old === "miss" });
+    if (r.moves[1].kind !== want) fails.push("저장된 리뷰 바로잡기 " + b + " → " + a + ": " + r.moves[1].kind + " ≠ " + want);
+  }
+}
 // (v0.7.5, 사용자 요청) 강제 수는 유일한 수가 아니다 — 저장된 예전 결과도 읽을 때 바로잡는다(fixForcedOnlyMoves)
 {
   const { fixForcedOnlyMoves } = await import("../src/lib/moveQuality.js");

@@ -6,7 +6,7 @@
  *  대상: 도감 목록에 있고 아직 프로필이 없으며(masterProfile.js의 findProfile로 확인 — 앱이 찾는 방식 그대로) 합친 대국이 --min판(기본 150) 이상인 선수.
  *  최고 엘로가 높은 선수부터, 프로필 파일이 --budget KB(기본 960, check-tournament-data 상한 1024KB 아래)를 넘지 않을 때까지 넣는다.
  *  계산은 build-master-profiles와 같은 scripts/lib/masterProfileStats.mjs. 이렇게 만든 프로필에는 src: "db"를 붙여 화면이 "수록 대국 기준"임을 밝힌다.
- *  실행: node scripts/build-master-profiles-db.mjs [--min 150] [--budget 960] [--dry-run]   → 그 뒤 node scripts/build-db-masters.mjs
+ *  실행: node scripts/build-master-profiles-db.mjs [--min 150] [--budget 960] [--dry-run] [--rebuild]   → 그 뒤 node scripts/build-db-masters.mjs
  */
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -16,11 +16,14 @@ import { computeProfile, ecoNameTable } from "./lib/masterProfileStats.mjs";
 import { peopleIndex, bestName, split, ascii } from "./lib/masterNames.mjs";
 
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf("--" + n); return i >= 0 ? argv[i + 1] : d; };
-const MIN = +opt("min", 150), BUDGET = +opt("budget", 960) * 1024, DRY = argv.includes("--dry-run");
+const MIN = +opt("min", 150), BUDGET = +opt("budget", 960) * 1024, DRY = argv.includes("--dry-run"), REBUILD = argv.includes("--rebuild"), ONLY = opt("only", "");   // --only "zhang|z": 그 키의 선수만. 이미 페이지가 있던 선수는 --rebuild나 --only에서 KEEP_MIN판만 넘으면 지키기
+const KEEP_MIN = 80, FLOOR = REBUILD || ONLY ? Math.min(MIN, KEEP_MIN) : MIN;
 const ROOT = new URL("../", import.meta.url).pathname, rj = (p) => JSON.parse(readFileSync(join(ROOT, p), "utf8"));
 const tree = rj("src/data/openings.json").tree, ecoName = ecoNameTable(tree);
 const PROF_PATH = join(ROOT, "src/data/masterProfiles.json"), prof = rj("src/data/masterProfiles.json");
 const dex = rj("src/data/dbMasters.json").masters;
+// --rebuild: 저장소 대국으로 만든 프로필(src: "db")을 지우고 같은 선수들만 다시 만든다(선수를 묶는 규칙이 바뀌었을 때, BUG-385)
+const redo = new Set(); if (REBUILD) for (const [k, p] of Object.entries(prof.p)) if (p.src === "db") { redo.add(k.replace(/ /g, "")); delete prof.p[k]; }
 
 // 수순 → ECO(오프닝 트리에서 가장 깊이 일치한 이름 있는 수) — 대회 데이터에는 ECO 태그가 없다
 function ecoOf(moves) {
@@ -67,11 +70,11 @@ for (const f of readdirSync(TDIR).filter((f) => f.endsWith(".json"))) {
 const people = ix.finish();
 
 // 2) 대상 선수: 도감 목록에 있고 프로필이 없는 사람
-const byKey = new Map();
+const byKey = new Map(), baseKey = (k) => k.replace(/#\d/, "").replace(/~\d+$/, "");
 for (const [name] of dex) {
   if (findProfile(prof, name)) continue;
   const k = ix.resolve(name); const p = people.get(k);
-  if (p && p.games >= MIN) byKey.set(k, { dexName: name, p });
+  if (p && p.games >= FLOOR && !(ONLY && baseKey(k).replace(/ /g, "") !== ONLY) && !(REBUILD && !redo.has(baseKey(k).replace(/ /g, "")))) byKey.set(k, { dexName: name, p });
 }
 const targets = [...byKey.entries()].sort((a, b) => b[1].p.elo - a[1].p.elo || b[1].p.games - a[1].p.games);
 for (const t of tourRaw) {
@@ -103,8 +106,8 @@ function mainEra(recs) {
   const best = eras.reduce((a, b) => (cnt(b) > cnt(a) ? b : a));
   splitN++; return recs.filter((r) => !r.y || (r.y >= best.y0 && r.y <= best.y1));
 }
-for (const [k, { dexName }] of targets) {
-  const P = computeProfile(dexName, mainEra(recsBy.get(k)), ecoName, MIN);
+for (const [pk, { dexName }] of targets) {
+  const k = baseKey(pk), P = computeProfile(dexName, mainEra(recsBy.get(pk)), ecoName, FLOOR);
   if (!P) continue;
   P.src = "db";
   const extra = Buffer.byteLength(JSON.stringify(k) + ":" + JSON.stringify(P) + ",");

@@ -1,5 +1,6 @@
 // (v0.6.0, App.jsx 분할) 'review' 화면과 그 화면만 쓰는 조각
 // 동작 변경 없이 App.jsx에서 그대로 옮겼다(REFACTOR_NOTES.md Phase 3 참고).
+import { supporterEntry } from "../lib/supporter.js";
 import { reviewCoachCopy } from "./reviewCoachCopy.js";   // (v0.8.9) 유산 해설 말풍선과 함께 쓴다
 import { sansToFen, uciToSan, boardFromSans, sanSrc, canMove, applySan, kingPos, isAttacked, hasAnyLegalMove, isInCheck, gameEndState, isBoardDrawn, boardOfRoot, stripSuffix, displaySans, colorOfRoot, sqName, startBoard, decorateLine, moveNumber, parseFenFull, replayFromFen, plyIsWhite, epTarget, boardToFen, castleRightsStr, fenLegalDests, liveLegalDests, buildSan, pvUciToSans, MAX_SEARCH_DEPTH, fenOfRoot } from "../lib/chessRules.js";
 import { seeSquare, canCaptureSquareLegally, VAL, hangingLossSq, lva, newCumulativeAccuracy, matePliesOf, ownPriorMoveWasSacrifice } from "../lib/moveQuality.js";
@@ -14,6 +15,7 @@ import { badgeIcon, QLABEL, PendingDots } from "../components/badges.jsx";
 import { SB_ON, sbSelect, sbRpc, sbUpsert } from "../lib/supabaseClient.js";
 import { SkinContext, PieceGlyph } from "../components/pieces.jsx";
 import { reviewIntroLayout, RI } from "../lib/reviewIntroLayout.js";
+import { revealAdvance, revealHungry, curveAt } from "../lib/revealPace.js";
 import { playMoveSfx, reviewDepthFor, QUICK_REVIEW_MOVETIME_MS } from "../lib/prefs.js";
 import QuickReviewIntro from "../components/QuickReviewIntro.jsx";
 import { shuffledSquareOrder, IntroSquare, BOARD_INTRO_SQUARE_STAGGER_MS, BOARD_INTRO_PIECE_STAGGER_MS, BOARD_INTRO_ROW_GAP_MS } from "../components/boardIntro.jsx";
@@ -782,6 +784,7 @@ function ReviewIntroAd({ width, height }) {
       <Star size={Math.round(38 * k)} style={{ color: T.brassHi }} />
       <div style={{ fontSize: 17 * k, fontWeight: 800, color: RV.text, lineHeight: 1.2 }}>{t("OpenChess 서포터")}</div>
       <div style={{ fontSize: Math.max(10, 12 * k), color: RV.soft, lineHeight: 1.35 }}>{t("빠른 리뷰, 광고 없는 분석 화면")}</div>
+      {supporterEntry(false) && <a href="/supporter" target="_blank" rel="noopener" className="press" style={{ padding: 5 * k + "px " + 13 * k + "px", borderRadius: 9, background: T.brass, color: T.ink, fontSize: Math.max(10.5, 12 * k), fontWeight: 800, textDecoration: "none" }}>{t("서포터 보기")}</a>}
     </div>
   );
 }
@@ -1007,189 +1010,101 @@ function buildRevealData(result, sharpOn = true) {
   }
   return { moves, evalWin, wCurve, bCurve, wMoves, bMoves, moveMeta };
 }
-// 진영 하나의 구간 누적 정확도 곡선을 그리는 작은 스파크라인 — 지금까지 채점된 만큼만 그린다. 투명 배경.
-// (사용자 요청, v0.3.9) 세로 격자 하한선을 기존 60보다 훨씬 좁은 95에서 시작해 작은 변화도 더 잘
-// 보이게 하고, 정확도가 그 하한선 밑으로 떨어지면 예전처럼(60→0으로) 한 번에 확 넓히는 대신 딱
-// 필요한 만큼만 "조금씩"(rAF 기반 시간비례 감쇠) 낮춘다 — 반대로 회복되면 다시 95로 조금씩
-// 좁혀진다. low 자체가 매 프레임 목표값에 다가가는 연속값이라 격자선·눈금 숫자도 함께 부드럽게
-// 움직인다(숫자는 반올림해서 보여준다).
-// (사용자 요청) big — 모바일에서 백/흑 그래프를 각각 다른 줄에 더 크게 보여줄 때 쓰는 확대 모드.
-// 비율(W2:H2)만 낮춰(더 납작하지 않게) 세로로 키우고, 그 안의 격자 숫자·선 굵기도 함께 키운다.
-// (사용자 요청, v0.3.9) moves — 그 진영이 둔 순서대로의 move 레퍼런스(buildRevealData의 wMoves/
-// bMoves). 수 하나마다 원 마커를 찍고 그 수의 등급(kind) 아이콘을 pop-in 애니메이션으로 채워
-// 넣으며, 그래프 선 구간 자체도 각 수의 등급 색(QCOLOR)으로 칠한다 — 등급이 없는(있을 수 없지만
-// 방어적으로) 구간만 기존 중립색(color)으로 그린다.
-// (성능, 사용자 요청 — 렌더링 부하 최적화) 부모(ReviewAccuracyRevealAnim)는 위쪽 평가치 그래프의
-// 펜 보간을 위해 progress를 초당 약 30회 갱신한다 — React.memo 없이는 그때마다 이 컴포넌트(SVG
-// 마커·눈금 여러 개를 다시 그리는, 두 번 렌더링되는 무거운 쪽)까지 매번 통째로 다시 렌더링됐다.
-// 이 컴포넌트가 실제로 받는 값(shownCount·accValue 등)은 floored가 정수 칸을 넘어갈 때만 바뀌므로
-// (progress의 소수부 변화와는 무관), React.memo로 얕은 비교를 걸어 그 사이의 낭비 렌더링을 없앤다.
-// (v0.5.7, 사용자 요청 "리뷰 진입 화면이 뷰포트에 한 번에 안 보인다") pxW·pxH를 주면 그래프 상자를 그 픽셀 크기로 그리고 viewBox도
-// 픽셀 단위로 맞춘다 — 예전엔 320×108 viewBox를 preserveAspectRatio:none으로 상자 폭에 늘려, 넓은 화면일수록 눈금 글자가 옆으로 늘어났다.
-const MiniAccCurve = React.memo(function MiniAccCurve({ curve, shownCount, moves, color, label, big, accValue, layoutId, calculatingSan, toast, pxW, pxH }) {
-  const total = curve.length - 1; // 그 진영이 실제로 둔 수 개수
-  const pxMode = !!(pxW && pxH);
-  const W2 = pxMode ? pxW : 320, H2 = pxMode ? pxH : (big ? 108 : 46);
-  // (v0.3.9 사용자 요청) 등급 아이콘(원 마커)이 그래프 위아래 끝에서 잘리던 문제 — 마커는 고정 픽셀
-  // 크기(dotBox)의 HTML 오버레이라, 위아래 여백(PAD)이 마커 반지름보다 작으면 값이 최고/최저 근처일
-  // 때 컨테이너의 overflow:hidden에 마커 절반이 잘렸다. dotBox 반지름 이상의 여백을 확보하도록 PAD를
-  // 키우고, 컨테이너 자체 높이도 조금 늘려 픽셀 단위 여유를 추가로 더한다.
-  const PAD = pxMode ? Math.min(18, Math.round(pxH * 0.17)) : (big ? 18 : 10);
-  const boxHeight = pxMode ? pxH : (big ? 116 : 50);
-  // (사용자 요청, v0.3.9) 예전엔 수가 몇 개든 항상 고정폭(W2) 안에 눌러 담아(i/total*W2) 그려서, 수가
-  // 많은 대국일수록 수 아이콘들이 다닥다닥 겹쳐 보였다 — 대신 수 하나당 항상 같은 간격(SPACING)을 주는
-  // "가상 캔버스"(contentWidth = 수 개수 × SPACING)에 그리고, 실제로 보이는 영역(W2 폭의 뷰포트)은 그
-  // 위를 좌우로 훑는 창(viewBox의 min-x만 이동)으로 구현한다 — 카메라가 목표를 따라가되 양 끝에서는
-  // 더 못 가게 막히는(clamp) 흔한 패턴과 같다: 그려진 마지막 점이 뷰포트 중앙에 오도록 카메라를 옮기되
-  // (① 대국 초반 — 아직 다 그리지 않아 중앙까지 못 왔으면 카메라는 원점에 그대로, 그래서 "왼쪽부터
-  // 오른쪽으로 그려 나가는" 것처럼 보인다), 그 이동량을 [0, contentWidth-W2] 사이로 눌러 담는다(②
-  // 카메라가 이미 오른쪽 끝까지 다 밀렸으면 더는 따라가지 못하고 마지막 점이 그대로 오른쪽 끝을 향해
-  // 다가가며 찍힌다 — 그래서 "전체 그래프의 끝부분이 영역의 오른쪽 끝에 그려지는" 결과가 된다). 수가
-  // 적어 contentWidth가 W2보다 작으면 클램프 상한이 0이 되어 카메라가 아예 안 움직이고(예전처럼 그냥
-  // 왼쪽부터 채워짐), 화면이 스크롤되는 건 실제로 다 못 담을 만큼 수가 많을 때뿐이다.
-  // (사용자 요청) 뷰포트(W2=320) 안에 한 번에 보이는 아이콘 수를 기존보다 약 2개 줄인다 — 간격을
-  // 넓혀 W2/SPACING(한 화면에 들어오는 개수)이 그만큼 줄어들게 한다.
-  const SPACING = pxMode ? 42 : (big ? 37 : 26);
-  // (사용자 요청) 오른쪽에도 여유 공간을 둬 마지막 수의 아이콘이 우하단 정확도 숫자·그래프 오른쪽
-  // 끝과 겹치지 않게 한다 — contentWidth에 여백 하나를 더해 두면, 대국이 다 끝나 카메라가 오른쪽
-  // 끝까지 밀렸을 때도 마지막 점 뒤로 이 여백만큼 빈 공간이 항상 남는다. (재요청으로 더 늘림)
-  const RIGHT_MARGIN = pxMode ? 52 : (big ? 46 : 36);
-  const contentWidth = Math.max(W2, total * SPACING + RIGHT_MARGIN);
-  const xx = (i) => i * SPACING;
-  const pts = curve.slice(0, Math.max(1, shownCount + 1));
-  const rightmostX = xx(pts.length - 1);
-  const maxOffset = Math.max(0, contentWidth - W2);
-  const offset = Math.max(0, Math.min(maxOffset, rightmostX - W2 / 2));
-  const curVal = pts.length ? pts[pts.length - 1] : 100;
-  const curValRef = useRef(curVal);
-  curValRef.current = curVal;
+// 진영 하나의 누적 정확도 곡선. 상자 크기(pxW×pxH)는 reviewIntroLayout이 정하고, 수 하나가 항상 같은 간격(ACC_STEP)을 차지한다.
+//  · 세로 눈금: 하한선은 95에서 시작해, 정확도가 그 밑으로 가면 필요한 만큼만 부드럽게 내려간다(회복되면 돌아온다).
+//  · 카메라: 그려진 끝이 상자 가운데에 오도록 내용 전체를 옮기되 양 끝에서는 막힌다. 수가 적으면 움직이지 않고 왼쪽부터 채워진다.
+//  · 선은 그 수의 등급 색, 점은 등급 아이콘.
+//  (v0.9.6, BUG-388) 예전엔 한 수가 나올 때마다 한 칸씩 튀고 그 사이엔 서 있었다. 이제 grow(다음 수로 가는 정도)만큼 선과 카메라가 이어서 움직인다.
+//  초당 약 30회 다시 그리는 것은 자라는 선 하나와 위치뿐이고, 이미 그린 선·아이콘(AccDone)과 글자(AccToast·AccValue)는 값이 바뀔 때만 그린다.
+const ACC_STEP = 42, ACC_RIGHT = 52, ACC_DOT = 24;
+const accY = (v, low, H, pad) => pad + (H - pad * 2) * (1 - (Math.max(low, Math.min(100, v)) - low) / (100 - low));
+const AccDone = React.memo(function AccDone({ curve, shown, moves, color, low, H, pad }) {
+  const pts = curve.slice(0, shown + 1).map((v, i) => [i * ACC_STEP, accY(v, low, H, pad)]);
+  return (
+    <>
+      <svg width={shown * ACC_STEP + 4} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+        {pts.slice(1).map(([px, py], i) => <line key={i} x1={pts[i][0]} y1={pts[i][1].toFixed(1)} x2={px} y2={py.toFixed(1)} stroke={(moves[i] && QCOLOR[moves[i].kind]) || color} strokeWidth="4" strokeLinecap="round" />)}
+      </svg>
+      {pts.slice(1).map(([px, py], i) => moves[i] && QCOLOR[moves[i].kind] && (
+        <div key={i} style={{
+          position: "absolute", left: px, top: py, width: ACC_DOT, height: ACC_DOT, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))", display: "flex", alignItems: "center", justifyContent: "center",
+          transform: "translate(-50%,-50%) scale(0)", opacity: 0, animation: "miniAccDotPop .35s cubic-bezier(.34,1.56,.64,1) forwards",
+        }}>{badgeIcon(moves[i].kind, ACC_DOT)}</div>
+      ))}
+    </>
+  );
+});
+// 정확도 숫자(오른쪽 아래). layoutId로 다음 화면(ReviewSummary)의 정확도와 이어진다.
+const AccValue = React.memo(function AccValue({ value, layoutId }) {
+  return value == null ? null : (
+    <motion.div layoutId={layoutId} style={{ position: "absolute", right: 6, bottom: 3, fontSize: 12, fontWeight: 800, fontFamily: SITE_FONT, color: T.ivoryHi, textShadow: "0 1px 3px rgba(0,0,0,.6)", pointerEvents: "none" }}>{value.toFixed(1)}%</motion.div>
+  );
+});
+// 방금 나온 수의 등급과 정확도 변화. 그려지는 끝이 늘 위쪽 가운데라 가리지 않게 왼쪽 아래에 둔다.
+const AccToast = React.memo(function AccToast({ toast }) {
+  return (
+    <AnimatePresence>
+      {toast && (
+        <motion.div key={toast.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+          style={{ position: "absolute", bottom: 4, left: 30, display: "flex", alignItems: "center", gap: 4, background: "rgba(20,16,12,.82)", borderRadius: 6, padding: "2px 7px", fontSize: 10.5, fontWeight: 800, fontFamily: SITE_FONT, color: T.ivoryHi, whiteSpace: "nowrap", pointerEvents: "none" }}>
+          {badgeIcon(toast.kind, 13)}
+          <span>{toast.label} : {QLABEL[toast.kind] || toast.kind}</span>
+          {toast.delta != null && <span style={{ color: toast.delta >= 0 ? T.good : T.blunder }}>{(toast.delta >= 0 ? "+" : "") + toast.delta.toFixed(1) + "%"}</span>}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+});
+function MiniAccCurve({ curve, shown, grow, moves, color, label, layoutId, calculatingSan, toast, pxW: W, pxH: H, totalMoves }) {
+  const pad = Math.min(18, Math.round(H * 0.17));   // 맨 위아래 점의 아이콘이 잘리지 않을 여백
+  const v0 = curve[Math.min(shown, curve.length - 1)], next = curve[shown + 1], g = next != null ? grow : 0, tip = v0 + ((next != null ? next : v0) - v0) * g;
+  const tipRef = useRef(tip), lowRef = useRef(95);
+  tipRef.current = tip;
   const [low, setLow] = useState(95);
-  const lowRef = useRef(95);
   useEffect(() => {
-    let raf, lastTs = null;
-    function tick(ts) {
-      if (lastTs == null) lastTs = ts;
-      const dt = Math.min(0.1, (ts - lastTs) / 1000);
-      lastTs = ts;
-      const cv = curValRef.current;
-      // (버그 수정) 목표를 "지금 하한선(lowRef)보다 낮은가"로 판단하면, lowRef 자신이 낮아지는
-      // 도중에 cv를 다시 추월해버려 목표가 95↔낮은값 사이를 왔다갔다 진동하다 cv 바로 밑에서
-      // 멈춰버렸다(여유 없이 딱 붙어버림). 대신 항상 고정된 기준(기본 하한선 95)만 보고 목표를
-      // 정한다 — 95 이상이면 목표 95, 미만이면 그 값을 5 단위로 살짝 여유 있게 담을 수 있는 값.
+    let raf, last = null;
+    const tick = (ts) => {
+      const dt = last == null ? 0 : Math.min(0.1, (ts - last) / 1000), cv = tipRef.current;
+      last = ts;
+      // 목표는 늘 고정된 기준(95)에서 정한다 — 움직이는 하한선을 기준으로 삼으면 오르내리기를 반복한다.
       const target = cv >= 95 ? 95 : Math.max(0, Math.floor((cv - 5) / 5) * 5);
-      const decay = 1 - Math.pow(0.001, dt); // 초당 약 99.9% 수렴 — 프레임 속도와 무관하게 일정한 속도
-      lowRef.current += (target - lowRef.current) * Math.min(1, decay);
+      lowRef.current += (target - lowRef.current) * (1 - Math.pow(0.001, dt));
       if (Math.abs(lowRef.current - target) < 0.05) lowRef.current = target;
       setLow(lowRef.current);
       raf = requestAnimationFrame(tick);
-    }
+    };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  const high = 100;
-  const yy = (v) => PAD + (H2 - PAD * 2) - (Math.max(low, Math.min(high, v)) - low) / (high - low) * (H2 - PAD * 2);
-  // (버그 수정) 처음엔 원 자체를 작게(지름 8~11px) 잡았는데, 그 안에 들어가는 등급 아이콘(PNG,
-  // 세부 형태가 있는 이미지)이 그 크기에서는 뭉개져 하얀 얼룩처럼만 보이고 무슨 아이콘인지 전혀
-  // 알아볼 수 없었다 — 이 앱 다른 곳에서 이미 등급 아이콘을 쓰는 최소 크기(11~15px, badgeIcon 호출부
-  // 참고)에 맞춰 원 자체를 그만큼 키운다.
-  const dotBox = big ? 24 : 14;
+  const x0 = shown * ACC_STEP, x1 = (shown + g) * ACC_STEP, y0 = accY(v0, low, H, pad), y1 = accY(tip, low, H, pad);
+  const offset = Math.max(0, Math.min(Math.max(0, totalMoves * ACC_STEP + ACC_RIGHT - W), x1 - W / 2));
   return (
     <div>
-      <div style={{ fontSize: pxMode ? 13.5 : (big ? 15 : 10.5), lineHeight: pxMode ? "17px" : undefined, fontWeight: 700, color: RV.soft, marginBottom: 3, fontFamily: SITE_FONT }}>{label}</div>
-      <div style={{ position: "relative", width: pxMode ? pxW : "100%", maxWidth: "100%", height: boxHeight, overflow: "hidden", margin: pxMode ? "0 auto" : undefined }}>
-        {/* (v0.3.9 기능) viewBox의 min-x를 offset만큼 옮겨 가상 캔버스(폭 contentWidth) 중 W2폭짜리
-            창만 보여준다 — 배경·격자선은 항상 전체 캔버스(contentWidth)를 채워 어느 위치로 창이
-            옮겨가도 잘리지 않게 하고, 눈금 숫자만 창의 왼쪽 끝(offset+2)에 계속 붙어 있도록 한다. */}
-        <svg viewBox={offset.toFixed(1) + " 0 " + W2 + " " + H2} preserveAspectRatio="none" style={{ display: "block", width: "100%", height: "100%", background: "transparent" }}>
-          <rect x="0" y="0" width={contentWidth} height={H2} rx="6" fill="rgba(255,255,255,.05)" />
-          {/* (사용자 요청) 축 눈금 숫자를 더 크고 잘 보이게 — 글자 크기·불투명도·굵기를 모두 올렸다. */}
-          {[low, high].map((g, gi) => (
-            <React.Fragment key={gi}>
-              <line x1="0" y1={yy(g).toFixed(1)} x2={contentWidth} y2={yy(g).toFixed(1)} stroke="rgba(235,221,196,.2)" strokeWidth="0.6" strokeDasharray="2 2" />
-              <text x={(offset + 2).toFixed(1)} y={(g === high ? yy(g) + 9 : yy(g) - 2.5).toFixed(1)} fontSize={big ? 11.5 : 7.5} fontWeight="800" fill="rgba(235,221,196,.85)" fontFamily={SITE_FONT}>{Math.round(g)}</text>
+      <div style={{ fontSize: 13.5, lineHeight: "17px", fontWeight: 700, color: RV.soft, marginBottom: 3, fontFamily: SITE_FONT }}>{label}</div>
+      <div style={{ position: "relative", width: W, maxWidth: "100%", height: H, overflow: "hidden", margin: "0 auto", background: "rgba(255,255,255,.05)", borderRadius: 6 }}>
+        <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
+          {[[low, H - pad, -2.5], [100, pad, 9]].map(([v, gy, dy], i) => (
+            <React.Fragment key={i}>
+              <line x1="0" y1={gy} x2={W} y2={gy} stroke="rgba(235,221,196,.2)" strokeWidth="0.6" strokeDasharray="2 2" />
+              <text x="2" y={gy + dy} fontSize="11.5" fontWeight="800" fill="rgba(235,221,196,.85)" fontFamily={SITE_FONT}>{Math.round(v)}</text>
             </React.Fragment>
           ))}
-          {/* (사용자 요청) 그래프 선을 구간(수)마다 나눠 그려, 각 구간이 그 수의 등급 색을 그대로
-              띠도록 한다 — 굵기도 기존보다 더 굵게(1.8/2.4 → 2.6/3.4) 잡아 색이 잘 보이게 했다. */}
-          {pts.length >= 2 && pts.slice(1).map((v, idx) => {
-            const i = idx + 1;
-            const mv = moves && moves[idx];
-            const segColor = (mv && QCOLOR[mv.kind]) || color;
-            return <line key={i} x1={xx(i - 1).toFixed(1)} y1={yy(pts[idx]).toFixed(1)} x2={xx(i).toFixed(1)} y2={yy(v).toFixed(1)} stroke={segColor} strokeWidth={big ? 4 : 2.6} strokeLinecap="round" />;
-          })}
         </svg>
-        {/* (사용자 요청) 수마다 원 마커를 찍고, 그 안에 그 수의 등급 아이콘을 pop-in 애니메이션으로
-            채워 넣는다 — SVG 안에 raster 아이콘을 끼워 넣는 대신(비율이 왜곡되기 쉬움) 같은 박스
-            위에 겹친 일반 HTML 오버레이로 그려 아이콘이 항상 또렷하게 보이게 한다. 좌표는 SVG
-            viewBox 비율(%) 그대로 써서 반응형 크기 변화에도 항상 그래프 선과 정확히 맞아떨어진다.
-            shownCount가 늘어날 때마다 그 수의 마커가 처음 마운트되므로, 애니메이션은 그 순간 자연히
-            한 번만 재생된다(typoLetters 등과 같은 패턴). */}
-        {pts.length >= 2 && pts.slice(1).map((v, idx) => {
-          const i = idx + 1;
-          const mv = moves && moves[idx];
-          const c = mv && QCOLOR[mv.kind];
-          if (!c) return null;
-          return (
-            <div key={i} style={{
-              position: "absolute", left: ((xx(i) - offset) / W2 * 100) + "%", top: (yy(v) / H2 * 100) + "%",
-              width: dotBox, height: dotBox, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              transform: "translate(-50%,-50%) scale(0)", opacity: 0,
-              animation: "miniAccDotPop .35s cubic-bezier(.34,1.56,.64,1) forwards",
-            }}>{badgeIcon(mv.kind, dotBox)}</div>
-          );
-        })}
-        {/* (사용자 요청) 정확도 숫자를 그래프 아래 별도 줄이 아니라 그래프 안쪽 우하단으로 옮긴다 —
-            layoutId는 그대로 유지해 ReviewSummary의 ReviewAccuracyPill로 이어지는 공유 요소 전환이
-            깨지지 않게 한다. (재요청) 수 아이콘과 겹치지 않도록 글자 크기를 더 줄이고 %를 붙인다. */}
-        {accValue != null && (
-          <motion.div layoutId={layoutId} style={{ position: "absolute", right: 6, bottom: 3, fontSize: big ? 12 : 9.5, fontWeight: 800, fontFamily: SITE_FONT, color: T.ivoryHi, textShadow: "0 1px 3px rgba(0,0,0,.6)", pointerEvents: "none" }}>
-            {accValue.toFixed(1)}%
-          </motion.div>
-        )}
-        {/* (사용자 요청) 수 체계 아이콘이 확정될 때마다 "n.SAN : 등급"을 잠깐 띄운다 — 등급 아이콘을
-            글자 왼쪽에 함께 보여준다. */}
-        <AnimatePresence>
-          {toast && (
-            <motion.div key={toast.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
-              style={{ position: "absolute", top: 4, left: "50%", transform: "translateX(-50%)", display: "flex", alignItems: "center", gap: 4, background: "rgba(20,16,12,.82)", borderRadius: 6, padding: "2px 7px", fontSize: big ? 10.5 : 9, fontWeight: 800, fontFamily: SITE_FONT, color: T.ivoryHi, whiteSpace: "nowrap", pointerEvents: "none", boxShadow: "0 2px 6px rgba(0,0,0,.4)" }}>
-              {badgeIcon(toast.kind, big ? 13 : 11)}
-              <span>{toast.label} : {QLABEL[toast.kind] || toast.kind}</span>
-              {/* (버그 수정) 정확도 증감 팝업을 이 토스트 안으로 합쳐, 정확도 숫자(우하단)와 서로
-                  다른 좌표계에서 겹칠 일이 없게 한다. */}
-              {toast.delta != null && (
-                <span style={{ color: toast.delta >= 0 ? T.good : T.blunder }}>{(toast.delta >= 0 ? "+" : "") + toast.delta.toFixed(1) + "%"}</span>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-      {/* (사용자 요청) "n.SAN을 분석 중입니다..."는 그래프 컨테이너(overflow:hidden) 안이 아니라
-          바깥에 별도 줄로 표시한다 — 그래프 안쪽 요소와 겹치거나 잘릴 걱정 없이 항상 온전히 보인다. */}
-      {/* (v0.5.7) px 모드에선 이 줄 자리를 늘 비워 둔다 — 문구가 떴다 사라질 때마다 아래 요소가 들썩이지 않게(높이는 reviewIntroLayout이 셈한 값). */}
-      {(calculatingSan || pxMode) && (
-        <div style={{ marginTop: 3, height: pxMode ? 14 : undefined, lineHeight: pxMode ? "14px" : undefined, fontSize: big ? 10.5 : 9, fontWeight: 700, fontFamily: SITE_FONT, color: RV.soft, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {calculatingSan ? t("{0} 분석 중…", (calculatingSan))   /* (v0.8.0, 사용자 요청) 수와 "분석 중" 사이 띄어쓰기 */ : ""}
+        <div style={{ position: "absolute", left: 0, top: 0, height: H, transform: "translateX(" + (-offset).toFixed(2) + "px)", willChange: "transform" }}>
+          {g > 0 && <svg width="1" height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><line x1={x0} y1={y0.toFixed(2)} x2={x1.toFixed(2)} y2={y1.toFixed(2)} stroke={(moves[shown] && QCOLOR[moves[shown].kind]) || color} strokeWidth="4" strokeLinecap="round" /></svg>}
+          <AccDone curve={curve} shown={shown} moves={moves} color={color} low={low} H={H} pad={pad} />
         </div>
-      )}
+        <AccValue value={v0} layoutId={layoutId} />
+        <AccToast toast={toast} />
+      </div>
+      {/* 이 줄 자리는 늘 비워 둔다 — 문구가 떴다 사라질 때마다 아래 요소가 들썩이지 않게(높이는 reviewIntroLayout이 셈한 값). */}
+      <div style={{ marginTop: 3, height: 14, lineHeight: "14px", fontSize: 10.5, fontWeight: 700, fontFamily: SITE_FONT, color: RV.soft, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        {calculatingSan ? t("{0} 분석 중…", (calculatingSan)) : ""}
+      </div>
     </div>
   );
-});
-// (v0.3.9 재설계, 사용자 재요청) "처음엔 너무 오래 멈춰 있다가, 막상 재생될 땐 너무 빨라서 눈으로
-// 못 따라간다" — 고정 속도 하나로는 "평소엔 한 수씩 눈에 잘 들어오게 느긋하면서, 밀린 수를 몰아
-// 보여줄 땐 답답하지 않은" 두 요구를 동시에 만족할 수 없었다. 대신 탄력적인 속도를 쓴다 — 밀린 수
-// (backlog = 이미 채점됐지만 아직 화면에 못 보여준 수)가 거의 없는 평소에는 느긋한 기본 속도
-// (REVEAL_BASE_STEP_MS)로 한 수씩 여유 있게 보여주고, backlog가 쌓일수록 점점 빨라져 최댓값
-// (REVEAL_BACKLOG_FULL_SPEED개 이상)에서 가장 빠른 속도(REVEAL_MIN_STEP_MS)까지 좁혀진다.
-// 평소보다 느긋한 기본 속도 덕분에 채점이 여유 있게 앞서갈 때는 자연히 backlog가 미리 쌓이고
-// ("버퍼"), 그 버퍼가 있는 동안은 중간에 어느 한 포지션이 느려져 채점이 잠깐 멈춰도 그 버퍼를
-// 소비하며 화면은 계속 흘러간다 — 완전히 막을 수는 없지만(버퍼가 다 소진되면 여전히 기다려야
-// 한다), 훨씬 자주 자연스럽게 흡수된다. 대국 맨 처음(아직 버퍼가 쌓일 시간이 없었을 때) 첫 몇 수가
-// 한꺼번에 채점 완료돼 있으면 backlog가 커서 이 속도가 저절로 빨라지므로, 초반도 더 빠르게 재생된다.
-// (사용자 요청) 진행 속도를 기존의 약 0.8배로 낮춘다(= 한 수당 머무는 시간을 1/0.8=1.25배로 늘림).
-const REVEAL_BASE_STEP_MS = 275;
-const REVEAL_MIN_STEP_MS = 112;
-const REVEAL_BACKLOG_FULL_SPEED = 9;
+}
+// 펜의 속도와 멈추지 않는 원리는 src/lib/revealPace.js에 있다(v0.9.6, BUG-388).
 // (v0.8.9, 사용자 요청) 이미 분석된 대국을 열 때의 짧은 연출 — 그래프가 REVEAL_CACHED_MS 동안 처음부터 끝까지 그려지고 REVEAL_CACHED_HOLD_MS 멈춘 뒤 넘어간다(합쳐 2~3초).
 const REVEAL_CACHED_MS = 1900, REVEAL_CACHED_HOLD_MS = 600;
 const REVEAL_HOLD_MS = 900;       // 그래프가 다 그려지고 분석도 끝난 뒤 다음 화면으로 넘어가기 전 잠깐 멈추는 시간
@@ -1224,7 +1139,7 @@ function useElementBox() {
   useEffect(() => () => { if (roRef.current) roRef.current.disconnect(); }, []);
   return [box, ref];
 }
-function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onDone, narrow, sharpOn, sans, startWhite = true, visible = true, progressPct = 0, cached = false, ads = false }) {
+function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onDone, narrow, sharpOn, sans, startWhite = true, visible = true, progressPct = 0, cached = false, ads = false, controlRef = null }) {
   const [box, boxRef] = useElementBox();
   const data = useMemo(() => buildRevealData(result, sharpOn), [result, sharpOn]);
   const { moves, evalWin, wCurve, bCurve, wMoves, bMoves, moveMeta } = data;
@@ -1239,23 +1154,15 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
     return { w, b };
   }, [sans, startWhite]);
   const N = Math.max(1, totalPlies || moves.length || 1);
-  // (v0.3.9 재설계, 사용자 요청) 예전엔 실제 분석 속도와 무관하게 항상 고정 속도(REVEAL_SPEED_PER_SEC)로
-  // 전진하는 펜이었다 — 그러다 보니 엔진 부팅·초반의 느린 포지션 때문에 채점이 실제로는 이미 끝나
-  // 있어도 펜이 그 자리에 닿기까지 계속 기다려야 해 화면이 오래 정지해 지루해 보였다("초기 계산에
-  // 너무 많은 시간이 걸려서 지루해진다"는 제보). 이제는 채점이 끝난 수는 "즉시" 보여주되(펜이 목표를
-  // 넘어설 수는 없으므로 여전히 target 이내로 제한됨), 한 수를 보여준 뒤에는 REVEAL_MIN_STEP_MS만큼은
-  // 반드시 머물러(다음 수의 아이콘이 뜨기 전까지 넘어가지 않음) 각 수가 사람 눈에 들어올 최소한의
-  // 시간을 보장한다 — 대기 중(target에 아직 못 미침)에는 다음 칸 문턱(.9) 앞에서 부드럽게 멈춘
-  // 것처럼 보이다가, 그 수가 채점되는 순간(다음 rAF 틱 안에) 곧장 다음 칸으로 넘어간다.
+  // 펜(progress)은 채점된 수를 늘 몇 수 뒤에서 이어서 따라간다. 앞이 막히면 그릴 것이 떨어지기 전에 controlRef.hurry로 분석 쪽에 다음 수를 먼저 달라고 한다(src/lib/revealPace.js).
   const [progress, setProgress] = useState(0);
-  const targetRef = useRef(0);
-  useEffect(() => { targetRef.current = Math.min(moves.length, N); }, [moves.length, N]);
+  const targetRef = useRef(0), firstRef = useRef(null), hurryRef = useRef(null);
+  hurryRef.current = controlRef && controlRef.current;
+  useEffect(() => { targetRef.current = Math.min(moves.length, N); if (moves.length && !firstRef.current) firstRef.current = [performance.now(), moves.length]; }, [moves.length, N]);
   useEffect(() => {
     if (!visible) return; // 가려져 있는 동안은 rAF 루프 자체를 아예 시작하지 않는다.
     let raf;
-    let curFloored = 0;
-    let lastStepTs = null;
-    let lastRenderTs = 0, t0 = null;
+    let pen = { pos: 0, v: 0, on: false }, lastTs = null, lastHurry = 0, lastRenderTs = 0, t0 = null;
     // 이미 분석된 대국: 수마다 머무는 시간 대신 정해진 시간 안에 전체를 고르게 그린다(대국 길이와 상관없이 같은 시간)
     function tickCached(ts) {
       if (t0 == null) t0 = ts;
@@ -1265,35 +1172,19 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
     }
     if (cached) { raf = requestAnimationFrame(tickCached); return () => cancelAnimationFrame(raf); }
     function tick(ts) {
-      if (lastStepTs == null) lastStepTs = ts;
-      const target = targetRef.current;
-      // (사용자 재요청) 밀린 수(backlog)가 많을수록 한 수당 머무는 시간을 REVEAL_BASE_STEP_MS에서
-      // REVEAL_MIN_STEP_MS까지 선형으로 좁힌다 — 위 상수 선언부 주석 참고.
-      const backlog = Math.max(0, target - curFloored);
-      const stepMs = REVEAL_BASE_STEP_MS - (REVEAL_BASE_STEP_MS - REVEAL_MIN_STEP_MS) * Math.min(1, backlog / REVEAL_BACKLOG_FULL_SPEED);
-      let stepped = false;
-      if (curFloored < target && ts - lastStepTs >= stepMs) {
-        curFloored += 1;
-        lastStepTs = ts;
-        stepped = true;
-      }
-      const elapsed = ts - lastStepTs;
-      const frac = curFloored < target ? Math.min(0.9, elapsed / stepMs) : 0;
-      // (사용자 요청) "애니메이션이 부드럽게 재생되도록" — 대기 없이 채점된 수가 연달아 밀려 있으면
-      // (밀린 만큼 빠르게 따라잡는 동안) 매 프레임(60fps)마다 이 무거운 컴포넌트(SVG 두 개 +
-      // MiniAccCurve 두 개)가 통째로 다시 렌더링돼, 특히 느린 기기에서 그 구간만 뚝뚝 끊겨(jank)
-      // 오히려 "군데군데 멈추는" 것처럼 보일 수 있었다. 실제로 새 수가 드러나는 순간(stepped)은
-      // 지연 없이 즉시 반영하고, 그 사이를 이어주는 미세한 보간(frac)만 초당 약 30회로 줄인다 —
-      // 사람 눈에는 여전히 매끄러워 보이면서 렌더링 부하는 절반 가까이 준다.
-      if (stepped || ts - lastRenderTs >= 33) {
-        lastRenderTs = ts;
-        setProgress(curFloored + frac);
-      }
+      const dt = lastTs == null ? 0 : Math.min(100, ts - lastTs), target = targetRef.current;   // 탭이 숨었다 돌아와도 한꺼번에 건너뛰지 않게 상한
+      lastTs = ts;
+      const first = firstRef.current, rate = first ? Math.max(0, target - first[1]) / Math.max(500, performance.now() - first[0]) : 0;
+      const before = Math.floor(pen.pos);
+      pen = revealAdvance(pen, target, N, rate, dt);
+      if (revealHungry(pen, target, N) && ts - lastHurry >= 100) { lastHurry = ts; if (hurryRef.current && hurryRef.current.hurry) hurryRef.current.hurry(); }
+      // (사용자 요청) 부드럽게 이어지도록 다시 그리기는 초당 약 30회로 줄이고, 새 수가 드러나는 순간만 바로 반영한다.
+      if (Math.floor(pen.pos) !== before || ts - lastRenderTs >= 33) { lastRenderTs = ts; setProgress(pen.pos); }
       raf = requestAnimationFrame(tick);
     }
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [visible, cached]);
+  }, [visible, cached, N]);
   const floored = Math.min(N, Math.floor(progress));
   // (버그 수정, 사용자 재보고) "정확도 증감 텍스트가 수 아이콘 등장 속도를 못 따라잡고 밀려서,
   // 그래프는 멈춰 있는데 밀린 토스트가 뒤늦게 연달아 표시된다" — 예전엔 토스트를 큐에 쌓아 두고
@@ -1326,18 +1217,11 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
     const mv = moves[bLastIdx], meta = moveMeta[bLastIdx];
     return { id: bLastIdx, label: moveNumber(mv.ply, startColor) + mv.san, kind: mv.kind, delta: meta ? meta.delta : null };
   }, [bLastIdx, moves, moveMeta, startColor]);
-  const { wShown, bShown } = useMemo(() => {
-    let w = 0, b = 0;
-    for (let i = 0; i < floored && i < moves.length; i++) { if (moves[i].white) w++; else b++; }
-    return { wShown: w, bShown: b };
-  }, [moves, floored]);
-  // (사용자 요청) "계산 중" 안내 — 리뷰 펜(wShown/bShown)이 지금까지 실제로 채점된 그 진영의 수를
-  // 전부 보여준 상태(wShown>=wMoves.length, 애니메이션 페이싱이 아니라 진짜로 더 채점된 게 없음)인데
-  // 그 진영이 앞으로 둘 수가 더 남아 있으면(colorSans 전체 길이보다 적게 보여줬으면), 엔진이 바로
-  // 그 다음 수(colorSans[wShown])를 계산하고 있는 것이다.
-  // (사용자 요청) 여기도 SAN 앞에 수 번호를 붙인다.
-  const wCalcSan = (wShown >= wMoves.length && wShown < colorSans.w.length) ? moveNumber(colorSans.w[wShown].ply, startColor) + colorSans.w[wShown].san : null;
-  const bCalcSan = (bShown >= bMoves.length && bShown < colorSans.b.length) ? moveNumber(colorSans.b[bShown].ply, startColor) + colorSans.b[bShown].san : null;
+  const wPlies = useMemo(() => wMoves.map((m) => m.ply), [wMoves]), bPlies = useMemo(() => bMoves.map((m) => m.ply), [bMoves]);
+  const wAt = curveAt(progress, wPlies), bAt = curveAt(progress, bPlies);
+  // 출발 전처럼 그 진영의 다음 수가 아직 채점되지 않았을 때만 "n.SAN 분석 중…"
+  const calcSan = (list) => { const m = list.find((c) => c.ply >= floored); return m && m.ply >= moves.length ? moveNumber(m.ply, startColor) + m.san : null; };
+  const wCalcSan = calcSan(colorSans.w), bCalcSan = calcSan(colorSans.b);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   // (버그 수정) instant(=이미 본 적 있는 리뷰로 이 페이지가 열렸을 때)면 그림이 다 그려지는 것도,
@@ -1350,28 +1234,18 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
     const t = setTimeout(() => onDoneRef.current && onDoneRef.current(), cached ? REVEAL_CACHED_HOLD_MS : instant ? 0 : REVEAL_HOLD_MS);
     return () => clearTimeout(t);
   }, [resultDone, progress, N, instant, cached, moves.length]);
-  const wVal = wCurve[Math.min(wShown, wCurve.length - 1)];
-  const bVal = bCurve[Math.min(bShown, bCurve.length - 1)];
-
   // ---- 그래프 좌표계 — EvalGraph와 같은 비율(320×92)·배색을 쓰되 이 컴포넌트가 직접 그린다 ----
   const W = 320, H = 92;
   const x = (i) => (i / N) * W;
   const y = (w) => H - (Math.max(0, Math.min(100, w)) / 100) * H;
   const evalAt = (i) => (evalWin[i] != null ? evalWin[i] : 50);
-  const frac = progress - floored;
-  // 펜 끝(tip) — floored까지는 실제 값, 그 다음 한 칸은 다음 값으로 선형보간해 매끄럽게 움직이는
-  // 것처럼 보이게 한다(다음 값이 아직 없으면 제자리에서 멈춘 것처럼 보인다 — target이 그 이상 못 감).
-  let tipX = x(floored), tipY = y(evalAt(floored));
-  if (floored < N && frac > 0 && floored + 1 <= targetRef.current) {
-    const v0 = evalAt(floored), v1 = evalAt(floored + 1);
-    tipX = x(floored + frac);
-    tipY = y(v0 + (v1 - v0) * frac);
-  }
+  // 펜 끝: 지나는 칸의 양쪽 값 사이를 이어서 움직인다(다음 수는 늘 채점돼 있다)
+  const at0 = evalAt(floored), tipX = x(Math.min(N, progress)), tipY = y(at0 + (evalAt(Math.min(N, floored + 1)) - at0) * (progress - floored));
   const linePts = [];
   for (let i = 0; i <= floored; i++) linePts.push([x(i), y(evalAt(i))]);
   if (tipX > x(floored)) linePts.push([tipX, tipY]);
-  const lineD = linePts.length ? "M " + linePts.map(([px, py]) => px.toFixed(1) + "," + py.toFixed(1)).join(" L ") : "";
-  const areaPts = linePts.length ? [[0, H], ...linePts, [tipX, H]].map(([px, py]) => px.toFixed(1) + "," + py.toFixed(1)).join(" ") : "";
+  const lineD = "M " + linePts.map(([px, py]) => px.toFixed(2) + "," + py.toFixed(2)).join(" L ");
+  const areaPts = [[0, H], ...linePts, [tipX, H]].map(([px, py]) => px.toFixed(2) + "," + py.toFixed(2)).join(" ");
   const allDone = resultDone && progress >= N;
   // (사용자 요청) 가려져 있는 동안은(=위 rAF 루프가 애초에 안 도는 동안) SVG·MiniAccCurve 같은
   // 무거운 트리 자체를 렌더링하지 않는다 — 어차피 화면상 아무도 못 보므로 그릴 이유가 없다. 모든
@@ -1405,8 +1279,8 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
         {tipX < W && <rect x={tipX.toFixed(1)} y="0" width={(W - tipX).toFixed(1)} height={H} fill="#0A0604" />}
         {tipX > 0 && (
           <>
-            {areaPts && <polygon points={areaPts} fill="#EDE7DC" />}
-            {lineD && <path d={lineD} fill="none" stroke="#B9B0A4" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+            <polygon points={areaPts} fill="#EDE7DC" />
+            <path d={lineD} fill="none" stroke="#B9B0A4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           </>
         )}
         {/* (사용자 요청) 정중앙(0.0 평가) 점선 — 채우기 위에 진한 황동색으로 */}
@@ -1414,10 +1288,8 @@ function ReviewAccuracyRevealAnim({ result, resultDone, totalPlies, instant, onD
       </svg>
     </div>
   );
-  const accW = <MiniAccCurve curve={wCurve} shownCount={wShown} moves={wMoves} color="#EDE7DC" label={t("⬜ 백 정확도")} big pxW={graphW} pxH={L.accH}
-    accValue={wVal} layoutId="review-acc-w" calculatingSan={wCalcSan} toast={wToast} />;
-  const accB = <MiniAccCurve curve={bCurve} shownCount={bShown} moves={bMoves} color="#B8A78C" label={t("⬛ 흑 정확도")} big pxW={graphW} pxH={L.accH}
-    accValue={bVal} layoutId="review-acc-b" calculatingSan={bCalcSan} toast={bToast} />;
+  const accW = <MiniAccCurve curve={wCurve} shown={wAt.shown} grow={wAt.grow} moves={wMoves} color="#EDE7DC" label={t("⬜ 백 정확도")} pxW={graphW} pxH={L.accH} layoutId="review-acc-w" calculatingSan={wCalcSan} toast={wToast} totalMoves={colorSans.w.length} />;
+  const accB = <MiniAccCurve curve={bCurve} shown={bAt.shown} grow={bAt.grow} moves={bMoves} color="#B8A78C" label={t("⬛ 흑 정확도")} pxW={graphW} pxH={L.accH} layoutId="review-acc-b" calculatingSan={bCalcSan} toast={bToast} totalMoves={colorSans.b.length} />;
   const car = !L.carH ? null : ads ? <ReviewIntroAd width={L.carW} height={L.carH} /> : <ReviewIntroCarousel width={L.carW} height={L.carH} />;
   if (L.mode === "row") {
     return (
@@ -1546,6 +1418,9 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, a
   // "연결 실패"(setErr)로 굳어버린다(리뷰 딥링크 티켓 오탐 버그와 같은 종류의 클로저 문제). status가
   // 바뀔 때마다 다시 확인하고, 실제로 분석을 시작한 뒤에는 startedRef로 한 번만 시작하게 막는다.
   const analysisStartedRef = useRef(false);
+  // (v0.9.6, BUG-388) 시작한 분석은 이 화면을 닫을 때만 버린다. 예전엔 effect가 다시 돌 때마다 버려, 리뷰 도중 메인 엔진이 재시작되면(status가 잠깐 loading) 결과가 모두 무시돼 그래프가 영영 멈췄다.
+  const closedRef = useRef(false), controlRef = useRef({});
+  useEffect(() => { closedRef.current = false; return () => { closedRef.current = true; }; }, []);
   // (v0.3.9 기능) 재현성 캐시 조회 — 엔진 부팅과 무관하게(로컬/Supabase 조회일 뿐) 먼저 시도한다.
   // 캐시가 있으면 analysisStartedRef를 먼저 세워 아래 engine-의존 분석 effect를 아예 건너뛰게 한다
   // (같은 대국을 다시 열었을 때 항상 똑같은 결과를 즉시 보여주기 위함 — 재분석하면 movetime 기반
@@ -1563,7 +1438,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, a
         return;
       }
       if (game.id) {
-        const remote = await reviewedAnalysisFetch(game.id, expectedLen, reviewDepth);
+        const remote = await Promise.race([reviewedAnalysisFetch(game.id, expectedLen, reviewDepth), new Promise((ok) => setTimeout(() => ok(null), 5000))]);   // (BUG-388) 서버가 답하지 않아도 분석은 시작한다
         if (!cancelled && remote) {
           setResult(remote); setCachedEntry(true); setGradedCount(expectedLen || 0); setResultDone(true); analysisStartedRef.current = true;
           saveCachedReviewResult(resultCacheKey, remote, reviewDepth);
@@ -1578,18 +1453,18 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, a
     if (engine.status === "off") { setErr(true); return; }
     if (engine.status !== "ready") return; // 아직 부팅 중 — status가 바뀌면 이 effect가 다시 실행된다.
     if (!sans || (sans.length < 1 && !fenRoot)) { setErr(true); return; }
-    analysisStartedRef.current = true;
-    let cancelled = false;
+    analysisStartedRef.current = true; setErr(false);
+    const closed = () => closedRef.current;
     (async () => {
       try {
         // (v0.8.1, 사용자 요청 "빠른 리뷰를 더 빠르게") 빠른 리뷰는 진입 연출 동안 부분 결과를 다시 그리는 횟수를 줄인다(약 0.15초에 한 번) —
         //  휴대폰에서 수마다 리뷰 화면 전체를 다시 그리면 메인 스레드가 엔진 응답 처리를 늦춰 전체 분석이 느려졌다.
         let pend = null, tmr = null;
-        const push = () => { tmr = null; if (!cancelled && pend) { setResult(pend[0]); setGradedCount(pend[1]); pend = null; } };
+        const push = () => { tmr = null; if (!closed() && pend) { setResult(pend[0]); setGradedCount(pend[1]); pend = null; } };
         const r = await analyzeGame(sans, engine, reviewDepth, undefined, reviewMovetimeMs,
-          (partial, gradedIdx) => { if (cancelled) return; if (!quick) { setResult(partial); setGradedCount(gradedIdx); return; } pend = [partial, gradedIdx]; if (!tmr) tmr = setTimeout(push, 150); }, fenRoot, { quick: !!quick, foreground: true });
+          (partial, gradedIdx) => { if (closed()) return; if (!quick) { setResult(partial); setGradedCount(gradedIdx); return; } pend = [partial, gradedIdx]; if (!tmr) tmr = setTimeout(push, 150); }, fenRoot, { quick: !!quick, foreground: true, cancelled: closed, control: quick ? null : controlRef.current });
         if (tmr) clearTimeout(tmr);
-        if (!cancelled) {
+        if (!closed() && r) {
           setResult(r); setGradedCount(sans.length); setResultDone(true);
           saveCachedReviewResult(resultCacheKey, r, reviewDepth);
           // (v0.7.1) depth 15(더 빠르게·빠른 리뷰) 결과는 이 기기 캐시에만 둔다 — 다른 사람과 공유하는 대국 분석·프로필 퍼포먼스 레이팅(BUG-095: 깊이가 섞이면 값이 어긋남)에는 표준 깊이 이상만 올린다.
@@ -1598,9 +1473,8 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, a
             else if (!fenRoot) ocAnalysisShare(sans, r, reviewDepth);
           }
         }
-      } catch { if (!cancelled) setErr(true); }
+      } catch { if (!closed()) setErr(true); }
     })();
-    return () => { cancelled = true; };
   }, [engine && engine.status, cacheChecked, reviewDepth]);
   // (v0.3.9 기능) 포지션 변동성 보정 토글이 꺼져 있으면 result.whiteAcc/blackAcc(항상 보정 켜짐으로
   // 계산됨)를 그대로 쓰지 않고, 저장된 원본 손실·날카로움 값에서 그 자리에서 다시 변환한다(재분석
@@ -2271,7 +2145,7 @@ export function ReviewPage({ game, onClose, myUid, engine, reviewSpeed, quick, a
       {/* (v0.5.7, 사용자 요청) 삽화·상태 문구·그래프·진행 막대를 모두 ReviewAccuracyRevealAnim이 헤더 아래 남은 영역에 맞춰 한 번에 배치한다
           (reviewIntroLayout). 진행 막대는 예전처럼 채점된 수(gradedCount — 순서대로 채점, 애니메이션과 같은 속도) 기준. */}
       <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", padding: narrow ? "10px 14px 14px" : "16px 24px 20px", textAlign: "center" }}>
-        <ReviewAccuracyRevealAnim result={result} resultDone={resultDone} totalPlies={sans.length} instant={introRevealSeededRef.current} onDone={() => { setIntroRevealDone(true); setBoardIntroDone(true); setCachedIntroDone(true); }} cached={cachedEntry} ads={ads} narrow={narrow} sharpOn={sharpOn} sans={sans} startWhite={fenRoot ? fenRoot.turn === "w" : true} visible={boardIntroDone || cachedEntry}
+        <ReviewAccuracyRevealAnim result={result} resultDone={resultDone} totalPlies={sans.length} instant={introRevealSeededRef.current} onDone={() => { setIntroRevealDone(true); setBoardIntroDone(true); setCachedIntroDone(true); }} cached={cachedEntry} ads={ads} controlRef={controlRef} narrow={narrow} sharpOn={sharpOn} sans={sans} startWhite={fenRoot ? fenRoot.turn === "w" : true} visible={boardIntroDone || cachedEntry}
           progressPct={sans.length ? gradedCount / sans.length : 0} />
       </div>
     </div>
