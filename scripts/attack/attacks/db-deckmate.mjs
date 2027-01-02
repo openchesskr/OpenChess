@@ -3,7 +3,7 @@
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { Chess } from "chess.js";
-import { dmBotTurn, DM_BOT_LEVELS, dmIsSpecial } from "../../../src/lib/deckmate.js";
+import { dmQuota, dmPhase, dmSlotKind, dmBotTurn, DM_BOT_LEVELS, dmIsSpecial } from "../../../src/lib/deckmate.js";
 
 const mkRes = () => { const r = { code: 200, body: null, status(c) { r.code = c; return r; }, setHeader() { }, json(b) { r.body = b; return r; } }; return r; };
 const lit = (v) => (v === null || v === undefined ? "null" : typeof v === "number" || typeof v === "boolean" ? String(v) : typeof v === "string" ? "$q$" + v + "$q$" : "$q$" + JSON.stringify(v) + "$q$::jsonb");
@@ -52,10 +52,10 @@ export default [
       const st = JSON.parse(sb.admin(`select piles::text from public.deckmate_games where game_id=${id}`).out);
       const viewText = JSON.stringify(v);
       const leaksOpp = st.w.hand.some((c) => viewText.includes(c.id)) || /"undo"|"hist"/.test(viewText);
-      const ownOk = v && Array.isArray(v.hand) && v.hand.length === 15 && v.opp_hand === 15 && v.color === "b";
+      const ownOk = v && Array.isArray(v.hand) && v.hand.length === 14 && v.opp_hand === 14 && v.color === "b";
       const status = sb.admin(`select status from public.pvp_games where id=${id}`).out;
       const breached = direct.ok || commit.ok || init.ok || leaksOpp || !outsider.err || !ownOk || status !== "active";
-      return { breached, evidence: `표 직접 읽기 ${direct.ok ? "가능!" : "거부"} · commit ${commit.ok ? "가능!" : "거부"} · init ${init.ok ? "가능!" : "거부"} · view에 상대 카드 ${leaksOpp ? "노출!" : "없음"} · 제3자 view ${outsider.err ? "거부" : "가능!"} · 내 손패 ${ownOk ? "15장·상대 15장" : "이상!"}` };
+      return { breached, evidence: `표 직접 읽기 ${direct.ok ? "가능!" : "거부"} · commit ${commit.ok ? "가능!" : "거부"} · init ${init.ok ? "가능!" : "거부"} · view에 상대 카드 ${leaksOpp ? "노출!" : "없음"} · 제3자 view ${outsider.err ? "거부" : "가능!"} · 내 손패 ${ownOk ? "14장·상대 14장" : "이상!"}` };
     } },
   { id: "DM-2", kind: "attack", title: "데크메이트 API 부정 요청: 남의 차례에 내기 · 상대 카드 id로 내기 · 손패에 없는 수 · 제3자 · 중복 카드",
     async run({ sb, U }) {
@@ -90,7 +90,8 @@ export default [
           if (g.status !== "active") break;
           const st = JSON.parse(sb.admin(`select row_to_json(d) from public.deckmate_games d where game_id=${id}`).out);
           const total = ["w", "b"].map((c) => st.piles[c].hand.filter((x) => !dmIsSpecial(x.ch) || x.ch[0] === "@").length);
-          if (total.some((x) => x !== 15)) { errs.push("카드 수 " + total.join("/")); break; }
+          const want = Object.values(dmQuota(dmPhase(st.fen, g.sans.length))).reduce((a, b) => a + b, 0);
+          if (total.some((x) => x !== want)) { errs.push("카드 수 " + total.join("/") + "(" + want + "장이어야 함)"); break; }
           const turn = new Chess(st.fen).turn(), uid = turn === "w" ? U.mallory : U.victim, plies = g.sans.length;
           if ((plies % 2 === 0) !== (turn === "w")) { errs.push("기록과 차례가 어긋남"); break; }
           if (n % 25 === 3) {   // 상대 차례의 교체·이모티콘
@@ -99,7 +100,12 @@ export default [
             const e = await call(ou, { action: "dm_emote", game_id: id, code: "milku_3" }); if (e.code !== 200 && e.code !== 429) errs.push("이모티콘 " + e.code);
             continue;
           }
-          const u = st.piles.undo, rw = st.piles[turn].hand.find((c) => c.ch === "<");
+          const u = st.piles.undo;
+          if (n > 5 && !undo && u && u.by !== turn && !st.piles[turn].wait) {   // (v0.9.7) 공격 카드가 한 장뿐이라 역행이 안 나오는 판도 있다 — 첫 역행은 카드를 쥐여 주고 시험한다
+            const i = st.piles[turn].hand.findIndex((c) => dmSlotKind(c.ch) === "attack"); st.piles[turn].hand[i].ch = "<";
+            sb.admin(`update public.deckmate_games set piles = jsonb_set(piles, '{${turn},hand,${i},ch}', '"<"') where game_id=${id}`);
+          }
+          const rw = st.piles[turn].hand.find((c) => c.ch === "<");
           const bt = u && rw && undo < 3 && !st.piles[turn].wait && u.by !== turn ? { kind: "attack", cards: [rw], attack: "rewind" } : dmBotTurn(st, plies, DM_BOT_LEVELS[1]);
           const r = await call(uid, { action: "dm_" + bt.kind, game_id: id, cards: bt.cards.map((c) => c.id), pick: bt.pick });
           if (r.code !== 200) { errs.push(r.code + " " + JSON.stringify(r.body)); break; }

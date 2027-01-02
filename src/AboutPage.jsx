@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Swords, Flame, TrendingUp, ScanLine, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Search, GraduationCap, Library, Puzzle, Target, Crown, Users, ArrowRight, Sparkles, Palette, MousePointer, Zap, Wrench, Shield, ChevronLeft, ChevronRight, Send, Compass, Rocket, Star, Gem, Pin, Share2, Pencil, Play, Trophy, Lock, ChevronDown, ShieldCheck, Eye, BookOpen, History, BarChart3, ClipboardList, Check, Settings, MessageCircle, Swords, Flame, TrendingUp, ScanLine, Wifi, WifiOff, materialIcon } from "./components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 
 import { t, tx, lang, WORD_BREAK } from "./lib/i18n.js";
 import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
@@ -8,6 +8,7 @@ import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
 import { DeckAttackFace } from "./components/deckmateCards.jsx";
+import { DeckCardFace, DeckCardSlot } from "./components/deckmateAnim.jsx";
 import { QCOLOR } from "./lib/moveKinds.js";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
 import { usePageTitle } from "./lib/pageTitle.js";
@@ -482,84 +483,86 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.9.6) 이번 버전(최신)의 핵심: 멈추지 않는 리뷰 그래프. 맨 위 넓은 칸에서 평가치와 두 진영의 정확도가 한 펜으로 이어서 그려진다.
-//  아래 세 칸: 승률 93%에서 33%로 떨어진 수의 배지가 실수에서 블런더로 바뀜, 공격 카드의 남은 턴이 줄어듦, 한 장으로 겹쳐 있던 동명이인이 두 장으로 갈라짐.
-const FLOW_EVAL = [0, 20, 30, 10, 45, 60, 35, 70, 40, 95, 80, 150, 60, 110, 190, 120, 210, 90, 30, -40, 20, 130, 240, 310, 420];
-const FLOW_ACC = [[100, 98, 95, 96, 92, 93, 90, 92, 88, 90, 91, 92.5], [100, 94, 96, 88, 90, 84, 86, 79, 81, 74, 70, 66]];
-const flowPts = (arr, w, h, f) => arr.map((v, i) => [(i / (arr.length - 1)) * w, h - f(v) * h]);
-// 꺾이지 않게 중간점을 잇는 곡선
-const flowPath = (p) => p.reduce((d, [x, y], i) => { if (!i) return "M" + x + " " + y; const [px, py] = p[i - 1], mx = (px + x) / 2; return d + "C" + mx + " " + py + " " + mx + " " + y + " " + x + " " + y; }, "");
-const FLOW_LINE = flowPath(flowPts(FLOW_EVAL, 600, 200, (v) => 0.5 + Math.atan(v / 220) / Math.PI));
-function FlowClip({ id, w, h }) {
-  const still = isLite();
-  return <clipPath id={id}><motion.rect x="0" y="-6" height={h + 12} initial={{ width: still ? w : 0 }} animate={still ? undefined : { width: [0, w, w] }} transition={{ duration: 10, times: [0, 0.88, 1], ease: "linear", repeat: LOOP() }} /></clipPath>;
-}
-function ReviewFlowDemo() {
-  const frame = { position: "relative", background: "#1B1009", boxShadow: "inset 0 0 0 1px rgba(196,154,80,.35)", clipPath: octagon(10), overflow: "hidden", minWidth: 0 };
+// (v0.9.7) 이번 버전(최신)의 핵심: 상대 차례에 준비하는 데크메이트. 왼쪽 큰 칸은 보드와 카드 칸이 함께 움직인다(1.e4 뒤 상대가 생각하는 동안 N f 3을 올림 → 미리보기 → ...e5 → Nf3).
+//  오른쪽 두 칸: 보낸 의견에 답장이 붙음, 끊긴 동안 쌓인 기록이 연결되면 반영됨. 아래 긴 칸: 바뀐 손패 구성을 종류별로 펼침.
+const AHEAD_POS = (() => {
+  const back = ["R", "N", "B", "Q", "K", "B", "N", "R"], out = [];
+  for (let f = 0; f < 8; f++) out.push(["b" + back[f], f, 0], ["bP", f, 1], ["wP", f, 6], ["w" + back[f], f, 7]);
+  return out;
+})();
+const AHEAD_CARDS = ["N", "f", "3"];
+function DeckAheadDemo() {
+  const [k, cycRef] = useAutoCycle(10, 900), f = isLite() ? 5 : k;   // 0 빈 칸, 1~3 카드, 4~5 미리보기, 6 상대 수, 7 그대로 유지, 8~9 내 수
+  const placed = f >= 8 ? 0 : Math.min(f, 3), ready = f >= 3 && f < 8, black = f >= 6, mine = f >= 8, tr = isLite() ? "none" : "left .45s cubic-bezier(.3,.9,.3,1), top .45s cubic-bezier(.3,.9,.3,1)";
+  const sq = (x, y) => ({ position: "absolute", width: "12.5%", height: "12.5%", left: dpct(x), top: dpct(y) });
   return (
-    <div aria-hidden="true" className="about-flow" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "minmax(0,2.1fr) minmax(0,1fr)", gap: 12 }}>
-      <div style={{ ...frame, minHeight: "clamp(160px, 24vw, 270px)" }}>
-        <svg viewBox="0 0 600 200" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
-          <defs><FlowClip id="ab-flow-e" w={600} h={200} /></defs>
-          {[1, 2, 3, 4, 5].map((i) => <rect key={i} x={i * 100} y="0" width="1" height="200" fill="rgba(196,154,80,.14)" />)}
-          <g clipPath="url(#ab-flow-e)"><path d={FLOW_LINE + "L600 200L0 200Z"} fill="#EFE3CB" /></g>
-          <rect x="0" y="99.4" width="600" height="1.2" fill="rgba(196,154,80,.75)" />
-        </svg>
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 24 }}>
+      <div style={{ flex: "3 1 250px", maxWidth: 440, marginInline: "auto", aspectRatio: "1 / 1", position: "relative", boxShadow: "0 0 0 4px #2E1B10, 0 0 0 6px " + T.brass }}>
+        {Array.from({ length: 64 }, (_, i) => { const x = i % 8, y = i >> 3, d = (x + y) % 2, hot = ready && ((x === 6 && y === 7) || (x === 5 && y === 5)); return (
+          <span key={i} style={{ ...sq(x, y), background: hot ? (d ? "#58813C" : "#79A65A") : d ? "#7C4F2E" : "#E8D2A6", transition: "background .25s" }}>
+            {x === 0 && <b style={{ position: "absolute", left: 2, top: 1, fontSize: 9, lineHeight: 1, color: d ? "#E8D2A6" : "#7C4F2E" }}>{8 - y}</b>}
+            {y === 7 && <b style={{ position: "absolute", right: 2, bottom: 1, fontSize: 9, lineHeight: 1, color: d ? "#E8D2A6" : "#7C4F2E" }}>{FILES[x]}</b>}
+          </span>); })}
+        {AHEAD_POS.map(([p, x, y], i) => {
+          const at = p === "wP" && x === 4 ? [4, 4] : p === "bP" && x === 4 && black ? [4, 3] : p === "wN" && x === 6 && mine ? [5, 5] : [x, y];
+          return <img key={i} src={DECO_PIECE_SRC[p]} alt="" loading="lazy" style={{ ...sq(at[0], at[1]), padding: "1%", boxSizing: "border-box", objectFit: "contain", transition: tr }} />;
+        })}
+        {ready && <motion.img key={f > 5 ? "b" : "a"} src={DECO_PIECE_SRC.wN} alt="" initial={{ left: isLite() ? dpct(5) : dpct(6), top: isLite() ? dpct(5) : dpct(7) }} animate={isLite() ? undefined : { left: [dpct(6), dpct(5), dpct(5)], top: [dpct(7), dpct(5), dpct(5)] }} transition={{ duration: 1.2, times: [0, 0.6, 1], ease: "easeInOut", repeat: LOOP() }}
+          style={{ ...sq(6, 7), padding: "1%", boxSizing: "border-box", objectFit: "contain", opacity: 0.6 }} />}
       </div>
-      <div style={{ display: "grid", gridTemplateRows: "1fr 1fr", gap: 12, minWidth: 0 }}>
-        {FLOW_ACC.map((acc, k) => (
-          <div key={k} style={{ ...frame, minHeight: 74 }}>
-            <svg viewBox="0 0 300 100" preserveAspectRatio="none" style={{ position: "absolute", left: 0, top: "12%", width: "100%", height: "76%", overflow: "visible" }}>
-              <defs><FlowClip id={"ab-flow-" + k} w={300} h={100} /></defs>
-              <g clipPath={"url(#ab-flow-" + k + ")"}><path d={flowPath(flowPts(acc, 300, 100, (v) => (v - 55) / 45))} fill="none" stroke={k ? "#E39A5C" : "#8FC46A"} strokeWidth="4" vectorEffect="non-scaling-stroke" strokeLinecap="round" /></g>
-            </svg>
-            <img src={DECO_PIECE_SRC[k ? "bK" : "wK"]} alt="" loading="lazy" style={{ position: "absolute", left: 10, bottom: 8, height: 34, width: 34, padding: 3, boxSizing: "border-box", objectFit: "contain", background: k ? "#E9D3A6" : "#7B4D2E", clipPath: octagon(6) }} />
+      <div style={{ flex: "1 1 170px", minWidth: 0 }}>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 16px", clipPath: para(8), background: f === 6 || f === 7 ? T.brassHi : "#3A2414", color: f === 6 || f === 7 ? "#2E1B10" : T.ivory, fontSize: 12.5, fontWeight: 800, transition: "background .25s, color .25s" }}>{f === 6 || f === 7 ? t("내 차례") : t("상대 차례")}</div>
+        <div style={{ marginTop: 16, display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10, maxWidth: 230, padding: 12, background: ready ? "#26361A" : "#1B1009", clipPath: octagon(10), transition: "background .25s" }}>
+          {AHEAD_CARDS.map((c, i) => (
+            <span key={c} style={{ position: "relative", aspectRatio: "22 / 31" }}>
+              <span style={{ position: "absolute", inset: 0 }}><DeckCardSlot dark /></span>
+              <span style={{ position: "absolute", inset: 0, opacity: i < placed ? 1 : 0, transform: i < placed ? "none" : mine ? "translateY(-26px)" : "translateY(30px) rotate(6deg)", transition: isLite() ? "none" : "transform .35s cubic-bezier(.2,1.3,.4,1), opacity .2s" }}><DeckCardFace label={c} /></span>
+            </span>))}
+        </div>
+        <div style={{ marginTop: 12, height: 42, fontSize: 36, lineHeight: 1.15, fontWeight: 900, fontStyle: "italic", color: mine ? T.brassHi : "#B8E08E", opacity: f >= 3 ? 1 : 0, transition: "opacity .2s, color .25s" }}>Nf3</div>
+      </div>
+    </div>
+  );
+}
+function FeedbackDemo() {
+  const [k, cycRef] = useAutoCycle(5, 1000), f = isLite() ? 4 : k;
+  const line = (w, c) => <span style={{ display: "block", height: 7, width: w, background: c, clipPath: para(2), marginTop: 8 }} />;
+  const box = (on, x) => ({ width: "82%", boxSizing: "border-box", padding: "12px 14px 14px", clipPath: octagon(9), opacity: on ? 1 : 0, transform: on ? "none" : "translateX(" + x + "px)", transition: isLite() ? "none" : "transform .4s cubic-bezier(.2,1.2,.3,1), opacity .25s" });
+  return (
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 18, display: "grid", gap: 10 }}>
+      <div style={{ ...box(f >= 1, 24), justifySelf: "end", background: "#E8D2A6", color: "#3A2212" }}><span style={{ fontSize: 12, fontWeight: 900 }}>{t("제안")}</span>{line("92%", "#B08C5A")}{line("60%", "#B08C5A")}</div>
+      <div style={{ ...box(f >= 3, -24), background: "#3F5A2B", color: "#EAF6DC" }}><span style={{ fontSize: 12, fontWeight: 900 }}>{t("OpenChess의 답장")}</span>{line("74%", "#8FC46A")}</div>
+    </div>
+  );
+}
+function OfflineDemo() {
+  const [k, cycRef] = useAutoCycle(7, 850), f = isLite() ? 6 : k, on = f >= 4, n = Math.min(f, 3);   // 1~3 끊긴 채 하나씩 쌓임, 4부터 연결되어 차례로 반영
+  return (
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 14 }}>
+      <span style={{ width: 62, height: 62, flexShrink: 0, clipPath: octagon(14), background: on ? "#2F5668" : "#3A2414", display: "inline-flex", alignItems: "center", justifyContent: "center", transition: "background .3s" }}>{on ? <Wifi size={32} color="#8FD0EA" /> : <WifiOff size={32} color="#A08A70" />}</span>
+      <div style={{ flex: 1, minWidth: 0, display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
+        {[0, 1, 2].map((i) => { const has = i < n, done = has && f >= 4 + i; return (
+          <span key={i} style={{ height: 62, clipPath: octagon(9), display: "inline-flex", alignItems: "center", justifyContent: "center", background: done ? "#8FC46A" : has ? "#6E5434" : "#23160D", transition: "background .25s" }}>
+            <span style={{ display: "inline-flex", transform: has ? "none" : "scale(.3)", opacity: has ? 1 : 0, transition: isLite() ? "none" : "transform .35s cubic-bezier(.2,1.4,.4,1), opacity .2s" }}>{done ? <Check size={26} color="#1F3312" /> : <Puzzle size={26} color="#ECCB86" />}</span>
+          </span>); })}
+      </div>
+    </div>
+  );
+}
+const HAND_GROUPS = [[t("기물"), ["R", "N", "Q"]], [t("열"), ["a", "d", "f"]], [t("행"), ["1", "4", "5"]], [t("결합"), ["x", "x", "+"]], [t("공격"), ["ban"]]];
+function HandDemo() {
+  return (
+    <div aria-hidden="true" style={{ marginTop: 18, display: "flex", flexWrap: "wrap", gap: "18px clamp(16px, 2.4vw, 26px)" }}>
+      {HAND_GROUPS.map(([name, cards], g) => (
+        <div key={g}>
+          <div style={{ display: "flex", gap: 6 }}>
+            {cards.map((c, i) => (
+              <motion.span key={i} initial={isLite() ? false : { opacity: 0, y: 26, rotate: 8 }} whileInView={{ opacity: 1, y: 0, rotate: 0 }} viewport={{ once: false, amount: 0.3 }} transition={{ duration: 0.4, delay: (g * 3 + i) * 0.05, ease: [0.2, 1.1, 0.3, 1] }} style={{ width: "clamp(41px, 5vw, 50px)", aspectRatio: "22 / 31", display: "block" }}>
+                {g === 4 ? <DeckAttackFace kind={c} /> : <DeckCardFace label={c} />}
+              </motion.span>))}
           </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-function BlunderDemo() {
-  const [k, cycRef] = useAutoCycle(4, 1100), f = isLite() ? 3 : k, win = f ? 33 : 93;
-  return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20 }}>
-      <div style={{ position: "relative", height: 34, background: "#1B1009", clipPath: para(10), overflow: "hidden" }}>
-        <span style={{ position: "absolute", inset: 0, transformOrigin: "0 50%", transform: "scaleX(" + win / 100 + ")", transition: isLite() ? "none" : "transform .55s cubic-bezier(.2,.9,.3,1)", background: "linear-gradient(180deg,#F6EEDC 50%,#DCC9A4 50%)" }} />
-      </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 16 }}>
-        <span style={{ fontSize: 40, fontWeight: 900, fontStyle: "italic", lineHeight: 1, color: f ? "#F08A78" : T.ivoryHi, fontVariantNumeric: "tabular-nums", transition: "color .3s" }}>{win}%</span>
-        <span style={{ position: "relative", width: 76, height: 76 }}>
-          {["Mistake", "Blunder"].map((n, i) => { const on = i ? f >= 2 : f === 1; return <img key={n} src={MOVE_IMG(n)} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transition: "opacity .25s, transform .35s cubic-bezier(.2,1.5,.4,1)", opacity: on ? 1 : 0, transform: on ? "none" : "scale(.5)" }} />; })}
-        </span>
-      </div>
-    </div>
-  );
-}
-function AttackRestDemo() {
-  const [k, cycRef] = useAutoCycle(5, 1000), rest = isLite() ? 2 : [0, 3, 2, 1, 0][k];
-  return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 22, display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10, maxWidth: 250, marginInline: "auto" }}>
-      {["ban", "lock", "rewind"].map((kind, i) => (
-        <span key={kind} style={{ position: "relative", aspectRatio: "22 / 31", transition: "transform .3s cubic-bezier(.2,1.3,.4,1)", transform: k === 1 && i === 1 ? "translateY(-10px)" : rest ? "translateY(4px)" : "none" }}>
-          <DeckAttackFace kind={kind} />
-          <span style={{ position: "absolute", inset: "6% 8%", borderRadius: 5, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(16,8,3,.68)", color: "#F8E2A0", fontSize: 34, fontWeight: 900, opacity: rest ? 1 : 0, transition: "opacity .25s" }}>{rest || ""}</span>
-        </span>))}
-    </div>
-  );
-}
-const NAMESAKES = [["Svane", "Rasmus", "Frederik"], ["Le", "Quang Liem", "Tuan Minh"], ["Saric", "Ivan", "Igor"]];
-function NamesakeDemo() {
-  const [k, cycRef] = useAutoCycle(NAMESAKES.length * 2, 1300), f = isLite() ? 1 : k, [last, ...first] = NAMESAKES[f >> 1], split = f % 2 === 1;
-  return (
-    <div ref={cycRef} aria-hidden="true" style={{ position: "relative", marginTop: 22, height: 128 }}>
-      {first.map((n, i) => (
-        <span key={i} style={{ position: "absolute", top: 0, left: "27%", width: "46%", height: "100%", boxSizing: "border-box", padding: "0 6px 12px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", textAlign: "center", clipPath: octagon(12),
-          background: i ? "linear-gradient(135deg,#8A5A32 50%,#6E4325 50%)" : "linear-gradient(135deg,#F3E4C4 50%,#DFC796 50%)", color: i ? "#FAF2E2" : "#3A2212", transition: isLite() ? "none" : "transform .5s cubic-bezier(.2,1.2,.3,1)", transform: split ? "translateX(" + (i ? 58 : -58) + "%)" : "none", zIndex: i ? 1 : 2 }}>
-          <img src={DECO_PIECE_SRC[i ? "bN" : "wN"]} alt="" loading="lazy" style={{ width: 54, height: 54, objectFit: "contain", marginBottom: 6 }} />
-          <span style={{ fontSize: 15, fontWeight: 900, lineHeight: 1.15 }}>{last}</span>
-          <span style={{ fontSize: 11.5, fontWeight: 800, lineHeight: 1.3, opacity: split ? 1 : 0, transition: "opacity .25s" }}>{n}</span>
-        </span>))}
+          <div style={{ marginTop: 8, fontSize: 12.5, fontWeight: 800, color: g > 2 ? T.brassHi : T.inkSoft }}>{name} {cards.length}</div>
+        </div>))}
     </div>
   );
 }
@@ -574,7 +577,7 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
           <span style={{ width: 40, height: 40, clipPath: octagon(10), background: color + "33", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Icon size={20} color={color} /></span>
           <Tag color={color}>{tag}</Tag>
         </div>
-        <h3 style={{ fontSize: 18, fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, margin: "0 0 8px", position: "relative", lineHeight: 1.35 }}>{title}</h3>
+        <h3 style={{ fontSize: 18, fontWeight: 900, fontStyle: "italic", color: T.ivoryHi, margin: "0 0 8px", position: "relative", lineHeight: 1.35, wordBreak: WORD_BREAK }}>{title}</h3>
         <p style={{ fontSize: 12.8, color: T.inkSoft, lineHeight: 1.8, margin: 0, position: "relative", wordBreak: WORD_BREAK }}>{desc}</p>
         {children && <div style={{ position: "relative" }}>{children}</div>}
       </CutPanel>
@@ -584,12 +587,12 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
 function WhatsNew({ version }) {
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("리뷰 그래프가 멈추지 않습니다")} desc={t("첫 수부터 마지막 수까지 이어서 그려지는 리뷰와, 더 정확해진 블런더 판정을 만나 보세요.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("기다리는 동안 다음 수를 준비합니다")} desc={t("상대 차례에도 카드를 올려놓는 데크메이트와, 의견에 답장하고 끊겨도 이어지는 앱을 만나 보세요.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={3} color="#E8C46A" Icon={Zap} tag={t("게임 리뷰")} title={t("평가치와 정확도를 한 번에 이어서")} desc={t("분석이 오래 걸리는 수를 만나도 그래프가 서지 않습니다. 평가치와 두 사람의 정확도가 함께 자랍니다.")}><ReviewFlowDemo /></NewPanel>
-        <NewPanel i={1} color="#E5604E" Icon={Target} tag={t("수 등급")} title={t("다 이긴 대국을 놓치면 블런더")} desc={t("승률이 93%에서 33%로 떨어진 수는 이제 실수가 아니라 블런더입니다.")}><BlunderDemo /></NewPanel>
-        <NewPanel i={2} color="#A395FF" Icon={Shield} tag={t("데크메이트")} title={t("공격 카드는 3턴에 한 번")} desc={t("금지, 잠금, 시간 역행 중 하나를 쓰면 세 장이 함께 쉽니다.")}><AttackRestDemo /></NewPanel>
-        <NewPanel i={3} color="#8FC46A" Icon={Users} tag={t("마스터")} title={t("이름이 닮은 선수도 따로")} desc={t("한 사람으로 합쳐져 있던 선수들이 저마다 자기 페이지를 찾았습니다.")}><NamesakeDemo /></NewPanel>
+        <NewPanel i={0} span={2} rows={2} color="#A9D67C" Icon={Swords} tag={t("데크메이트")} title={t("상대 차례에 올려놓고, 보드에서 미리 봅니다")} desc={t("카드가 둘 수 있는 수가 되면 기물이 먼저 움직여 보여 줍니다. 상대가 둔 뒤에도 카드는 그 자리에 남습니다.")}><DeckAheadDemo /></NewPanel>
+        <NewPanel i={1} color="#E8C46A" Icon={MessageCircle} tag={t("의견")} title={t("의견을 보내면 답장이 옵니다")} desc={t("설정의 문의하기에서 바로 보내고, 답장은 알림으로 받습니다.")}><FeedbackDemo /></NewPanel>
+        <NewPanel i={2} color="#8FD0EA" Icon={Wifi} tag={t("오프라인")} title={t("연결이 끊겨도 기록은 남습니다")} desc={t("끊긴 동안 푼 퍼즐과 보상이 다시 연결되면 계정에 반영됩니다.")}><OfflineDemo /></NewPanel>
+        <NewPanel i={3} span={3} color="#E39A5C" Icon={Library} tag={t("손패")} title={t("공격 카드는 1장, 결합 카드는 3장")} desc={t("모든 대국에서 같은 구성으로 시작하고, 조커는 절반쯤 덜 나옵니다.")}><HandDemo /></NewPanel>
       </div>
     </section>
   );
@@ -1163,6 +1166,31 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.9.7", date: "2027.01.02",
+    summary: t("상대 차례에도 데크메이트의 다음 수를 준비하고, 앱 안에서 의견을 보내고, 연결이 끊겨도 기록을 이어 갑니다."),
+    highlight: { kind: "icon", Icon: Swords, color: T.brassHi, label: t("상대 차례에 미리 올려놓는 데크메이트 카드.") },
+    sections: [
+      { cat: "feature", items: [
+        t("설정 맨 아래의 문의하기에서 버그와 제안을 바로 보낼 수 있습니다. 답장이 오면 알림으로 알려 드립니다."),
+        t("데크메이트에서 상대 차례에도 카드를 미리 올려놓을 수 있습니다. 상대가 둔 뒤에도 카드는 그대로 남습니다."),
+        t("데크메이트의 공격 카드는 늘 1장, 결합 카드는 늘 3장입니다. 조커는 절반쯤 덜 나옵니다."),
+      ] },
+      { cat: "ui", items: [
+        t("카드가 둘 수 있는 수가 되면 데크메이트 보드에서 그 수가 미리 움직입니다. 보드에 좌표도 나옵니다."),
+      ] },
+      { cat: "ux", items: [
+        t("데크메이트에서 교체하는 동안 올려 둔 카드가 그대로 남습니다."),
+      ] },
+      { cat: "fix", items: [
+        t("연결 없이 앱을 켜도 로그인이 유지됩니다. 그동안의 기록은 다시 연결되면 계정에 합쳐집니다."),
+        t("연결이 끊긴 동안 푼 퍼즐의 XP와 레이팅, 레슨 보상이 사라지던 문제를 고쳤습니다."),
+      ] },
+      { cat: "security", items: [
+        t("소셜 로그인만 하고 가입을 마치지 않은 계정의 이메일은 마지막 로그인에서 30일이 지나면 지웁니다."),
+      ] },
+    ],
+  },
   {
     version: "0.9.6", date: "2027.01.02",
     summary: t("게임 리뷰의 그래프가 멈추지 않고 이어지고, 크게 이기던 대국을 내준 수를 블런더로 짚어 줍니다."),

@@ -3032,10 +3032,13 @@ create table if not exists public.push_outbox (
   id bigint generated always as identity primary key,
   from_uid uuid not null references auth.users(id) on delete cascade,
   to_uid uuid not null references auth.users(id) on delete cascade,
-  kind text not null check (kind in ('chat', 'invite', 'invite_accepted', 'friend_request', 'friend_accepted')),
-  ref bigint,   -- chat: 메시지 id, invite: 도전장 id, invite_accepted: 대국 id
+  kind text not null check (kind in ('chat', 'invite', 'invite_accepted', 'friend_request', 'friend_accepted', 'feedback_reply')),
+  ref bigint,   -- chat: 메시지 id, invite: 도전장 id, invite_accepted: 대국 id, feedback_reply: 의견 id
   created_at timestamptz not null default now()
 );
+-- (v0.9.7) 종류가 늘어(feedback_reply) 이미 만들어진 표의 조건도 바꾼다.
+alter table public.push_outbox drop constraint if exists push_outbox_kind_check;
+alter table public.push_outbox add constraint push_outbox_kind_check check (kind in ('chat', 'invite', 'invite_accepted', 'friend_request', 'friend_accepted', 'feedback_reply'));
 create index if not exists idx_push_outbox_from on public.push_outbox(from_uid, created_at);
 create index if not exists idx_push_outbox_time on public.push_outbox(created_at);
 alter table public.push_outbox enable row level security;
@@ -3135,6 +3138,7 @@ begin
         when 'invite' then exists (select 1 from public.pvp_invites i where i.id = t.ref and i.status = 'pending')
         when 'invite_accepted' then exists (select 1 from public.pvp_games g where g.id = t.ref and g.status = 'active')
         when 'friend_request' then exists (select 1 from public.friend_edges e where e.from_uid = t.from_uid and e.to_uid = t.to_uid and e.status = 'pending')
+        when 'feedback_reply' then exists (select 1 from public.user_feedback f where f.id = t.ref and f.uid = t.to_uid and f.reply is not null)
         else exists (select 1 from public.friend_edges e where e.from_uid = t.to_uid and e.to_uid = t.from_uid and e.status = 'accepted') end
     order by t.to_uid, t.kind, t.id desc
   )
@@ -3142,7 +3146,7 @@ begin
   from live l
   join public.profiles p on p.id = l.from_uid
   join public.push_devices d on d.uid = l.to_uid
-    and case when l.kind = 'chat' then d.chat when l.kind in ('invite', 'invite_accepted') then d.invite else d.friend end;
+    and case when l.kind = 'chat' then d.chat when l.kind in ('invite', 'invite_accepted') then d.invite when l.kind = 'feedback_reply' then true else d.friend end;   -- 의견 답장은 본인이 물은 일의 답이라 종류별 설정이 없다
   return v_out;
 end; $$;
 revoke all on function public.push_claim(uuid) from public, anon, authenticated;
@@ -4567,6 +4571,36 @@ begin
   end loop;
   return n;
 end; $$;
+-- (v0.9.7, BUG-342) 소셜 로그인만 하고 아이디를 정하지 않은 계정(프로필 없음)을 30일 뒤 지운다 — pg_cron 전용. 지운 계정 수를 돌려준다.
+--  · 마지막으로 로그인한 날부터 센다. 이메일 가입은 가입과 함께 프로필이 생기므로 대상이 아니고, 소셜 로그인이 연결된 계정만 본다.
+--  · 프로필은 없는데 진행 기록이 있는 계정은 정상적인 미완료 가입이 아니므로 건드리지 않는다(기록을 잃지 않게). 하루 100명까지.
+--  · 지우기 전에 대상을 보려면 SQL Editor에서: select count(*) from public._unfinished_signups();
+create or replace function public._unfinished_signups()
+returns table (uid uuid, last_seen timestamptz) language sql stable security definer set search_path = public as $$
+  select u.id, greatest(u.created_at, u.last_sign_in_at) from auth.users u
+  where greatest(u.created_at, u.last_sign_in_at) < now() - interval '30 days'
+    and exists (select 1 from auth.identities i where i.user_id = u.id and i.provider <> 'email')
+    and not exists (select 1 from public.profiles pr where pr.id = u.id)
+    and not exists (select 1 from public.user_progress up where up.id = u.id);
+$$;
+revoke all on function public._unfinished_signups() from public, anon, authenticated;
+create or replace function public.purge_unfinished_signups()
+returns int language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0;
+begin
+  for r in select s.uid from public._unfinished_signups() s order by s.last_seen limit 100 loop
+    begin
+      -- 그사이 아이디를 정했으면 지우지 않는다. 사용자 행을 먼저 잠가, 동시에 진행 중인 아이디 등록(profiles의 외래키)이 끝나기를 기다린 뒤 확인한다.
+      perform 1 from auth.users where id = r.uid for update;
+      if exists (select 1 from public.profiles where id = r.uid) then continue; end if;
+      perform public._erase_account(r.uid); n := n + 1;
+    exception when others then
+      raise warning 'unfinished signup purge failed for %: %', r.uid, sqlerrm;
+    end;
+  end loop;
+  return n;
+end; $$;
+revoke all on function public.purge_unfinished_signups() from public, anon, authenticated;
 -- (v0.6.4, BUG-061) 위 수정 이전에 탈퇴한 계정이 남긴 작성자 아이디 정리 — 작성자(creator_uid)가 비었는데 아이디만 남은 퍼즐 중, 그 아이디를 쓰는 현재 계정이 없는 것은 탈퇴 계정의 흔적이다.
 update public.puzzles set creator_username = null
  where creator_uid is null and creator_username is not null and creator_username <> ''
@@ -4998,6 +5032,94 @@ begin
   return v_n;
 end; $$;
 grant execute on function public.report_set_status(bigint, text) to authenticated;
+
+-- (v0.9.7, 사용자 요청) 의견 보내기 — 버그, 제안, 기타 의견을 앱 안에서 보내고 개발자 계정이 답장한다. 답장하면 알림(종, 앱 푸시)이 간다.
+--  · 본인 것만 읽을 수 있고(RLS), 쓰기는 아래 함수로만 한다. 전체 목록과 답장은 개발자 계정(openchesskr)만.
+--  · 탈퇴하면 함께 지워진다(cascade). 처리 완료 후 1년, 처리 전이면 접수 후 2년이 지나면 purge_old_feedback(매일 cron)이 지운다.
+create table if not exists public.user_feedback (
+  id bigint generated always as identity primary key,
+  uid uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('bug', 'idea', 'other')),
+  body text not null check (char_length(body) between 1 and 2000),
+  screen text check (char_length(screen) <= 40),
+  app_version text check (char_length(app_version) <= 20),
+  device text check (char_length(device) <= 200),
+  status text not null default 'open' check (status in ('open', 'done')),
+  reply text check (char_length(reply) between 1 and 2000),
+  replied_at timestamptz,
+  resolved_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_user_feedback_uid_created on public.user_feedback (uid, created_at desc);
+create index if not exists idx_user_feedback_created on public.user_feedback (created_at desc);
+alter table public.user_feedback enable row level security;
+revoke all on public.user_feedback from public, anon, authenticated;
+drop policy if exists "feedback read own" on public.user_feedback;
+create policy "feedback read own" on public.user_feedback for select using (auth.uid() = uid);
+grant select on public.user_feedback to authenticated;
+grant all on public.user_feedback to service_role;
+create or replace function public.feedback_send(p_kind text, p_body text, p_screen text, p_version text, p_device text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_me uuid := auth.uid(); v_body text := btrim(coalesce(p_body, ''), E' \t\r\n'); v_id bigint;
+begin
+  if v_me is null then raise exception 'auth required'; end if;
+  if not exists (select 1 from public.profiles where id = v_me) then raise exception 'profile required'; end if;
+  if p_kind is null or p_kind not in ('bug', 'idea', 'other') or char_length(v_body) not between 1 and 2000 then raise exception 'invalid feedback'; end if;
+  -- 하루 10건까지. 동시에 여러 번 눌러도 넘지 않게 사람마다 한 줄로 세운다.
+  perform pg_advisory_xact_lock(hashtextextended('feedback:' || v_me::text, 0));
+  if (select count(*) from public.user_feedback where uid = v_me and created_at > now() - interval '1 day') >= 10 then raise exception 'too many feedback'; end if;
+  insert into public.user_feedback(uid, kind, body, screen, app_version, device)
+    values (v_me, p_kind, v_body, nullif(left(p_screen, 40), ''), nullif(left(p_version, 20), ''), nullif(left(p_device, 200), ''))
+    returning id into v_id;
+  return v_id;
+end; $$;
+grant execute on function public.feedback_send(text, text, text, text, text) to authenticated;
+drop function if exists public.feedback_for_dev(int);
+create or replace function public.feedback_for_dev(p_limit int default 100)
+returns table (id bigint, username text, kind text, body text, screen text, app_version text, device text, status text, reply text, replied_at timestamptz, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  -- 처리 전인 것을 먼저 준다. 처리한 의견이 많이 쌓여도 기다리는 의견이 목록에서 밀려나지 않게.
+  select f.id, pr.username, f.kind, f.body, f.screen, f.app_version, f.device, f.status, f.reply, f.replied_at, f.created_at
+  from public.user_feedback f left join public.profiles pr on pr.id = f.uid
+  where public._is_dev_account(auth.uid())
+  order by (f.status = 'open') desc, f.created_at desc
+  limit least(greatest(coalesce(p_limit, 100), 1), 300);
+$$;
+grant execute on function public.feedback_for_dev(int) to authenticated;
+-- 답장 — 처리 완료로 바꾸고 보낸 사람에게 알린다. 답장을 고치면 새로 알리고 앞의 알림은 지운다. 같은 글을 다시 보내면 아무 일도 하지 않고 false.
+create or replace function public.feedback_reply(p_id bigint, p_reply text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_me uuid := auth.uid(); v_reply text := btrim(coalesce(p_reply, ''), E' \t\r\n'); v_row public.user_feedback;
+begin
+  if not public._is_dev_account(v_me) then raise exception 'dev only'; end if;
+  if char_length(v_reply) not between 1 and 2000 then raise exception 'invalid reply'; end if;
+  select * into v_row from public.user_feedback where id = p_id for update;
+  if not found then raise exception 'feedback not found'; end if;
+  if v_row.reply is not distinct from v_reply then return false; end if;
+  update public.user_feedback set reply = v_reply, replied_at = now(), status = 'done', resolved_at = coalesce(resolved_at, now()) where id = p_id;
+  delete from public.notifications where to_uid = v_row.uid and kind = 'feedback_reply' and payload ->> 'id' = p_id::text;
+  insert into public.notifications(to_uid, kind, payload) values (v_row.uid, 'feedback_reply', jsonb_build_object('id', p_id));
+  perform public._push_enqueue(v_me, v_row.uid, 'feedback_reply', p_id);
+  return true;
+end; $$;
+grant execute on function public.feedback_reply(bigint, text) to authenticated;
+create or replace function public.feedback_set_status(p_id bigint, p_status text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public._is_dev_account(auth.uid()) then raise exception 'dev only'; end if;
+  if p_status is null or p_status not in ('open', 'done') then raise exception 'bad status'; end if;
+  update public.user_feedback set status = p_status, resolved_at = case when p_status = 'done' then coalesce(resolved_at, now()) else null end where id = p_id;
+end; $$;
+grant execute on function public.feedback_set_status(bigint, text) to authenticated;
+-- 서버 전용(cron).
+create or replace function public.purge_old_feedback()
+returns int language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  delete from public.user_feedback where (status = 'done' and resolved_at < now() - interval '1 year') or created_at < now() - interval '2 years';
+  get diagnostics v_n = row_count;
+  return v_n;
+end; $$;
 
 -- 대화방 목록 요약(BUG-019 수정) — 예전엔 나와 관련된 최근 메시지 200개로 클라이언트가 방 목록을 추정해, 오래된 대화방이
 -- 목록에서 빠지고 안 읽은 수도 200개 안에 든 것만 셌다. 대화 상대마다 "나에게서만 삭제" 워터마크 뒤의 마지막 메시지와
@@ -6305,7 +6427,8 @@ declare
     'pvp_rematch_offer', 'push_register', 'report_set_status', 'reports_for_dev', 'rush_forfeit',
     'rush_ping', 'rush_report', 'rush_resolve_round', 'rush_start_round',
     'deckmate_view', 'deckmate_forfeit',
-    'touch_presence', 'set_presence_activity', 'user_report', 'moderate', 'my_suspension', 'my_supporter'
+    'touch_presence', 'set_presence_activity', 'user_report', 'moderate', 'my_suspension', 'my_supporter',
+    'feedback_send', 'feedback_for_dev', 'feedback_reply', 'feedback_set_status'
   ];
 begin
   for r in
@@ -6438,6 +6561,18 @@ select cron.schedule(
   'user_reports_purge_daily',
   '20 18 * * *', -- UTC 18:20 = KST 03:20
   $$ select public.purge_old_reports(); $$
+);
+-- (v0.9.7, BUG-342) 아이디를 정하지 않고 30일이 지난 소셜 가입을 매일 지운다.
+select cron.schedule(
+  'unfinished_signups_purge_daily',
+  '30 18 * * *', -- UTC 18:30 = KST 03:30
+  $$ select public.purge_unfinished_signups(); $$
+);
+-- (v0.9.7) 보관 기간(처리 완료 후 1년, 처리 전 2년)이 지난 의견을 매일 지운다.
+select cron.schedule(
+  'user_feedback_purge_daily',
+  '50 18 * * *', -- UTC 18:50 = KST 03:50
+  $$ select public.purge_old_feedback(); $$
 );
 -- (v0.9.6) 보관 기간(5년)이 지난 결제 기록을 매일 지운다.
 select cron.schedule(

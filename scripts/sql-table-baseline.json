@@ -463,5 +463,19 @@
     "period_end",
     "created_at",
     "settled_at"
+  ],
+  "user_feedback": [
+    "id",
+    "uid",
+    "kind",
+    "body",
+    "screen",
+    "app_version",
+    "device",
+    "status",
+    "reply",
+    "replied_at",
+    "resolved_at",
+    "created_at"
   ]
 }

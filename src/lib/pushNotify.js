@@ -62,7 +62,7 @@ async function apply(uid) {
     await p.addListener("registration", (ev) => enqueue(() => register(ev && ev.value)));
     await p.addListener("registrationError", (e) => console.warn("push registration error:", e && e.error));
   }
-  if (p.createChannel) for (const [id, name] of [["chat", t("채팅")], ["friends", t("친구 요청")], ["games", t("대국 신청")]]) await p.createChannel({ id, name, importance: id === "friends" ? 3 : 4, visibility: 0 }).catch(() => { });
+  if (p.createChannel) for (const [id, name] of [["chat", t("채팅")], ["friends", t("친구 요청")], ["games", t("대국 신청")], ["support", t("의견 답장")]]) await p.createChannel({ id, name, importance: id === "friends" ? 3 : 4, visibility: 0 }).catch(() => { });
   store({ live: true });
   await p.register();
 }
@@ -77,7 +77,7 @@ export function clearDeliveredPush() { const p = plugin(); if (p && loadPushPref
 /* 누른 알림의 내용. 모르는 종류나 빠진 값은 null. 순수 함수(테스트 대상). */
 export function parsePushTap(ev) {
   const d = ev && ev.actionId === "tap" && ev.notification && ev.notification.data;
-  if (!d || !["chat", "invite", "invite_accepted", "friend_request", "friend_accepted"].includes(d.kind) || !d.uid) return null;
+  if (!d || !["chat", "invite", "invite_accepted", "friend_request", "friend_accepted", "feedback_reply"].includes(d.kind) || !d.uid) return null;
   return { kind: d.kind, uid: String(d.uid), sender: String(d.sender || ""), ref: Number(d.ref) || null };
 }
 /* 알림을 눌렀을 때(앱이 꺼져 있었어도) handler를 부른다. 해제 함수를 돌려준다. */

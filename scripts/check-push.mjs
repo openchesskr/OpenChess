@@ -79,7 +79,7 @@ window.Capacitor = cap; const off = await load("", "off"); await off.syncPush("A
 const A = await load("android", "on"); eq(A.pushAvailable(), true, "설정이 있는 앱");
 await A.syncPush("A"); eq(calls, [], "허용 전에는 등록도 권한 요청도 하지 않음");
 answer = "denied"; await A.askPushOnce(); await A.askPushOnce(); eq(calls, ["ask"], "권한은 한 번만 물음"); await A.syncPush("A"); eq(calls, ["ask"], "거절하면 등록하지 않음");
-grant = "granted"; calls.length = 0; await A.syncPush("A"); eq(calls, ["channel", "channel", "channel", "register"], "허용하면 채널을 만든 뒤 등록");
+grant = "granted"; calls.length = 0; await A.syncPush("A"); eq(calls, ["channel", "channel", "channel", "channel", "register"], "허용하면 채널을 만든 뒤 등록");
 A.setSbToken("good"); A.savePushPref({ invite: false }); log = []; await hs.registration({ value: "T".repeat(30) });
 eq(JSON.parse(hit("push_register")[0][1].body), { p_token: "T".repeat(30), p_platform: "android", p_locale: "ko", p_chat: true, p_friend: true, p_invite: false }, "등록 내용");
 calls.length = 0; await Promise.all([A.syncPush(null), A.syncPush("B"), A.syncPush(null)]); eq([calls.filter((c) => c === "register").length, calls.at(-1), A.loadPushPref().live], [0, "clear", false], "로그인과 로그아웃이 겹쳐도 마지막 상태(로그아웃)로 끝남");

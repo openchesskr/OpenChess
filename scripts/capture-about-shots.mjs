@@ -135,6 +135,8 @@ for (const lang of LANGS) {
       for (let y = 0; y < s.scroll; y += 200) { await page.mouse.wheel(0, Math.min(200, s.scroll - y)); await page.waitForTimeout(60); }
       await page.waitForTimeout(1200);
     }
+    // (v0.9.7) 카드가 나타나는 도중에 찍혀 빈 자리로 남지 않게, 끝이 있는 애니메이션이 모두 끝날 때까지 기다린다(반복 애니메이션은 제외)
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity), null, { timeout: 4000 }).catch(() => {});
     const png = await page.screenshot({ type: "png" });
     writeFileSync(path.join(outDir, name + ".webp"), await toWebp(conv, png));
     ok++;

@@ -3,14 +3,14 @@
 import { parseFenFull, startBoard, plyIsWhite, sanSrc, applySan } from "../lib/chessRules.js";
 import { useOAuthProviders } from "../lib/authProviders.js";
 import { SB_ON, sbSelect, sbRpc, sbInsert, sbUpsert, SB_TOKEN, SB_URL, sbHeaders } from "../lib/supabaseClient.js";
-import { isNativeApp, oauthRedirectUrl, openMailto, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
+import { isNativeApp, oauthRedirectUrl, pkceAuthorizeParams, startOAuthNavigation } from "../lib/nativeApp.js";
 import { loadHapticPref, saveHapticPref, vibrate } from "../lib/haptics.js";
 import { loadReminderPref, reminderAvailable, reminderHourLabel, reminderPermission, saveReminderPref } from "../lib/dailyReminder.js";
 import { PUSH_KINDS, loadPushPref, pushAvailable, pushPermission, savePushPref } from "../lib/pushNotify.js";
 import { HEAVY_ENGINE_IDS, cancelEngineDownload, deleteDownloadedEngine, downloadEngine, engineDownloadSizeLabel, engineDownloadState, engineNeedsDownload, engineUsable, subscribeEngineDownloads } from "../lib/engineDownload.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { T } from "../lib/theme.js";
-import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles, Swords } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Bell, Zap, ChevronDown, ChevronRight, HelpCircle, Lightbulb, MessageCircle, Star, Crown, Wifi, WifiOff, Cpu, Vibrate, Volume2, VolumeX, Users, Lock, Globe, User, SlidersHorizontal, Puzzle, Sparkles, Swords } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { Instagram, Youtube } from "lucide-react";   // 브랜드 로고는 원형 그대로
 import LangPicker from "../components/LangPicker.jsx";
 import { loadUgcTranslatePref, saveUgcTranslatePref, REVIEW_SPEED_DEPTH, QUICK_REVIEW_ENGINE, loadPremovePref, saveFriendProgressPref, savePremovePref } from "../lib/prefs.js";
@@ -21,6 +21,7 @@ import { SITE_FONT } from "../components/engineLines.jsx";
 import { parsePgnMoves } from "../lib/pgn.js";
 import { AnimatePresence, motion } from "framer-motion";
 import { ReportsDevPanel } from "../components/chatPlus.jsx";
+import { FeedbackDevPanel } from "./lazyScreens.jsx";
 import { BlockListBody, BlockListPage, BLOCK_INLINE_MAX } from "../components/blockList.jsx";
 import { CopyIconButton, InfoBox, ChesscomLogo, puzzleSharePut, normalizeMoveFxMode, ALNUM, ANALYSIS_ENGINE_IDS, AppleLogo, CONTENT, CoinIcon, DEV_ACCOUNT, ENGINE_PROFILES, FacebookLogo, GoogleG, InviteLinkBox, fmtFull, genPuzzleTree, primaryTheme, puzzleDeleteRemote, puzzleFetch, puzzlePositionKey, puzzleThemeOpts, puzzleTreeOf, treeLinesOf, userProfile, usersProfiles } from "./common.jsx";
 import { CONTACT_EMAIL } from "../lib/siteConfig.js";
@@ -107,28 +108,6 @@ async function puzzleListAllForDedup() {
     offset += pageSize;
   }
   return out;
-}
-// (기능) 문의 — 푸터의 "문의하기"(v0.6.5부터 팝업 없이 바로)가 메일 작성 화면(받는사람 openchesskr@gmail.com, 제목·본문 템플릿 미리 채움)으로 이동한다.
-function openInquiryEmail(user) {
-  const subject = t("[OpenChess 문의]");
-  const body = [
-    t("문의 내용을 아래에 적기"),
-    "",
-    "─────────────",
-    t("아이디: {0}", user || ""),
-    t("문의 유형: (버그 제보 / 기능 제안 / 기타)"),
-    "─────────────",
-  ].join("\n");
-  // (버그 수정) 예전엔 Gmail 웹 작성 화면 URL(mail.google.com/...)을 새 탭으로 열었다 — 데스크톱에서
-  // 브라우저에 Gmail 계정으로 로그인해 둔 경우만 전제로 한 방식이라, 모바일에서는 (1) 브라우저에
-  // 구글 로그인이 안 돼 있으면 제목·본문 없이 로그인 화면만 뜨거나, (2) 앱 안에서 새 탭을 여는
-  // window.open 자체가 일부 모바일 브라우저(특히 인앱 브라우저)에서 막혀 아예 아무 창도 안 뜨는
-  // 문제가 있었다 — "자동으로 채워지는 양식이 비어 있다"·"메일 보내는 창 자체가 안 뜬다"는 신고 모두
-  // 이 두 증상과 일치한다. 표준 mailto: 링크로 바꿔 현재 위치에서 그대로 이동시키면, 데스크톱·모바일
-  // 가리지 않고 운영체제가 지정한 기본 메일 앱(Gmail 앱·Outlook·기본 Mail 앱 등)이 제목·본문까지
-  // 채워진 채로 열린다 — 특정 메일 서비스 로그인 여부에 의존하지 않는다.
-  const url = "mailto:openchesskr@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-  openMailto(url);
 }
 // (기능) 개발자 모드 전용 — 티어/경험치 테스트 패널. 실제로 퍼즐을 몇 주씩 풀어 XP를 쌓지 않아도,
 // 임의 증감량을 즉시 적용하거나 특정 티어의 시작 지점(그 티어 5구간)으로 곧장 점프해 승급 연출·
@@ -774,7 +753,7 @@ function PushRows() {
     </>
   );
 }
-export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setProfile, engine, engineStatus, liveOn, setLiveOn, enginePref, setEnginePref, reviewSpeed, setReviewSpeed, quickReview, quickLocked = false, supporter = false, setQuickReview, sharpOn, setSharpOn, user, isDev, isCodev, devOn, setDevOn, codevOn, setCodevOn, canManageCodev, canEdit, bumpContent, contentVer, openAuth, totalXp, setTotalXp, ocCoins, setOcCoins, bgmOn, bgmVolume, onToggleBgm, onBgmVolumeChange, sfxOn, sfxVolume, onToggleSfx, onSfxVolumeChange, lineClearOn, setLineClearOn, puzzleClearOn, setPuzzleClearOn, coachBubbleOn, setCoachBubbleOn, mgDangerOn, setMgDangerOn, moveFxMode, setMoveFxMode,
+export function SettingsTab({ onOpenFeedback, onOpenMyProfile, onOpenBlockWindow, profile, setProfile, engine, engineStatus, liveOn, setLiveOn, enginePref, setEnginePref, reviewSpeed, setReviewSpeed, quickReview, quickLocked = false, supporter = false, setQuickReview, sharpOn, setSharpOn, user, isDev, isCodev, devOn, setDevOn, codevOn, setCodevOn, canManageCodev, canEdit, bumpContent, contentVer, openAuth, totalXp, setTotalXp, ocCoins, setOcCoins, bgmOn, bgmVolume, onToggleBgm, onBgmVolumeChange, sfxOn, sfxVolume, onToggleSfx, onSfxVolumeChange, lineClearOn, setLineClearOn, puzzleClearOn, setPuzzleClearOn, coachBubbleOn, setCoachBubbleOn, mgDangerOn, setMgDangerOn, moveFxMode, setMoveFxMode,
   myUid, currentTitle, earnedTitles, onEquipTitle, onOpenOpening, onOpenGame, onOpenGameAnalyze, puzzleRating, solvedCount, lessonState, puzzles, solved, likedPuzzles, likeCounts, onToggleLike, repostedPuzzles, repostCounts, onToggleRepost, shareCounts, onShare, onOpenPuzzle, reviewUnlocked, chesscomStatus, chesscom, onOpenAccountCenter, loginShakeTick, onOpenUserProfile }) {
   // (v0.6.3, 앱) 엔진 내려받기 진행·완료 상태가 바뀌면 이 탭을 다시 그린다(웹에서는 상태가 안 바뀌어 아무 일도 안 함).
   const [, setEngineUiTick] = useState(0);
@@ -1170,6 +1149,12 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
                 <div style={{ height: 1, background: "#E4D5B6", margin: "16px 0" }} />
                 <PuzzleControlCenterPanel engine={engine} bumpContent={bumpContent} card={{}} />
               </DevGroup>
+              {/* (v0.9.7, 사용자 요청) 앱에서 보낸 의견 보기와 답장. 개발자 계정만 */}
+              {canManageCodev && (
+                <DevGroup icon={Lightbulb} title={t("의견")} desc={t("들어온 의견 보기, 답장")}>
+                  <FeedbackDevPanel />
+                </DevGroup>
+              )}
               {/* (v0.6.1, 사용자 요청) 신고 열람, 대화 내용이 들어 있어 개발자 계정(공동 개발자 제외)만 */}
               {canManageCodev && (
                 <DevGroup icon={MessageCircle} title={t("신고")} desc={t("들어온 신고 보기, 처리")}>
@@ -1190,7 +1175,7 @@ export function SettingsTab({ onOpenMyProfile, onOpenBlockWindow, profile, setPr
             { k: "terms", label: t("이용약관"), href: "/terms" },
             { k: "privacy", label: t("개인정보처리방침"), href: "/privacy" },
             { k: "licenses", label: t("오픈소스 라이선스"), href: "/licenses" },
-            { k: "inquiry", label: t("문의하기"), onClick: () => openInquiryEmail(user) },
+            { k: "inquiry", label: t("문의하기"), onClick: onOpenFeedback },
           ].map((l) => (
             <React.Fragment key={l.k}>
               {l.href ? <a href={l.href} className="press" style={{ color: T.inkSoft, fontSize: 13.5, fontWeight: 700, textDecoration: "none" }}>{l.label}</a>
