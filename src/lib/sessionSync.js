@@ -24,10 +24,23 @@ export function saveSession(token, uid) {
 }
 
 /** 이 탭이 할 일: "none" | "logout"(다른 탭에서 로그아웃) | "adopt"(다른 탭에서 로그인했거나 계정이 바뀜) */
-export function decideSession({ token, storedUid, myUid }) {
+export function decideSession({ token, storedUid, myUid, offline = false }) {
   if (!token) return myUid ? "logout" : "none";
-  if (!myUid) return "adopt";
+  if (!myUid || offline) return "adopt";   // (v0.9.7, BUG-361) offline: 서버 확인 없이 기기 기록으로 켠 계정. 연결되면 서버 값으로 잇는다
   return storedUid && storedUid !== myUid ? "adopt" : "none";
+}
+/** (v0.9.7, BUG-361) 서버에 닿지 않아도 마지막 계정으로 시작할 수 있는지. 로그인이 이 기기에 남아 있고(로그아웃하면 지워진다) 그 계정의 기기 기록(raw)이 있을 때만.
+ *  돌려주는 값: { uid, username, data } | null. 여럿이 쓰는 기기라도 로그아웃한 사람의 기록은 열리지 않는다. */
+export function offlineAccount({ token, uid, raw }) {
+  if (!token || !uid || !raw) return null;
+  try { const data = JSON.parse(raw); return data && typeof data.acct === "string" && data.acct ? { uid, username: data.acct, data } : null; } catch { return null; }
+}
+/** ms 안에 끝나지 않으면 { late: true }. 요청은 계속 가므로(토큰은 한 번만 쓰인다) 끝난 뒤의 결과를 이어받을 것. */
+export function settleWithin(promise, ms) {
+  return new Promise((res) => {
+    const id = setTimeout(() => res({ late: true }), ms);
+    promise.then((value) => { clearTimeout(id); res({ value }); }, (error) => { clearTimeout(id); res({ error }); });
+  });
 }
 /** 갱신 실패 응답이 "토큰이 무효"라는 확정 답인지. 429·5xx, API 키 설정 오류는 아니다. */
 export function isTokenRejected(status, data) {
@@ -67,12 +80,13 @@ export function watchSession(check) {
   const onStorage = (e) => { if (!e.key || e.key === SESS_KEY || e.key === SESS_UID_KEY) check(); };
   const onSee = () => { if (document.visibilityState !== "hidden") check(); };
   window.addEventListener("storage", onStorage);
+  window.addEventListener("online", onSee);
   window.addEventListener("focus", onSee);
   window.addEventListener("pageshow", onSee);
   document.addEventListener("visibilitychange", onSee);
   const id = setInterval(onSee, SESSION_POLL_MS);
   return () => {
-    window.removeEventListener("storage", onStorage); window.removeEventListener("focus", onSee); window.removeEventListener("pageshow", onSee);
+    window.removeEventListener("storage", onStorage); window.removeEventListener("online", onSee); window.removeEventListener("focus", onSee); window.removeEventListener("pageshow", onSee);
     document.removeEventListener("visibilitychange", onSee); clearInterval(id);
   };
 }

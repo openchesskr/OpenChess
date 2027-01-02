@@ -1,6 +1,6 @@
 import { SITE_URL } from "./lib/siteConfig.js";
 import { plainPath } from "./lib/shareLang.js";
-import { decideSession, loadRefresh, loadSessUid, watchSession } from "./lib/sessionSync.js";
+import { decideSession, loadRefresh, loadSessUid, offlineAccount, settleWithin, watchSession } from "./lib/sessionSync.js";
 import { onTabMessage, rememberSynced, shareIfChanged } from "./lib/tabSync.js";
 import { chatPath, forgetPopoutTab, isPopoutTab, nextWinDepth, notePopoutTab, parseWindowPath, popoutPath, windowReturnPlan, WINDOW_PATH } from "./lib/windowPages.js";
 import { setUgcSelf } from "./components/UgcText.jsx";
@@ -15,7 +15,7 @@ import { parseMasterPath, masterPath, setMasterPageHandler } from "./lib/masterP
 import { setTitleNav } from "./lib/titleNav.js";
 import { useRef, useState, useEffect, useCallback, useMemo, useLayoutEffect } from "react";
 import { tierFromXp, rollLineXp, TIERS } from "./lib/tierSystem.js";
-import { SB_ON, sbRpc, sbSelect, sbTokenLeftMs } from "./lib/supabaseClient.js";
+import { SB_TOKEN, SB_ON, sbRpc, sbSelect, sbTokenLeftMs } from "./lib/supabaseClient.js";
 import { engineNeedsDownload, initDownloadedEngines } from "./lib/engineDownload.js";
 import { closeExternalBrowser, decideBackAction, exitApp, installNativeLinkGuard, isNativeApp, listenBackButton, listenDeepLinks, parseAuthFragment, parseDeepLink, takePkceVerifier } from "./lib/nativeApp.js";
 import { REMINDER_EVENT, listenReminderTap, syncReminders } from "./lib/dailyReminder.js";
@@ -35,6 +35,7 @@ import { useTabFade, ScrollTopButton } from "./components/motionKit.jsx";
 import { CONTENT, CoinIcon, DEFAULT_MOVE_FX_MODE, DEV_ACCOUNT, ENGINE_PROFILES, EngineContext, MaterialIcon, MinigamePrefsContext, PuzzleShareSheet, VisualPrefsContext, achievableTitles, featuredTitlesFor, ccTitleStats, computeTitleMetrics, sanitizeTitleSet, titleDef, validTitleId, chatConvPrefsFetch, chatFetchAll, chatMarkRead, computeDexLayout, friendAccept, friendEdges, friendRemove, getAnalysisPool, invalidateBookIndex, isConstrainedDevice, loadContent, moveFxModeFromSaved, notifyCreate, puzzleDeleteRemote, puzzleFetch, puzzleNo, puzzleShare, puzzleTreeOf, isSupportedPuzzle, resolveReviewIdentifier, reviewGameIdentifier, reviewGameKey, reviewStorageKey, reviewedGameFetch, reviewedGameShare, setSacConfirmEvaluator, snapNode, solvedLineTagsOf, starsOf, themesOf, todayStr, treeLinesOf, useChessCom, useNarrow, useRealtimeTable, userProfile, usersProfiles } from "./app/common.jsx";
 import { clearLearnPlace } from "./lib/learnPlace.js";
 import { rememberTabPlace, tabLastPath, tabLastScroll } from "./lib/tabMemory.js";
+import { createRewardOutbox } from "./lib/rewardOutbox.js";
 import { needsConsent } from "./lib/consent.js";
 import { NetNotice } from "./components/netNotice.jsx";
 import { ConsentModal } from "./components/consentChecks.jsx";
@@ -49,7 +50,7 @@ import { addPost, removePost, toggleSaved, normalizeSaved, parseLegacyPath, lega
 import { applyPlayEvent, normalizePlayQuest, normalizeServerPlayQuest, unclaimedKeys, onPlayEvent } from "./lib/playQuest.js";
 import { AnalysisTab } from "./app/analysis.jsx";
 // (v0.7.9 성능) 분석 탭(기본 첫 화면) 밖의 탭·창은 처음 열 때 받는다 — src/app/lazyScreens.jsx
-import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, SuspendedNotice, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, WindowPage, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
+import { PlayPage, PuzzleTab, LearnTab, CollectionTab, SettingsTab, AccountCenterModal, DeletionPendingModal, SuspendedNotice, FeedbackSheet, ReviewPage, MasterPage, LegacyPostPage, ChatsModal, ChatWindow, FriendsModal, UserProfilePage, UserSearchModal, WindowPage, ProfileEditSheet, AttendCelebration, prefetchScreens } from "./app/lazyScreens.jsx";
 import { ATTEND_EMPTY, ATTEND_CELEBRATE_KEY, attendShown, attendTick, normalizeAttend } from "./lib/attendance.js";
 import { DAILY_STREAK_EMPTY, normalizeDailyStreak, isDailyLine } from "./lib/dailyLine.js";
 import { analysisPosKey, parseAnalysisPos, serializeAnalysisPos, consumeFreshVisit, posHasMoves, restoreOfferOf, saveRestoreOffer, loadRestoreOffer } from "./lib/analysisPos.js";
@@ -66,6 +67,7 @@ const mergeBotWins = (a, b) => { const x = normalizeBotWins(a), y = normalizeBot
 const supportedPuzzleList = (arr) => (Array.isArray(arr) ? arr.filter((p) => isSupportedPuzzle(p) && !p.isDaily) : []);
 const supportedPuzzleMap = (obj) => Object.fromEntries(Object.entries(obj && typeof obj === "object" ? obj : {}).filter(([, p]) => isSupportedPuzzle(p)));
 
+const RESTORE_WAIT_MS = 7000;   // (v0.9.7) 로그인 복원을 이만큼 기다린 뒤 기기 기록으로 먼저 연다(BUG-361)
 const LOCAL_SAVE_MS = 300;   // (v0.8.3) 기기 저장을 마지막 변경 뒤 이만큼 모아서 한 번에
 // 공개 프로필(profiles.pub) → 화면의 프로필 상태
 const profileFromPub = (pub) => ({ chesscom: pub.chesscom || "", chesscomChangedAt: pub.chesscomChangedAt || null, nickname: pub.nickname || "", bio: pub.bio || "", displayId: pub.displayId || "", photo: pub.photo || "", firstMoves: pub.firstMoves || null, legacies: pub.legacies || null, legacyHistory: pub.legacyHistory || null, featuredTitles: Array.isArray(pub.featuredPick) ? pub.featuredPick : null /* featuredPick: 사용자가 고른 대표 칭호(featuredTitles는 빈자리를 채운 표시용) */ });
@@ -273,6 +275,12 @@ export default function App() {
   const [user, setUser] = useState(null); // username (표시/검색)
   const tightHeader = smallPhone && !user;
   const [uid, setUid] = useState(null);    // auth uid (데이터 접근)
+  // (v0.9.7, BUG-361) 서버에 닿지 않아 이 기기에 남은 기록으로 켠 계정이면 true. 화면과 저장은 그 계정(uid)으로 하고,
+  //  서버에서 받아 와야 하는 것은 netUid로 부른다: 연결돼 로그인이 되살아나면 netUid가 채워지며 그때 처음부터 불러온다.
+  const [offlineAcct, setOfflineAcct] = useState(false);
+  const offlineAcctRef = useRef(false), lateRestoreRef = useRef(null);
+  const markOffline = (v) => { offlineAcctRef.current = v; setOfflineAcct(v); if (!v) accountSync.online(); };
+  const netUid = offlineAcct ? null : uid;
   const [deletionAt, setDeletionAt] = useState(null); // (v0.7.2) 탈퇴 유예 중이면 삭제 예정 시각(ISO)
   const [suspension, setSuspension] = useState(null); // (v0.9.5) 이용 정지 중이면 { until }
   const [authOpen, setAuthOpen] = useState(false);
@@ -284,16 +292,16 @@ export default function App() {
   // 있는 동안 주기적으로 내 마지막 접속 시각(presence.last_seen)을 서버에 갱신한다. 화면이 백그라운드로
   // 가려져 있을 때는 갱신을 멈춰(visibilitychange) "떠나 있는데 온라인으로 보이는" 오차를 줄인다.
   useEffect(() => {
-    if (!uid || !SB_ON) return;
+    if (!netUid || !SB_ON) return;
     let cancelled = false;
     const beat = () => { if (!cancelled && document.visibilityState !== "hidden") sbRpc("touch_presence", {}).catch(() => {}); };
     beat();
     const id = setInterval(beat, 25000);
     document.addEventListener("visibilitychange", beat);
     return () => { cancelled = true; clearInterval(id); document.removeEventListener("visibilitychange", beat); };
-  }, [uid]);
+  }, [netUid]);
   // (v0.9.1, 사용자 요청) 지금 하는 일(퍼즐, 대국, 레슨 …)을 친구에게 알린다 — 채팅방 위쪽 상태
-  useEffect(() => (uid && SB_ON ? startActivitySync((k) => sbRpc("set_presence_activity", { p_kind: k })) : undefined), [uid]);
+  useEffect(() => (netUid && SB_ON ? startActivitySync((k) => sbRpc("set_presence_activity", { p_kind: k })) : undefined), [netUid]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [chatsOpen, setChatsOpen] = useState(false); // (18차 UX7) 채팅 모아보기
@@ -333,14 +341,14 @@ export default function App() {
   // (v0.7.4, 사용자 요청) 프로필 카드를 띄우던 곳(헤더 메뉴·설정 탭)은 모두 내 계정의 /user 페이지로 이어진다(데스크톱에서도 도킹 창이 아니라 전체 페이지). 편집은 그 페이지의 설정(⋮) 버튼에서.
   // (v0.8.8) 내 MID — 전용 페이지 /user와, 내 프로필 작은 창을 /user로 여는 데 쓴다(필요할 때만 조회).
   const [myMid, setMyMid] = useState(null);
-  const needMyMid = !!uid && ((winPage && winPage.kind === "user") || dock.wins.some((w) => w.type === "profile"));
-  useEffect(() => { setMyMid(null); }, [uid]);
+  const needMyMid = !!netUid && ((winPage && winPage.kind === "user") || dock.wins.some((w) => w.type === "profile"));
+  useEffect(() => { setMyMid(null); }, [netUid]);
   useEffect(() => {
     if (!needMyMid || myMid) return undefined;
     let off = false;
-    sbSelect("profiles?id=eq." + uid + "&select=mid&limit=1").then((r) => { if (!off && r && r[0] && r[0].mid) setMyMid(r[0].mid); }).catch(() => { });
+    sbSelect("profiles?id=eq." + netUid + "&select=mid&limit=1").then((r) => { if (!off && r && r[0] && r[0].mid) setMyMid(r[0].mid); }).catch(() => { });
     return () => { off = true; };
-  }, [needMyMid, myMid, uid]);
+  }, [needMyMid, myMid, netUid]);
   const shownProfileMid = viewedProfileMid || (winPage && winPage.kind === "user" && uid ? myMid : null);
   usePageTitle(viewedProfileMid ? t("프로필") : winPage ? { search: t("검색"), chat: t("채팅"), friend: t("친구"), user: t("프로필") }[winPage.kind] : (TABS.find((x) => x.key === tab) || {}).label);   // (v0.8.0) 탭 제목 "분석 · OpenChess"
   const openWinPage = useCallback((kind, peer) => {
@@ -412,29 +420,29 @@ export default function App() {
   const [pendingFriendCount, setPendingFriendCount] = useState(0);
   // (UI8) 메인 화면 친구 버튼에 보류 중인 요청 수를 배지로 표시 — 요청 탭을 열지 않아도 보이도록
   const checkPending = useCallback(async () => {
-    if (!uid) { setPendingFriendCount(0); return; }
+    if (!netUid) { setPendingFriendCount(0); return; }
     const e = await friendEdges();
-    setPendingFriendCount(e.filter((x) => x.status !== "accepted" && x.to_uid === uid).length);
-  }, [uid]);
+    setPendingFriendCount(e.filter((x) => x.status !== "accepted" && x.to_uid === netUid).length);
+  }, [netUid]);
   // (v0.9.0) 알림으로 연 창을 닫으면 다음에는 보통 첫 화면으로 열린다.
   useEffect(() => { if (!chatsOpen) setChatStart((s) => (s.name ? { ...s, name: null } : s)); }, [chatsOpen]);
   useEffect(() => { if (!friendsOpen) setFriendsStart((s) => (s.tab ? { ...s, tab: null } : s)); }, [friendsOpen]);
   useEffect(() => { checkPending(); }, [checkPending, friendsOpen, dockKey]);
   // (v0.0.5 성능) 30초 폴링 대신 나에게 온 친구 요청(friend_edges.to_uid=나) 변경을 Realtime으로 즉시
   // 반영하고, 소켓이 끊겼을 때를 대비해 2분 간격의 느슨한 안전망만 남긴다.
-  useRealtimeTable("friend_edges", uid ? "to_uid=eq." + uid : null, checkPending, !!uid, 120000);
+  useRealtimeTable("friend_edges", netUid ? "to_uid=eq." + netUid : null, checkPending, !!netUid, 120000);
   // (18차 보충 UX7) 채팅 버튼에 표시할 "안읽은 채팅" 총 수 — 상대별로 안읽은 메시지가 있는 대화 상대 수(빨간 배지).
   const [unreadChatTotal, setUnreadChatTotal] = useState(0);
   // (v0.1.0) 같은 realtime 이벤트에 여러 컴포넌트가 동시에 반응해 같은 보상 메시지를 두 번 처리하지
   // 않도록, 처리를 시작한 메시지 id를 세션 동안 기억해 둔다(서버의 read=true 마킹과는 별개의 로컬 가드).
   const shareRewardSeenRef = useRef(new Set());
   const checkUnreadChat = useCallback(async () => {
-    if (!uid) { setUnreadChatTotal(0); return; }
-    const [rows, convPrefs] = await Promise.all([chatFetchAll(uid), chatConvPrefsFetch(uid)]);
+    if (!netUid) { setUnreadChatTotal(0); return; }
+    const [rows, convPrefs] = await Promise.all([chatFetchAll(netUid), chatConvPrefsFetch(netUid)]);
     const senders = new Set();
     // (v0.3.4 기능) 알림을 꺼 둔 대화, 내가 지운 시점 이전 메시지는 채팅 버튼 배지에 반영하지 않는다.
     for (const m of rows) {
-      if (m.to_uid !== uid || m.read) continue;
+      if (m.to_uid !== netUid || m.read) continue;
       const pref = convPrefs[m.from_uid];
       if (pref && pref.muted) continue;
       if (pref && pref.clearedBefore && new Date(m.created_at) <= new Date(pref.clearedBefore)) continue;
@@ -443,7 +451,7 @@ export default function App() {
     setUnreadChatTotal(senders.size);
     // (v0.1.0) 내가 공유한 퍼즐을 친구가 풀어 생긴 XP 보상 메시지 — 아직 처리 안 한 것만 골라 내 XP에
     // 더하고 실시간 애니메이션으로 보여준 뒤 읽음 처리한다(XP는 본인 클라이언트만 자기 것을 갱신할 수 있음).
-    const rewards = rows.filter((m) => m.to_uid === uid && m.share_reward && !m.read && !shareRewardSeenRef.current.has(m.id + ":" + m.share_reward.amount));
+    const rewards = rows.filter((m) => m.to_uid === netUid && m.share_reward && !m.read && !shareRewardSeenRef.current.has(m.id + ":" + m.share_reward.amount));
     if (rewards.length) {
       rewards.forEach((m) => shareRewardSeenRef.current.add(m.id + ":" + m.share_reward.amount));   // (v0.9.1) 라인을 더 풀면 같은 메시지의 금액이 오른다
       const total = rewards.reduce((s, m) => s + (m.share_reward.pending ?? m.share_reward.amount ?? 0), 0);
@@ -455,11 +463,11 @@ export default function App() {
       }
       chatMarkRead(rewards);
     }
-  }, [uid]);
+  }, [netUid]);
   useEffect(() => { checkUnreadChat(); }, [checkUnreadChat, chatsOpen, dockKey]);
   // (v0.0.5 성능) 15초 폴링 대신 나에게 온 채팅(chat_messages.to_uid=나) 변경을 Realtime으로 즉시 반영,
   // 안전망으로 2분 간격 재조회만 남긴다.
-  useRealtimeTable("chat_messages", uid ? "to_uid=eq." + uid : null, checkUnreadChat, !!uid, 120000);
+  useRealtimeTable("chat_messages", netUid ? "to_uid=eq." + netUid : null, checkUnreadChat, !!netUid, 120000);
   // (17차) 알림 창에서 친구 요청을 바로 수락/거절
   const onAcceptNotif = useCallback(async (n) => {
     const fromUid = n.payload && n.payload.fromUid; if (!fromUid) return;
@@ -720,6 +728,16 @@ export default function App() {
   const canManageCodev = isDev && devOn;
   const devUnlockAll = (isDev && devOn) || (isCodev && codevOn);                       // 공동 개발자 지정/해제는 개발자만
   const openAuth = (mode) => { setAuthMode(mode); setAuthOpen(true); };
+  const loadPuzzleCounts = async () => {
+    try { const counts = await puzzleSolveCounts(); if (counts && Object.keys(counts).length) setSolveCounts(counts); } catch { }
+    try { const lcounts = await puzzleLikeCounts(); if (lcounts && Object.keys(lcounts).length) setLikeCounts(lcounts); } catch { }
+    try { const rcounts = await puzzleRepostCounts(); if (rcounts && Object.keys(rcounts).length) setRepostCounts(rcounts); } catch { }
+    try { const scounts = await puzzleShareCounts(); if (scounts && Object.keys(scounts).length) setShareCounts(scounts); } catch { }
+    try { const pscores = await puzzlePopularityScores(); if (pscores && Object.keys(pscores).length) setPopularityScores(pscores); } catch { }
+    try { const creators = await puzzleCreatorUsernames(); if (creators && Object.keys(creators).length) setCreatorUsernames(creators); } catch { }
+  };
+  const countsDueRef = useRef(false);
+  useEffect(() => { if (offlineAcct) countsDueRef.current = true; else if (countsDueRef.current) { countsDueRef.current = false; loadPuzzleCounts(); } }, [offlineAcct]);   // 연결 없이 켠 동안 못 받은 것
   useEffect(() => { (async () => {
     const _rec = parseRecoveryHash(); if (_rec) setRecovery(_rec);
     const _oauth = _rec ? null : parseOAuthHash();
@@ -727,9 +745,16 @@ export default function App() {
     // (UX7) 세션 복구를 먼저 시도해 uid를 확정한 뒤, 그 uid(없으면 guest) 전용 로컬 캐시만 읽는다 —
     // 순서를 바꾸지 않으면 이전에 이 기기에서 로그인했던 "다른" 계정의 로컬 캐시를 먼저 읽어버린다.
     let acc = null;
-    try { if (!_rec && !_oauth) acc = await authRestore(); } catch { /* 일시적 실패 — 저장된 로그인은 남아 있고, 아래 checkSession이 다시 시도한다(BUG-275) */ }
+    // (v0.9.7, BUG-361) 서버에 닿지 않으면 이 기기에 남은 마지막 계정으로 시작한다. 연결은 붙었는데 답이 없는 경우도 있어 RESTORE_WAIT_MS까지만 기다린다.
+    let off = null, offVals = null;
+    if (!_rec && !_oauth) {
+      const cached = offlineAccount({ token: loadRefresh(), uid: loadSessUid(), raw: loadSessUid() ? await store.get(localKeyFor(loadSessUid())) : null });
+      const p = authRestore(), r = cached ? await settleWithin(p, RESTORE_WAIT_MS) : await p.then((value) => ({ value }), (error) => ({ error }));
+      if (r.value) acc = r.value;
+      else if (cached && (r.late || r.error) && loadRefresh() && loadSessUid() === cached.uid) { off = cached; offVals = accountSync.offline(off.uid, { progress: off.data, profile: {} }); if (r.late) lateRestoreRef.current = p; }   // 그 밖의 일시적 실패는 아래 checkSession이 다시 시도한다(BUG-275)
+    }
     if (acc && !acc.username) { setNeedUser(acc); acc = null; }   // 첫 소셜 로그인 뒤 아이디를 정하지 않고 새로고침한 경우
-    const activeUid = acc ? acc.uid : null;
+    const activeUid = acc ? acc.uid : off ? off.uid : null;
     const raw = await store.get(localKeyFor(activeUid));
     if (raw) { try { const d = JSON.parse(raw); setUnlocked(new Set(d.unlocked || [])); setProfile(d.profile || { nickname: "", chesscom: "" }); setSavedLegacies(normalizeSaved(d.savedLegacies)); setPlayQuest(normalizePlayQuest(d.playQuest)); setPuzzles(supportedPuzzleList(d.puzzles)); setSolved(new Set(d.solved || [])); setLikedPuzzles(new Set(d.likedPuzzles || [])); setRepostedPuzzles(new Set(d.repostedPuzzles || [])); setLineSolves(d.lineSolves || {}); setPuzzleRating(d.puzzleRating || 800); if (d.puzzleMomentum != null) setPuzzleMomentum(d.puzzleMomentum); setReviewUnlocked(new Set(d.reviewUnlocked || [])); setDeletedPuzzles(new Set(d.deleted || [])); if (d.archivedPuzzles) setArchivedPuzzles(supportedPuzzleMap(d.archivedPuzzles)); setEarnedTitles(sanitizeTitleSet(d.titles)); setSeenTitles(d.seenTitles ? sanitizeTitleSet(d.seenTitles) : sanitizeTitleSet(d.titles)); if (d.currentTitle) setCurrentTitle(validTitleId(d.currentTitle) ? d.currentTitle : null); if (d.boardSkin) setBoardSkin(d.boardSkin); if (d.pieceSkin) setPieceSkin(d.pieceSkin); if (d.dailyQuest) setDailyQuest(d.dailyQuest); if (d.lessons) setLessonState(normalizeLessonState(d.lessons)); setBotWins(normalizeBotWins(d.botWins)); if (Array.isArray(d.recentOpenings)) setRecentOpenings(d.recentOpenings); if (d.dismissedAnnounceVersion) setDismissedAnnounceVersion(d.dismissedAnnounceVersion); if (d.dailyPuzzleLastShownAt) setDailyPuzzleLastShownAt(d.dailyPuzzleLastShownAt); if (d.dailyPuzzleHideDate) setDailyPuzzleHideDate(d.dailyPuzzleHideDate); setDailyPuzzleStreak(normalizeDailyStreak(d.dailyPuzzleStreak)); if (d.attendStreak) setAttendStreak(normalizeAttend(d.attendStreak)); if (d.lineClearOn === false) setLineClearOn(false); if (d.puzzleClearOn === false) setPuzzleClearOn(false); if (d.coachBubbleOn === true) setCoachBubbleOn(true); if (d.mgDangerOn === true) setMgDangerOn(true); { const _fx = moveFxModeFromSaved(d); if (_fx) setMoveFxMode(_fx); }
       // (UX1) 새로고침해도 현재 탭·집중 분석·퍼즐 진행 상황이 유지되도록 복원
@@ -779,14 +804,15 @@ export default function App() {
     // 서버 저장 자체는 그대로 진행 중이므로 곧 다시 저장되어 정상화된다), 클라이언트가 서버 값을
     // 임의로 이기게 하는 것보다 이 쪽이 안전하다.
     if (acc) { setUser(acc.username); setUid(acc.uid); const pr = acc.progress || {}; setSavedLegacies(normalizeSaved(pr.savedLegacies)); setPlayQuest(normalizePlayQuest(pr.playQuest)); if (pr.unlocked) setUnlocked(new Set(pr.unlocked)); if (pr.puzzles) setPuzzles(supportedPuzzleList(pr.puzzles)); if (pr.solved) setSolved(new Set(pr.solved)); if (pr.likedPuzzles) setLikedPuzzles(new Set(pr.likedPuzzles)); if (pr.repostedPuzzles) setRepostedPuzzles(new Set(pr.repostedPuzzles)); if (pr.lineSolves) setLineSolves(pr.lineSolves); if (pr.puzzleRating != null) setPuzzleRating(pr.puzzleRating); if (pr.puzzleMomentum != null) setPuzzleMomentum(pr.puzzleMomentum); if (pr.reviewUnlocked) setReviewUnlocked(new Set(pr.reviewUnlocked)); if (pr.deleted) setDeletedPuzzles(new Set(pr.deleted)); if (pr.archivedPuzzles) setArchivedPuzzles(supportedPuzzleMap(pr.archivedPuzzles)); if (pr.titles) setEarnedTitles(sanitizeTitleSet(pr.titles)); setSeenTitles(pr.seenTitles ? sanitizeTitleSet(pr.seenTitles) : sanitizeTitleSet(pr.titles)); if (pr.currentTitle) setCurrentTitle(validTitleId(pr.currentTitle) ? pr.currentTitle : null); if (pr.boardSkin) setBoardSkin(pr.boardSkin); if (pr.pieceSkin) setPieceSkin(pr.pieceSkin); if (pr.dailyQuest) setDailyQuest(pr.dailyQuest); if (pr.lessons) setLessonState(normalizeLessonState(pr.lessons)); if (pr.botWins) setBotWins((b) => mergeBotWins(b, pr.botWins)); if (Array.isArray(pr.recentOpenings)) setRecentOpenings(pr.recentOpenings); if (pr.dismissedAnnounceVersion) setDismissedAnnounceVersion(pr.dismissedAnnounceVersion); if (pr.dailyPuzzleLastShownAt) setDailyPuzzleLastShownAt(pr.dailyPuzzleLastShownAt); if (pr.dailyPuzzleHideDate) setDailyPuzzleHideDate(pr.dailyPuzzleHideDate); setDailyPuzzleStreak(normalizeDailyStreak(pr.dailyPuzzleStreak)); if (pr.attendStreak) setAttendStreak(normalizeAttend(pr.attendStreak)); if (pr.lineClearOn === false) setLineClearOn(false); if (pr.puzzleClearOn === false) setPuzzleClearOn(false); if (pr.coachBubbleOn === true) setCoachBubbleOn(true); if (pr.mgDangerOn === true) setMgDangerOn(true); { const _fx = moveFxModeFromSaved(pr); if (_fx) setMoveFxMode(_fx); } const pub = acc.pub || {}; if (pub.chesscom || pub.nickname || pub.displayId || pub.photo || pub.bio || pub.firstMoves || pub.legacies || pub.legacyHistory) setProfile((p) => ({ ...p, chesscom: pub.chesscom || p.chesscom, nickname: pub.nickname || p.nickname, displayId: pub.displayId || p.displayId, photo: pub.photo || p.photo, bio: pub.bio || p.bio || "", featuredTitles: Array.isArray(pub.featuredPick) ? pub.featuredPick : p.featuredTitles, firstMoves: pub.firstMoves || p.firstMoves, chesscomChangedAt: pub.chesscomChangedAt || p.chesscomChangedAt, legacies: pub.legacies || p.legacies, legacyHistory: pub.legacyHistory || p.legacyHistory })); }
+    if (off) {
+      const d = off.data, v = offVals, p = v.profile, own = {};
+      for (const k of ["nickname", "bio", "photo", "chesscom", "chesscomChangedAt", "displayId", "firstMoves", "legacies"]) if (k in p) own[k] = p[k];
+      setUser(off.username); setUid(off.uid); markOffline(true); applyAccountProgress(v.progress); setProfile((x) => ({ ...x, ...own, ...(Array.isArray(p.featuredPick) ? { featuredTitles: p.featuredPick } : null) }));
+      if (d.eco) applyEconomyRef.current(d.eco);   // 화면 표시용. 경험치와 코인의 주인은 서버다
+    }
     if (acc) { try { applyEconomyRef.current(await economyGet()); } catch { } }   // (v0.7.0 BUG-113) XP·코인·스킨은 서버 원장에서 읽는다
     if (_oauth) { try { const oa = await authFromHash(_oauth); try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch { } if (oa) { if (oa.username) onAuth(oa); else setNeedUser(oa); } } catch { } }
-    try { const counts = await puzzleSolveCounts(); if (counts && Object.keys(counts).length) setSolveCounts(counts); } catch { }
-    try { const lcounts = await puzzleLikeCounts(); if (lcounts && Object.keys(lcounts).length) setLikeCounts(lcounts); } catch { }
-    try { const rcounts = await puzzleRepostCounts(); if (rcounts && Object.keys(rcounts).length) setRepostCounts(rcounts); } catch { }
-    try { const scounts = await puzzleShareCounts(); if (scounts && Object.keys(scounts).length) setShareCounts(scounts); } catch { }
-    try { const pscores = await puzzlePopularityScores(); if (pscores && Object.keys(pscores).length) setPopularityScores(pscores); } catch { }
-    try { const creators = await puzzleCreatorUsernames(); if (creators && Object.keys(creators).length) setCreatorUsernames(creators); } catch { }
+    if (!off) await loadPuzzleCounts();
     setLoaded(true);
   })(); }, []);
   // (기능) 저장된 값을 다 복원한 뒤(loaded) 이 버전을 아직 "다시 보지 않기"로 끄지 않았다면(또는
@@ -873,9 +899,9 @@ export default function App() {
     if (st.build && st.key !== key) flushLocalSave();
     st.posKey = analysisPosKey(uid); st.posBuild = () => serializeAnalysisPos({ sans: analysisSans, future: analysisFuture, fenRoot: analysisFenRoot, extra: analysisExtra, focus: analysisFocus, t: posChangedAtRef.current });
     if (winPageRef.current) st.posBuild = null;   // (v0.8.8) 전용 페이지 탭은 보드를 쓰지 않으므로, 다른 탭의 최신 포지션을 옛 값으로 덮지 않는다
-    st.key = key; st.build = () => JSON.stringify({ savedLegacies, playQuest, unlocked: [...unlocked], profile, puzzles, solved: [...solved], likedPuzzles: [...likedPuzzles], repostedPuzzles: [...repostedPuzzles], lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked: [...reviewUnlocked], deleted: [...deletedPuzzles], archivedPuzzles, titles: [...earnedTitles], seenTitles: [...seenTitles], currentTitle, boardSkin, pieceSkin, dailyQuest, lessons: lessonState, botWins, recentOpenings, liveOn, analysisSans, analysisFenRoot, analysisExtra, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode });
+    st.key = key; st.build = () => JSON.stringify({ ...(uid ? { acct: user, eco: { xp: totalXp, coins: ocCoins, owned: [...ownedSkins] } } : null), savedLegacies, playQuest, unlocked: [...unlocked], profile, puzzles, solved: [...solved], likedPuzzles: [...likedPuzzles], repostedPuzzles: [...repostedPuzzles], lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked: [...reviewUnlocked], deleted: [...deletedPuzzles], archivedPuzzles, titles: [...earnedTitles], seenTitles: [...seenTitles], currentTitle, boardSkin, pieceSkin, dailyQuest, lessons: lessonState, botWins, recentOpenings, liveOn, analysisSans, analysisFenRoot, analysisExtra, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode });
     clearTimeout(st.timer); st.timer = setTimeout(flushLocalSave, LOCAL_SAVE_MS);
-  }, [savedLegacies, playQuest, unlocked, profile, puzzles, solved, likedPuzzles, repostedPuzzles, lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked, deletedPuzzles, archivedPuzzles, earnedTitles, seenTitles, currentTitle, boardSkin, pieceSkin, dailyQuest, lessonState, botWins, recentOpenings, liveOn, loaded, analysisSans, analysisFenRoot, analysisExtra, uid, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [savedLegacies, playQuest, unlocked, profile, puzzles, solved, likedPuzzles, repostedPuzzles, lineSolves, puzzleRating, puzzleMomentum, reviewUnlocked, deletedPuzzles, archivedPuzzles, earnedTitles, seenTitles, currentTitle, boardSkin, pieceSkin, dailyQuest, lessonState, botWins, recentOpenings, liveOn, loaded, analysisSans, analysisFenRoot, analysisExtra, uid, tab, analysisFuture, analysisFocus, puzzleActive, treeFocus, dismissedAnnounceVersion, dailyPuzzleLastShownAt, dailyPuzzleHideDate, dailyPuzzleStreak, attendStreak, lineClearOn, puzzleClearOn, coachBubbleOn, mgDangerOn, moveFxMode, user, totalXp, ocCoins, ownedSkins]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onHide = () => { if (document.visibilityState === "hidden") flushLocalSave(); };
     window.addEventListener("pagehide", flushLocalSave); document.addEventListener("visibilitychange", onHide);
@@ -886,17 +912,17 @@ export default function App() {
   // progress가 저장돼 있던 계정도 소급 적용된다. devBonusGranted 플래그로 1회만 지급하므로,
   // 이후 코인을 다 쓰더라도 로그인할 때마다 다시 채워주지는 않는다.
   useEffect(() => {
-    if (!loaded || !uid || (!isDev && !isCodev)) return;
+    if (!loaded || !netUid || (!isDev && !isCodev)) return;
     // (v0.7.0 BUG-113) 서버가 개발자/공동개발자 여부를 확인해 1회만 지급한다(이미 받았으면 그대로).
     economyDevBonus().then((e) => { if (e) applyEconomyRef.current(e); }).catch(() => { });
-  }, [loaded, uid, isDev, isCodev]);
+  }, [loaded, netUid, isDev, isCodev]);
   // (16차) 퍼즐 카드에 "친구 N명이 풀었습니다" 표기를 위해, 로그인 시 내 친구 목록과 각 퍼즐의 해결자 uid를 한 번에 조회.
   useEffect(() => {
     if (!loaded) return;
     // (버그 수정) 로그아웃(uid===null)하거나 퍼즐이 없어져 그냥 리턴만 하면, 직전 계정에서 채워
     // 둔 friendUids/puzzleSolvers/solverNames가 그대로 남아 게스트 화면에도 그 계정 친구들의
     // "N명이 풀었습니다" 배지가 계속 보였다 — 이 조건에서는 명시적으로 비운다.
-    if (!uid || !puzzles.length) { setFriendUids([]); setPuzzleSolvers({}); setSolverNames({}); return; }
+    if (!netUid || !puzzles.length) { setFriendUids([]); setPuzzleSolvers({}); setSolverNames({}); return; }
     let cancelled = false;
     (async () => {
       const edges = await friendEdges();
@@ -912,7 +938,7 @@ export default function App() {
       if (friendSolverUids.size) { const pm = await usersProfiles([...friendSolverUids]); if (!cancelled) setSolverNames((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(pm).map(([k, v]) => [k, v.username])) })); }
     })();
     return () => { cancelled = true; };
-  }, [loaded, uid, puzzles.length]);
+  }, [loaded, netUid, puzzles.length]);
   // (기능4) 해결 횟수로부터 새 칭호 획득 → 영구 저장 + 획득 알림(장착 버튼)
   const titleCounts = useMemo(() => familyCounts(puzzles, solved), [puzzles, solved]);
   // (19차 기능6) chess.com 전체 기간 게임에서 오프닝별 플레이 횟수 — 칭호 조건의 두 번째 축.
@@ -968,7 +994,7 @@ export default function App() {
   }, []);
   const claimTitleCoinsRef = useRef(claimTitleCoins); claimTitleCoinsRef.current = claimTitleCoins;
   // 접속할 때 남아 있는 청구 대기(전날 한도에 걸린 칭호)를 다시 청구한다.
-  useEffect(() => { if (loaded && uid) claimTitleCoins([]); }, [loaded, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (loaded && netUid) claimTitleCoins([]); }, [loaded, netUid]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loaded) return;
     const newly = [...achievableTitles(titleMetrics)].filter((id) => !earnedTitles.has(id));
@@ -1045,7 +1071,7 @@ export default function App() {
     setSavedLegacies(normalizeSaved(pr.savedLegacies)); setPlayQuest(normalizePlayQuest(pr.playQuest));
     setLineClearOn(pr.lineClearOn !== false); setPuzzleClearOn(pr.puzzleClearOn !== false); setCoachBubbleOn(pr.coachBubbleOn === true); setMgDangerOn(pr.mgDangerOn === true); setMoveFxMode(moveFxModeFromSaved(pr) || DEFAULT_MOVE_FX_MODE);
   }, []);
-  const onAuth = useCallback((acc) => { if (!acc) return; setUser(acc.username); setUid(acc.uid); const pr = acc.progress || {};
+  const onAuth = useCallback((acc) => { if (!acc) return; markOffline(false); setUser(acc.username); setUid(acc.uid); const pr = acc.progress || {};
     economyGet().then((e) => e && applyEconomyRef.current(e)).catch(() => { });   // (v0.7.0 BUG-113) 서버 원장 값으로 시작(로그인 전 게스트가 쌓은 값은 이어받지 않는다)
     prevTierIndexRef.current = null; applyAccountProgress(pr);
     // (버그 수정) 이전엔 각 필드를 "없으면 직전 상태(p) 값 유지"로 병합했다 — 새 계정에 닉네임/사진이
@@ -1057,7 +1083,7 @@ export default function App() {
   const resetAccountState = useCallback(() => {
     setAccountCenterOpen(false); setProfileWinOpen(false); setFriendsOpen(false); setChatsOpen(false);
     setSavedLegacies([]); setPlayQuest(normalizePlayQuest(null)); setMgDangerOn(false); setMoveFxMode(DEFAULT_MOVE_FX_MODE); setPuzzleRating(800); setPuzzleMomentum(0.5);   // (v0.8.8, BUG-276) 로그아웃한 계정의 값이 게스트·다음 계정으로 넘어가지 않게
-    setUser(null); setUid(null); setDeletionAt(null); setConsentNeeded(false); setDevOn(false); setConfirmLogout(false);
+    markOffline(false); setUser(null); setUid(null); setDeletionAt(null); setConsentNeeded(false); setDevOn(false); setConfirmLogout(false);
     setUnlocked(new Set()); setPuzzles([]); setSolved(new Set()); setLikedPuzzles(new Set()); setRepostedPuzzles(new Set()); setLineSolves({}); prevTierIndexRef.current = null; setTotalXp(0); setOcCoins(0); setReviewUnlocked(new Set()); setDeletedPuzzles(new Set()); setArchivedPuzzles({});
     setEarnedTitles(new Set()); setSeenTitles(new Set()); setCurrentTitle(null); setOwnedSkins(new Set()); setBoardSkin("classic"); setPieceSkin("classic"); setProfile({ nickname: "", chesscom: "", displayId: "", photo: "", firstMoves: null, legacies: null }); setDevBonusGranted(false); setLineClearOn(true); setPuzzleClearOn(true); setCoachBubbleOn(false);
     setAnalysisSansStd([]); setAnalysisExtra({}); setTreeFocus([]); setDailyQuest(null); setLessonState(normalizeLessonState(null)); setBotWins({}); setRecentOpenings([]);
@@ -1083,10 +1109,11 @@ export default function App() {
     sessionBusyRef.current = true;
     try {
       for (let i = 0, myUid = sessionRef.current.uid; i < 4; i++) {
-        const act = decideSession({ token: loadRefresh(), storedUid: loadSessUid(), myUid });
+        const act = decideSession({ token: loadRefresh(), storedUid: loadSessUid(), myUid, offline: offlineAcctRef.current });
         if (act === "none") break;
         if (act === "logout") { dropLocalToken(); resetAccountState(); myUid = null; continue; }
-        const acc = await authRestore();
+        const late = lateRestoreRef.current; lateRestoreRef.current = null;   // 접속할 때 보낸 요청이 아직 답을 기다리는 중이면 그것을 이어받는다
+        const acc = await (late || authRestore());
         if (!acc || !sessionRef.current.ready) { if (!acc) continue; break; }
         if (loadSessUid() && loadSessUid() !== acc.uid) continue;   // 읽는 사이 계정이 또 바뀜
         if (!loadRefresh()) continue;                                // 읽는 사이 로그아웃함
@@ -1123,7 +1150,7 @@ export default function App() {
   // (v0.7.2) 로그인하면 탈퇴 유예 중인 계정인지 서버에 묻고, 그렇다면 앱을 막고 탈퇴 취소·로그아웃만 고르게 한다.
   useEffect(() => {
     setSuspension(null); setSupporter(cachedSupporter(uid));
-    if (!uid) { setDeletionAt(null); setConsentNeeded(false); return; }
+    if (!netUid) { setDeletionAt(null); setConsentNeeded(false); return; }
     let cancelled = false;
     needsConsent().then((need) => { if (!cancelled) setConsentNeeded(need); });   // (v0.9.2) 약관 동의 기록이 없거나 예전 것이면 동의 창
     (async () => {
@@ -1132,7 +1159,7 @@ export default function App() {
     sbRpc("my_supporter", {}).then((until) => { if (cancelled) return; setSupporter(!!until); cacheSupporter(uid, until || null); }, () => { /* 저장해 둔 기한을 그대로 쓴다 */ });
     sbRpc("my_suspension", {}).then((s) => { if (!cancelled) setSuspension(s || null); }, () => { /* 안내만 못 띄운다. 제한은 서버가 건다 */ });
     return () => { cancelled = true; };
-  }, [uid]);
+  }, [uid, netUid]);
   deepLinkRef.current = async (url) => {
     const link = parseDeepLink(url);
     if (!link) return;
@@ -1331,6 +1358,30 @@ export default function App() {
   const onShare = useCallback((p) => { if (!user || !uid) { openAuth("login"); return; } setShareSheetPuzzle(p); }, [user, uid]);
   // (16차) 추천 랭킹용 — 어떤 라인이든 완료할 때마다(중복 풀이 포함) 기록. XP/해결 트래킹과는 무관.
   const onPuzzleSolveEvent = useCallback((id) => { puzzleSolveEventAdd(puzzleNo(id), uid); }, [uid]);
+  // (v0.9.7, BUG-390) 라인 XP, 퍼즐 레이팅, 레슨 코인은 대기 줄(lib/rewardOutbox.js)을 거쳐 서버에 알린다. 연결이 끊긴 채 푼 것도 다시 연결되면 반영된다.
+  const netUidRef = useRef(null); netUidRef.current = netUid;
+  const rewardDoneRef = useRef(null);
+  const [rewardTick, setRewardTick] = useState(0);   // 밀린 것을 다 보낸 뒤, 그 기록이 있어야 받는 일일 퀘스트 보상을 다시 청구한다
+  const [rewards] = useState(() => createRewardOutbox({
+    send: (kind, a) => (kind === "line" ? economyLineSolved(...a) : kind === "rate" ? puzzleRatingResult(...a) : economyClaimChapter(...a)),
+    canSend: (u) => !!u && u === netUidRef.current && !!SB_TOKEN && navigator.onLine !== false,
+    done: (...x) => rewardDoneRef.current(...x), idle: () => setRewardTick((n) => n + 1),
+    storage: () => window.localStorage, now: () => Date.now(), later: (f, ms) => { const id = setTimeout(f, ms); return () => clearTimeout(id); },
+  }));
+  rewardDoneRef.current = (kind, _a, r, late, forUid) => {
+    if (forUid !== netUidRef.current) return;   // 답을 기다리는 사이 계정이 바뀜
+    if (kind === "rate") { if (r.rating != null && Number.isFinite(Number(r.rating))) setPuzzleRating(Number(r.rating)); return; }
+    applyEconomyRef.current(r);
+    const show = (type, amount, ms) => { if (late || !(amount > 0)) return; setToast({ type, amount }); setTimeout(() => setToast((t) => (t && t.type === type ? null : t)), ms); };
+    if (kind === "line") show("xp", r.gain > 0 ? r.gain + (r.shareBonus || 0) : 0, 1400);   // 공유받은 퍼즐이면 푼 사람도 10%를 더 받는다
+    else if (!r.duplicate) show("coins", r.gainCoins, 1800);
+  };
+  useEffect(() => {
+    if (!loaded || !netUid) return undefined;
+    const go = () => rewards.resume(netUid);
+    go(); window.addEventListener("online", go);
+    return () => window.removeEventListener("online", go);
+  }, [loaded, netUid, rewards]);
   // (기능1) 라인(최선/차선/채택률) 하나를 풀 때마다 기록 — 전체 라인이 다 모이면(별 3개) onSolved로 승격해
   // 기존 "해결완료" 트래킹(칭호·전역 풀이수 등)이 그대로 이어지도록 한다.
   // (15차 기능4) 새로 해결한 라인마다 경험치를 지급 — 해당 퍼즐에서 "기존에 이미 보유했던 별 수"를 기준으로 계산한다.
@@ -1347,14 +1398,7 @@ export default function App() {
     // 채팅으로 공유받은 퍼즐을 "풀러 가기"로 열어 푸는 중이면 그 메시지 id를 함께 보내, 서버가 얻은 XP의 10%를 공유해 준 친구에게 직접 지급한다.
     const ref = shareReferralRef.current;
     const shareMsg = ref && ref.no === puzzleNo(id) && ref.fromUid !== uid ? ref.msgId : null;
-    economyLineSolved(puzzleNo(id), tag, shareMsg).then((r) => {
-      if (!r) return;
-      applyEconomyRef.current(r);
-      if (r.gain > 0) {
-        setToast({ type: "xp", amount: r.gain + (r.shareBonus || 0) });   // 공유받은 퍼즐이면 푼 사람도 10%를 더 받는다
-        setTimeout(() => setToast((t) => (t && t.type === "xp" ? null : t)), 1400);
-      }
-    }).catch(() => { });
+    rewards.add("line", uid, [puzzleNo(id), tag], [puzzleNo(id), tag, shareMsg]);   // 답은 위 rewardDoneRef가 받는다
   }, [uid]);
   // (v0.4.1 기능, item 3) 퍼즐 레이팅 갱신.
   // (v0.8.7 퍼즐 개편 6단계) 로그인 사용자의 레이팅은 서버가 정한다(puzzle_rating_result) — 퍼즐마다 첫 결과 한 번만 반영하고(Lichess 방식),
@@ -1363,9 +1407,7 @@ export default function App() {
   const onPuzzleRatingEvent = useCallback((result, oppRating, no) => {
     if (!oppRating) return;
     if (uid) {
-      if (no != null) puzzleRatingResult(no, result === "win", Math.round(oppRating)).then((r) => {
-        if (r && r.rating != null && Number.isFinite(Number(r.rating))) setPuzzleRating(Number(r.rating));
-      }).catch(() => { });
+      if (no != null) rewards.add("rate", uid, [no], [no, result === "win", Math.round(oppRating)]);
     } else {
       setPuzzleRating((r) => puzzleEloUpdate(r, oppRating, result === "win"));
     }
@@ -1437,25 +1479,16 @@ export default function App() {
   }, [uid]);
   // (v0.7.5) 레슨 완료 — 완료 기록은 바로 남기고(로그인 없이도 이 기기에 저장), 로그인했으면 서버(economy_claim_chapter)에 레슨당 1회 코인 보상을 요청한다.
   //  서버가 모르는 레슨이거나 제한에 걸리면 코인만 없고 완료 기록은 그대로다. 이미 보상받은 레슨은 서버가 duplicate로 알려 준다(토스트 없음).
-  const lessonClaimInflight = useRef(new Set());
   const onLessonComplete = useCallback((lessonId) => {
     setLessonState((st) => markLessonDone(st, lessonId));
-    if (!uid || lessonClaimInflight.current.has(lessonId) || lessonId.includes("__")) return;   // (v0.8.1) 오프닝 서브 레슨("부모__갈래")은 코인 보상이 없다
-    lessonClaimInflight.current.add(lessonId);
-    economyClaimChapter(lessonId).then((e) => {
-      if (!e || e.error) return;
-      applyEconomyRef.current(e);
-      if (!e.duplicate) {
-        setToast({ type: "coins", amount: e.gainCoins });
-        setTimeout(() => setToast((t) => (t && t.type === "coins" ? null : t)), 1800);
-      }
-    }).catch(() => { }).finally(() => { lessonClaimInflight.current.delete(lessonId); });
+    if (!uid || lessonId.includes("__")) return;   // (v0.8.1) 오프닝 서브 레슨("부모__갈래")은 코인 보상이 없다
+    rewards.add("lesson", uid, [lessonId], [lessonId]);
   }, [uid]);
   // (v0.7.6, 사용자 요청) 플레이 퀘스트 보상 — 로그인했으면 서버가 센 진행값을 받아, 클리어했지만 아직 안 받은 퀘스트를 퀘스트당 1회 수령한다.
   //  서버(economy_claim_play_quest)가 진행값을 다시 확인하므로 여기서 금액·조건을 정하지 않는다. 이미 받은 보상은 duplicate(토스트 없음).
   const playQuestClaimInflight = useRef(new Set());
   useEffect(() => {
-    if (!uid) { setPlayQuestSrv(null); return undefined; }
+    if (!netUid) { setPlayQuestSrv(null); return undefined; }
     let cancelled = false;
     playQuestStatus().then(async (r) => {
       const st = normalizeServerPlayQuest(r);
@@ -1477,12 +1510,12 @@ export default function App() {
       }
     }).catch(() => { });
     return () => { cancelled = true; };
-  }, [uid, playQuestTick]);
+  }, [netUid, playQuestTick]);
   // 퍼즐 퀘스트 목표 달성 시 지급
   useEffect(() => {
     if (!dailyQuest || dailyQuest.puzzleCount < dailyQuest.puzzleTarget) return;
     claimQuestCoins("puzzle", 10);
-  }, [dailyQuest && dailyQuest.puzzleCount, dailyQuest && dailyQuest.puzzleTarget, claimQuestCoins]);
+  }, [dailyQuest && dailyQuest.puzzleCount, dailyQuest && dailyQuest.puzzleTarget, claimQuestCoins, rewardTick]);
   // (기능2→18차 보충 UX2) chess.com 활동 퀘스트 판정 — 오늘(KST) 대국에서 오프닝 플레이/총 플레이 수/승리 수를 계산해 슬롯별 완료 처리.
   useEffect(() => {
     if (!dailyQuest || !dailyQuest.quests || !chesscom || chesscom.status !== "ready") return;
@@ -1508,7 +1541,7 @@ export default function App() {
   useEffect(() => {
     if (!dailyQuest || !dailyQuest.done) return;
     (dailyQuest.quests || []).forEach((q, i) => { if (dailyQuest.done[i]) claimQuestCoins("cc_" + i, 10); });
-  }, [dailyQuest && JSON.stringify(dailyQuest.done), claimQuestCoins]);
+  }, [dailyQuest && JSON.stringify(dailyQuest.done), claimQuestCoins, rewardTick]);
   // 4개 퀘스트 모두 완료 시 보너스 +20(한 번만)
   // (v0.2.9 변경) 작은 코인 토스트(1.8초, 다른 보상 토스트와 구분이 안 돼 놓치기 쉬웠다) 대신, 아래
   // DailyQuestClearedModal이 전체 클리어를 명시적으로 알려주므로 이 자리의 토스트는 없앤다.
@@ -1699,6 +1732,7 @@ export default function App() {
       setProfileWinOpen(screens.includes("profile"));
       setTierMapOpen(screens.includes("tiermap"));
       setAccountCenterOpen(screens.includes("account-center"));
+      if (!screens.includes("feedback")) setFeedback(null);
       setAnalysisFocus((f) => (f && !screens.includes("focus")) ? null : f);
     };
     window.addEventListener("popstate", onPop);
@@ -1805,6 +1839,12 @@ export default function App() {
   // (v0.4.3 기능) 계정 센터(AccountCenterModal) — 다른 오버레이(프로필창·친구·채팅 등)와 같은
   // screens 패턴으로 뒤로가기와 맞물린다.
   const [accountCenterOpen, setAccountCenterOpen] = useState(false);
+  // (v0.9.7, 사용자 요청) 의견 보내기 창. null이면 닫힘, { view: "send" | "list", id }이면 그 화면으로 연다. 설정 탭에 들어오기 전 탭을 "관련 화면"의 처음 값으로 쓴다.
+  const [feedback, setFeedback] = useState(null);
+  const openFeedback = (start) => { setFeedback(start); pushScreen("feedback"); };
+  const closeFeedback = () => { setFeedback(null); popScreen("feedback"); };
+  const feedbackTabRef = useRef(null);
+  useEffect(() => { if (tab !== "set") feedbackTabRef.current = tab; }, [tab]);
   // (v0.4.6 기능, 사용자 요청) 로그아웃 상태로 친구 초대 링크를 열었을 때 설정 탭의 계정 박스를
   // 흔들어 로그인이 필요하다는 신호를 준다 — 매번 다른 값이어야 같은 tick이 연달아 와도(예: 같은
   // 링크를 두 번 클릭) useEffect가 다시 반응하므로 증가하는 카운터로 둔다.
@@ -1960,7 +2000,7 @@ export default function App() {
   useEffect(() => {
     if (!dailyQuest || dailyQuest.date !== todayStr() || !todayPuzzle) return;
     if (solved.has(todayPuzzle.id)) claimQuestCoins("dailypuzzle", 10);
-  }, [dailyQuest && dailyQuest.date, todayPuzzle && todayPuzzle.id, solved, claimQuestCoins]);
+  }, [dailyQuest && dailyQuest.date, todayPuzzle && todayPuzzle.id, solved, claimQuestCoins, rewardTick]);
   // (신규 기능, 사용자 요청) 일일 퍼즐 스트릭 — 오늘의 퍼즐을 풀면 그 즉시(위 코인 지급과 같은
   // 조건) 연속 일수를 갱신한다. lastDate가 이미 오늘이면(재방문·재렌더) 중복 집계하지 않고, 어제였으면
   // 이어서 +1, 그 외(하루 이상 건너뜀·최초 기록)면 1로 리셋한다. best는 count가 끊겨도 그대로 남아
@@ -2009,28 +2049,29 @@ export default function App() {
   // (v0.9.0, 앱) 채팅·친구·대국 알림 — 로그인한 계정으로 이 폰을 등록하고 로그아웃하면 지운다. 앱으로 돌아오면(폰 설정에서 권한을 켜고 왔을 수 있다) 다시 맞춘다.
   useEffect(() => {
     if (!loaded || !isNativeApp()) return;
-    const sync = () => { if (document.visibilityState !== "hidden") { clearDeliveredPush(); if (uid || !loadRefresh()) syncPush(uid); } };   // 저장된 로그인이 남아 있으면(연결이 없어 아직 못 되살림) 지우지 않는다
+    const sync = () => { if (document.visibilityState !== "hidden") { clearDeliveredPush(); if (netUid || !loadRefresh()) syncPush(netUid); } };   // 저장된 로그인이 남아 있으면(연결이 없어 아직 못 되살림) 지우지 않는다
     sync();
     window.addEventListener(PUSH_PREF_EVENT, sync); window.addEventListener("online", sync); document.addEventListener("visibilitychange", sync);
     return () => { window.removeEventListener(PUSH_PREF_EVENT, sync); window.removeEventListener("online", sync); document.removeEventListener("visibilitychange", sync); };
-  }, [loaded, uid]);
-  useEffect(() => { if (uid && (friendsOpen || chatsOpen)) askPushOnce(); }, [uid, friendsOpen, chatsOpen]);
+  }, [loaded, netUid]);
+  useEffect(() => { if (netUid && (friendsOpen || chatsOpen)) askPushOnce(); }, [netUid, friendsOpen, chatsOpen]);
   // 알림을 누르면 그 대화·친구 요청·대국으로 간다. 앱이 꺼져 있었으면 로그인이 되살아날 때까지 기다린다. 대국 중이거나 다른 계정에 온 알림이면 옮기지 않는다.
   const [pushTapped, setPushTapped] = useState(null);
   useEffect(() => listenPushTap((x) => { if (!pvpPlayActiveRef.current) setPushTapped(x); }), []);
   useEffect(() => {
-    if (!pushTapped || !loaded || !uid) return;
+    if (!pushTapped || !loaded || !netUid) return;
     const { kind, uid: to, sender, ref } = pushTapped;
     setPushTapped(null);
     if (to !== uid) return;
-    if (kind === "chat" || kind === "invite") {
+    if (kind === "feedback_reply") openFeedback({ view: "list", id: ref });
+    else if (kind === "chat" || kind === "invite") {
       if (!dockOn) { setFriendsOpen(false); setChatStart((s) => ({ name: sender, n: s.n + 1 })); setChatsOpen(true); pushScreen("chats"); return; }
       userProfile(sender).then((r) => { if (r) dock.open({ id: "chat:" + r.id, type: "chat", uid: r.id, username: r.username, photo: (r.pub && r.pub.photo) || null }); }).catch(() => { });
     } else if (kind === "invite_accepted") {
       if (ref) sbSelect("pvp_games?id=eq." + ref + "&status=eq.active&select=*").then((rows) => { if (rows && rows[0]) enterPvpGame(rows[0]); }).catch(() => { });
     } else if (dockOn) dock.open({ id: "friends", type: "friends" });
     else { setChatsOpen(false); setFriendsStart((s) => ({ tab: kind === "friend_request" ? "requests" : "friends", n: s.n + 1 })); setFriendsOpen(true); pushScreen("friends"); }
-  }, [pushTapped, loaded, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pushTapped, loaded, netUid]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  (v0.8.4) 로그인했으면 서버(attend_check_in)가 출석한 날을 기록하고 연속 일수를 세며, 7일째마다 OC 나이트 코인을 지급한다(금액·날짜를 클라이언트가 정하지 않음).
   //  서버를 못 쓰면(오프라인·SQL 반영 전) 이 기기 기록으로 센다(보상 없음). 게스트는 늘 이 기기 기록.
   const attendInflightRef = useRef("");
@@ -2054,7 +2095,8 @@ export default function App() {
       setAttendStreak(r.next);
       if (r.ticked) celebrateOnce(attendDay, { from: r.from, to: r.next.count, gainCoins: 0 });
     };
-    if (!uid) { local(); return; }
+    if (offlineAcct) return;   // 연결 없이 켠 계정: 이 기기에서 먼저 세면 서버의 출석과 보상이 빠진다. 연결된 뒤 서버가 센다
+    if (!netUid) { local(); return; }
     const key = uid + ":" + attendDay;
     if (attendInflightRef.current === key) return;
     attendInflightRef.current = key;
@@ -2065,7 +2107,7 @@ export default function App() {
       setAttendStreak(normalizeAttend({ count: to, best: Math.max(e.best | 0, to), lastDate: e.day }));
       if (e.first) celebrateOnce(e.day, { from: to - 1, to, gainCoins: Number(e.gainCoins) || 0 });
     }).catch(() => local());
-  }, [loaded, attendDay, attendStreak, dailyPuzzleStreak, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, attendDay, attendStreak, dailyPuzzleStreak, netUid]);   // eslint-disable-line react-hooks/exhaustive-deps
   // (v0.8.5, 사용자 요청) 헤더 연속 출석을 누르면 퍼즐 탭 대신 연속 출석 애니메이션을 다시 띄운다(어제 값 → 오늘 값 연출 그대로, 보상 표시 없음).
   const openAttendCelebrate = () => {
     const to = attendShown(attendStreak, attendDay);
@@ -2267,7 +2309,7 @@ export default function App() {
             </button>}
           </div>
           {/* (버그 수정) 알림은 시급성이 다른 정보라 세그먼트에 묶지 않고 오른쪽에 따로 분리해 둔다. */}
-          {user && <NotificationBell myUid={uid} onAccept={onAcceptNotif} onReject={onRejectNotif} onClaim={onClaimNotif} compact={narrowHeader} />}
+          {user && <NotificationBell key={netUid || "off"} myUid={netUid} onAccept={onAcceptNotif} onReject={onRejectNotif} onClaim={onClaimNotif} onOpenFeedback={(id) => openFeedback({ view: "list", id })} compact={narrowHeader} />}
           {user ? (
             <HeaderProfileMenu user={user} profile={profile} currentTitle={currentTitle} totalXp={totalXp} puzzleRating={puzzleRating} solvedCount={solved.size} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} compact={narrowHeader} onLogoutClick={() => setConfirmLogout(true)} onGoToProfile={openMyProfilePage} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }}
               mainQuestSummary={lessonSummary(lessonState)} solvedNos={[...solved].map((id) => puzzleNo(id))} onOpenPuzzle={onOpenPuzzle} mySolved={solved} myLineSolves={lineSolves} myUid={uid}
@@ -2352,6 +2394,7 @@ export default function App() {
       {suspension && uid && !deletionAt && !consentNeeded && <SuspendedNotice until={suspension.until} onClose={() => setSuspension(null)} />}
       {deletionAt && uid && <DeletionPendingModal scheduledAt={deletionAt} onCancelled={() => setDeletionAt(null)} onLogout={logout} />}
       <AnimatePresence>
+        {feedback && <FeedbackSheet key="feedback" myUid={uid} user={user} start={feedback} fromTab={feedbackTabRef.current} onLogin={() => { closeFeedback(); openAuth("login"); }} onClose={closeFeedback} />}
         {accountCenterOpen && user && (
           <AccountCenterModal
             myUid={uid}
@@ -2492,7 +2535,7 @@ export default function App() {
             <PlayPage seed={playGame} playQuest={playQuestSrv || playQuest} loggedIn={!!uid} onClose={requestClosePlay} engine={engine} onOpenReview={openReview} profile={profile} username={user} myUid={uid} onOpenProfile={openUserProfileByUsername} onPvpActiveChange={onPvpActiveChange} specialResume={specialResume} onConsumeSpecialResume={() => setSpecialResume(null)} onResumeSpecial={(g) => setSpecialResume({ gameType: g.game_type, game: g })} myPuzzleRating={puzzleRating} canEditContent={isDev || isCodev} questActive={tab === "store"} dailyQuest={dailyQuest} setDailyQuest={setDailyQuest} recentOpenings={recentOpenings} onOpenOpening={onOpenOpening} hasChesscom={!!profile.chesscom} questHighlight={questHighlight} puzzles={puzzles} puzzleSolved={solved} onOpenPuzzle={onOpenPuzzle} puzzleCtx={{ engine, liveOn, coachBubbleOn, lineClearOn, deleted: deletedPuzzles, lineSolves, likedPuzzles, repostedPuzzles, creatorUsernames, popularityScores, puzzleMomentum, contentVer, myUsername: user, puzzleRating }} />
           </div></ActivityVisible.Provider>
         )}
-        {!winPage && tab === "set" && <SettingsTab onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} quickLocked={!quickReviewAllowed(supporter)} supporter={supporter} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
+        {!winPage && tab === "set" && <SettingsTab onOpenFeedback={() => openFeedback({ view: "send" })} onOpenMyProfile={openMyProfilePage} onOpenBlockWindow={() => { if (!dockOn) return false; dock.open({ id: "blocklist", type: "blocklist" }); return true; }} key={"set-" + navNonce} profile={profile} setProfile={setProfile} engine={engine} engineStatus={engine.status} liveOn={liveOn} setLiveOn={setLiveOn} enginePref={enginePref} setEnginePref={setEnginePref} reviewSpeed={reviewSpeed} setReviewSpeed={setReviewSpeed} quickReview={quickReview} quickLocked={!quickReviewAllowed(supporter)} supporter={supporter} setQuickReview={setQuickReview} sharpOn={reviewSharpOn} setSharpOn={setReviewSharpOn} chesscomStatus={chesscom.status} chesscom={chesscom} user={user} myUid={uid} isDev={isDev} isCodev={isCodev} devOn={devOn} setDevOn={setDevOn} codevOn={codevOn} setCodevOn={setCodevOn} canManageCodev={canManageCodev} canEdit={canEdit} bumpContent={bumpContent} contentVer={contentVer} openAuth={openAuth} earnedTitles={earnedTitles} currentTitle={currentTitle} onEquipTitle={equipTitle} onOpenOpening={onOpenOpening} onOpenGame={onOpenGame} onOpenGameAnalyze={onOpenGameAnalyze} totalXp={totalXp} setTotalXp={(v) => economyDevSet(v, null).then((e) => e && applyEconomy(e)).catch(() => { })} puzzleRating={puzzleRating} ocCoins={ocCoins} setOcCoins={(v) => economyDevSet(null, v).then((e) => e && applyEconomy(e)).catch(() => { })} solvedCount={solved.size} lessonState={lessonState} puzzles={puzzles} solved={solved} likedPuzzles={likedPuzzles} likeCounts={likeCounts} onToggleLike={onToggleLike} repostedPuzzles={repostedPuzzles} repostCounts={repostCounts} onToggleRepost={onToggleRepost} shareCounts={shareCounts} onShare={onShare} onOpenPuzzle={onOpenPuzzle} bgmOn={bgmOn} bgmVolume={bgmVolume} onToggleBgm={toggleBgm} onBgmVolumeChange={onBgmVolumeChange} sfxOn={sfxOn} sfxVolume={sfxVolume} onToggleSfx={toggleSfx} onSfxVolumeChange={onSfxVolumeChange} reviewUnlocked={reviewUnlocked} lineClearOn={lineClearOn} setLineClearOn={setLineClearOn} puzzleClearOn={puzzleClearOn} setPuzzleClearOn={setPuzzleClearOn} coachBubbleOn={coachBubbleOn} setCoachBubbleOn={setCoachBubbleOn} mgDangerOn={mgDangerOn} setMgDangerOn={setMgDangerOn} moveFxMode={moveFxMode} setMoveFxMode={setMoveFxMode} onOpenAccountCenter={() => { setAccountCenterOpen(true); pushScreen("account-center"); }} loginShakeTick={loginShakeTick} onOpenUserProfile={openUserProfileByUsername} />}
       </main>
 
       {/* (버그 수정) 안드로이드 Chrome은 스크롤 중 주소창이 접히고 펼쳐지며 뷰포트 높이가 실시간으로

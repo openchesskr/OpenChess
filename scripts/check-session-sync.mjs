@@ -39,8 +39,16 @@ S.saveSession("r1", "u1");
   ok(r.every(Boolean) && used.join() === "r1,r2" && S.loadRefresh() === "r3", "두 탭이 같은 refresh token을 동시에 씀(BUG-278): " + used);
 }
 S.saveSession("rB", "u2"); { let called = false; await S.refreshStoredSession(async () => { called = true; return good("x"); }, { expectUid: "u1" }); ok(!called && S.loadRefresh() === "rB", "다른 계정의 토큰으로 갱신함"); }
-for (const [a, want] of [[{ token: null, myUid: "a" }, "logout"], [{ token: null, myUid: null }, "none"], [{ token: "t", storedUid: "a", myUid: null }, "adopt"], [{ token: "t", storedUid: "b", myUid: "a" }, "adopt"], [{ token: "t", storedUid: "a", myUid: "a" }, "none"], [{ token: "t", storedUid: null, myUid: "a" }, "none"]])
+for (const [a, want] of [[{ token: null, myUid: "a" }, "logout"], [{ token: null, myUid: null }, "none"], [{ token: "t", storedUid: "a", myUid: null }, "adopt"], [{ token: "t", storedUid: "b", myUid: "a" }, "adopt"], [{ token: "t", storedUid: "a", myUid: "a" }, "none"], [{ token: "t", storedUid: null, myUid: "a" }, "none"],
+  [{ token: "t", storedUid: "a", myUid: "a", offline: true }, "adopt"], [{ token: null, myUid: "a", offline: true }, "logout"]])
   ok(S.decideSession(a) === want, "decideSession " + JSON.stringify(a) + " ≠ " + want);
+
+// (v0.9.7, BUG-361) 연결 없이 켜기: 로그인이 남아 있는 계정의 기록만 연다
+{ const raw = JSON.stringify({ acct: "alice", solved: ["a"] });
+  ok(S.offlineAccount({ token: "t", uid: "u1", raw }).username === "alice", "연결 없이 켰을 때 마지막 계정을 열지 않음");
+  for (const a of [{ token: null, uid: "u1", raw }, { token: "t", uid: null, raw }, { token: "t", uid: "u1", raw: null }, { token: "t", uid: "u1", raw: "{}" }, { token: "t", uid: "u1", raw: "깨짐" }]) ok(S.offlineAccount(a) === null, "열면 안 되는 기록을 엶: " + JSON.stringify(a));
+  const slow = new Promise((r) => setTimeout(r, 30, "늦음")), w = await S.settleWithin(slow, 5); ok(w.late && await slow === "늦음", "답이 없는 복원을 기다리다 멈춤");
+  ok((await S.settleWithin(Promise.resolve(3), 50)).value === 3 && (await S.settleWithin(Promise.reject(new Error("x")), 50)).error.message === "x", "settleWithin 결과"); }
 
 // ②
 B.rememberSynced("progress", "u1", { a: 1, b: { y: 2, x: [1, { q: 1, p: 2 }] } });

@@ -78,9 +78,16 @@ const WAITS = [4000, 15000, 60000, 300000];
 /** 다시 보내도 같은 답인 거절(잘못된 값). 로그인 만료(401), 권한(403), 시간 초과, 요청 제한, 서버 오류는 아니다. */
 export const isRejected = (status) => status === 400 || status === 409 || status === 413 || status === 422;
 
+/** (v0.9.7, BUG-361) 서버 없이 켠 앱이 기기에 남은 값으로 시작할 때, 저장하지 못한 변경을 되돌려 "마지막으로 서버와 맞춘 값"을 얻는다(undo). redo는 기기 값에 그 변경을 얹는다. */
+export function patchDiff(value, diff, side) {
+  const out = { ...value };
+  for (const [k, d] of Object.entries(diff || {})) { if (d[side] === undefined) delete out[k]; else out[k] = d[side]; }
+  return out;
+}
+
 /** io: { read(kind, uid) → 서버 값, write(kind, uid, value, extra), canSend() → 지금 보낼 수 있는지(로그인됨), refresh() → 토큰 갱신, storage, now, later(fn, ms) → 취소 함수 } */
 export function createAccountSync(io) {
-  const cur = {}, subs = new Set();
+  const cur = {}, subs = new Set(); let offlineUid = null;
   const box = (kind, uid) => OUTBOX_KEY + kind + ":" + uid;
   const load = (kind, uid) => { try { const d = JSON.parse(io.storage().getItem(box(kind, uid))); return isObj(d) ? d : null; } catch { return null; } };
   const keep = (s) => {   // 이 기기에 적어 둔다. 앱이 그대로 꺼져도 다음에 켤 때 이어진다
@@ -98,7 +105,7 @@ export function createAccountSync(io) {
   const live = (s) => cur[s.kind] === s;
   const retry = (s) => { if (s.cancel) s.cancel(); s.cancel = io.later(() => { s.cancel = null; push(s); }, WAITS[Math.min(s.tries++, WAITS.length - 1)]); };
   async function push(s) {
-    if (s.busy || !live(s) || !io.canSend()) return;
+    if (s.busy || !live(s) || s.uid === offlineUid || !io.canSend()) return;
     if (s.cancel) { s.cancel(); s.cancel = null; }
     s.busy = true;
     try {
@@ -122,7 +129,7 @@ export function createAccountSync(io) {
   }
   /* 다른 기기가 저장한 것을 받아 온다. 이 기기의 저장하지 못한 변경은 그대로 얹는다. */
   async function pull(s) {
-    if (s.busy || !live(s) || !io.canSend()) return;
+    if (s.busy || !live(s) || s.uid === offlineUid || !io.canSend()) return;
     s.busy = true;
     try {
       const srv = (await io.read(s.kind, s.uid)) || {}; if (!live(s)) return;
@@ -134,14 +141,28 @@ export function createAccountSync(io) {
   return {
     /** 서버에서 막 읽은 값을 알려 준다. 이 기기에 저장하지 못한 변경이 남아 있으면 합친 값을 돌려준다. */
     loaded(kind, uid, theirs) {
-      const s = open(kind, uid, theirs), d = load(kind, uid);
+      const s = open(kind, uid, theirs); s.real = true; const d = load(kind, uid);
       s.at = io.now(); s.stale = false;
       if (d) { try { s.mine = applyDiff(theirs, d); } catch { s.mine = theirs; } s.kept = null; try { s.kept = io.storage().getItem(box(kind, uid)); } catch { } io.later(() => push(s), 1500); }
       return s.mine;
     },
+    /** (v0.9.7, BUG-361) 서버 없이 그 계정으로 시작한다. 이 기기에 저장된 값(cached: { progress, profile })에 저장하지 못한 변경을 얹어 돌려준다.
+     *  뒤이어 처음 save한 값을 기준으로 삼아, 그 뒤의 변경만 적어 둔다. 기준이 없으면 모든 칸이 바뀐 것으로 보여 다른 기기의 기록을 덮는다. */
+    offline(uid, cached) {
+      for (const k of Object.keys(cur)) { if (cur[k].cancel) cur[k].cancel(); delete cur[k]; }
+      offlineUid = uid;
+      const out = {}; for (const kind of Object.keys(cached)) out[kind] = patchDiff(cached[kind], load(kind, uid), "v");
+      return out;
+    },
+    /** 서버에서 읽은 계정 값으로 화면을 바꿨거나 로그아웃했다. 이때부터 다시 서버에 보낸다. */
+    async online() { if (!offlineUid) return; offlineUid = null; await Promise.all(Object.values(cur).filter((s) => s.real && keep(s)).map(push)); },
+    /** 다음 save가 기준으로 쓰이는지(바뀐 값이 아니므로 다른 탭에 보내지 않는다). */
+    isBaseline: (kind, uid) => offlineUid === uid && !(cur[kind] && cur[kind].uid === uid),
     /** 지금 값. 서버 값과 다르면 보낸다. */
     save(kind, uid, value, extra) {
-      let s = cur[kind]; if (!s || s.uid !== uid) s = open(kind, uid, {});
+      let s = cur[kind];
+      if (s && s.real && s.uid === uid && uid === offlineUid) return;   // 서버 값은 왔고 화면은 아직 기기 기록이다. 저장하면 서버 값을 옛 값으로 되돌린다
+      if (!s || s.uid !== uid) { s = open(kind, uid, offlineUid === uid ? patchDiff(value, load(kind, uid), "b") : {}); if (offlineUid === uid) { try { s.kept = io.storage().getItem(box(kind, uid)); } catch { /* 저장소 없음 */ } } }
       s.mine = value; if (extra !== undefined) s.extra = extra;
       if (keep(s)) return push(s);
     },

@@ -17,7 +17,7 @@ import { tierFromXp, gmPhotoRingStyle, TIER_COLORS, tierGlowHex, TIERS, tierGrad
 import { DEX_VIEW_PATH, DEX_PATHS } from "../lib/dexRoutes.js";
 import { TierLogoDisc } from "../components/pieces.jsx";
 import { T, MOTION_EASE, tierPieceSrc } from "../lib/theme.js";
-import { Sparkles, ChevronRight, Bell, Play, Search, Check, X, Target, Star, Crown, Library, Settings, Users, Info, ChevronDown, EyeOff, Eye } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
+import { Sparkles, ChevronRight, Bell, Mail, Play, Search, Check, X, Target, Star, Crown, Library, Settings, Users, Info, ChevronDown, EyeOff, Eye } from "../components/ocIcons.jsx";   // (v0.7.5) OpenChess 파셋 아이콘(예전 lucide 대체)
 import { SITE_FONT } from "../components/engineLines.jsx";
 import { motion, AnimatePresence, useMotionValue, useTransform, animate as animateMv } from "framer-motion";
 import { drawKindLabel } from "../lib/chessRules.js";
@@ -1344,7 +1344,7 @@ async function authSetPassword(recovery, password) {
 }
 /* 진도 저장(본인만; RLS 가 auth.uid()=id 강제) */
 // (v0.8.8, BUG-277) 다른 탭에서 받은 값·서버에서 막 읽은 값과 같으면 저장하지 않고, 새 값이면 저장하면서 다른 탭에도 보낸다(lib/tabSync.js).
-export function progressSave(uid, progress) { if (!SB_ON || !uid) return; if (!shareIfChanged("progress", uid, progress)) return; accountSync.save("progress", uid, progress); }
+export function progressSave(uid, progress) { if (!SB_ON || !uid) return; if (accountSync.isBaseline("progress", uid)) rememberSynced("progress", uid, progress); else if (!shareIfChanged("progress", uid, progress)) return; accountSync.save("progress", uid, progress); }
 // (기능2) 공개 프로필: 별도 테이블 profiles_public 에 클라이언트가 업서트/조회(계정 스키마와 독립). 미설정 시 무해하게 비활성.
 export function publishProfile(uid, username, pub) { if (!SB_ON || !uid) return; accountSync.save("profile", uid, pub, (username || "").toLowerCase()); }
 // (v0.9.4, BUG-356) 저장 실패와 다른 기기의 변경을 처리하는 저장 담당(lib/accountSync.js)
@@ -1386,6 +1386,7 @@ function notifText(n) {
   if (n.kind === "tier_up") return t("티어 {0} 승급", p.tierLabel);
   // (v0.5.6, 사용자 요청) 선정 팝업(PuzzleSelectedModal)을 없애고 알림 창에서만 알린다 — 어떤 퍼즐인지 번호까지.
   if (n.kind === "daily_puzzle_selected") return p.no != null ? t("내가 만든 {0:이/가} 오늘의 퍼즐로 선정", t("퍼즐 #{0}", p.no)) : t("내 퍼즐이 오늘의 퍼즐로 선정");
+  if (n.kind === "feedback_reply") return t("보낸 의견에 답장 도착");
   return t("알림");
 }
 function notifIcon(kind) {
@@ -1393,9 +1394,10 @@ function notifIcon(kind) {
   if (kind === "title_earned") return <Star size={15} style={{ color: T.brassHi }} />;
   if (kind === "tier_up") return <Sparkles size={15} style={{ color: T.brassHi }} />;
   if (kind === "daily_puzzle_selected") return <Target size={15} style={{ color: T.brassHi }} />;
+  if (kind === "feedback_reply") return <Mail size={15} style={{ color: T.brassHi }} />;
   return <Info size={15} style={{ color: T.inkSoft }} />;
 }
-export function NotificationBell({ myUid, onAccept, onReject, onClaim, compact }) {
+export function NotificationBell({ myUid, onAccept, onReject, onClaim, onOpenFeedback, compact }) {
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   // (18차 UX4) 읽음/응답 처리한 알림이 30초 폴링(서버 반영 지연)으로 다시 미확인으로 되살아나지 않도록
@@ -1511,6 +1513,7 @@ export function NotificationBell({ myUid, onAccept, onReject, onClaim, compact }
                         <button onClick={() => respond(n, "rejected")} className="press" style={{ padding: "4px 10px", borderRadius: 7, background: "transparent", color: T.inkSoft, fontWeight: 700, fontSize: 11, border: "1px solid #C9B58C", cursor: "pointer" }}>{t("거절")}</button>
                       </div>
                     ))}
+                    {n.kind === "feedback_reply" && onOpenFeedback && <button onClick={() => { setOpen(false); onOpenFeedback(Number(n.payload && n.payload.id) || null); }} className="press" style={{ marginTop: 6, padding: "4px 10px", borderRadius: 7, background: "linear-gradient(180deg," + T.brass + ",#A8842F)", color: "#241509", fontWeight: 800, fontSize: 11, border: "none", cursor: "pointer" }}>{t("답장 보기")}</button>}
                     {n.kind === "daily_puzzle_selected" && ((n.payload && n.payload.claimed) ? (
                       <div style={{ marginTop: 6, fontSize: 11, fontWeight: 800, color: T.best }}>{t("수령 완료")}</div>
                     ) : (

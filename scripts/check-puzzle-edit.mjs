@@ -89,7 +89,7 @@ if (!/firstBranches > 1 \? 2 : 1/.test(common)) fails.push("genPuzzleTree가 fir
   if (!/'puzzleRating', public\._puzzle_rating_ensure\(v_uid\)/.test(sq)) fails.push("economy_get이 서버 퍼즐 레이팅을 돌려주지 않음");
   if (!/export const puzzleRatingResult = [^\n]*"puzzle_rating_result"/.test(shell)) fails.push("shell.jsx에 puzzleRatingResult가 없음");
   const ev = (app.match(/const onPuzzleRatingEvent = useCallback\([\s\S]*?\}, \[uid\]\);/) || [""])[0];
-  if (!ev || !/if \(uid\) \{[\s\S]*puzzleRatingResult\(/.test(ev) || /if \(uid\) \{[^}]*puzzleEloUpdate/.test(ev)) fails.push("로그인 사용자의 퍼즐 레이팅을 브라우저가 계산함(서버 응답만 반영해야 함)");
+  if (!ev || !/if \(uid\) \{[\s\S]*rewards\.add\("rate"/.test(ev) || !/kind === "rate" \? puzzleRatingResult\(/.test(app) || !/if \(kind === "rate"\) \{ if \(r\.rating != null[^\n]*setPuzzleRating\(Number\(r\.rating\)\)/.test(app) || /if \(uid\) \{[^}]*puzzleEloUpdate/.test(ev)) fails.push("로그인 사용자의 퍼즐 레이팅을 브라우저가 계산함(서버 응답만 반영해야 함)");
   if (!/e\.puzzleRating != null[^\n]*setPuzzleRating\(/.test(app)) fails.push("applyEconomy가 서버 퍼즐 레이팅을 반영하지 않음");
   if ((pz.match(/onPuzzleRatingEvent\("(win|loss)", avgRating, ratingNo\)/g) || []).length !== 2) fails.push("풀이 화면이 레이팅 이벤트에 퍼즐 번호(ratingNo)를 넘기지 않음");
 }

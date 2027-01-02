@@ -22,7 +22,7 @@ export function sbTokenLeftMs(now = Date.now()) {
 export function setSbToken(token) { SB_TOKEN = token || null; if (sbClient) sbClient.realtime.setAuth(SB_TOKEN || SB_KEY); }
 // (v0.9.0) 상대 폰으로 가는 알림 — 상대에게 알릴 일을 저장한 뒤 서버를 깨운다. 무엇을 보낼지는 DB 트리거가 정하므로 내용은 싣지 않는다(api/_lib/push.js).
 //  연달아 보낸 메시지는 한 번으로 묶는다. keepalive라 보내자마자 창을 닫아도 전달된다. 서버에 Firebase 설정이 없으면 이번 접속 동안 더 부르지 않는다.
-const PUSH_RPCS = new Set(["friend_request", "friend_request_by_mid", "friend_accept", "pvp_invite_friend", "pvp_invite_respond"]);
+const PUSH_RPCS = new Set(["friend_request", "friend_request_by_mid", "friend_accept", "pvp_invite_friend", "pvp_invite_respond", "feedback_reply"]);
 let pushTimer = 0, pushOff = false;
 function pokePush() {
   if (pushOff || pushTimer || !SB_TOKEN) return;

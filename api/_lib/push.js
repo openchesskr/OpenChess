@@ -7,13 +7,13 @@ import { authUser, rateLimited } from "./server.js";
 
 // {0} = 보낸 사람 아이디
 export const PUSH_TEXT = {
-  ko: { chat: "새 메시지", invite: "대국 신청 도착. 눌러서 응답", invite_accepted: "대국 신청 수락. 대국 시작됨", friend_request: "친구 요청 도착", friend_accepted: "친구 요청 수락" },
-  en: { chat: "New message", invite: "Challenged you to a game. Tap to respond", invite_accepted: "Accepted your challenge. The game has started", friend_request: "Sent you a friend request", friend_accepted: "Accepted your friend request" },
-  ja: { chat: "新しいメッセージ", invite: "対局の申し込みが届きました。タップして返答", invite_accepted: "対局の申し込みが承諾されました。対局開始", friend_request: "フレンド申請が届きました", friend_accepted: "フレンド申請が承認されました" },
-  zh: { chat: "新消息", invite: "向你发起对局邀请，点按回应", invite_accepted: "接受了你的对局邀请，对局已开始", friend_request: "向你发送了好友请求", friend_accepted: "接受了你的好友请求" },
-  es: { chat: "Mensaje nuevo", invite: "Te retó a una partida. Toca para responder", invite_accepted: "Aceptó tu reto. La partida ha comenzado", friend_request: "Te envió una solicitud de amistad", friend_accepted: "Aceptó tu solicitud de amistad" },
-  hi: { chat: "नया संदेश", invite: "बाज़ी की चुनौती भेजी। जवाब देने के लिए टैप करें", invite_accepted: "आपकी चुनौती स्वीकार की। बाज़ी शुरू हो गई", friend_request: "मित्र अनुरोध भेजा", friend_accepted: "आपका मित्र अनुरोध स्वीकार किया" },
-  uz: { chat: "Yangi xabar", invite: "Sizni partiyaga chorladi. Javob berish uchun bosing", invite_accepted: "Chaqiruvingizni qabul qildi. Partiya boshlandi", friend_request: "Do‘stlik so‘rovi yubordi", friend_accepted: "Do‘stlik so‘rovingizni qabul qildi" },
+  ko: { chat: "새 메시지", invite: "대국 신청 도착. 눌러서 응답", invite_accepted: "대국 신청 수락. 대국 시작됨", friend_request: "친구 요청 도착", friend_accepted: "친구 요청 수락", feedback_reply: "보낸 의견에 답장 도착" },
+  en: { chat: "New message", invite: "Challenged you to a game. Tap to respond", invite_accepted: "Accepted your challenge. The game has started", friend_request: "Sent you a friend request", friend_accepted: "Accepted your friend request", feedback_reply: "Replied to your feedback" },
+  ja: { chat: "新しいメッセージ", invite: "対局の申し込みが届きました。タップして返答", invite_accepted: "対局の申し込みが承諾されました。対局開始", friend_request: "フレンド申請が届きました", friend_accepted: "フレンド申請が承認されました", feedback_reply: "お送りいただいたご意見に返信が届きました" },
+  zh: { chat: "新消息", invite: "向你发起对局邀请，点按回应", invite_accepted: "接受了你的对局邀请，对局已开始", friend_request: "向你发送了好友请求", friend_accepted: "接受了你的好友请求", feedback_reply: "回复了你的反馈" },
+  es: { chat: "Mensaje nuevo", invite: "Te retó a una partida. Toca para responder", invite_accepted: "Aceptó tu reto. La partida ha comenzado", friend_request: "Te envió una solicitud de amistad", friend_accepted: "Aceptó tu solicitud de amistad", feedback_reply: "Respondió a tu comentario" },
+  hi: { chat: "नया संदेश", invite: "बाज़ी की चुनौती भेजी। जवाब देने के लिए टैप करें", invite_accepted: "आपकी चुनौती स्वीकार की। बाज़ी शुरू हो गई", friend_request: "मित्र अनुरोध भेजा", friend_accepted: "आपका मित्र अनुरोध स्वीकार किया", feedback_reply: "आपकी राय का जवाब दिया" },
+  uz: { chat: "Yangi xabar", invite: "Sizni partiyaga chorladi. Javob berish uchun bosing", invite_accepted: "Chaqiruvingizni qabul qildi. Partiya boshlandi", friend_request: "Do‘stlik so‘rovi yubordi", friend_accepted: "Do‘stlik so‘rovingizni qabul qildi", feedback_reply: "Fikringizga javob berdi" },
 };
 // 채널 이름은 src/lib/pushNotify.js가 폰에 만든다. ttl(초): 폰이 꺼져 있다가 뒤늦게 켜졌을 때 이미 의미 없는 알림이 울리지 않게 한다.
 const KIND = {
@@ -22,6 +22,7 @@ const KIND = {
   invite_accepted: { channel: "games", ttl: 120, perPair: [6, 60] },
   friend_request: { channel: "friends", ttl: 86400, perPair: [2, 86400] },   // 요청과 취소를 되풀이해 알림을 쏟아 내지 못하게
   friend_accepted: { channel: "friends", ttl: 86400, perPair: [2, 86400] },
+  feedback_reply: { channel: "support", ttl: 604800, perPair: [10, 86400] },
 };
 
 export function buildMessage(row) {
