@@ -7,6 +7,7 @@ import { LOOP, usePerfLite, isLite } from "./lib/perfMode.js";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { AsciiMarquee, ScrambleText } from "./components/OpenTextArt.jsx";
 import { FacetDiamond, GOLD, facetRamp } from "./components/facetIcons.jsx";
+import { DeckAttackFace } from "./components/deckmateCards.jsx";
 import { QCOLOR } from "./lib/moveKinds.js";
 import { CutPanel, Tag, Sys, Brackets, AsciiRule, KIT_CSS, StatusTicker, AmbientLayer, FooterMark, useAutoCycle, FloatGlyph, EqBars, cut, para, octagon } from "./components/AboutKit.jsx";
 import { usePageTitle } from "./lib/pageTitle.js";
@@ -481,55 +482,84 @@ const GLASS = { background: "linear-gradient(155deg, rgba(58,37,22,.62), rgba(27
 
 
 
-// (v0.9.5) 이번 버전(최신)의 핵심: 프리무브. 큰 칸에서 실제 수순(1.e4 뒤 Nf3, Bc4, O-O를 쌓고 e5, Nc6, Nf6에 하나씩 나감)을 그대로 보여 준다.
-//  오른쪽 위: 까다로운 수 배지를 나머지 등급 10종이 둘러싼다. 오른쪽 아래: 새 기본 기물 6종이 흑과 백으로 뒤집힌다.
-const PRE_BACK = ["R", "N", "B", "Q", "K", "B", "N", "R"], PRE_SANS = ["Nf3", "Bc4", "O-O"];
-const PRE_PIECES = PRE_BACK.flatMap((t, c) => [["w" + t, c, 7], ["wP", c, 6], ["b" + t, c, 0], ["bP", c, 1]]);
-// [처음 칸, 옮긴 칸, 몇 번째 장면부터]
-const PRE_MOVES = { "4,6": [[4, 4], 0], "6,7": [[5, 5], 1], "5,7": [[2, 4], 2], "4,7": [[6, 7], 3], "7,7": [[5, 7], 3], "4,1": [[4, 3], 4], "1,0": [[2, 2], 5], "6,0": [[5, 2], 6] };
-const PRE_RED = [[[6, 7], [5, 5]], [[5, 7], [2, 4]], [[4, 7], [6, 7]]];
-function PremoveDemo() {
-  const [k, cycRef] = useAutoCycle(8, 1150), f = isLite() ? 3 : k, dur = isLite() ? 0 : 0.32;
-  const red = PRE_RED.filter((_, i) => f > i && f < i + 4).flat(), isRed = (c, r) => red.some((x) => x[0] === c && x[1] === r);
+// (v0.9.6) 이번 버전(최신)의 핵심: 멈추지 않는 리뷰 그래프. 맨 위 넓은 칸에서 평가치와 두 진영의 정확도가 한 펜으로 이어서 그려진다.
+//  아래 세 칸: 승률 93%에서 33%로 떨어진 수의 배지가 실수에서 블런더로 바뀜, 공격 카드의 남은 턴이 줄어듦, 한 장으로 겹쳐 있던 동명이인이 두 장으로 갈라짐.
+const FLOW_EVAL = [0, 20, 30, 10, 45, 60, 35, 70, 40, 95, 80, 150, 60, 110, 190, 120, 210, 90, 30, -40, 20, 130, 240, 310, 420];
+const FLOW_ACC = [[100, 98, 95, 96, 92, 93, 90, 92, 88, 90, 91, 92.5], [100, 94, 96, 88, 90, 84, 86, 79, 81, 74, 70, 66]];
+const flowPts = (arr, w, h, f) => arr.map((v, i) => [(i / (arr.length - 1)) * w, h - f(v) * h]);
+// 꺾이지 않게 중간점을 잇는 곡선
+const flowPath = (p) => p.reduce((d, [x, y], i) => { if (!i) return "M" + x + " " + y; const [px, py] = p[i - 1], mx = (px + x) / 2; return d + "C" + mx + " " + py + " " + mx + " " + y + " " + x + " " + y; }, "");
+const FLOW_LINE = flowPath(flowPts(FLOW_EVAL, 600, 200, (v) => 0.5 + Math.atan(v / 220) / Math.PI));
+function FlowClip({ id, w, h }) {
+  const still = isLite();
+  return <clipPath id={id}><motion.rect x="0" y="-6" height={h + 12} initial={{ width: still ? w : 0 }} animate={still ? undefined : { width: [0, w, w] }} transition={{ duration: 10, times: [0, 0.88, 1], ease: "linear", repeat: LOOP() }} /></clipPath>;
+}
+function ReviewFlowDemo() {
+  const frame = { position: "relative", background: "#1B1009", boxShadow: "inset 0 0 0 1px rgba(196,154,80,.35)", clipPath: octagon(10), overflow: "hidden", minWidth: 0 };
+  return (
+    <div aria-hidden="true" className="about-flow" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "minmax(0,2.1fr) minmax(0,1fr)", gap: 12 }}>
+      <div style={{ ...frame, minHeight: "clamp(160px, 24vw, 270px)" }}>
+        <svg viewBox="0 0 600 200" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+          <defs><FlowClip id="ab-flow-e" w={600} h={200} /></defs>
+          {[1, 2, 3, 4, 5].map((i) => <rect key={i} x={i * 100} y="0" width="1" height="200" fill="rgba(196,154,80,.14)" />)}
+          <g clipPath="url(#ab-flow-e)"><path d={FLOW_LINE + "L600 200L0 200Z"} fill="#EFE3CB" /></g>
+          <rect x="0" y="99.4" width="600" height="1.2" fill="rgba(196,154,80,.75)" />
+        </svg>
+      </div>
+      <div style={{ display: "grid", gridTemplateRows: "1fr 1fr", gap: 12, minWidth: 0 }}>
+        {FLOW_ACC.map((acc, k) => (
+          <div key={k} style={{ ...frame, minHeight: 74 }}>
+            <svg viewBox="0 0 300 100" preserveAspectRatio="none" style={{ position: "absolute", left: 0, top: "12%", width: "100%", height: "76%", overflow: "visible" }}>
+              <defs><FlowClip id={"ab-flow-" + k} w={300} h={100} /></defs>
+              <g clipPath={"url(#ab-flow-" + k + ")"}><path d={flowPath(flowPts(acc, 300, 100, (v) => (v - 55) / 45))} fill="none" stroke={k ? "#E39A5C" : "#8FC46A"} strokeWidth="4" vectorEffect="non-scaling-stroke" strokeLinecap="round" /></g>
+            </svg>
+            <img src={DECO_PIECE_SRC[k ? "bK" : "wK"]} alt="" loading="lazy" style={{ position: "absolute", left: 10, bottom: 8, height: 34, width: 34, padding: 3, boxSizing: "border-box", objectFit: "contain", background: k ? "#E9D3A6" : "#7B4D2E", clipPath: octagon(6) }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function BlunderDemo() {
+  const [k, cycRef] = useAutoCycle(4, 1100), f = isLite() ? 3 : k, win = f ? 33 : 93;
   return (
     <div ref={cycRef} aria-hidden="true" style={{ marginTop: 20 }}>
-      <div style={{ position: "relative", width: "calc(100% - 18px)", maxWidth: 590, margin: "9px auto 0", aspectRatio: "1 / 1", boxShadow: "0 0 0 8px #241509, 0 0 0 9px rgba(196,154,80,.5), 0 26px 40px -18px rgba(0,0,0,.8)" }}>
-        {Array.from({ length: 64 }, (_, i) => { const c = i % 8, r = i >> 3; return (
-          <span key={i} style={{ position: "absolute", left: c * 12.5 + "%", top: r * 12.5 + "%", width: "12.6%", height: "12.6%", background: (c + r) % 2 ? "#7B4D2E" : "#E9D3A6" }}>
-            <span style={{ position: "absolute", inset: 0, background: "rgba(235,64,52,.68)", opacity: isRed(c, r) ? 1 : 0, transition: "opacity .2s" }} />
-          </span>); })}
-        {PRE_PIECES.map(([p, c, r]) => { const m = PRE_MOVES[c + "," + r], [x, y] = m && f >= m[1] ? m[0] : [c, r]; return (
-          <motion.img key={c + "," + r} src={DECO_PIECE_SRC[p]} alt="" draggable={false} initial={false} animate={{ left: x * 12.5 + "%", top: y * 12.5 + "%" }} transition={{ duration: dur, ease: [0.22, 0.9, 0.32, 1] }}
-            style={{ position: "absolute", width: "12.5%", height: "12.5%", padding: "1%", boxSizing: "border-box", objectFit: "contain" }} />); })}
+      <div style={{ position: "relative", height: 34, background: "#1B1009", clipPath: para(10), overflow: "hidden" }}>
+        <span style={{ position: "absolute", inset: 0, transformOrigin: "0 50%", transform: "scaleX(" + win / 100 + ")", transition: isLite() ? "none" : "transform .55s cubic-bezier(.2,.9,.3,1)", background: "linear-gradient(180deg,#F6EEDC 50%,#DCC9A4 50%)" }} />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8, maxWidth: 608, margin: "20px auto 0" }}>
-        {PRE_SANS.map((san, i) => { const queued = f > i && f < i + 4, done = f >= i + 4; return (
-          <span key={san} style={{ height: 42, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, clipPath: para(9), fontSize: 16, fontWeight: 900, transition: "background .25s, color .25s",
-            background: queued ? "linear-gradient(180deg,#E5604E 50%,#C9452F 50%)" : done ? "linear-gradient(180deg,#8FB55E 50%,#76994A 50%)" : "rgba(27,16,9,.5)", color: queued ? "#FFF3EA" : done ? "#1E2A10" : "rgba(184,167,140,.45)" }}>{done && <Check size={16} />}{san}</span>); })}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 16 }}>
+        <span style={{ fontSize: 40, fontWeight: 900, fontStyle: "italic", lineHeight: 1, color: f ? "#F08A78" : T.ivoryHi, fontVariantNumeric: "tabular-nums", transition: "color .3s" }}>{win}%</span>
+        <span style={{ position: "relative", width: 76, height: 76 }}>
+          {["Mistake", "Blunder"].map((n, i) => { const on = i ? f >= 2 : f === 1; return <img key={n} src={MOVE_IMG(n)} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transition: "opacity .25s, transform .35s cubic-bezier(.2,1.5,.4,1)", opacity: on ? 1 : 0, transform: on ? "none" : "scale(.5)" }} />; })}
+        </span>
       </div>
     </div>
   );
 }
-const RING = ["Brilliant", "Only", "Best", "Excellent", "Good", "Book", "Inaccuracy", "Mistake", "Miss", "Blunder"];
-function TrickyDemo() {
-  const [k, cycRef] = useAutoCycle(RING.length, 700);
+function AttackRestDemo() {
+  const [k, cycRef] = useAutoCycle(5, 1000), rest = isLite() ? 2 : [0, 3, 2, 1, 0][k];
   return (
-    <div ref={cycRef} aria-hidden="true" style={{ position: "relative", width: "100%", maxWidth: 250, margin: "18px auto 0", aspectRatio: "1 / 1" }}>
-      <span style={{ position: "absolute", inset: "24%", borderRadius: "50%", background: "radial-gradient(circle, rgba(121,102,244,.6), transparent 70%)" }} />
-      <motion.img src={MOVE_IMG("Tricky")} alt="" animate={isLite() ? undefined : { rotate: [-5, 5, -5], scale: [1, 1.05, 1] }} transition={{ duration: 3.2, repeat: LOOP(), ease: "easeInOut" }} style={{ position: "absolute", left: "28%", top: "28%", width: "44%", height: "44%" }} />
-      {RING.map((n, i) => { const a = (i / RING.length) * Math.PI * 2 - Math.PI / 2; return (
-        <img key={n} src={MOVE_IMG(n)} alt="" style={{ position: "absolute", width: "16%", left: 42 + Math.cos(a) * 41 + "%", top: 42 + Math.sin(a) * 41 + "%", transition: "transform .3s, opacity .3s", transform: k === i ? "scale(1.25)" : "none", opacity: k === i ? 1 : 0.6 }} />); })}
+    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 22, display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10, maxWidth: 250, marginInline: "auto" }}>
+      {["ban", "lock", "rewind"].map((kind, i) => (
+        <span key={kind} style={{ position: "relative", aspectRatio: "22 / 31", transition: "transform .3s cubic-bezier(.2,1.3,.4,1)", transform: k === 1 && i === 1 ? "translateY(-10px)" : rest ? "translateY(4px)" : "none" }}>
+          <DeckAttackFace kind={kind} />
+          <span style={{ position: "absolute", inset: "6% 8%", borderRadius: 5, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(16,8,3,.68)", color: "#F8E2A0", fontSize: 34, fontWeight: 900, opacity: rest ? 1 : 0, transition: "opacity .25s" }}>{rest || ""}</span>
+        </span>))}
     </div>
   );
 }
-function NewPiecesDemo() {
-  const [k, cycRef] = useAutoCycle(12, 420);
+const NAMESAKES = [["Svane", "Rasmus", "Frederik"], ["Le", "Quang Liem", "Tuan Minh"], ["Saric", "Ivan", "Igor"]];
+function NamesakeDemo() {
+  const [k, cycRef] = useAutoCycle(NAMESAKES.length * 2, 1300), f = isLite() ? 1 : k, [last, ...first] = NAMESAKES[f >> 1], split = f % 2 === 1;
   return (
-    <div ref={cycRef} aria-hidden="true" style={{ marginTop: 18, display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", clipPath: octagon(12) }}>
-      {["K", "Q", "R", "B", "N", "P"].map((t, i) => { const black = k > i && k <= i + 6, dark = ((i % 3) + (i > 2 ? 1 : 0)) % 2 === 1; return (
-        <span key={t} style={{ position: "relative", aspectRatio: "1 / 1", background: dark ? "#7B4D2E" : "#E9D3A6" }}>
-          {["w", "b"].map((c) => <img key={c} src={DECO_PIECE_SRC[c + t]} alt="" loading="lazy" draggable={false} style={{ position: "absolute", inset: "9%", width: "82%", height: "82%", objectFit: "contain", transition: "opacity .3s, transform .3s", opacity: (c === "b") === black ? 1 : 0, transform: (c === "b") === black ? "none" : "scale(.8)" }} />)}
-        </span>); })}
+    <div ref={cycRef} aria-hidden="true" style={{ position: "relative", marginTop: 22, height: 128 }}>
+      {first.map((n, i) => (
+        <span key={i} style={{ position: "absolute", top: 0, left: "27%", width: "46%", height: "100%", boxSizing: "border-box", padding: "0 6px 12px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", textAlign: "center", clipPath: octagon(12),
+          background: i ? "linear-gradient(135deg,#8A5A32 50%,#6E4325 50%)" : "linear-gradient(135deg,#F3E4C4 50%,#DFC796 50%)", color: i ? "#FAF2E2" : "#3A2212", transition: isLite() ? "none" : "transform .5s cubic-bezier(.2,1.2,.3,1)", transform: split ? "translateX(" + (i ? 58 : -58) + "%)" : "none", zIndex: i ? 1 : 2 }}>
+          <img src={DECO_PIECE_SRC[i ? "bN" : "wN"]} alt="" loading="lazy" style={{ width: 54, height: 54, objectFit: "contain", marginBottom: 6 }} />
+          <span style={{ fontSize: 15, fontWeight: 900, lineHeight: 1.15 }}>{last}</span>
+          <span style={{ fontSize: 11.5, fontWeight: 800, lineHeight: 1.3, opacity: split ? 1 : 0, transition: "opacity .25s" }}>{n}</span>
+        </span>))}
     </div>
   );
 }
@@ -554,11 +584,12 @@ function NewPanel({ color, i, span = 1, rows = 1, Icon, tag, title, desc, childr
 function WhatsNew({ version }) {
   return (
     <section id="new" style={{ scrollMarginTop: 80 }}>
-      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("상대가 생각할 때 먼저 둡니다")} desc={t("다음 수를 미리 쌓아 두는 프리무브와, 새로 그린 수 등급 배지와 기본 기물을 만나 보세요.")} />
+      <Chapter no="NEW" eyebrow={"v" + version + " " + t("업데이트")} title={t("리뷰 그래프가 멈추지 않습니다")} desc={t("첫 수부터 마지막 수까지 이어서 그려지는 리뷰와, 더 정확해진 블런더 판정을 만나 보세요.")} />
       <div className="about-bento-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14 }}>
-        <NewPanel i={0} span={2} rows={2} color="#E5604E" Icon={Swords} tag={t("프리무브")} title={t("세 수를 쌓고, 차례마다 하나씩")} desc={t("빨간 칸이 미리 둔 수입니다. 상대가 두면 바로 나가고, 둘 수 없게 되면 모두 취소됩니다.")}><PremoveDemo /></NewPanel>
-        <NewPanel i={1} color="#A395FF" Icon={Sparkles} tag={t("수 등급")} title={t("새 등급, 까다로운 수")} desc={t("최선은 아니어도 상대를 시험하는 수에 보라색 배지가 붙습니다.")}><TrickyDemo /></NewPanel>
-        <NewPanel i={2} color="#E8C46A" Icon={Palette} tag={t("기본 기물")} title={t("면으로 나눈 새 기물")} desc={t("누구나 처음부터 쓰는 기본 기물이 앱 아이콘과 같은 모양새가 됐습니다.")}><NewPiecesDemo /></NewPanel>
+        <NewPanel i={0} span={3} color="#E8C46A" Icon={Zap} tag={t("게임 리뷰")} title={t("평가치와 정확도를 한 번에 이어서")} desc={t("분석이 오래 걸리는 수를 만나도 그래프가 서지 않습니다. 평가치와 두 사람의 정확도가 함께 자랍니다.")}><ReviewFlowDemo /></NewPanel>
+        <NewPanel i={1} color="#E5604E" Icon={Target} tag={t("수 등급")} title={t("다 이긴 대국을 놓치면 블런더")} desc={t("승률이 93%에서 33%로 떨어진 수는 이제 실수가 아니라 블런더입니다.")}><BlunderDemo /></NewPanel>
+        <NewPanel i={2} color="#A395FF" Icon={Shield} tag={t("데크메이트")} title={t("공격 카드는 3턴에 한 번")} desc={t("금지, 잠금, 시간 역행 중 하나를 쓰면 세 장이 함께 쉽니다.")}><AttackRestDemo /></NewPanel>
+        <NewPanel i={3} color="#8FC46A" Icon={Users} tag={t("마스터")} title={t("이름이 닮은 선수도 따로")} desc={t("한 사람으로 합쳐져 있던 선수들이 저마다 자기 페이지를 찾았습니다.")}><NamesakeDemo /></NewPanel>
       </div>
     </section>
   );
@@ -1132,6 +1163,25 @@ const CAT = {
   security: { label: t("보안"), Icon: Shield, color: "#D9736A" },
 };
 const VERSION_HISTORY = [
+  {
+    version: "0.9.6", date: "2027.01.02",
+    summary: t("게임 리뷰의 그래프가 멈추지 않고 이어지고, 크게 이기던 대국을 내준 수를 블런더로 짚어 줍니다."),
+    highlight: { kind: "icon", Icon: Zap, color: T.brassHi, label: t("처음부터 끝까지 이어서 그려지는 리뷰 그래프.") },
+    sections: [
+      { cat: "feature", items: [
+        t("크게 이기던 대국을 한 수로 놓치면 블런더로 표시합니다. 예전에는 실수로 나오던 수이고, 저장된 리뷰에도 적용됩니다."),
+        t("데크메이트의 공격 카드는 3턴에 한 번만 쓸 수 있습니다. 다시 쓸 때까지 남은 턴이 카드에 숫자로 나옵니다."),
+      ] },
+      { cat: "ui", items: [
+        t("수 등급을 계산하는 동안 회색 십각형 배지가 나옵니다."),
+      ] },
+      { cat: "fix", items: [
+        t("일반 리뷰를 기다리는 동안 그래프가 중간에 멈추지 않습니다. 평가치와 두 사람의 정확도가 끝까지 이어서 그려집니다."),
+        t("도감에서 이름이 비슷한 다른 선수가 한 사람으로 합쳐지던 문제를 고쳤습니다. 마스터를 누르면 그 선수의 페이지가 열립니다."),
+        t("핀에 걸린 기물 때문에 기보에 필요 없는 출발 칸이 붙던 문제를 고쳤습니다."),
+      ] },
+    ],
+  },
   {
     version: "0.9.5", date: "2027.01.02",
     summary: t("프리무브로 대국이 빨라지고, 수 등급과 기본 기물이 새 모습이 됐습니다. 무승부 판정도 체스 규칙과 똑같이 맞췄습니다."),
