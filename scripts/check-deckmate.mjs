@@ -1,5 +1,5 @@
 // 데크메이트 규칙 검사 — src/lib/deckmate.js. (v0.9.0) 카드 체계를 새로 짜면서 검사도 새로 썼다.
-//  ① 카드 네 갈래와 손패 장수(일반 9·결합 2~3·공격 3·특수 최대 3), 일반 카드 중복 없음 ② 카드 → 수 읽기(구분·조커·x·+·오프닝·캐슬링·프로모션) ③ 둘 수 있는 수 목록 = 읽히는 수
+//  ① 카드 네 갈래와 손패 장수(일반 9·결합 3·공격 1·특수 최대 3), 일반 카드 중복 없음 ② 카드 → 수 읽기(구분·조커·x·+·오프닝·캐슬링·프로모션) ③ 둘 수 있는 수 목록 = 읽히는 수
 //  ④ 등장 확률(상위 수의 글자, 구분 카드, 조커는 드물게) ⑤ 봇끼리 한 판: 매 동작 뒤 손패 구성·합법 수·종료 ⑥ 교체 보정과 계산 시간 ⑦ 이론 데이터 동기 ⑧ 화면·로비 연결
 //  공격 카드·시간 역행·제한 시간은 check-deckmate-special.mjs.
 import { readFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { DM_BOOK_DATA } from "../src/data/deckmateBook.js";
 import { buildDeckmateBook } from "./build-deckmate-book.mjs";
 import {
   DM_WILD, DM_SEP, DM_BAN, DM_LOCK, DM_REWIND, DM_OPENING_PLIES, DM_SWAPS, DM_SPECIAL_SLOTS, DM_BOT_LEVELS, dmQuota, dmSlotKind, dmClass, dmIsSpecial, dmPhase, dmReadCombo, dmPlayable, dmWeights, dmTopMoves, dmDecentMoves,
-  dmBookMoves, dmBookSan, dmSpecialsFor, dmCardText, dmRng, dmInitState, dmSyncHand, dmStep, dmBotTurn, dmBanFor, dmCanMove, dmOutcome, dmUpgrade, DM_RULES_V, dmSwapsLeft, dmSwapInfo, DM_SWAP_CARDS,
+  dmBookMoves, dmBookSan, dmSpecialsFor, dmCardText, dmRng, dmInitState, dmSyncHand, dmStep, dmBotTurn, dmBanFor, dmCanMove, dmOutcome, dmUpgrade, DM_RULES_V, dmSwapsLeft, dmSwapInfo, DM_SWAP_CARDS, dmReadyFor,
 } from "../src/lib/deckmate.js";
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
@@ -29,7 +29,7 @@ function handFault(hand, fen, plies) {
 }
 
 // ①
-ok(dmQuota("opening").comb === 2 && dmQuota("opening").book === 1 && dmQuota("middlegame").comb === 3 && dmQuota("middlegame").book === 0 && dmQuota("endgame").comb === 3 && dmQuota("endgame").attack === 3, "단계별 장수(오프닝: 결합 2 + 오프닝 카드 1, 그 뒤: 결합 3)가 다름");
+ok(dmQuota("opening").comb === 3 && dmQuota("opening").book === 1 && dmQuota("middlegame").comb === 3 && dmQuota("middlegame").book === 0 && dmQuota("endgame").comb === 3 && ["opening", "middlegame", "endgame"].every((p) => dmQuota(p).attack === 1), "단계별 장수(오프닝: 결합 2 + 오프닝 카드 1, 그 뒤: 결합 3)가 다름");
 ok(["K", "e", "4"].every((c) => dmClass(c) === "normal") && ["x", "+", DM_SEP, DM_WILD].every((c) => dmClass(c) === "comb") && ["@e4", "O-O", "=f8"].every((c) => dmClass(c) === "special") && [DM_BAN, DM_LOCK, DM_REWIND].every((c) => dmClass(c) === "attack"), "카드 네 갈래 분류 오류");
 for (let i = 0; i < 25; i++) { const st = dmInitState(dmRng(i)); for (const c of ["w", "b"]) { const f = handFault(st.piles[c].hand, START, 0); ok(!f, "처음 손패: " + f); } }
 
@@ -94,7 +94,9 @@ const fens = [];
   const NB = "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4";
   for (let i = 0; i < 100; i++) { if (dmWeights(NB, "w", 6)[DM_SEP] >= 1) { sepNeed++; seps += dmSyncHand([], NB, "w", 6, rng).hand.some((c) => c.ch === DM_SEP); } idle++; sepIdle += dmSyncHand([], START, "w", 0, rng).hand.some((c) => c.ch === DM_SEP); }
   ok(sepNeed >= 100 && seps / sepNeed > 0.6 && sepIdle / idle < 0.35, `구분 카드: 필요할 때 ${seps}/${sepNeed}, 평소 ${sepIdle}/${idle}`);
-  ok(wild / comb < 0.2, `조커 카드가 결합 카드의 ${(100 * wild / comb).toFixed(0)}%(20% 미만이어야 함)`);
+  ok(wild / comb < 0.1, `조커 카드가 결합 카드의 ${(100 * wild / comb).toFixed(0)}%(10% 미만이어야 함)`);
+  let held = 0; for (let i = 0; i < 400; i++) held += dmSyncHand([], fens[i % fens.length][0], i % 2 ? "b" : "w", fens[i % fens.length][1], rng).hand.some((c) => c.ch === DM_WILD);
+  ok(held / 400 < 0.2, `손패에 조커가 있는 비율 ${(held / 4).toFixed(0)}%(20% 미만이어야 함, 예전 25%)`);
   const w0 = dmWeights(START, "w", 0);
   ok(w0.N > 3 * w0.Q && w0["4"] > 5 * w0["8"], "상위 수의 글자가 더 잘 나오지 않음(처음 포지션)");
 }
@@ -135,7 +137,7 @@ ok(dmOutcome(new Chess("R5k1/5ppp/8/8/8/8/8/K7 b - - 0 1"), 10).winner === "w" &
   for (const [fen, plies] of fens) {
     const base = dmInitState(rng), me = fen.split(" ")[1], st = { fen, piles: { ...base.piles, w: { ...base.piles.w, hand: dmSyncHand([], fen, "w", plies, rng).hand }, b: { ...base.piles.b, hand: dmSyncHand([], fen, "b", plies, rng).hand } } };
     for (const c of ["w", "b"]) {
-      const i = Math.floor(rng() * 15), card = st.piles[c].hand[i]; if (!card || dmSlotKind(card.ch) === "auto") continue;
+      const i = Math.floor(rng() * 14), card = st.piles[c].hand[i]; if (!card || dmSlotKind(card.ch) === "auto") continue;
       const r = dmStep(st, plies, c, "swap", [card.id], rng), now = r.ok && r.state.piles[c].hand[i];
       ok(r.ok && now.id !== card.id && dmSlotKind(now.ch) === dmSlotKind(card.ch) && (now.ch !== card.ch || dmSlotKind(card.ch) === "book") && r.state.piles[c].swaps === 1 && !handFault(r.state.piles[c].hand, fen, plies), "교체가 같은 종류의 다른 카드를 같은 자리에 주지 않음(" + (r.error || card.ch) + ")");
     }
@@ -166,12 +168,32 @@ ok(["e4", "d4", "Nf3", "c4"].every((m) => dmBookMoves(START).includes(m)), "시�
 ok(dmPhase(START, DM_OPENING_PLIES - 1) === "opening" && dmPhase(START, DM_OPENING_PLIES) === "middlegame" && dmPhase("4k3/pppp4/8/8/8/8/PPPP4/R3K2R w - - 0 1", 5) === "endgame", "게임 단계 판정 오류");
 for (let i = 0; i < 20; i++) { const st = dmInitState(dmRng(300 + i)), bw = st.piles.w.hand.find((c) => c.ch[0] === "@"), bb = st.piles.b.hand.find((c) => c.ch[0] === "@"); ok(dmBookMoves(START).includes(dmBookSan(bw.ch)) && !dmBookSan(bb.ch), "처음 오프닝 카드: 백은 이론 수, 흑은 백이 둔 뒤 정해져야 함"); }
 
+// (v0.9.7) 상대 차례에 미리 올려놓기 — 차례만 바꿔 읽고, 교체 뒤의 보정(rescue)은 칸에 올려 둔 카드를 피한다
+{
+  const AF = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", early = (fen, c, chs) => { const r = dmReadyFor(fen, c); return san(dmReadCombo(r.chess, [...chs], null, r.moves)); };
+  ok(early(AF, "w", "Nf3") === "Nf3" && early(AF, "w", "e4") === "none_pawn" && early(AF, "b", "e5") === "e5" && dmReadyFor(AF, "b").moves === null, "상대 차례에 미리 올려놓은 카드를 잘못 읽음");
+  ok(early("4k3/8/8/8/8/8/4R3/K7 b - - 0 1", "w", "Re8") === "none", "상대 킹을 잡는 수가 미리보기로 나옴");
+  let moved = 0, tried = 0;
+  for (let i = 0; i < 60; i++) {
+    const s0 = dmInitState(dmRng(900 + i)), hand = s0.piles.w.hand.map((c) => ({ ...c }));
+    const n = {}; for (const c of hand) { const k = dmSlotKind(c.ch), set = { piece: "KQR", file: "abh", rank: "678", comb: "x+x" }[k]; n[k] = (n[k] || 0) + 1; if (set) c.ch = set[n[k] - 1]; else if (k === "book") c.ch = "@Zz9"; }
+    const st = { ...s0, piles: { ...s0.piles, w: { ...s0.piles.w, hand, swaps: DM_SWAPS - 1 } } }, keep = ["piece", "file", "rank"].map((k) => hand.find((c) => dmSlotKind(c.ch) === k).id), out = hand.filter((c) => dmSlotKind(c.ch) === "attack")[0].id;
+    if (dmCanMove(st)) continue;
+    const r = dmStep(st, 0, "w", "swap", [out], dmRng(i), { keep }); tried++;
+    ok(r.ok && dmCanMove(r.state), "교체 뒤 둘 수 있는 수가 없음"); if (keep.some((id) => !r.state.piles.w.hand.some((c) => c.id === id))) moved++;
+  }
+  ok(tried > 30 && moved === 0, `교체 보정이 칸에 올려 둔 카드를 바꿈 ${moved}/${tried}`);
+}
+
 // ⑧ 화면·로비 연결
 {
   const f = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8"), dm = f("src/app/deckmate.jsx"), play = f("src/app/play.jsx"), sql = f("supabase-setup.sql"), api = f("api/_lib/deckmate.js");
   ok(/const RACK_COLS = 9, RACK_CELLS = 18/.test(dm) && /data-cell=\{i\}/.test(dm) && /\(box\.w - 16 - gap/.test(dm), "배치대가 9칸 × 2단이 아니거나 카드 폭이 실제 폭을 재지 않음(BUG-264)");
   ok(/const building = [^;]*read\.reason === "form"/.test(dm), "(BUG-272) 만드는 중인 기보(B, Bd)에 빨간 오류가 뜸");
   ok(/const previewOf = [^\n]*read\.ok && read\.move \?/.test(dm) && (dm.match(/<DmBoard [^\n]*preview=\{previewOf\(/g) || []).length === (dm.match(/<DmBoard /g) || []).length, "(BUG-299) 보드 미리보기가 previewOf를 거치지 않음 — 공격 카드를 고르면 화면이 멈춘다");
+  ok((dm.match(/preview=\{previewOf\(rew \? null : read, true\)\}/g) || []).length === 2 && (dm.match(/canPick = myTurn \|\|/g) || []).length === 2 && (dm.match(/canPick=\{canPick\}/g) || []).length === 4, "상대 차례에 카드를 미리 올려놓거나 보드에서 미리 볼 수 없음");
+  ok(!/setSel\(\[\]\); if \(onSwapStart\)/.test(dm) && /keep: selRef\.current/.test(dm) && /keep: sel \}/.test(dm) && /pick, top, keep: held \}/.test(api), "교체를 시작하면 칸에 올려 둔 카드가 내려감");
+  ok((dm.match(/data-dm-coord=/g) || []).length === 2, "보드에 좌표가 없음");
   ok(/local=\{mode === "local"\}/.test(dm) && /rotate: flips \* 180/.test(dm), "한 기기로 둘이 두는 모드(화면 회전)가 없음");
   ok(/const DeckmateScreen = lazy\(\(\) => import\("\.\/deckmate\.jsx"\)\)/.test(play) && /<DeckmateButton [^>]*onClick=/.test(play), "플레이 탭이 데크메이트 화면을 지연 로딩하지 않거나 블록을 누를 수 없음");
   const hub = play.slice(play.indexOf("function DeckmateHub("), play.indexOf("// 봇 난이도 키"));
@@ -185,4 +207,4 @@ for (let i = 0; i < 20; i++) { const st = dmInitState(dmRng(300 + i)), bw = st.p
 }
 
 if (fails.length) { console.error("✘ check-deckmate:\n  " + [...new Set(fails)].slice(0, 30).join("\n  ")); process.exit(1); }
-console.log(`✔ check-deckmate: 손패 구성(일반 9·결합 2~3·공격 3·특수 최대 3, 일반 중복 없음), 카드 → 수 읽기와 목록 일치, 상위 수에 따른 등장 확률, 봇 대국 3판(${acts}번 동작) 막힘 없이 종료, 3회 반복 무승부, 교체, 화면 연결`);
+console.log(`✔ check-deckmate: 손패 구성(일반 9·결합 3·공격 1·특수 최대 3, 일반 중복 없음), 카드 → 수 읽기와 목록 일치, 상위 수에 따른 등장 확률, 봇 대국 3판(${acts}번 동작) 막힘 없이 종료, 3회 반복 무승부, 교체, 화면 연결`);

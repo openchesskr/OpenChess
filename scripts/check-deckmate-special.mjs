@@ -6,8 +6,8 @@ import { DM_BAN, DM_LOCK, DM_REWIND, DM_WILD, DM_SWAPS, DM_TURN_MS, DM_STUCK_MS,
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 let uid = 0;
 const cards = (chs) => chs.map((ch) => ({ id: "k" + ++uid, ch }));
-/** color의 손패 앞쪽을 chs로 바꾼 상태(종류별 장수는 유지하려고 같은 갈래의 자리에) */
-const give = (st, color, chs) => { const h = st.piles[color].hand.slice(); for (const c of cards(chs)) { const dup = h.findIndex((x) => x.ch === c.ch), i = dup >= 0 ? dup : h.findIndex((x) => dmSlotKind(x.ch) === dmSlotKind(c.ch) && !String(x.id).startsWith("k")); h[i] = c; } return { ...st, piles: { ...st.piles, [color]: { ...st.piles[color], hand: h } } }; };
+/** color의 손패 앞쪽을 chs로 바꾼 상태(종류별 장수는 유지하려고 같은 갈래의 자리에. 공격 카드는 한 장뿐이라 여러 장을 시험할 때는 뒤에 더한다) */
+const give = (st, color, chs) => { const h = st.piles[color].hand.slice(); for (const c of cards(chs)) { const dup = h.findIndex((x) => x.ch === c.ch), i = dup >= 0 ? dup : h.findIndex((x) => dmSlotKind(x.ch) === dmSlotKind(c.ch) && !String(x.id).startsWith("k")); if (i < 0) h.push(c); else h[i] = c; } return { ...st, piles: { ...st.piles, [color]: { ...st.piles[color], hand: h } } }; };
 const ids = (st, color, chs) => { const left = st.piles[color].hand.slice(); return chs.map((ch) => { const i = left.findIndex((c) => c.ch === ch); return i < 0 ? "none" : left.splice(i, 1)[0].id; }); };
 const act = (st, plies, color, kind, chs, seed = 1, opts) => dmStep(st, plies, color, kind, ids(st, color, chs), dmRng(seed), opts);
 const START = new Chess().fen();

@@ -3,10 +3,10 @@
 //
 //  (v0.9.0, 사용자 요청) 카드 체계를 새로 짰다 — 뽑는 덱과 버린 더미는 없다. 손패에 종류마다 정해진 장수가 늘 있고, 쓰거나 바꾼 카드 자리에 같은 종류의 새 카드가 바로 온다.
 //  · 일반 카드 9장: 기물(K Q R B N)·열(a~h)·행(1~8) 3장씩, 손패 안에서 같은 카드는 없다. SAN의 글자 하나씩을 맡는다.
-//  · 결합 카드 2장(오프닝)·3장(그 뒤): x(잡는 수), +(체크), 구분(~, 같은 칸으로 갈 수 있는 기물이 둘 이상일 때의 식별자 한 자리), 조커(?, 일반 카드 아무 글자, 드물게).
+//  · 결합 카드 3장(v0.9.7부터 오프닝에도): x(잡는 수), +(체크), 구분(~, 같은 칸으로 갈 수 있는 기물이 둘 이상일 때의 식별자 한 자리), 조커(?, 일반 카드 아무 글자, 드물게).
 //    x·+는 넣지 않아도 수가 된다(넣으면 그 자리에 새 카드가 온다). (v0.9.1 BUG-340) 폰이 잡는 수는 기보대로 출발 열 카드가 꼭 필요하다(exd5 = e d 5, d 5만으로는 안 됨).
 //  · 특수 카드(화면 우하단 세 자리 고정): 오프닝(@, 한 장이 수 하나, 오프닝에 늘 1장), 캐슬링(O-O·O-O-O)·프로모션(=f8 …, Q·R·B·N 카드와 함께)은 다음 수에 가능하면 새 카드가 올 때 자동으로 들어오고, 못 쓰게 되면 사라진다.
-//  · 공격 카드 3장: 금지(!, 뒤에 일반·결합 카드 한 장 → 상대가 그 글자 카드를 두 턴 동안 못 씀), 잠금(&, 상대가 다음 한 턴이 끝날 때까지 교체 불가), 시간 역행(<, 상대가 방금 둔 수를 되돌림).
+//  · 공격 카드 1장(v0.9.7, 예전 3장. 셋 중 하나가 온다): 금지(!, 뒤에 일반·결합 카드 한 장 → 상대가 그 글자 카드를 두 턴 동안 못 씀), 잠금(&, 상대가 다음 한 턴이 끝날 때까지 교체 불가), 시간 역행(<, 상대가 방금 둔 수를 되돌림).
 //    (v0.9.6, 사용자 요청) 공격 카드는 종류와 상관없이 내 차례로 3턴에 한 번(DM_ATTACK_EVERY). 1턴에 쓰면 내가 수를 세 번 둔 뒤인 4턴에 다시 쓴다(끝없는 되돌리기도 막힌다).
 //    금지·잠금은 낸 뒤에 수를 둘 턴을 하나 더 얻는다(시계도 새로). 역행은 되돌린 뒤 상대가 다시 둔다.
 //    역행: 포지션·기보·상대에게 걸린 금지와 잠금의 남은 턴이 그 수를 두기 전으로 돌아가고, 상대가 냈던 카드는 이전과 다른 카드로 바뀐다.
@@ -23,9 +23,9 @@ import { bookPositionKey, ecoHash } from "./ecoHash.js";
 export const DM_RULES_V = 2;
 export const DM_PLY_LIMIT = 80, DM_OPENING_PLIES = 20;
 export const DM_WILD = "?", DM_SEP = "~", DM_BOOK = "@", DM_BAN = "!", DM_LOCK = "&", DM_REWIND = "<";
-/** 종류별 장수 — 결합 카드는 오프닝 2장, 그 뒤 3장(오프닝 카드가 사라진 자리를 채운다) */
-export const DM_QUOTA = { piece: 3, file: 3, rank: 3, attack: 3 };
-export const dmQuota = (phase) => ({ ...DM_QUOTA, comb: phase === "opening" ? 2 : 3, book: phase === "opening" ? 1 : 0 });
+/** 종류별 장수 — (v0.9.7, 사용자 요청) 결합 카드는 늘 3장, 공격 카드는 늘 1장 */
+export const DM_QUOTA = { piece: 3, file: 3, rank: 3, comb: 3, attack: 1 };
+export const dmQuota = (phase) => ({ ...DM_QUOTA, book: phase === "opening" ? 1 : 0 });
 /** 특수 카드 자리 수(오프닝 + 캐슬링 + 프로모션) */
 export const DM_SPECIAL_SLOTS = 3;
 export const DM_BAN_TURNS = 2;
@@ -203,6 +203,12 @@ export function dmScoredMoves(fen) {
   scoredCache.set(fen, scored);
   return scored;
 }
+/** (v0.9.7, 사용자 요청) color가 지금 포지션에서 둘 수 있는 수를 읽을 재료 { chess, moves } — 상대 차례면 차례만 바꿔, 미리 올려놓은 카드가 지금 둘 수 있는 수인지 본다 */
+export function dmReadyFor(fen, color) {
+  const chess = new Chess(fen);
+  if (chess.turn() === color) return { chess, moves: null };
+  return { chess, moves: (movesFor(fen, color) || []).filter((m) => m.captured !== "k") };
+}
 /** 차례가 아닌 쪽이면 차례만 바꾼 FEN */
 export const dmFenFor = (fen, color) => { const f = fen.split(" "); if (f[1] !== color) { f[1] = color; f[3] = "-"; } return f.join(" "); };
 /** 엔진 줄(MultiPV, { uci, cp, mate }) → 상위 수 uci: 최선과 1점 안쪽, 적으면 4개까지 채움 */
@@ -229,7 +235,7 @@ export function dmTopMoves(fen, color, top = null) {
 /** 같은 칸으로 갈 수 있는 같은 기물이 둘 이상인가(SAN에 식별자가 붙는 수) */
 const isAmbiguous = (m, legal) => legal.filter((o) => o.piece === m.piece && o.to === m.to && !o.promotion && !isCastle(o)).length > 1;
 /** 등장 확률 — { 카드 글자: 가중치 }. 상위 수를 글자로 쪼개 센 개수만큼 무거워진다. */
-export const DM_SEP_BASE = 0.2, DM_SEP_NEEDED = 3, DM_WILD_W = 0.25;
+export const DM_SEP_BASE = 0.2, DM_SEP_NEEDED = 3, DM_WILD_W = 0.1;   // (v0.9.7, 사용자 요청) 조커는 예전(0.25)의 절반쯤 나오게
 export const DM_ATTACK_W = { [DM_BAN]: 0.45, [DM_LOCK]: 0.35, [DM_REWIND]: 0.2 };
 export function dmWeights(fen, color, plies, top = null) {
   const w = { ...DM_ATTACK_W, x: 0.8, "+": 0.7, [DM_SEP]: DM_SEP_BASE, [DM_WILD]: DM_WILD_W };
@@ -505,7 +511,8 @@ export function dmCanMove(state) {
   return dmPlayable(chess, state.piles[c].hand, dmBanFor(state, c)).length > 0;
 }
 // 둘 수 있는 수가 없고 더 바꿀 수도 없으면(잠금·교체 다 씀) — 나쁘지 않은 수 하나를 골라 그 글자를 손패에 넣는다(같은 종류의 다른 카드 자리에)
-function rescue(state, color, rng, force = false, top = null) {
+//  keep: 카드 칸에 올려 둔 카드(id) — 같은 종류의 다른 카드부터 바꾼다
+function rescue(state, color, rng, force = false, top = null, keep = null) {
   if (state.fen.split(" ")[1] !== color || (!force && dmSwapsLeft(state, color) > 0) || dmCanMove(state)) return { state, drawn: [] };
   const chess = new Chess(state.fen), legal = chess.moves({ verbose: true }), banned = dmBanFor(state, color), side = state.piles[color];
   if (!legal.length) return { state, drawn: [] };
@@ -514,12 +521,13 @@ function rescue(state, color, rng, force = false, top = null) {
   if (!ways.length) return { state, drawn: [] };
   const way = ways[Math.floor(rng() * Math.min(3, ways.length))].s, need = way.filter((ch) => !side.hand.some((c) => c.ch === ch));
   const hand = side.hand.slice(), drawn = [];
-  for (const ch of need) { const k = dmSlotKind(ch), i = hand.findIndex((c) => dmSlotKind(c.ch) === k && !way.includes(c.ch) && !drawn.includes(c.id)); if (i >= 0) { hand[i] = { id: newId(color, rng), ch }; drawn.push(hand[i].id); } }
+  for (const ch of need) { const k = dmSlotKind(ch), spare = (c) => dmSlotKind(c.ch) === k && !way.includes(c.ch) && !drawn.includes(c.id), j = hand.findIndex((c) => spare(c) && !(keep && keep.includes(c.id))), i = j >= 0 ? j : hand.findIndex(spare); if (i >= 0) { hand[i] = { id: newId(color, rng), ch }; drawn.push(hand[i].id); } }
   return { state: { ...state, piles: { ...state.piles, [color]: { ...side, hand } } }, drawn };
 }
 /**
  * color 쪽이 cardIds(고른 순서)로 kind("play" | "swap" | "attack" | "swap_done"(카드 없이, 진행 중인 교체 기회를 끝냄))를 한다. opts.pick: 여러 수로 읽힐 때 고른 SAN.
  * opts.top: color의 엔진 상위 수 { now: 지금 포지션, next: 이 동작 뒤의 포지션(내기·시간 역행) } — uci 배열. 상대 손패에는 쓰지 않는다(상대에게 불리한 값을 보낼 수 없게).
+ * opts.keep: 카드 칸에 올려 둔 카드 id — 교체 뒤 둘 수 있게 해 주는 보정(rescue)이 이 카드는 되도록 건드리지 않는다.
  * 반환: { ok: false, error, options? } | { ok: true, state, turn, outcome, drawn(color가 새로 받은 카드 id), move, attack, banned, fresh(시계를 새로 줄지) }
  *  turn: 수를 뒀으면 공개 기록 한 칸 { c, k: "play", san, cards, … }, 역행이면 { k: "undo" }(기록의 마지막 칸을 지운다), 그 밖에는 null
  * error: "turn" | "cards" | "swaps" | "locked" | "special" | dmReadCombo·dmReadAttack의 reason
@@ -529,14 +537,14 @@ export function dmStep(state, plies, color, kind, cardIds, rng = Math.random, op
   if (!myTurn && kind !== "swap" && kind !== "swap_done") return { ok: false, error: "turn" };   // 교체는 상대 차례에도 된다
   if (kind === "swap_done") {
     const used = P.swaps || 0; if (!dmSwapInfo(used).open) return { ok: false, error: "swaps" };
-    const r = rescue({ ...state, piles: { ...piles, [color]: { ...P, swaps: Math.ceil(used / DM_SWAP_CARDS) * DM_SWAP_CARDS } } }, color, rng, false, opts.top && opts.top.now);
+    const r = rescue({ ...state, piles: { ...piles, [color]: { ...P, swaps: Math.ceil(used / DM_SWAP_CARDS) * DM_SWAP_CARDS } } }, color, rng, false, opts.top && opts.top.now, opts.keep);
     return { ok: true, state: r.state, turn: null, outcome: null, drawn: r.drawn, move: null, attack: null, banned: null, fresh: false };
   }
   if (!Array.isArray(cardIds) || !cardIds.length || new Set(cardIds).size !== cardIds.length) return { ok: false, error: "cards" };
   const cards = cardIds.map((id) => P.hand.find((c) => c.id === id));
   if (cards.some((c) => !c)) return { ok: false, error: "cards" };
   const banned = dmBanFor(state, color), chars = cards.map((c) => c.ch), top = opts.top || {};
-  const finish = (st, extra) => { const r = rescue(st, color, rng, false, top.now); return { ok: true, turn: null, outcome: null, move: null, attack: null, banned: null, fresh: false, ...extra, state: r.state, drawn: [...(extra.drawn || []), ...r.drawn] }; };
+  const finish = (st, extra) => { const r = rescue(st, color, rng, false, top.now, opts.keep); return { ok: true, turn: null, outcome: null, move: null, attack: null, banned: null, fresh: false, ...extra, state: r.state, drawn: [...(extra.drawn || []), ...r.drawn] }; };
 
   if (kind === "swap") {
     if (cards.some((c) => !dmCanSwap(c.ch))) return { ok: false, error: "special" };
